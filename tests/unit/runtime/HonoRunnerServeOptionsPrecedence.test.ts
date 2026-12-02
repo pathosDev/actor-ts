@@ -28,7 +28,7 @@ import type { HonoServeOptions, HonoServerHandle } from '../../../src/runtime/ht
 const TLS = { cert: 'the configured certificate', key: 'the configured key' } as const;
 
 const hello = (): Response => new Response('hello');
-const foreignFetch = (): Response => new Response('not the runner\'s handler');
+const foreignFetch = (): Response => new Response("not the runner's handler");
 
 type BunStandIn = NonNullable<ConstructorParameters<typeof BunHonoRunner>[0]>;
 
@@ -53,8 +53,8 @@ async function bunBagFor(options: Omit<HonoServeOptions, 'host' | 'port' | 'fetc
   return bags[0]!;
 }
 
-describe('BunHonoRunner — serveOptions go in beneath the runner\'s own fields (#1486)', () => {
-  test('the bag\'s other keys arrive, and host, port and fetch stay the runner\'s', async () => {
+describe("BunHonoRunner — serveOptions go in beneath the runner's own fields (#1486)", () => {
+  test("the bag's other keys arrive, and host, port and fetch stay the runner's", async () => {
     const websocket = { maxPayloadLength: 1024 };
     const bag = await bunBagFor({ serveOptions: { websocket, hostname: '0.0.0.0', port: 9, fetch: foreignFetch } });
 
@@ -72,7 +72,9 @@ describe('BunHonoRunner — serveOptions go in beneath the runner\'s own fields 
   });
 
   test('without tls the bag can switch neither TLS nor HTTP/2 on — no h2c through the back door', async () => {
-    const bag = await bunBagFor({ serveOptions: { tls: { cert: 'a certificate of the bag\'s', key: 'a key of the bag\'s' }, http2: true } });
+    const bag = await bunBagFor({
+      serveOptions: { tls: { cert: "a certificate of the bag's", key: "a key of the bag's" }, http2: true },
+    });
 
     expect(bag.tls).toBeUndefined();
     expect(bag.http2).toBeUndefined();
@@ -83,9 +85,23 @@ describe('BunHonoRunner — serveOptions go in beneath the runner\'s own fields 
   // listener is in `BunHonoRunnerServeOptionsLive.test.ts`.  One case per name,
   // so a name missing from the runner's list is named by the case that fails.
   const topLevelTlsNames = [
-    'cert', 'key', 'ca', 'passphrase', 'dhParamsFile', 'serverName', 'lowMemoryMode', 'secureOptions',
-    'requestCert', 'rejectUnauthorized', 'ALPNProtocols', 'ciphers', 'clientRenegotiationLimit',
-    'clientRenegotiationWindow', 'certFile', 'keyFile', 'caFile',
+    'cert',
+    'key',
+    'ca',
+    'passphrase',
+    'dhParamsFile',
+    'serverName',
+    'lowMemoryMode',
+    'secureOptions',
+    'requestCert',
+    'rejectUnauthorized',
+    'ALPNProtocols',
+    'ciphers',
+    'clientRenegotiationLimit',
+    'clientRenegotiationWindow',
+    'certFile',
+    'keyFile',
+    'caFile',
   ] as const;
   for (const name of topLevelTlsNames) {
     test(`a top-level ${name} in the bag never reaches Bun.serve, with tls or without`, async () => {
@@ -113,7 +129,7 @@ describe('BunHonoRunner — serveOptions go in beneath the runner\'s own fields 
   // `BunHonoRunnerServeOptionsLive.test.ts`.
   for (const name of ['routes', 'static', 'unix'] as const) {
     test(`the bag's ${name} never reaches Bun.serve, with tls or without`, async () => {
-      const bagValue = name === 'unix' ? '/tmp/the-bag.sock' : { '/x': new Response('the bag\'s') };
+      const bagValue = name === 'unix' ? '/tmp/the-bag.sock' : { '/x': new Response("the bag's") };
 
       expect(await bunBagFor({ serveOptions: { [name]: bagValue } })).not.toHaveProperty(name);
       expect(await bunBagFor({ tls: TLS, serveOptions: { [name]: bagValue } })).not.toHaveProperty(name);
@@ -122,14 +138,14 @@ describe('BunHonoRunner — serveOptions go in beneath the runner\'s own fields 
 
   test('the websocket handlers the bridge puts in the bag still arrive beside the dropped names', async () => {
     const websocket = { maxPayloadLength: 1024 };
-    const bag = await bunBagFor({ tls: TLS, serveOptions: { websocket, cert: 'a certificate of the bag\'s', http1: false } });
+    const bag = await bunBagFor({ tls: TLS, serveOptions: { websocket, cert: "a certificate of the bag's", http1: false } });
 
     expect(bag.websocket).toBe(websocket);
     expect(bag.tls).toEqual({ cert: TLS.cert, key: TLS.key });
   });
 });
 
-describe('DenoHonoRunner — serveOptions go in beneath the runner\'s own fields (#1486)', () => {
+describe("DenoHonoRunner — serveOptions go in beneath the runner's own fields (#1486)", () => {
   const hadDeno = Object.prototype.hasOwnProperty.call(globalThis, 'Deno');
   const realDeno = (globalThis as { Deno?: unknown }).Deno;
   afterEach(() => {
@@ -157,7 +173,7 @@ describe('DenoHonoRunner — serveOptions go in beneath the runner\'s own fields
     return { bag: bags[0]!, handle };
   }
 
-  test('the bag\'s other keys arrive, and host and port stay the runner\'s', async () => {
+  test("the bag's other keys arrive, and host and port stay the runner's", async () => {
     const onListen = (): void => {};
     const { bag } = await denoServe({ serveOptions: { onListen, reusePort: true, hostname: '0.0.0.0', port: 9 } });
 
@@ -181,14 +197,17 @@ describe('DenoHonoRunner — serveOptions go in beneath the runner\'s own fields
   });
 
   test('under tls the bag cannot replace the certificate', async () => {
-    const { bag } = await denoServe({ tls: TLS, serveOptions: { cert: 'a certificate of the bag\'s', key: 'a key of the bag\'s' } });
+    const { bag } = await denoServe({
+      tls: TLS,
+      serveOptions: { cert: "a certificate of the bag's", key: "a key of the bag's" },
+    });
 
     expect(bag.cert).toBe(TLS.cert);
     expect(bag.key).toBe(TLS.key);
   });
 
   test('without tls the bag cannot switch TLS on', async () => {
-    const { bag } = await denoServe({ serveOptions: { cert: 'a certificate of the bag\'s', key: 'a key of the bag\'s' } });
+    const { bag } = await denoServe({ serveOptions: { cert: "a certificate of the bag's", key: "a key of the bag's" } });
 
     expect(bag.cert).toBeUndefined();
     expect(bag.key).toBeUndefined();
@@ -238,7 +257,9 @@ describe('DenoHonoRunner — a forced stop after a graceful one is a no-op (#997
           return {
             finished: Promise.resolve(),
             addr: { port: 4321 },
-            shutdown: async (): Promise<void> => { released = true; },
+            shutdown: async (): Promise<void> => {
+              released = true;
+            },
           };
         },
       },

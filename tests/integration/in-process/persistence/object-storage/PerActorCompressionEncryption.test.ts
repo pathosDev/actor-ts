@@ -42,12 +42,17 @@ let backend: FilesystemObjectStorageBackend;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'actor-ts-per-actor-'));
-  const backendOptions = FilesystemObjectStorageOptions.create()
-    .withDir(dir);
+  const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
   backend = new FilesystemObjectStorageBackend(backendOptions);
 });
 
-afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+});
 
 /* ----------------------- PersistentActor hooks --------------------------- */
 
@@ -61,16 +66,32 @@ class CountingActor extends PersistentActor<Command, Event, State> {
     private readonly _compression?: CompressionConfig,
     private readonly _encryption?: EncryptionConfig,
     private readonly _integrity?: IntegrityConfig,
-  ) { super(); }
-  initialState(): State { return { count: 0 }; }
-  override compression(): CompressionConfig | undefined { return this._compression; }
-  override encryption(): EncryptionConfig | undefined { return this._encryption; }
-  override integrity(): IntegrityConfig | undefined { return this._integrity; }
-  override snapshotPolicy() { return everyNEvents<State, Event>(1); }
-  onEvent(s: State, _e: Event): State { return { count: s.count + 1 }; }
+  ) {
+    super();
+  }
+  initialState(): State {
+    return { count: 0 };
+  }
+  override compression(): CompressionConfig | undefined {
+    return this._compression;
+  }
+  override encryption(): EncryptionConfig | undefined {
+    return this._encryption;
+  }
+  override integrity(): IntegrityConfig | undefined {
+    return this._integrity;
+  }
+  override snapshotPolicy() {
+    return everyNEvents<State, Event>(1);
+  }
+  onEvent(s: State, _e: Event): State {
+    return { count: s.count + 1 };
+  }
   async onCommand(_s: State, command: Command): Promise<void> {
     if (command.kind === 'increment') {
-      await this.persist({ kind: 'incremented' }, () => { /* no reply */ });
+      await this.persist({ kind: 'incremented' }, () => {
+        /* no reply */
+      });
     }
   }
 }
@@ -82,13 +103,9 @@ describe('PersistentActor — actor-level compression hook', () => {
     const wrapped = wrapPut(backend, (key, options) => seen.push(options?.contentEncoding ?? 'none'));
 
     // Plugin default = gzip; actor sets zstd → save MUST land as zstd.
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(wrapped)
-      .withCompression({ algorithm: 'gzip' });
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(wrapped).withCompression({ algorithm: 'gzip' });
     const snapshots = new ObjectStorageSnapshotStore(storeOptions);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('per-actor-comp', sysOptions);
     sys.extension(PersistenceExtensionId).setJournal(new InMemoryJournal());
     sys.extension(PersistenceExtensionId).setSnapshotStore(snapshots);
@@ -104,13 +121,9 @@ describe('PersistentActor — actor-level compression hook', () => {
   test('without actor hook, plugin compression default is used', async () => {
     const seen: string[] = [];
     const wrapped = wrapPut(backend, (key, options) => seen.push(options?.contentEncoding ?? 'none'));
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(wrapped)
-      .withCompression({ algorithm: 'gzip' });
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(wrapped).withCompression({ algorithm: 'gzip' });
     const snapshots = new ObjectStorageSnapshotStore(storeOptions);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('per-actor-fallback', sysOptions);
     sys.extension(PersistenceExtensionId).setJournal(new InMemoryJournal());
     sys.extension(PersistenceExtensionId).setSnapshotStore(snapshots);
@@ -130,13 +143,10 @@ describe('PersistentActor — actor-level encryption hook', () => {
     const masterKey = new Uint8Array(32).fill(0xab);
     const enc: EncryptionConfig = { mode: 'client-aes256-gcm', masterKey, info };
     // Plugin has neither compression nor encryption set — purely actor-driven.
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend);
     const snapshots = new ObjectStorageSnapshotStore(storeOptions);
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('actor-aes', sysOptions);
     sys.extension(PersistenceExtensionId).setJournal(new InMemoryJournal());
     sys.extension(PersistenceExtensionId).setSnapshotStore(snapshots);
@@ -147,10 +157,9 @@ describe('PersistentActor — actor-level encryption hook', () => {
     // Wait for BOTH snapshots, not just the first: recovery below asserts
     // count === 2, and `everyNEvents(1)` writes one object per sequence
     // number.  Terminating after only one has landed would recover count 1.
-    await awaitCondition(
-      async () => (await backend.list({ prefix: `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}a/` })).length >= 2,
-      { label: 'both encrypted snapshots stored' },
-    );
+    await awaitCondition(async () => (await backend.list({ prefix: `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}a/` })).length >= 2, {
+      label: 'both encrypted snapshots stored',
+    });
     await sys.terminate();
 
     // Inspect raw bytes — plaintext "incremented" must NOT appear.
@@ -162,15 +171,15 @@ describe('PersistentActor — actor-level encryption hook', () => {
     expect(raw.includes('incremented')).toBe(false);
 
     // Restart with the same hook and verify recovery decrypts state correctly.
-    const sys2Options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sys2Options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('actor-aes-2', sys2Options);
     sys2.extension(PersistenceExtensionId).setJournal(new InMemoryJournal());
     sys2.extension(PersistenceExtensionId).setSnapshotStore(snapshots);
     let recoveredState: State | null = null;
     class Recoverer extends CountingActor {
-      override onRecoveryComplete(s: State): void { recoveredState = s; }
+      override onRecoveryComplete(s: State): void {
+        recoveredState = s;
+      }
     }
     sys2.spawn(() => new Recoverer('a', { algorithm: 'none' }, enc), 'a');
     await awaitCondition(() => recoveredState !== null, { label: 'recovery completed' });
@@ -190,30 +199,23 @@ describe('PersistentActor — actor-level integrity hook', () => {
    * the same observation.  The control case below is what keeps this
    * honest: drop the hook and the identical read must fail.
    */
-  async function writeSnapshotWith(
-    persistenceId: string,
-    integrity: IntegrityConfig | undefined,
-  ): Promise<void> {
-    const writerOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withCompression({ algorithm: 'none' });
+  async function writeSnapshotWith(persistenceId: string, integrity: IntegrityConfig | undefined): Promise<void> {
+    const writerOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withCompression({ algorithm: 'none' });
     const snapshots = new ObjectStorageSnapshotStore(writerOptions);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create(`pa-integrity-${persistenceId}`, sysOptions);
     sys.extension(PersistenceExtensionId).setJournal(new InMemoryJournal());
     sys.extension(PersistenceExtensionId).setSnapshotStore(snapshots);
 
-    const ref = sys.spawn(
-      () => new CountingActor(persistenceId, { algorithm: 'none' }, undefined, integrity),
-      persistenceId,
-    );
+    const ref = sys.spawn(() => new CountingActor(persistenceId, { algorithm: 'none' }, undefined, integrity), persistenceId);
     ref.tell({ kind: 'increment' });
     await awaitCondition(
-      async () => (await backend.list({
-        prefix: `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}${persistenceId}/`,
-      })).length > 0,
+      async () =>
+        (
+          await backend.list({
+            prefix: `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}${persistenceId}/`,
+          })
+        ).length > 0,
       { label: 'snapshot stored' },
     );
     await sys.terminate();
@@ -236,16 +238,18 @@ describe('PersistentActor — actor-level integrity hook', () => {
   test('without the hook the body stays untagged and the same read is refused', async () => {
     await writeSnapshotWith('untagged', undefined);
     let err: Error | null = null;
-    try { await readerDemandingATag().loadLatest<State>('untagged'); } catch (e) { err = e as Error; }
+    try {
+      await readerDemandingATag().loadLatest<State>('untagged');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 });
 
 /* ----------------------- DurableStateActor hooks ------------------------- */
 
-type DsCommand =
-  | { kind: 'set'; v: number; replyTo: ActorRef }
-  | { kind: 'get'; replyTo: ActorRef };
+type DsCommand = { kind: 'set'; v: number; replyTo: ActorRef } | { kind: 'get'; replyTo: ActorRef };
 
 class Counter extends DurableStateActor<DsCommand, { v: number }> {
   constructor(
@@ -253,13 +257,23 @@ class Counter extends DurableStateActor<DsCommand, { v: number }> {
     private readonly _compression?: CompressionConfig,
     private readonly _encryption?: EncryptionConfig,
     private readonly _integrity?: IntegrityConfig,
-  ) { super(options); }
-  protected override compression(): CompressionConfig | undefined { return this._compression; }
-  protected override encryption(): EncryptionConfig | undefined { return this._encryption; }
-  protected override integrity(): IntegrityConfig | undefined { return this._integrity; }
+  ) {
+    super(options);
+  }
+  protected override compression(): CompressionConfig | undefined {
+    return this._compression;
+  }
+  protected override encryption(): EncryptionConfig | undefined {
+    return this._encryption;
+  }
+  protected override integrity(): IntegrityConfig | undefined {
+    return this._integrity;
+  }
   override async onCommand(command: DsCommand): Promise<void> {
-    if (command.kind === 'set') { await this.persist({ v: command.v }); command.replyTo.tell({ ok: true } as never); }
-    else command.replyTo.tell({ v: this.state.v } as never);
+    if (command.kind === 'set') {
+      await this.persist({ v: command.v });
+      command.replyTo.tell({ ok: true } as never);
+    } else command.replyTo.tell({ v: this.state.v } as never);
   }
 }
 
@@ -271,9 +285,7 @@ describe('DurableStateActor — actor-level compression / encryption hooks', () 
       .withBackend(wrapped)
       .withCompression({ algorithm: 'gzip' });
     const store = new ObjectStorageDurableStateStore(storeOptions);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('ds-comp', sysOptions);
     const probe = makeProbe(sys);
     const ref = sys.spawn(() => {
@@ -281,10 +293,7 @@ describe('DurableStateActor — actor-level compression / encryption hooks', () 
         .withPersistenceId('a')
         .withStore(store)
         .withEmptyState(() => ({ v: 0 }));
-      return new Counter(
-        durableStateOptions,
-        { algorithm: 'zstd' },
-      ) as unknown as ActorBase<DsCommand>;
+      return new Counter(durableStateOptions, { algorithm: 'zstd' }) as unknown as ActorBase<DsCommand>;
     }, 'a');
     ref.tell({ kind: 'set', v: 7, replyTo: probe.ref });
     await awaitCondition(() => seen.length > 0, { label: 'durable-state put observed' });
@@ -295,13 +304,10 @@ describe('DurableStateActor — actor-level compression / encryption hooks', () 
   test('encryption hook round-trips state without leaking plaintext', async () => {
     const masterKey = new Uint8Array(32).fill(0xcd);
     const enc: EncryptionConfig = { mode: 'client-aes256-gcm', masterKey, info };
-    const storeOptions = ObjectStorageDurableStateStoreOptions.create()
-      .withBackend(backend);
+    const storeOptions = ObjectStorageDurableStateStoreOptions.create().withBackend(backend);
     const store = new ObjectStorageDurableStateStore(storeOptions);
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('ds-aes', sysOptions);
     const probe = makeProbe(sys);
     const ref = sys.spawn(() => {
@@ -309,9 +315,7 @@ describe('DurableStateActor — actor-level compression / encryption hooks', () 
         .withPersistenceId('b')
         .withStore(store)
         .withEmptyState(() => ({ v: 0 }));
-      return new Counter(
-        durableStateOptions,
-        { algorithm: 'none' }, enc) as unknown as ActorBase<DsCommand>;
+      return new Counter(durableStateOptions, { algorithm: 'none' }, enc) as unknown as ActorBase<DsCommand>;
     }, 'b');
     ref.tell({ kind: 'set', v: 12345, replyTo: probe.ref });
     // The probe reply is sent only after `persist` resolves, so it is a
@@ -326,9 +330,7 @@ describe('DurableStateActor — actor-level compression / encryption hooks', () 
     expect(raw.includes('12345')).toBe(false);
 
     // Restart on the same backend with the same hook → recovery decrypts.
-    const sys2Options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sys2Options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('ds-aes-2', sys2Options);
     const probe2 = makeProbe(sys2);
     const ref2 = sys2.spawn(() => {
@@ -336,9 +338,7 @@ describe('DurableStateActor — actor-level compression / encryption hooks', () 
         .withPersistenceId('b')
         .withStore(store)
         .withEmptyState(() => ({ v: 0 }));
-      return new Counter(
-        durableStateOptions,
-        { algorithm: 'none' }, enc) as unknown as ActorBase<DsCommand>;
+      return new Counter(durableStateOptions, { algorithm: 'none' }, enc) as unknown as ActorBase<DsCommand>;
     }, 'b');
     ref2.tell({ kind: 'get', replyTo: probe2.ref });
     await awaitCondition(() => probe2.received.length > 0, { label: 'recovered state replied' });
@@ -349,17 +349,12 @@ describe('DurableStateActor — actor-level compression / encryption hooks', () 
 
 describe('DurableStateActor — actor-level integrity hook', () => {
   /** Same shape as the PersistentActor pair above — see the note there. */
-  async function upsertStateWith(
-    persistenceId: string,
-    integrity: IntegrityConfig | undefined,
-  ): Promise<void> {
+  async function upsertStateWith(persistenceId: string, integrity: IntegrityConfig | undefined): Promise<void> {
     const writerOptions = ObjectStorageDurableStateStoreOptions.create()
       .withBackend(backend)
       .withCompression({ algorithm: 'none' });
     const store = new ObjectStorageDurableStateStore(writerOptions);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create(`ds-integrity-${persistenceId}`, sysOptions);
     const probe = makeProbe(sys);
     const ref = sys.spawn(() => {
@@ -367,9 +362,7 @@ describe('DurableStateActor — actor-level integrity hook', () => {
         .withPersistenceId(persistenceId)
         .withStore(store)
         .withEmptyState(() => ({ v: 0 }));
-      return new Counter(
-        durableStateOptions, { algorithm: 'none' }, undefined, integrity,
-      ) as unknown as ActorBase<DsCommand>;
+      return new Counter(durableStateOptions, { algorithm: 'none' }, undefined, integrity) as unknown as ActorBase<DsCommand>;
     }, persistenceId);
     ref.tell({ kind: 'set', v: 7, replyTo: probe.ref });
     await awaitCondition(() => probe.received.length > 0, { label: 'persist acknowledged' });
@@ -393,7 +386,11 @@ describe('DurableStateActor — actor-level integrity hook', () => {
   test('without the hook the body stays untagged and the same read is refused', async () => {
     await upsertStateWith('ds-untagged', undefined);
     let err: Error | null = null;
-    try { await readerDemandingATag().load<{ v: number }>('ds-untagged'); } catch (e) { err = e as Error; }
+    try {
+      await readerDemandingATag().load<{ v: number }>('ds-untagged');
+    } catch (e) {
+      err = e as Error;
+    }
     expect(err).toBeInstanceOf(JournalError);
   });
 });
@@ -419,7 +416,9 @@ function makeProbe(sys: ActorSystem): { ref: ActorRef; received: unknown[] } {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { Actor } = require('../../../../../src/Actor.js') as { Actor: new <T>() => { onReceive(_: T): void } };
   class P extends (Actor as new () => { onReceive(_: unknown): void }) {
-    onReceive(m: unknown): void { received.push(m); }
+    onReceive(m: unknown): void {
+      received.push(m);
+    }
   }
   const ref = sys.spawn(P as unknown as new () => ActorBase<unknown>, `p-${Math.random().toString(36).slice(2, 6)}`);
   return { ref, received };

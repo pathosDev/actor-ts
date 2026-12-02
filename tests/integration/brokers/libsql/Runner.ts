@@ -47,8 +47,7 @@ async function main(): Promise<void> {
     env: process.env,
     label: 'libsql',
     async makeJournal() {
-      const journalOptions = LibSqlJournalOptions.create()
-        .withUrl(url);
+      const journalOptions = LibSqlJournalOptions.create().withUrl(url);
       return new LibSqlJournal(journalOptions);
     },
     async makeSnapshotStore(keepN) {
@@ -58,8 +57,7 @@ async function main(): Promise<void> {
       return new LibSqlSnapshotStore(snapshotStoreOptions);
     },
     async makeDurableStateStore() {
-      const durableStateOptions = LibSqlDurableStateStoreOptions.create()
-        .withUrl(url);
+      const durableStateOptions = LibSqlDurableStateStoreOptions.create().withUrl(url);
       return new LibSqlDurableStateStore(durableStateOptions);
     },
   };

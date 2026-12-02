@@ -170,10 +170,7 @@ export const LogContext = {
    * wants per-item isolation puts the `try`/`catch` inside `callback`, where
    * it still runs under the right context.
    */
-  async runEach<TItem>(
-    entries: Iterable<LogContextEntry<TItem>>,
-    callback: (item: TItem) => unknown,
-  ): Promise<void> {
+  async runEach<TItem>(entries: Iterable<LogContextEntry<TItem>>, callback: (item: TItem) => unknown): Promise<void> {
     for (const entry of entries) {
       // `run` returns `callback`'s value synchronously, but an async `callback`'s
       // continuation keeps the store it was created under — so awaiting

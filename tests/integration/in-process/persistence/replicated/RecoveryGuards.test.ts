@@ -98,11 +98,17 @@ class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
     this.instance = observations.instances;
   }
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { value: state.value + event.amount }; }
+  onEvent(state: State, event: Event): State {
+    return { value: state.value + event.amount };
+  }
 
-  protected override snapshotPolicy(): SnapshotPolicy<State, Event> { return this.policy; }
+  protected override snapshotPolicy(): SnapshotPolicy<State, Event> {
+    return this.policy;
+  }
 
   override onRecoveryComplete(state: State): void {
     this.observations.recovered.push({ instance: this.instance, state });
@@ -205,14 +211,21 @@ const warningsContaining = (logger: RecordingLogger, needle: string): number =>
 describe('ReplicatedEventSourcedActor — recovery is bounded (#1497)', () => {
   test('recovery-timeout fails the replicated preStart with a RecoveryTimeoutError naming the persistenceId', async () => {
     const journal = new StallingJournal();
-    const node = await startNode('recovery-guards-deadline', 83_201, {
-      journal, snapshotStore: new InMemorySnapshotStore(),
-    }, RECOVERY_TIMEOUT);
+    const node = await startNode(
+      'recovery-guards-deadline',
+      83_201,
+      {
+        journal,
+        snapshotStore: new InMemorySnapshotStore(),
+      },
+      RECOVERY_TIMEOUT,
+    );
     try {
       const observations = newObservations();
       spawnCounter(node, 'rg-deadline', observations);
       await awaitCondition(() => observations.preStartFailures.length >= 1, {
-        ...WAIT, label: 'the stalled recovery hit its deadline',
+        ...WAIT,
+        label: 'the stalled recovery hit its deadline',
       });
 
       const failure = observations.preStartFailures[0];
@@ -229,24 +242,34 @@ describe('ReplicatedEventSourcedActor — recovery is bounded (#1497)', () => {
 
   test('max-concurrent-recoveries queues replicated recoveries behind one permit', async () => {
     let openGate!: () => void;
-    const gate = new Promise<void>((resolve) => { openGate = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
     const journal = new GatedJournal(gate);
-    const node = await startNode('recovery-guards-permits', 83_202, {
-      journal, snapshotStore: new InMemorySnapshotStore(),
-    }, { 'actor-ts': { persistence: { 'max-concurrent-recoveries': 1 } } });
+    const node = await startNode(
+      'recovery-guards-permits',
+      83_202,
+      {
+        journal,
+        snapshotStore: new InMemorySnapshotStore(),
+      },
+      { 'actor-ts': { persistence: { 'max-concurrent-recoveries': 1 } } },
+    );
     try {
       const observations = newObservations();
       for (const persistenceId of ['rg-permit-a', 'rg-permit-b', 'rg-permit-c']) {
         spawnCounter(node, persistenceId, observations);
       }
       await awaitCondition(() => node.extension.recoveryPermits?.queued === 2, {
-        ...WAIT, label: 'two recoveries queued behind the one permit',
+        ...WAIT,
+        label: 'two recoveries queued behind the one permit',
       });
       expect(journal.reading).toHaveLength(1);
 
       openGate();
       await awaitCondition(() => observations.recovered.length === 3, {
-        ...WAIT, label: 'all three replicas recovered once the journal answered',
+        ...WAIT,
+        label: 'all three replicas recovered once the journal answered',
       });
       expect(node.extension.recoveryPermits?.peakInFlight).toBe(1);
       expect(journal.reading).toHaveLength(3);
@@ -263,18 +286,28 @@ describe('ReplicatedEventSourcedActor — recovery is bounded (#1497)', () => {
     // would keep the one permit for good and every recovery queued behind it
     // would wait for ever.
     const journal = new FirstReadHeldJournal(new InMemoryJournal());
-    const node = await startNode('recovery-guards-permit-release', 83_210, {
-      journal, snapshotStore: new InMemorySnapshotStore(),
-    }, { 'actor-ts': { persistence: { 'max-concurrent-recoveries': 1, 'recovery-timeout': '60ms' } } });
+    const node = await startNode(
+      'recovery-guards-permit-release',
+      83_210,
+      {
+        journal,
+        snapshotStore: new InMemorySnapshotStore(),
+      },
+      { 'actor-ts': { persistence: { 'max-concurrent-recoveries': 1, 'recovery-timeout': '60ms' } } },
+    );
     try {
       const stalled = newObservations();
       const queued = newObservations();
       spawnCounter(node, 'rg-release-stalled', stalled);
-      await awaitCondition(() => journal.readCount === 1, { ...WAIT, label: 'the first recovery holds the permit, its read stalled' });
+      await awaitCondition(() => journal.readCount === 1, {
+        ...WAIT,
+        label: 'the first recovery holds the permit, its read stalled',
+      });
       spawnCounter(node, 'rg-release-queued', queued);
 
       await awaitCondition(() => queued.recovered.length === 1, {
-        ...WAIT, label: 'the replica queued behind the stalled recovery recovered',
+        ...WAIT,
+        label: 'the replica queued behind the stalled recovery recovered',
       });
       expect(stalled.preStartFailures[0]).toBeInstanceOf(RecoveryTimeoutError);
       expect(queued.preStartFailures).toEqual([]);
@@ -290,14 +323,22 @@ describe('ReplicatedEventSourcedActor — snapshot-is-optional (#1497)', () => {
     const journal = new InMemoryJournal();
     await seedJournal(journal, 'rg-optional', [3, 4]);
     const logger = new RecordingLogger();
-    const node = await startNode('recovery-guards-optional', 83_203, {
-      journal, snapshotStore: new UnreachableSnapshotStore(),
-    }, { 'actor-ts': { persistence: { 'snapshot-is-optional': true } } }, logger);
+    const node = await startNode(
+      'recovery-guards-optional',
+      83_203,
+      {
+        journal,
+        snapshotStore: new UnreachableSnapshotStore(),
+      },
+      { 'actor-ts': { persistence: { 'snapshot-is-optional': true } } },
+      logger,
+    );
     try {
       const observations = newObservations();
       spawnCounter(node, 'rg-optional', observations);
       await awaitCondition(() => observations.recovered.length === 1, {
-        ...WAIT, label: 'the replica recovered without its snapshot store',
+        ...WAIT,
+        label: 'the replica recovered without its snapshot store',
       });
 
       expect(observations.recovered[0]!.state).toEqual({ value: 7 });
@@ -308,15 +349,17 @@ describe('ReplicatedEventSourcedActor — snapshot-is-optional (#1497)', () => {
     }
   });
 
-  test('off: an unreachable snapshot store fails preStart with the store\'s error', async () => {
+  test("off: an unreachable snapshot store fails preStart with the store's error", async () => {
     const node = await startNode('recovery-guards-required', 83_204, {
-      journal: new InMemoryJournal(), snapshotStore: new UnreachableSnapshotStore(),
+      journal: new InMemoryJournal(),
+      snapshotStore: new UnreachableSnapshotStore(),
     });
     try {
       const observations = newObservations();
       spawnCounter(node, 'rg-required', observations);
       await awaitCondition(() => observations.preStartFailures.length >= 1, {
-        ...WAIT, label: 'the recovery failed on the snapshot store',
+        ...WAIT,
+        label: 'the recovery failed on the snapshot store',
       });
 
       expect(observations.preStartFailures[0]!.message).toContain('snapshot store is unreachable');
@@ -331,15 +374,22 @@ describe('ReplicatedEventSourcedActor — each store behind its own breaker (#14
   test('an open snapshot breaker fails the recovery and leaves the journal breaker alone', async () => {
     // max-failures = 1 on the journal breaker: a snapshot failure counted
     // against it even once would open it.
-    const node = await startNode('recovery-guards-snapshot-open', 83_205, {
-      journal: new InMemoryJournal(), snapshotStore: new InMemorySnapshotStore(),
-    }, { 'actor-ts': { 'circuit-breaker': { 'persistence-journal': { 'max-failures': 1 } } } });
+    const node = await startNode(
+      'recovery-guards-snapshot-open',
+      83_205,
+      {
+        journal: new InMemoryJournal(),
+        snapshotStore: new InMemorySnapshotStore(),
+      },
+      { 'actor-ts': { 'circuit-breaker': { 'persistence-journal': { 'max-failures': 1 } } } },
+    );
     try {
       node.extension.snapshotBreaker!.setState('open');
       const observations = newObservations();
       spawnCounter(node, 'rg-snapshot-open', observations);
       await awaitCondition(() => observations.preStartFailures.length >= 1, {
-        ...WAIT, label: 'the recovery was refused by the open snapshot breaker',
+        ...WAIT,
+        label: 'the recovery was refused by the open snapshot breaker',
       });
 
       expect(observations.preStartFailures[0]).toBeInstanceOf(CircuitBreakerOpenError);
@@ -352,14 +402,16 @@ describe('ReplicatedEventSourcedActor — each store behind its own breaker (#14
   test('an open journal breaker fails the recovery before the journal is read', async () => {
     const journal = new GatedJournal(Promise.resolve());
     const node = await startNode('recovery-guards-journal-open', 83_206, {
-      journal, snapshotStore: new InMemorySnapshotStore(),
+      journal,
+      snapshotStore: new InMemorySnapshotStore(),
     });
     try {
       node.extension.journalBreaker!.setState('open');
       const observations = newObservations();
       spawnCounter(node, 'rg-journal-open', observations);
       await awaitCondition(() => observations.preStartFailures.length >= 1, {
-        ...WAIT, label: 'the recovery was refused by the open journal breaker',
+        ...WAIT,
+        label: 'the recovery was refused by the open journal breaker',
       });
 
       expect(observations.preStartFailures[0]).toBeInstanceOf(CircuitBreakerOpenError);
@@ -372,9 +424,16 @@ describe('ReplicatedEventSourcedActor — each store behind its own breaker (#14
   test('a policy-triggered snapshot save behind an open snapshot breaker never reaches the store and is a WARN', async () => {
     const snapshots = new CountingSnapshotStore();
     const logger = new RecordingLogger();
-    const node = await startNode('recovery-guards-save', 83_207, {
-      journal: new InMemoryJournal(), snapshotStore: snapshots,
-    }, undefined, logger);
+    const node = await startNode(
+      'recovery-guards-save',
+      83_207,
+      {
+        journal: new InMemoryJournal(),
+        snapshotStore: snapshots,
+      },
+      undefined,
+      logger,
+    );
     try {
       const observations = newObservations();
       const ref = spawnCounter(node, 'rg-save', observations, () => true);
@@ -383,7 +442,8 @@ describe('ReplicatedEventSourcedActor — each store behind its own breaker (#14
       node.extension.snapshotBreaker!.setState('open');
       ref.tell({ kind: 'add', amount: 1 });
       await awaitCondition(() => warningsContaining(logger, 'snapshot save failed') === 1, {
-        ...WAIT, label: 'the refused snapshot save was logged',
+        ...WAIT,
+        label: 'the refused snapshot save was logged',
       });
       expect(observations.persisted).toEqual([1]);
       expect(snapshots.saves).toBe(0);
@@ -406,16 +466,23 @@ describe('ReplicatedEventSourcedActor — an abandoned recovery is inert (#1497)
     await seedJournal(inner, 'rg-abandoned', [2, 3]);
     const journal = new FirstReadHeldJournal(inner);
     const snapshots = new CountingSnapshotStore();
-    const node = await startNode('recovery-guards-abandoned', 83_208, {
-      journal, snapshotStore: snapshots,
-    }, RECOVERY_TIMEOUT);
+    const node = await startNode(
+      'recovery-guards-abandoned',
+      83_208,
+      {
+        journal,
+        snapshotStore: snapshots,
+      },
+      RECOVERY_TIMEOUT,
+    );
     try {
       const observations = newObservations();
       // Snapshots while the observed history is at most two events long: a
       // replay of the seeded pair saves, the sentinel persist below does not.
       const ref = spawnCounter(node, 'rg-abandoned', observations, (observedCount) => observedCount <= 2);
       await awaitCondition(() => observations.recovered.length === 1, {
-        ...WAIT, label: 'the restarted instance recovered from the second read',
+        ...WAIT,
+        label: 'the restarted instance recovered from the second read',
       });
       expect(observations.preStartFailures[0]).toBeInstanceOf(RecoveryTimeoutError);
       expect(observations.recovered[0]).toEqual({ instance: 2, state: { value: 5 } });
@@ -428,7 +495,8 @@ describe('ReplicatedEventSourcedActor — an abandoned recovery is inert (#1497)
       // continuation of the abandoned read has had every chance to run.
       ref.tell({ kind: 'add', amount: 10 });
       await awaitCondition(() => observations.persisted.includes(10), {
-        ...WAIT, label: 'the live instance served a command after the late answer',
+        ...WAIT,
+        label: 'the live instance served a command after the late answer',
       });
 
       expect(observations.recovered).toEqual([{ instance: 2, state: { value: 5 } }]);
@@ -447,7 +515,8 @@ describe('ReplicatedEventSourcedActor — outside the storage-locality seams', (
     // class never crosses the seams the advisory latches on.  Wiring the
     // breakers in must not have wired those in with them.
     const node = await startNode('recovery-guards-locality', 83_209, {
-      journal: new InMemoryJournal(), snapshotStore: new InMemorySnapshotStore(),
+      journal: new InMemoryJournal(),
+      snapshotStore: new InMemorySnapshotStore(),
     });
     const noteStoreUse = spyOn(node.extension, 'noteStoreUse');
     const assertSupported = spyOn(node.extension, 'assertPersistenceOptionsSupported');
@@ -458,7 +527,8 @@ describe('ReplicatedEventSourcedActor — outside the storage-locality seams', (
       ref.tell({ kind: 'add', amount: 1 });
       ref.tell({ kind: 'fail' });
       await awaitCondition(() => observations.recovered.length === 2, {
-        ...WAIT, label: 'the replica restarted and recovered again',
+        ...WAIT,
+        label: 'the replica restarted and recovered again',
       });
       ref.tell({ kind: 'add', amount: 2 });
       await awaitCondition(() => observations.persisted.includes(2), { ...WAIT, label: 'the restarted replica persisted' });

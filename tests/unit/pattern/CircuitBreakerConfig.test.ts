@@ -5,10 +5,7 @@ import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { Config } from '../../../src/config/Config.js';
 import { CircuitBreaker, CircuitBreakerOpenError } from '../../../src/pattern/CircuitBreaker.js';
 import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
-import {
-  CircuitBreakerExtensionId,
-  DEFAULT_CIRCUIT_BREAKER_ID,
-} from '../../../src/pattern/CircuitBreakerExtension.js';
+import { CircuitBreakerExtensionId, DEFAULT_CIRCUIT_BREAKER_ID } from '../../../src/pattern/CircuitBreakerExtension.js';
 import {
   circuitBreakerKeysUnder,
   DEFAULT_CIRCUIT_BREAKER_BACKOFF_FACTOR,
@@ -110,9 +107,9 @@ describe('CircuitBreakerExtension — the layers', () => {
     const extension = system.extension(CircuitBreakerExtensionId);
 
     const payments = extension.breaker('payments');
-    expect(payments.options.maxFailures).toBe(7);      // from the named block
+    expect(payments.options.maxFailures).toBe(7); // from the named block
     expect(payments.options.resetTimeoutMs).toBe(5_000); // fell through to `default`
-    expect(payments.options.backoffFactor).toBe(3);      // fell through to `default`
+    expect(payments.options.backoffFactor).toBe(3); // fell through to `default`
 
     // A breaker with no block of its own is untouched by the one above.
     expect(extension.breaker('shipping').options.maxFailures).toBe(2);
@@ -139,7 +136,8 @@ describe('CircuitBreakerExtension — the layers', () => {
     const system = systemWith('actor-ts.circuit-breaker.payments.max-failures = 7');
     // `mergeOptions` strips `undefined` from the upper layers, so a partial
     // options object cannot shadow a leaf it never assigned.
-    const breaker = system.extension(CircuitBreakerExtensionId)
+    const breaker = system
+      .extension(CircuitBreakerExtensionId)
       .breaker('payments', { maxFailures: undefined, callTimeoutMs: 900 });
 
     expect(breaker.options.maxFailures).toBe(7);
@@ -161,11 +159,18 @@ describe('CircuitBreakerExtension — what the config actually does', () => {
 
     const ignored = new Error('bad input');
     ignored.name = 'ValidationError';
-    await expect(breaker.call(async () => { throw ignored; })).rejects.toThrow('bad input');
+    await expect(
+      breaker.call(async () => {
+        throw ignored;
+      }),
+    ).rejects.toThrow('bad input');
     expect(breaker.state).toBe('closed'); // one maxFailure, and it did not count
 
-    await expect(breaker.call(async () => { throw new Error('upstream down'); }))
-      .rejects.toThrow('upstream down');
+    await expect(
+      breaker.call(async () => {
+        throw new Error('upstream down');
+      }),
+    ).rejects.toThrow('upstream down');
     expect(breaker.state).toBe('open');
     await system.terminate();
   });
@@ -225,7 +230,9 @@ describe('CircuitBreakerExtension — what the config actually does', () => {
  * timer, since only a virtual scheduler is worth a handle per call.
  */
 describe('CircuitBreakerExtension — the system clock', () => {
-  const failing = async (): Promise<never> => { throw new Error('upstream'); };
+  const failing = async (): Promise<never> => {
+    throw new Error('upstream');
+  };
 
   function manualSystemWith(scheduler: ManualScheduler, hocon: string): ActorSystem {
     const systemOptions = ActorSystemOptions.create()
@@ -257,7 +264,10 @@ describe('CircuitBreakerExtension — the system clock', () => {
     const systemScheduler = new ManualScheduler();
     const own = new ManualScheduler();
     own.advance(5_000);
-    const system = manualSystemWith(systemScheduler, 'actor-ts.circuit-breaker.payments { max-failures = 1, reset-timeout = 1s }');
+    const system = manualSystemWith(
+      systemScheduler,
+      'actor-ts.circuit-breaker.payments { max-failures = 1, reset-timeout = 1s }',
+    );
     const breaker = system.extension(CircuitBreakerExtensionId).breaker('payments', { scheduler: own });
 
     await expect(breaker.call(failing)).rejects.toThrow('upstream');

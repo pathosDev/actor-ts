@@ -25,11 +25,7 @@
  * bound value in the statement, the row cap being interpolated into the text
  * by `SqlDialect.rowLimit`.
  */
-export function pagePersistenceIds(
-  sql: string,
-  ids: ReadonlyArray<string>,
-  parameters: ReadonlyArray<unknown>,
-): string[] {
+export function pagePersistenceIds(sql: string, ids: ReadonlyArray<string>, parameters: ReadonlyArray<unknown>): string[] {
   if (!/ORDER BY persistence_id ASC/i.test(sql)) return [...ids];
   let paged = [...ids].sort();
   if (/WHERE persistence_id >/i.test(sql)) {

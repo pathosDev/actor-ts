@@ -56,11 +56,13 @@ export const scenario: BrokerScenario<AmqpContext> = {
     const inboxRef = context.system.spawnAnonymous(() => handler);
     const amqp = spawnAmqp(context, {
       autoAcknowledge: false,
-      bindings: [{
-        queue,
-        target: inboxRef as never,
-        queueOptions: { durable: false, autoDelete: true },
-      }],
+      bindings: [
+        {
+          queue,
+          target: inboxRef as never,
+          queueOptions: { durable: false, autoDelete: true },
+        },
+      ],
     });
     handler.kafka = amqp as unknown as ActorRef<AmqpCommand>;
     try {
@@ -72,10 +74,7 @@ export const scenario: BrokerScenario<AmqpContext> = {
       });
 
       // First delivery → nack/requeue → second delivery → ack.
-      await waitFor(`second delivery (post-requeue) arrives`,
-        () => handler.seen.length >= 2 && handler.ackCount >= 1,
-        10_000,
-      );
+      await waitFor(`second delivery (post-requeue) arrives`, () => handler.seen.length >= 2 && handler.ackCount >= 1, 10_000);
       if (handler.nackCount < 1 || handler.ackCount < 1) {
         throw new Error(`expected ≥1 nack + ≥1 ack, got nacks=${handler.nackCount} acks=${handler.ackCount}`);
       }

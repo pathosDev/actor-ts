@@ -3,12 +3,7 @@ import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
 import { OptionsValidator } from '../../util/OptionsValidator.js';
 import type { PersistentEvent } from '../JournalTypes.js';
-import {
-  type LiveQueryOptions,
-  type PersistenceQuery,
-  type TagFilter,
-  normalizeTagFilter,
-} from '../query/PersistenceQuery.js';
+import { type LiveQueryOptions, type PersistenceQuery, type TagFilter, normalizeTagFilter } from '../query/PersistenceQuery.js';
 import type { OffsetStore } from './OffsetStore.js';
 
 /* ---------------------- handler-failure recovery ---------------------- */
@@ -43,11 +38,7 @@ import type { OffsetStore } from './OffsetStore.js';
  * `retry-and-skip` that costs two budgets: the group's, which its good
  * events wait out before the split, then the bad event's own.
  */
-export type ProjectionRecoveryStrategy =
-  | 'fail'
-  | 'skip'
-  | 'retry-and-fail'
-  | 'retry-and-skip';
+export type ProjectionRecoveryStrategy = 'fail' | 'skip' | 'retry-and-fail' | 'retry-and-skip';
 
 /** Every accepted {@link ProjectionRecoveryStrategy} — the set the validator checks against. */
 export const PROJECTION_RECOVERY_STRATEGIES: readonly ProjectionRecoveryStrategy[] = [
@@ -435,7 +426,9 @@ export class ByPersistenceIdProjectionOptionsBuilder<E> extends OptionsBuilder<B
  * {@link ByPersistenceIdProjectionOptionsBuilder} OR a plain
  * {@link ByPersistenceIdProjectionOptionsType} object.
  */
-export type ByPersistenceIdProjectionOptions<E> = ByPersistenceIdProjectionOptionsBuilder<E> | Partial<ByPersistenceIdProjectionOptionsType<E>>;
+export type ByPersistenceIdProjectionOptions<E> =
+  | ByPersistenceIdProjectionOptionsBuilder<E>
+  | Partial<ByPersistenceIdProjectionOptionsType<E>>;
 /** Value alias so `ByPersistenceIdProjectionOptions.create()` / `new ByPersistenceIdProjectionOptions()` resolve to the builder. */
 export const ByPersistenceIdProjectionOptions = ByPersistenceIdProjectionOptionsBuilder;
 
@@ -570,7 +563,9 @@ export class ProjectionOptionsValidator<E> extends OptionsValidator<ProjectionOp
      * became optional.
      */
     private readonly cursorField?: 'persistenceId' | 'tag',
-  ) { super('ProjectionOptions'); }
+  ) {
+    super('ProjectionOptions');
+  }
 
   protected rules(s: Partial<ProjectionOptionsType<E>>): void {
     if (this.cursorField !== undefined) this.spawnRules(s, this.cursorField);
@@ -584,13 +579,8 @@ export class ProjectionOptionsValidator<E> extends OptionsValidator<ProjectionOp
     // The delay doubles *up to* the cap, so a cap below the first delay does
     // not shorten the backoff curve — it flattens it to a constant at the
     // cap, which is the opposite of what someone lowering it intends.
-    if (s.retryBackoffMs !== undefined && s.maxRetryBackoffMs !== undefined
-      && s.maxRetryBackoffMs < s.retryBackoffMs) {
-      this.fail(
-        'maxRetryBackoffMs',
-        `must be >= retryBackoffMs (${s.retryBackoffMs})`,
-        s.maxRetryBackoffMs,
-      );
+    if (s.retryBackoffMs !== undefined && s.maxRetryBackoffMs !== undefined && s.maxRetryBackoffMs < s.retryBackoffMs) {
+      this.fail('maxRetryBackoffMs', `must be >= retryBackoffMs (${s.retryBackoffMs})`, s.maxRetryBackoffMs);
     }
     // The slot rules below ask only whether a handler is `undefined`, so a
     // `null` from JavaScript would pass them and fail at the first event —
@@ -676,8 +666,10 @@ export class ProjectionOptionsValidator<E> extends OptionsValidator<ProjectionOp
     // a negative or non-finite window would make every read start ahead of
     // the cursor, which skips events rather than catching late ones.
     const lookbackWindowMs = (s as Partial<ByTagProjectionOptionsType<E>>).lookbackWindowMs;
-    if (lookbackWindowMs !== undefined
-      && (typeof lookbackWindowMs !== 'number' || !Number.isFinite(lookbackWindowMs) || lookbackWindowMs < 0)) {
+    if (
+      lookbackWindowMs !== undefined
+      && (typeof lookbackWindowMs !== 'number' || !Number.isFinite(lookbackWindowMs) || lookbackWindowMs < 0)
+    ) {
       this.fail('lookbackWindowMs', 'must be a finite number of milliseconds >= 0', lookbackWindowMs);
     }
   }
@@ -757,14 +749,11 @@ export type ProjectionConfigDefaults = Partial<ProjectionRecoveryOptionsType> & 
  * when `handler` is omitted, the whole block is read — omitted is for a
  * caller inspecting the block rather than spawning from it.
  */
-export function readProjectionOptionsFromConfig(
-  config: Config,
-  handler?: 'handle' | 'handleGroup',
-): ProjectionConfigDefaults {
+export function readProjectionOptionsFromConfig(config: Config, handler?: 'handle' | 'handleGroup'): ProjectionConfigDefaults {
   const keys = ConfigKeys.projection;
   // Mutable while being filled; consumers see the readonly shape.
   const out: {
-    -readonly [K in keyof ProjectionConfigDefaults]: ProjectionConfigDefaults[K]
+    -readonly [K in keyof ProjectionConfigDefaults]: ProjectionConfigDefaults[K];
   } = {};
   if (config.hasPath(keys.recoveryStrategy)) {
     out.recoveryStrategy = config.getString(keys.recoveryStrategy) as ProjectionRecoveryStrategy;

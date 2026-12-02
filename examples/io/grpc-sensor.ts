@@ -21,11 +21,7 @@
 import { match, P } from 'ts-pattern';
 import { join } from 'node:path';
 import { writeFileSync, unlinkSync } from 'node:fs';
-import {
-  Actor,
-  ActorSystem,
-  type ActorRef,
-} from '../../src/index.js';
+import { Actor, ActorSystem, type ActorRef } from '../../src/index.js';
 import {
   GrpcClientActor,
   GrpcClientOptions,
@@ -120,7 +116,9 @@ class ReportReadingsHandler extends Actor<GrpcClientStreamCall> {
 
 class ReplyCollector extends Actor<GrpcInbound> {
   /** Set once the client-stream handshake lands — see `onStreamStarted`. */
-  constructor(private readonly client: ActorRef<GrpcClientCommand>) { super(); }
+  constructor(private readonly client: ActorRef<GrpcClientCommand>) {
+    super();
+  }
 
   override onReceive(message: GrpcInbound): void {
     match(message)
@@ -190,7 +188,7 @@ async function main(): Promise<void> {
     const server = sys.spawn(() => new GrpcServerActor(serverOptions), 'server');
     void server;
 
-    await Bun.sleep(300);  // let the server bind
+    await Bun.sleep(300); // let the server bind
 
     // Client side.  The client is spawned first: the collector needs it
     // to answer the client-stream handshake, which is what the factory
@@ -202,17 +200,16 @@ async function main(): Promise<void> {
       .withServiceName('SensorService')
       .withEndpoint('127.0.0.1:50051');
     const client = sys.spawn(() => new GrpcClientActor(clientOptions), 'client');
-    const collector = sys.spawn(
-      () => new ReplyCollector(client as unknown as ActorRef<GrpcClientCommand>),
-      'collector',
-    );
+    const collector = sys.spawn(() => new ReplyCollector(client as unknown as ActorRef<GrpcClientCommand>), 'collector');
 
-    await Bun.sleep(300);  // let the client finish its connect handshake
+    await Bun.sleep(300); // let the client finish its connect handshake
 
     client.tell({ kind: 'unary', method: 'GetSensor', request: { id: 'rt-7' }, target: collector });
     client.tell({
-      kind: 'serverStream', method: 'WatchSensor',
-      request: { id: 'rt-7', limit: 5 }, target: collector,
+      kind: 'serverStream',
+      method: 'WatchSensor',
+      request: { id: 'rt-7', limit: 5 },
+      target: collector,
     });
     // Client streaming: open the stream — the collector picks the
     // handle up from the `stream-started` frame and pushes the readings.
@@ -225,7 +222,11 @@ async function main(): Promise<void> {
     await Bun.sleep(1_500);
     await sys.terminate();
   } finally {
-    try { unlinkSync(protoPath); } catch { /* ignore */ }
+    try {
+      unlinkSync(protoPath);
+    } catch {
+      /* ignore */
+    }
   }
 }
 

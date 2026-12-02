@@ -360,7 +360,11 @@ export class JwtAuthOptionsValidator extends OptionsValidator<JwtAuthOptionsType
     this.numberInRange('clockSkewMs', 0, MAX_JWT_CLOCK_SKEW_MS);
     this.positiveInt('maxTokenBytes');
     if (s.realm !== undefined && (typeof s.realm !== 'string' || !QUOTABLE_REALM.test(s.realm))) {
-      this.fail('realm', 'must be non-empty printable ASCII without a quote or a backslash — it is sent inside a quoted header value', s.realm);
+      this.fail(
+        'realm',
+        'must be non-empty printable ASCII without a quote or a backslash — it is sent inside a quoted header value',
+        s.realm,
+      );
     }
     this.jwksRules(s);
     this.nonEmptyArray('publicKeys');
@@ -375,7 +379,11 @@ export class JwtAuthOptionsValidator extends OptionsValidator<JwtAuthOptionsType
   private claimValues(field: 'issuer' | 'audience', value: string | readonly string[] | undefined): void {
     if (value === undefined) return;
     const values = typeof value === 'string' ? [value] : value;
-    if (!Array.isArray(values) || values.length === 0 || values.some((entry) => typeof entry !== 'string' || entry.length === 0)) {
+    if (
+      !Array.isArray(values)
+      || values.length === 0
+      || values.some((entry) => typeof entry !== 'string' || entry.length === 0)
+    ) {
       this.fail(field, 'must be a non-empty string or a non-empty list of them', value);
     }
   }
@@ -385,18 +393,27 @@ export class JwtAuthOptionsValidator extends OptionsValidator<JwtAuthOptionsType
     if (s.jwksUrl !== undefined) {
       const url = new URL(s.jwksUrl);
       if (url.protocol === 'http:' && !LOOPBACK_HOST.test(url.hostname)) {
-        this.fail('jwksUrl', 'must be an https: URL — a key set fetched in clear text lets anyone on the path substitute keys of their own (plain http: is accepted for a loopback host only)', `http://${url.host}${url.pathname}`);
+        this.fail(
+          'jwksUrl',
+          'must be an https: URL — a key set fetched in clear text lets anyone on the path substitute keys of their own (plain http: is accepted for a loopback host only)',
+          `http://${url.host}${url.pathname}`,
+        );
       }
     }
     this.positiveNumber('jwksTimeoutMs');
     if (s.jwksTimeoutMs !== undefined && s.jwksTimeoutMs > MAX_JWKS_TIMEOUT_MS) {
-      this.fail('jwksTimeoutMs', `must be at most ${MAX_JWKS_TIMEOUT_MS} — every request waiting on a key-set fetch waits that long`, s.jwksTimeoutMs);
+      this.fail(
+        'jwksTimeoutMs',
+        `must be at most ${MAX_JWKS_TIMEOUT_MS} — every request waiting on a key-set fetch waits that long`,
+        s.jwksTimeoutMs,
+      );
     }
     this.positiveInt('jwksMaxResponseBytes');
     this.positiveNumber('jwksCacheTtlMs');
     this.positiveNumber('jwksMinRefreshIntervalMs');
     if (
-      s.jwksCacheTtlMs !== undefined && s.jwksMinRefreshIntervalMs !== undefined
+      s.jwksCacheTtlMs !== undefined
+      && s.jwksMinRefreshIntervalMs !== undefined
       && s.jwksMinRefreshIntervalMs > s.jwksCacheTtlMs
     ) {
       this.fail('jwksMinRefreshIntervalMs', `must be at most jwksCacheTtlMs (${s.jwksCacheTtlMs})`, s.jwksMinRefreshIntervalMs);
@@ -405,7 +422,11 @@ export class JwtAuthOptionsValidator extends OptionsValidator<JwtAuthOptionsType
 
   private publicKeyRules(entry: JwtPublicKey, path: string): void {
     if (entry.algorithm !== 'RS256' && entry.algorithm !== 'ES256') {
-      this.fail(`${path}.algorithm`, "must be 'RS256' or 'ES256' — an HS256 key is a secret and goes in secrets", entry.algorithm);
+      this.fail(
+        `${path}.algorithm`,
+        "must be 'RS256' or 'ES256' — an HS256 key is a secret and goes in secrets",
+        entry.algorithm,
+      );
     }
     if (entry.keyId !== undefined && (typeof entry.keyId !== 'string' || entry.keyId.length === 0)) {
       this.fail(`${path}.keyId`, 'must be a non-empty string', entry.keyId);
@@ -442,7 +463,10 @@ export class JwtAuthOptionsValidator extends OptionsValidator<JwtAuthOptionsType
   private jwkRules(jwk: JwtPublicJwk, algorithm: JwtPublicKey['algorithm'], path: string): void {
     const privateMember = PRIVATE_JWK_MEMBERS.find((member) => jwk[member] !== undefined);
     if (privateMember !== undefined) {
-      this.fail(path, `carries private key material (${privateMember}) — a verifier needs only the public half, and must not hold the other`);
+      this.fail(
+        path,
+        `carries private key material (${privateMember}) — a verifier needs only the public half, and must not hold the other`,
+      );
     }
     const expectedType = algorithm === 'RS256' ? 'RSA' : 'EC';
     if (jwk.kty !== expectedType) {
@@ -489,7 +513,10 @@ export class JwtAuthOptionsValidator extends OptionsValidator<JwtAuthOptionsType
       this.fail(`${path}.secret`, `must be at least ${MIN_HMAC_SECRET_BYTES} bytes (RFC 7518 §3.2), got ${bytes.byteLength}`);
     }
     if (new TextDecoder().decode(bytes.subarray(0, 256)).includes('-----BEGIN')) {
-      this.fail(`${path}.secret`, 'looks like a PEM key — an HMAC secret equal to a public key is exactly the material an attacker has, so HS256 tokens signed with it would verify');
+      this.fail(
+        `${path}.secret`,
+        'looks like a PEM key — an HMAC secret equal to a public key is exactly the material an attacker has, so HS256 tokens signed with it would verify',
+      );
     }
   }
 
@@ -513,7 +540,11 @@ export class JwtAuthOptionsValidator extends OptionsValidator<JwtAuthOptionsType
     const allowed = new Set(s.algorithms);
     s.publicKeys?.forEach((entry, index) => {
       if (!allowed.has(entry.algorithm)) {
-        this.fail(`publicKeys[${index}].algorithm`, `is ${entry.algorithm}, which algorithms does not allow — the key could never verify a token`, entry.algorithm);
+        this.fail(
+          `publicKeys[${index}].algorithm`,
+          `is ${entry.algorithm}, which algorithms does not allow — the key could never verify a token`,
+          entry.algorithm,
+        );
       }
     });
     const hasSecrets = (s.secrets?.length ?? 0) > 0;
@@ -521,7 +552,10 @@ export class JwtAuthOptionsValidator extends OptionsValidator<JwtAuthOptionsType
       this.fail('secrets', 'are configured, but algorithms does not allow HS256 — they could never verify a token');
     }
     if (allowed.has('HS256') && !hasSecrets) {
-      this.fail('algorithms', 'allows HS256, but no secret is configured — a JWK set never supplies an HMAC key, so nothing could verify an HS256 token');
+      this.fail(
+        'algorithms',
+        'allows HS256, but no secret is configured — a JWK set never supplies an HMAC key, so nothing could verify an HS256 token',
+      );
     }
     for (const algorithm of ['RS256', 'ES256'] as const) {
       if (!allowed.has(algorithm) || s.jwksUrl !== undefined) continue;

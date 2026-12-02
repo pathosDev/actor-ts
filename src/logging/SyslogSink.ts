@@ -7,12 +7,7 @@ import type { DgramSocketLike } from './GelfSink.js';
 import type { LogRecord } from './LogRecord.js';
 import type { LogSinkContext } from './LogSink.js';
 import { abandonStreamSocket, StreamDrain } from './StreamDrain.js';
-import {
-  DEFAULT_SYSLOG_FACILITY,
-  frameForStream,
-  syslogMessageFor,
-  type SyslogFraming,
-} from './SyslogFrame.js';
+import { DEFAULT_SYSLOG_FACILITY, frameForStream, syslogMessageFor, type SyslogFraming } from './SyslogFrame.js';
 import {
   DEFAULT_SYSLOG_FRAMING,
   DEFAULT_SYSLOG_HOST,
@@ -86,14 +81,16 @@ export class SyslogSink extends BatchingSink {
   }
 
   protected async emitBatch(records: readonly LogRecord[]): Promise<void> {
-    const wire = this.wire ??= this.createWire();
+    const wire = (this.wire ??= this.createWire());
     for (const record of records) {
-      await wire.send(syslogMessageFor(record, {
-        facility: this.facility,
-        hostName: this.hostName,
-        appName: this.appName,
-        processId: this.processId,
-      }));
+      await wire.send(
+        syslogMessageFor(record, {
+          facility: this.facility,
+          hostName: this.hostName,
+          appName: this.appName,
+          processId: this.processId,
+        }),
+      );
     }
   }
 
@@ -111,12 +108,8 @@ export class SyslogSink extends BatchingSink {
     if (this.transport === 'udp') {
       return new UdpSyslogWire(this.host, this.port, this.reporter);
     }
-    return new StreamSyslogWire(
-      this.host,
-      this.port,
-      this.framing,
-      this.transport === 'tls' ? (this.tls ?? {}) : undefined,
-      () => this.tcpBackend(),
+    return new StreamSyslogWire(this.host, this.port, this.framing, this.transport === 'tls' ? (this.tls ?? {}) : undefined, () =>
+      this.tcpBackend(),
     );
   }
 
@@ -260,19 +253,31 @@ class StreamSyslogWire implements SyslogWire {
   }
 
   private async connect(): Promise<TcpSocketLike> {
-    const socket = await connectWithin(await this.backend(), {
-      host: this.host,
-      port: this.port,
-      ...(this.tls !== undefined ? { tls: this.tls } : {}),
-      handlers: {
-        onOpen: () => {},
-        // A syslog collector says nothing back.
-        onData: () => {},
-        onClose: () => { this.forget(socket); this.drain.lost(socket, 'closed'); },
-        onError: () => { this.forget(socket); this.drain.lost(socket, 'failed'); },
-        onDrain: () => { this.drain.drained(socket); },
+    const socket = await connectWithin(
+      await this.backend(),
+      {
+        host: this.host,
+        port: this.port,
+        ...(this.tls !== undefined ? { tls: this.tls } : {}),
+        handlers: {
+          onOpen: () => {},
+          // A syslog collector says nothing back.
+          onData: () => {},
+          onClose: () => {
+            this.forget(socket);
+            this.drain.lost(socket, 'closed');
+          },
+          onError: () => {
+            this.forget(socket);
+            this.drain.lost(socket, 'failed');
+          },
+          onDrain: () => {
+            this.drain.drained(socket);
+          },
+        },
       },
-    }, SYSLOG_CONNECT_TIMEOUT_MS);
+      SYSLOG_CONNECT_TIMEOUT_MS,
+    );
     this.socket = socket;
     this.connecting = undefined;
     return socket;

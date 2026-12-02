@@ -20,10 +20,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
         target: collectorRef as ActorRef<unknown>,
       });
 
-      await waitFor(`stream-end after ${N} data chunks`,
-        () => collector.inbound.some((m) => m.kind === 'stream-end'),
-        5_000,
-      );
+      await waitFor(`stream-end after ${N} data chunks`, () => collector.inbound.some((m) => m.kind === 'stream-end'), 5_000);
       const data = collector.inbound.filter((m) => m.kind === 'stream-data');
       if (data.length !== N) {
         throw new Error(`expected ${N} stream-data chunks, got ${data.length}`);

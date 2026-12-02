@@ -10,9 +10,7 @@ import { Behaviors, same } from '../../src/typed/Behaviors.js';
 import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 
 function newSystem(name = 'actor-unit'): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 }
 
@@ -20,8 +18,12 @@ describe('Actor lifecycle', () => {
   test('preStart runs before the first message', async () => {
     const events: string[] = [];
     class A extends Actor<string> {
-      override preStart(): void { events.push('preStart'); }
-      override onReceive(m: string): void { events.push(`recv:${m}`); }
+      override preStart(): void {
+        events.push('preStart');
+      }
+      override onReceive(m: string): void {
+        events.push(`recv:${m}`);
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
@@ -37,8 +39,12 @@ describe('Actor lifecycle', () => {
   test('postStop runs after the last message when stopped via PoisonPill', async () => {
     const events: string[] = [];
     class A extends Actor<string> {
-      override onReceive(m: string): void { events.push(`recv:${m}`); }
-      override postStop(): void { events.push('postStop'); }
+      override onReceive(m: string): void {
+        events.push(`recv:${m}`);
+      }
+      override postStop(): void {
+        events.push('postStop');
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
@@ -58,27 +64,33 @@ describe('Actor lifecycle', () => {
   test('preRestart runs postStop on the outgoing instance and the supervisor restarts', async () => {
     const events: string[] = [];
     class Parent extends Actor<'fail'> {
-      override preStart(): void { events.push('parent:preStart'); }
-      override postStop(): void { events.push('parent:postStop'); }
+      override preStart(): void {
+        events.push('parent:preStart');
+      }
+      override postStop(): void {
+        events.push('parent:postStop');
+      }
       override preRestart(r: Error): void {
         events.push(`parent:preRestart:${r.message}`);
         super.preRestart(r); // default: call postStop()
       }
-      override onReceive(_: 'fail'): void { throw new Error('boom'); }
+      override onReceive(_: 'fail'): void {
+        throw new Error('boom');
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(Parent, 'p');
     ref.tell('fail');
     // The restarted instance's `preStart` is the last step of the sequence, so
     // waiting for the second one subsumes preRestart and postStop.
-    await awaitCondition(() => events.filter(e => e === 'parent:preStart').length >= 2, {
+    await awaitCondition(() => events.filter((e) => e === 'parent:preStart').length >= 2, {
       timeoutMs: 4_000,
       label: 'the supervisor restarted the actor',
     });
     expect(events).toContain('parent:preRestart:boom');
     expect(events).toContain('parent:postStop');
     // A new instance must have started after the restart.
-    expect(events.filter(e => e === 'parent:preStart').length).toBeGreaterThanOrEqual(2);
+    expect(events.filter((e) => e === 'parent:preStart').length).toBeGreaterThanOrEqual(2);
     await sys.terminate();
   });
 
@@ -87,12 +99,16 @@ describe('Actor lifecycle', () => {
     let instanceId = 0;
     class A extends Actor<'fail'> {
       id = ++instanceId;
-      override preStart(): void { events.push(`start:${this.id}`); }
+      override preStart(): void {
+        events.push(`start:${this.id}`);
+      }
       override postRestart(reason: Error): void {
         events.push(`postRestart:${this.id}:${reason.message}`);
         super.postRestart(reason); // default: call preStart
       }
-      override onReceive(_: 'fail'): void { throw new Error('x'); }
+      override onReceive(_: 'fail'): void {
+        throw new Error('x');
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
@@ -106,18 +122,20 @@ describe('Actor lifecycle', () => {
     // First instance starts, then fails, then a new instance (id=2) enters postRestart
     // and the default implementation calls preStart again.  `start:` arriving twice
     // is that final step, so it is the condition to wait on.
-    await awaitCondition(() => events.filter(e => e.startsWith('start:')).length >= 2, {
+    await awaitCondition(() => events.filter((e) => e.startsWith('start:')).length >= 2, {
       timeoutMs: 4_000,
       label: 'the replacement instance ran preStart',
     });
-    const startCalls = events.filter(e => e.startsWith('start:'));
+    const startCalls = events.filter((e) => e.startsWith('start:'));
     expect(startCalls.length).toBeGreaterThanOrEqual(2);
-    expect(events.find(e => e.startsWith('postRestart:'))).toBeDefined();
+    expect(events.find((e) => e.startsWith('postRestart:'))).toBeDefined();
     await sys.terminate();
   });
 
   test('supervisorStrategy() default resolves to defaultStrategy', () => {
-    class A extends Actor<string> { override onReceive(_: string): void {} }
+    class A extends Actor<string> {
+      override onReceive(_: string): void {}
+    }
     const actorRef = new A();
     expect(actorRef.supervisorStrategy().decider(new Error())).toBe(Directive.Restart);
   });
@@ -162,7 +180,9 @@ describe('Actor lifecycle', () => {
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
-    ref.tell(1); ref.tell(2); ref.tell(3);
+    ref.tell(1);
+    ref.tell(2);
+    ref.tell(3);
     // Three messages × 10 ms of awaited work each: the 100 ms this used to wait
     // left ~70 ms of slack, which a loaded runner eats.  The interleaving is what
     // the assertion checks; the wait only has to reach the last handler's end.
@@ -192,10 +212,7 @@ describe('anonymous child names', () => {
     // `same<string>()` rather than `Behaviors.same`, which is `Behavior<never>`.
     const behavior = Behaviors.receiveMessage<string>(() => same<string>());
 
-    const names: string[] = [
-      sys.spawnAnonymous(idle()).path.name,
-      sys.spawnTypedAnonymous(behavior).path.name,
-    ];
+    const names: string[] = [sys.spawnAnonymous(idle()).path.name, sys.spawnTypedAnonymous(behavior).path.name];
 
     // The two context-level forms, plus the fallback in TypedActorContext.spawn
     // when the optional `name` is omitted — the one nobody thinks to cover.
@@ -264,7 +281,9 @@ describe('anonymous child names', () => {
     const sys = newSystem();
     const byParent = new Map<string, string[]>();
     class Parent extends Actor<string> {
-      constructor(private readonly label: string) { super(); }
+      constructor(private readonly label: string) {
+        super();
+      }
       override preStart(): void {
         const names: string[] = [];
         for (let i = 0; i < 20; i++) names.push(this.context.spawnAnonymous(idle()).path.name);
@@ -301,7 +320,9 @@ describe('anonymous child names', () => {
       override preStart(): void {
         names.push(this.context.spawnAnonymous(idle()).path.name);
       }
-      override onReceive(m: string): void { if (m === 'boom') throw new Error('boom'); }
+      override onReceive(m: string): void {
+        if (m === 'boom') throw new Error('boom');
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(Parent, 'restarting-parent');
@@ -345,7 +366,11 @@ describe('the reserved `$` name prefix', () => {
           (): unknown => this.context.spawn(idle(), '$child'),
           (): unknown => this.context.spawnTyped(behavior, '$child'),
         ]) {
-          try { attempt(); } catch (e) { contextErrors.push((e as Error).message); }
+          try {
+            attempt();
+          } catch (e) {
+            contextErrors.push((e as Error).message);
+          }
         }
       }
       override onReceive(_: string): void {}
@@ -365,8 +390,7 @@ describe('the reserved `$` name prefix', () => {
     const sys = newSystem();
     // The message has to be actionable: which name, under which parent, and
     // what to do instead.
-    expect(() => sys.spawn(idle(), '$anonymous-1-0123456789ab'))
-      .toThrow(/"\$anonymous-1-0123456789ab"/);
+    expect(() => sys.spawn(idle(), '$anonymous-1-0123456789ab')).toThrow(/"\$anonymous-1-0123456789ab"/);
     expect(() => sys.spawn(idle(), '$x')).toThrow(/child of actor-ts:\/\//);
     expect(() => sys.spawn(idle(), '$x')).toThrow(/spawnAnonymous\(\)/);
     void sys.terminate();
@@ -387,8 +411,7 @@ describe('the reserved `$` name prefix', () => {
     // `_createChild` exists to prevent.
     const sys = newSystem();
     expect(() => sys.spawnAnonymous(idle())).not.toThrow();
-    expect(() => sys.spawnTypedAnonymous(Behaviors.receiveMessage<string>(() => same<string>())))
-      .not.toThrow();
+    expect(() => sys.spawnTypedAnonymous(Behaviors.receiveMessage<string>(() => same<string>()))).not.toThrow();
     await sys.terminate();
   });
 });
@@ -409,19 +432,30 @@ type LogRecord = {
  */
 function recordingSystem(name: string): { system: ActorSystem; records: () => LogRecord[] } {
   const lines: string[] = [];
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new JsonLogger(LogLevel.Debug, '', {}, { write: (line) => { lines.push(line); } }));
+  const sysOptions = ActorSystemOptions.create().withLogger(
+    new JsonLogger(
+      LogLevel.Debug,
+      '',
+      {},
+      {
+        write: (line) => {
+          lines.push(line);
+        },
+      },
+    ),
+  );
   return {
     system: ActorSystem.create(name, sysOptions),
     records: () => lines.map((line) => JSON.parse(line) as LogRecord),
   };
 }
 
-const said = (records: LogRecord[], msg: string): LogRecord | undefined =>
-  records.find((record) => record.msg === msg);
+const said = (records: LogRecord[], msg: string): LogRecord | undefined => records.find((record) => record.msg === msg);
 
 class Talker extends Actor<string> {
-  override onReceive(message: string): void { this.log.info(message); }
+  override onReceive(message: string): void {
+    this.log.info(message);
+  }
 }
 
 describe('Actor.displayName (#891)', () => {
@@ -442,7 +476,9 @@ describe('Actor.displayName (#891)', () => {
 
   test('an override rides alongside the path, never instead of it', async () => {
     class Named extends Talker {
-      override displayName(): string { return 'Order(42)'; }
+      override displayName(): string {
+        return 'Order(42)';
+      }
     }
     const { system, records } = recordingSystem('display-override');
     const ref = system.spawn(Named, 'named');
@@ -467,8 +503,12 @@ describe('Actor.displayName (#891)', () => {
         this.id = 'user-7';
         this.log.info('starting');
       }
-      override displayName(): string { return this.id === '' ? '' : `User(${this.id})`; }
-      override onReceive(message: string): void { this.log.info(message); }
+      override displayName(): string {
+        return this.id === '' ? '' : `User(${this.id})`;
+      }
+      override onReceive(message: string): void {
+        this.log.info(message);
+      }
     }
     const { system, records } = recordingSystem('display-late');
     system.spawn(Late, 'late').tell('hello');
@@ -485,7 +525,9 @@ describe('Actor.displayName (#891)', () => {
 
   test('a name equal to the path collapses back to nothing', async () => {
     class Redundant extends Talker {
-      override displayName(): string { return this.context.path.toString(); }
+      override displayName(): string {
+        return this.context.path.toString();
+      }
     }
     const { system, records } = recordingSystem('display-redundant');
     system.spawn(Redundant, 'redundant').tell('hello');
@@ -500,7 +542,9 @@ describe('Actor.displayName (#891)', () => {
 
   test('the spawn options outrank the method — the spawn site is the more specific statement', async () => {
     class Named extends Talker {
-      override displayName(): string { return 'from-method'; }
+      override displayName(): string {
+        return 'from-method';
+      }
     }
     const { system, records } = recordingSystem('display-options-win');
     const namedOptions = ActorOptions.create().withDisplayName('from-options');
@@ -516,7 +560,9 @@ describe('Actor.displayName (#891)', () => {
 
   test('setDisplayName outranks both, from the very next record', async () => {
     class Renamer extends Actor<string> {
-      override displayName(): string { return 'from-method'; }
+      override displayName(): string {
+        return 'from-method';
+      }
       override onReceive(message: string): void {
         this.log.info(`before:${message}`);
         this.context.setDisplayName('from-runtime');
@@ -539,11 +585,15 @@ describe('Actor.displayName (#891)', () => {
 
   test('a throwing hook falls back to the path and warns exactly once', async () => {
     class Broken extends Talker {
-      override displayName(): string { throw new Error('boom'); }
+      override displayName(): string {
+        throw new Error('boom');
+      }
     }
     const { system, records } = recordingSystem('display-throws');
     const ref = system.spawn(Broken, 'broken');
-    ref.tell('one'); ref.tell('two'); ref.tell('three');
+    ref.tell('one');
+    ref.tell('two');
+    ref.tell('three');
     // The third record is the one the "warns exactly once" assertion counts
     // against; reaching it means all three passed through the resolver.
     await awaitCondition(() => said(records(), 'three') !== undefined, {
@@ -560,8 +610,12 @@ describe('Actor.displayName (#891)', () => {
 
   test('a restart asks the fresh instance again', async () => {
     class Generational extends Actor<string> {
-      constructor(private readonly generation: number) { super(); }
-      override displayName(): string { return `worker-${this.generation}`; }
+      constructor(private readonly generation: number) {
+        super();
+      }
+      override displayName(): string {
+        return `worker-${this.generation}`;
+      }
       override onReceive(message: string): void {
         if (message === 'boom') throw new Error('boom');
         this.log.info(message);
@@ -593,7 +647,9 @@ describe('Actor.displayName (#891)', () => {
     // There is no instance to ask at that point — the resolver has to
     // survive being called anyway.
     const { system, records } = recordingSystem('display-no-instance');
-    const ref = system.spawn<string>(() => { throw new Error('nope'); }, 'stillborn');
+    const ref = system.spawn<string>(() => {
+      throw new Error('nope');
+    }, 'stillborn');
     await awaitCondition(() => said(records(), 'Actor initialization failed') !== undefined, {
       timeoutMs: 4_000,
       label: 'the failed initialization was logged',

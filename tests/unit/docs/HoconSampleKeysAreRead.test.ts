@@ -35,10 +35,7 @@ import { CONFIG_READER_REGISTRY, entryLabel } from '../../util/ConfigReaderRegis
 const DOCS_ROOT = join(import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs');
 
 /** The pages whose HOCON samples are held to a reader, relative to the docs root; the German mirror sits under `de/`. */
-const PAGES: readonly string[] = [
-  'fundamentals/actor-system.mdx',
-  'persistence/overview.mdx',
-];
+const PAGES: readonly string[] = ['fundamentals/actor-system.mdx', 'persistence/overview.mdx'];
 
 const LANGUAGES = [
   ['English', ''],
@@ -149,9 +146,9 @@ describe('the HOCON samples on the startup and persistence pages configure what 
       expect(
         entry.unread,
         `${entry.leaf}, as the sample on ${entry.page} (line ${entry.fenceLine}) sets it, is read by none of the `
-        + `${probes.length} registered readers: changed to another value of its kind, no answer moved.  A line that `
-        + 'configures nothing teaches the reader a setting that does not exist — set what it depends on in the same '
-        + 'sample, or drop it.',
+          + `${probes.length} registered readers: changed to another value of its kind, no answer moved.  A line that `
+          + 'configures nothing teaches the reader a setting that does not exist — set what it depends on in the same '
+          + 'sample, or drop it.',
       ).toBe(false);
     },
   );

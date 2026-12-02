@@ -6,10 +6,7 @@ import { CassandraJournal } from './CassandraJournal.js';
 import type { CassandraJournalOptionsType } from './CassandraJournalOptions.js';
 import { CassandraSnapshotStore } from '../snapshot-stores/CassandraSnapshotStore.js';
 import type { CassandraSnapshotStoreOptionsType } from '../snapshot-stores/CassandraSnapshotStoreOptions.js';
-import {
-  readCassandraJournalOptionsFromConfig,
-  readCassandraSnapshotStoreOptionsFromConfig,
-} from './CassandraPluginOptions.js';
+import { readCassandraJournalOptionsFromConfig, readCassandraSnapshotStoreOptionsFromConfig } from './CassandraPluginOptions.js';
 import type { RegisterCassandraPluginsOptions, RegisterCassandraPluginsOptionsType } from './CassandraPluginOptions.js';
 
 /** Canonical plug-in IDs for the Cassandra journal and snapshot store. */
@@ -45,31 +42,38 @@ export const CASSANDRA_SNAPSHOT_PLUGIN_ID = 'actor-ts.persistence.snapshot-store
  * Cassandra durable-state store, so this backend has two axes where the others
  * have three.
  */
-export function registerCassandraPlugins(
-  ext: PersistenceExtension,
-  options: RegisterCassandraPluginsOptions = {},
-): void {
-  const resolvedOptions = (options as RegisterCassandraPluginsOptionsType);
+export function registerCassandraPlugins(ext: PersistenceExtension, options: RegisterCassandraPluginsOptions = {}): void {
+  const resolvedOptions = options as RegisterCassandraPluginsOptionsType;
   // Merge the shared client (when set) onto each leaf so both plug-ins reuse
   // one connection tree; the shared serializer only fills in where a leaf is
   // silent (same semantics as the relational register helpers).
   const { client, serializer } = resolvedOptions;
   const journal = mergeLeafOptions<Partial<CassandraJournalOptionsType>>(resolvedOptions.journal, { client }, { serializer });
-  const snapshotStore = mergeLeafOptions<Partial<CassandraSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, { client }, { serializer });
+  const snapshotStore = mergeLeafOptions<Partial<CassandraSnapshotStoreOptionsType>>(
+    resolvedOptions.snapshotStore,
+    { client },
+    { serializer },
+  );
   ext.registerJournal(
     CASSANDRA_JOURNAL_PLUGIN_ID,
-    (system: ActorSystem) => new CassandraJournal(mergeOptions<CassandraJournalOptionsType>(
-      ext.storeSerializerDefaults(),
-      readCassandraJournalOptionsFromConfig(system.config, CASSANDRA_JOURNAL_PLUGIN_ID),
-      journal,
-    )),
+    (system: ActorSystem) =>
+      new CassandraJournal(
+        mergeOptions<CassandraJournalOptionsType>(
+          ext.storeSerializerDefaults(),
+          readCassandraJournalOptionsFromConfig(system.config, CASSANDRA_JOURNAL_PLUGIN_ID),
+          journal,
+        ),
+      ),
   );
   ext.registerSnapshotStore(
     CASSANDRA_SNAPSHOT_PLUGIN_ID,
-    (system: ActorSystem) => new CassandraSnapshotStore(mergeOptions<CassandraSnapshotStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readCassandraSnapshotStoreOptionsFromConfig(system.config, CASSANDRA_SNAPSHOT_PLUGIN_ID),
-      snapshotStore,
-    )),
+    (system: ActorSystem) =>
+      new CassandraSnapshotStore(
+        mergeOptions<CassandraSnapshotStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readCassandraSnapshotStoreOptionsFromConfig(system.config, CASSANDRA_SNAPSHOT_PLUGIN_ID),
+          snapshotStore,
+        ),
+      ),
   );
 }

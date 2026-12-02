@@ -57,18 +57,15 @@ export type LazyImportOptions = {
  * module — TypeScript can't infer the shape from a string-literal
  * module name.
  */
-export async function lazyImportModule<T>(
-  name: string,
-  options: LazyImportOptions = {},
-): Promise<T> {
+export async function lazyImportModule<T>(name: string, options: LazyImportOptions = {}): Promise<T> {
   try {
     return (await import(name)) as unknown as T;
   } catch (e) {
     const context = options.context !== undefined ? `${options.context} requires` : `Required`;
     const install = options.installHint ?? `npm install ${name}`;
     throw new Error(
-      `${context} the '${name}' package.  Install it with: ${install}\n` +
-      `Original error: ${e instanceof Error ? e.message : String(e)}`,
+      `${context} the '${name}' package.  Install it with: ${install}\n`
+        + `Original error: ${e instanceof Error ? e.message : String(e)}`,
     );
   }
 }

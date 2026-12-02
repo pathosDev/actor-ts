@@ -6,12 +6,7 @@
  *
  *   bun run benchmarks/http/rest-comparison.ts
  */
-import {
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '../../src/index.js';
 import {
   ExpressBackend,
   FastifyBackend,
@@ -44,19 +39,31 @@ type Routes = ReturnType<typeof concat>;
 
 function makeRoutes(users: UsersDb): Routes {
   return concat(
-    path('ok',   get(() => complete(Status.OK, 'ok'))),
-    path('json', get(() => completeJson(Status.OK, { ok: true }))),
-    path('users', concat(
-      post(async (request) => {
-        const body = entity<{ id: string; name: string }>(request);
-        users.set(body.id, { id: body.id, name: body.name });
-        return completeJson(Status.Created, users.get(body.id));
-      }),
-      path(':id', get((request) => {
-        const u = users.get(request.params.id);
-        return u ? completeJson(Status.OK, u) : complete(Status.NotFound, 'missing');
-      })),
-    )),
+    path(
+      'ok',
+      get(() => complete(Status.OK, 'ok')),
+    ),
+    path(
+      'json',
+      get(() => completeJson(Status.OK, { ok: true })),
+    ),
+    path(
+      'users',
+      concat(
+        post(async (request) => {
+          const body = entity<{ id: string; name: string }>(request);
+          users.set(body.id, { id: body.id, name: body.name });
+          return completeJson(Status.Created, users.get(body.id));
+        }),
+        path(
+          ':id',
+          get((request) => {
+            const u = users.get(request.params.id);
+            return u ? completeJson(Status.OK, u) : complete(Status.NotFound, 'missing');
+          }),
+        ),
+      ),
+    ),
   );
 }
 
@@ -67,13 +74,8 @@ interface Harness {
   rebind(routes: Routes): Promise<void>;
 }
 
-async function startServer(
-  label: string,
-  backendFactory: () => HttpServerBackend,
-): Promise<Harness> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+async function startServer(label: string, backendFactory: () => HttpServerBackend): Promise<Harness> {
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(`bench-rest-${label}`, systemOptions);
   const http = system.extension(HttpExtensionId);
   return {
@@ -89,10 +91,7 @@ async function startServer(
   };
 }
 
-async function runBackend(
-  label: string,
-  backendFactory: () => HttpServerBackend,
-): Promise<void> {
+async function runBackend(label: string, backendFactory: () => HttpServerBackend): Promise<void> {
   const users: UsersDb = new Map();
   const h = await startServer(label, backendFactory);
   await h.rebind(makeRoutes(users));
@@ -107,28 +106,40 @@ async function runBackend(
   await runGroup(`http · ${label} backend (REST)`, [
     {
       name: 'GET /ok        (plain)',
-      unit: 'req', iterations: ITERATIONS,
-      run: async () => { await (await fetch(`${h.base}/ok`)).text(); },
+      unit: 'req',
+      iterations: ITERATIONS,
+      run: async () => {
+        await (await fetch(`${h.base}/ok`)).text();
+      },
     },
     {
       name: 'GET /json      (JSON)',
-      unit: 'req', iterations: ITERATIONS,
-      run: async () => { await (await fetch(`${h.base}/json`)).json(); },
+      unit: 'req',
+      iterations: ITERATIONS,
+      run: async () => {
+        await (await fetch(`${h.base}/json`)).json();
+      },
     },
     {
       name: 'GET /users/:id (path param)',
-      unit: 'req', iterations: ITERATIONS,
-      run: async () => { await (await fetch(`${h.base}/users/alice`)).json(); },
+      unit: 'req',
+      iterations: ITERATIONS,
+      run: async () => {
+        await (await fetch(`${h.base}/users/alice`)).json();
+      },
     },
     {
       name: 'POST /users    (JSON body)',
-      unit: 'req', iterations: ITERATIONS / 2,
+      unit: 'req',
+      iterations: ITERATIONS / 2,
       run: async () => {
-        await (await fetch(`${h.base}/users`, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ id: 'bob', name: 'Bob' }),
-        })).json();
+        await (
+          await fetch(`${h.base}/users`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ id: 'bob', name: 'Bob' }),
+          })
+        ).json();
       },
     },
   ]);
@@ -140,7 +151,9 @@ async function runBackend(
 async function main(): Promise<void> {
   console.log(
     '\n  REST backend comparison — same routes, same DSL, five HTTP stacks\n'
-    + '  (iterations per row: ' + ITERATIONS.toLocaleString('en-US') + ', POST runs at half count)\n',
+      + '  (iterations per row: '
+      + ITERATIONS.toLocaleString('en-US')
+      + ', POST runs at half count)\n',
   );
 
   // The default backend on node:http, and the same backend on the runtime's own server.
@@ -148,7 +161,7 @@ async function main(): Promise<void> {
   await runBackend('Native (runtime)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')));
   await runBackend('Fastify', () => new FastifyBackend({ logger: false }));
   await runBackend('Express', () => new ExpressBackend());
-  await runBackend('Hono',    () => new HonoBackend());
+  await runBackend('Hono', () => new HonoBackend());
 }
 
 void main();

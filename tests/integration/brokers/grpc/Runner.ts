@@ -69,8 +69,9 @@ export const METADATA_REQUEST_TEXT = '__metadata__';
 class UnaryEchoHandler extends Actor<GrpcUnaryCall> {
   override onReceive(call: GrpcUnaryCall): void {
     const request = call.request as { text?: string };
-    if (request.text === HANG_REQUEST_TEXT) return;  // never responds — see 05-deadline
-    if (request.text === METADATA_REQUEST_TEXT) {    // see 06-metadata
+    if (request.text === HANG_REQUEST_TEXT) return; // never responds — see 05-deadline
+    if (request.text === METADATA_REQUEST_TEXT) {
+      // see 06-metadata
       const names = Object.keys(call.metadata).sort();
       call.respond({ text: names.join(','), sequence: names.length });
       return;
@@ -95,10 +96,7 @@ class ServerStreamHandler extends Actor<GrpcServerStreamCall> {
  * `m` is annotated because the `as unknown as` erases the contextual
  * type that would otherwise infer it.
  */
-function requestStreamSink(
-  onChunk: (m: GrpcChunkMessage) => void,
-  onEnd: () => void,
-): ActorRef<GrpcRequestStreamInbound> {
+function requestStreamSink(onChunk: (m: GrpcChunkMessage) => void, onEnd: () => void): ActorRef<GrpcRequestStreamInbound> {
   return {
     tell: (m: GrpcRequestStreamInbound): void => {
       match(m)
@@ -114,10 +112,15 @@ class ClientStreamHandler extends Actor<GrpcClientStreamCall> {
     // Count the request chunks, answer once when the client closes.
     let count = 0;
     let lastText = '';
-    call.onData(requestStreamSink(
-      (m) => { lastText = (m.chunk as { text?: string }).text ?? ''; count += 1; },
-      () => call.respond({ text: lastText, sequence: count }),
-    ));
+    call.onData(
+      requestStreamSink(
+        (m) => {
+          lastText = (m.chunk as { text?: string }).text ?? '';
+          count += 1;
+        },
+        () => call.respond({ text: lastText, sequence: count }),
+      ),
+    );
   }
 }
 
@@ -125,10 +128,12 @@ class BidiHandler extends Actor<GrpcBidiCall> {
   override onReceive(call: GrpcBidiCall): void {
     // Echo every chunk back, then complete when the client closes.
     let sequence = 0;
-    call.onData(requestStreamSink(
-      (m) => call.send({ text: (m.chunk as { text?: string }).text ?? '', sequence: sequence++ }),
-      () => call.complete(),
-    ));
+    call.onData(
+      requestStreamSink(
+        (m) => call.send({ text: (m.chunk as { text?: string }).text ?? '', sequence: sequence++ }),
+        () => call.complete(),
+      ),
+    );
   }
 }
 
@@ -137,9 +142,13 @@ async function main(): Promise<void> {
   const endpoint = requireEnv('GRPC_ENDPOINT');
   const protoPath = requireEnv('GRPC_PROTO_PATH');
 
-  const system = ActorSystem.create('grpc-runner', ActorSystemOptions.create()
-    .withLogger(new JsonLogger()).withLogLevel(LogLevel.Info));
-  process.on('SIGTERM', () => { void system.terminate(); });
+  const system = ActorSystem.create(
+    'grpc-runner',
+    ActorSystemOptions.create().withLogger(new JsonLogger()).withLogLevel(LogLevel.Info),
+  );
+  process.on('SIGTERM', () => {
+    void system.terminate();
+  });
 
   // Spawn the server-side handlers and the server actor.
   const unaryHandler = system.spawnAnonymous(UnaryEchoHandler);
@@ -148,22 +157,23 @@ async function main(): Promise<void> {
   const bidiHandler = system.spawnAnonymous(BidiHandler);
 
   const server = system.spawnAnonymous(
-    () => new GrpcServerActor(
-      GrpcServerOptions.create()
-        .withProtoPath(protoPath)
-        .withPackageName('echo.v1')
-        .withServiceName('EchoService')
-        .withBind(bind)
-        .withHandlers({
-          Unary: { kind: 'unary', target: unaryHandler as unknown as ActorRef<GrpcUnaryCall> },
-          ServerStream: { kind: 'serverStream', target: streamHandler as unknown as ActorRef<GrpcServerStreamCall> },
-          ClientStream: {
-            kind: 'clientStream',
-            target: clientStreamHandler as unknown as ActorRef<GrpcClientStreamCall>,
-          },
-          Bidi: { kind: 'bidi', target: bidiHandler as unknown as ActorRef<GrpcBidiCall> },
-        }),
-    ),
+    () =>
+      new GrpcServerActor(
+        GrpcServerOptions.create()
+          .withProtoPath(protoPath)
+          .withPackageName('echo.v1')
+          .withServiceName('EchoService')
+          .withBind(bind)
+          .withHandlers({
+            Unary: { kind: 'unary', target: unaryHandler as unknown as ActorRef<GrpcUnaryCall> },
+            ServerStream: { kind: 'serverStream', target: streamHandler as unknown as ActorRef<GrpcServerStreamCall> },
+            ClientStream: {
+              kind: 'clientStream',
+              target: clientStreamHandler as unknown as ActorRef<GrpcClientStreamCall>,
+            },
+            Bidi: { kind: 'bidi', target: bidiHandler as unknown as ActorRef<GrpcBidiCall> },
+          }),
+      ),
   );
 
   // Give the server a moment to bind.  GrpcServerActor's preStart
@@ -173,14 +183,15 @@ async function main(): Promise<void> {
 
   // Spawn the client actor.
   const client = system.spawnAnonymous(
-    () => new GrpcClientActor(
-      GrpcClientOptions.create()
-        .withProtoPath(protoPath)
-        .withPackageName('echo.v1')
-        .withServiceName('EchoService')
-        .withEndpoint(endpoint)
-        .withCredentials({ kind: 'insecure' }),
-    ),
+    () =>
+      new GrpcClientActor(
+        GrpcClientOptions.create()
+          .withProtoPath(protoPath)
+          .withPackageName('echo.v1')
+          .withServiceName('EchoService')
+          .withEndpoint(endpoint)
+          .withCredentials({ kind: 'insecure' }),
+      ),
   );
   await new Promise((r) => setTimeout(r, 500));
 
@@ -218,11 +229,14 @@ async function main(): Promise<void> {
  */
 export class CollectorActor extends Actor<GrpcInbound> {
   readonly inbound: GrpcInbound[] = [];
-  override onReceive(m: GrpcInbound): void { this.inbound.push(m); }
+  override onReceive(m: GrpcInbound): void {
+    this.inbound.push(m);
+  }
 }
 
 export function spawnCollector(context: GrpcContext): {
-  ref: ReturnType<ActorSystem['spawnAnonymous']>; collector: CollectorActor;
+  ref: ReturnType<ActorSystem['spawnAnonymous']>;
+  collector: CollectorActor;
 } {
   const collector = new CollectorActor();
   const ref = context.system.spawnAnonymous(() => collector);

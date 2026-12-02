@@ -64,10 +64,7 @@ describe('CassandraJournal.prepareRecovery (#1168)', () => {
 
   test('off by default: the same stream is left as it is', async () => {
     const client = new FakeCassandraClient();
-    const journalOptions = CassandraJournalOptions.create()
-      .withKeyspace('ks')
-      .withAutoCreateKeyspace(true)
-      .withClient(client);
+    const journalOptions = CassandraJournalOptions.create().withKeyspace('ks').withAutoCreateKeyspace(true).withClient(client);
     const journal = new CassandraJournal(journalOptions);
     await journal.append('order-1', [{ event: 1 }, { event: 2 }], 0);
     await claimWithoutEvents(client, 'order-1', 2, 4);
@@ -99,10 +96,16 @@ type TallyCommand = PersistCommand;
 
 class Tally extends PersistentActor<TallyCommand, number, number> {
   readonly persistenceId = 'tally-1';
-  initialState(): number { return 0; }
-  onEvent(state: number, event: number): number { return state + event; }
+  initialState(): number {
+    return 0;
+  }
+  onEvent(state: number, event: number): number {
+    return state + event;
+  }
   async onCommand(state: number, command: TallyCommand): Promise<void> {
-    await this.persist(command.value, () => { command.replyTo.tell(state + command.value); });
+    await this.persist(command.value, () => {
+      command.replyTo.tell(state + command.value);
+    });
   }
 }
 

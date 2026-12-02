@@ -47,17 +47,9 @@ import { ActorSystemOptions } from '../../../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
 import type { ConfigObject } from '../../../../../src/config/HoconParser.js';
-import {
-  ClusterDowningReason,
-  CoordinatedShutdownId,
-  Phases,
-  type Reason,
-} from '../../../../../src/CoordinatedShutdown.js';
+import { ClusterDowningReason, CoordinatedShutdownId, Phases, type Reason } from '../../../../../src/CoordinatedShutdown.js';
 import { addrKey } from '../../../../../src/cluster/downing/index.js';
-import type {
-  ClusterPartitionView,
-  DowningProvider,
-} from '../../../../../src/cluster/downing/index.js';
+import type { ClusterPartitionView, DowningProvider } from '../../../../../src/cluster/downing/index.js';
 import type { SplitBrainResolverOptionsType } from '../../../../../src/cluster/downing/index.js';
 import { unstableEscalationDeadlineMs } from '../../../../../src/cluster/downing/index.js';
 import type { FailureDetectorOptionsType } from '../../../../../src/cluster/FailureDetectorOptions.js';
@@ -77,10 +69,11 @@ import { RecordingLogger } from '../../../../util/RecordingLogger.js';
  * has to out-run a loaded event loop (#418).
  */
 function awaitUnreachable(node: Node, what: string): Promise<void> {
-  return awaitCondition(
-    () => node.cluster.getMembers().some((m) => m.status === 'unreachable'),
-    { timeoutMs: 4_000, intervalMs: 25, label: `${what}: the peer was marked unreachable` },
-  );
+  return awaitCondition(() => node.cluster.getMembers().some((m) => m.status === 'unreachable'), {
+    timeoutMs: 4_000,
+    intervalMs: 25,
+    label: `${what}: the peer was marked unreachable`,
+  });
 }
 
 /**
@@ -106,7 +99,9 @@ type Node = {
  * whatever they observe was the resolver's doing, not the detector's.
  */
 const SLOW_EVICTION: FailureDetectorOptionsType = {
-  heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 4_000,
+  heartbeatIntervalMs: 50,
+  unreachableAfterMs: 200,
+  downAfterMs: 4_000,
 };
 
 /**
@@ -115,7 +110,9 @@ const SLOW_EVICTION: FailureDetectorOptionsType = {
  * play out and still keep a wide margin under Bun's per-test budget.
  */
 const FAST_EVICTION: FailureDetectorOptionsType = {
-  heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 600,
+  heartbeatIntervalMs: 50,
+  unreachableAfterMs: 200,
+  downAfterMs: 600,
 };
 
 /**
@@ -128,7 +125,9 @@ const FAST_EVICTION: FailureDetectorOptionsType = {
 const NO_STABILITY_WINDOW: Partial<SplitBrainResolverOptionsType> = { stableAfterMs: 1 };
 
 async function startNode(
-  systemName: string, port: number, options: {
+  systemName: string,
+  port: number,
+  options: {
     seeds?: string[];
     downing?: DowningProvider;
     failureDetector?: FailureDetectorOptionsType;
@@ -144,9 +143,10 @@ async function startNode(
     transport?: Transport;
   } = {},
 ): Promise<Node> {
-  let sysOptions = options.log === undefined
-    ? ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off)
-    : ActorSystemOptions.create().withLogger(options.log).withLogLevel(LogLevel.Info);
+  let sysOptions =
+    options.log === undefined
+      ? ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off)
+      : ActorSystemOptions.create().withLogger(options.log).withLogLevel(LogLevel.Info);
   if (options.config !== undefined) sysOptions = sysOptions.withConfig(options.config);
   const sys = ActorSystem.create(systemName, sysOptions);
   let clusterOptions = ClusterOptions.create()
@@ -190,7 +190,11 @@ function introducePhantom(from: Node, to: Node, systemName: string, port: number
 }
 
 async function stop(n: Node): Promise<void> {
-  try { await n.cluster.leave(); } catch { /* may already be left */ }
+  try {
+    await n.cluster.leave();
+  } catch {
+    /* may already be left */
+  }
   await n.sys.terminate();
 }
 
@@ -201,14 +205,16 @@ describe('Cluster + DowningProvider — wiring', () => {
     // parks the peer instead; that half is pinned beside this one (#1426).
     const sysName = 'no-down';
     const seed = await startNode(sysName, 64_001, {
-      failureDetector: FAST_EVICTION, failureDetectorAutoDown: true,
+      failureDetector: FAST_EVICTION,
+      failureDetectorAutoDown: true,
     });
     const peer = await startNode(sysName, 64_002, {
-      seeds: [`${sysName}@h:64001`], failureDetector: FAST_EVICTION, failureDetectorAutoDown: true,
+      seeds: [`${sysName}@h:64001`],
+      failureDetector: FAST_EVICTION,
+      failureDetectorAutoDown: true,
     });
 
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const peerKey = peer.cluster.selfAddress.toString();
 
     // Crash the peer's transport → seed sees it unreachable, then down via FD.
@@ -240,21 +246,27 @@ describe('Cluster + DowningProvider — wiring', () => {
     const sysName = 'no-down-park';
     const seedLog = new RecordingLogger();
     const seed = await startNode(sysName, 64_011, {
-      failureDetector: FAST_EVICTION, failureDetectorAutoDown: false, log: seedLog,
+      failureDetector: FAST_EVICTION,
+      failureDetectorAutoDown: false,
+      log: seedLog,
     });
     const peer = await startNode(sysName, 64_012, {
-      seeds: [`${sysName}@h:64011`], failureDetector: FAST_EVICTION, failureDetectorAutoDown: false,
+      seeds: [`${sysName}@h:64011`],
+      failureDetector: FAST_EVICTION,
+      failureDetectorAutoDown: false,
     });
 
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const peerKey = peer.cluster.selfAddress.toString();
 
     await peer.cluster.transport.shutdown();
     await awaitUnreachable(seed, 'no downing provider, auto-down off');
     await waitFor(
-      () => seedLog.records.some((record) => record.level === 'warn'
-        && record.message.includes(peerKey) && record.message.includes('parked at unreachable')),
+      () =>
+        seedLog.records.some(
+          (record) =>
+            record.level === 'warn' && record.message.includes(peerKey) && record.message.includes('parked at unreachable'),
+        ),
       3_000,
       25,
       'the seed reached down-after and reported the peer parked',
@@ -276,9 +288,7 @@ describe('Cluster + DowningProvider — wiring', () => {
       decide(view) {
         invocations++;
         // Force-down anything we see as unreachable.
-        const toDown = new Set(view.allMembers
-          .filter((m) => view.unreachable.has(addrKey(m)))
-          .map(addrKey));
+        const toDown = new Set(view.allMembers.filter((m) => view.unreachable.has(addrKey(m))).map(addrKey));
         // The view the DECISION was made on, not merely the last one seen.
         // The tick after an eviction lands legitimately shows a healed
         // cluster, so which of the two a bare `lastView = view` ends up
@@ -290,8 +300,7 @@ describe('Cluster + DowningProvider — wiring', () => {
 
     const seed = await startNode(sysName, 64_011, { downing: provider });
     const peer = await startNode(sysName, 64_012, { seeds: [`${sysName}@h:64011`] });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
 
     // Reset counter — initial join may have fingerprint changes that
     // legitimately invoke decide() before the partition.
@@ -311,7 +320,7 @@ describe('Cluster + DowningProvider — wiring', () => {
       () => !seed.cluster.getMembers().some((m) => m.address.toString() === peerKey),
       2_000,
       25,
-      'the provider\'s decision was applied',
+      "the provider's decision was applied",
     );
     expect(seed.cluster.upMembers().length).toBe(1);
     expect(invocations).toBeGreaterThan(0);
@@ -336,8 +345,7 @@ describe('Cluster + DowningProvider — wiring', () => {
 
     const seed = await startNode(sysName, 64_021, { downing: provider });
     const peer = await startNode(sysName, 64_022, { seeds: [`${sysName}@h:64021`] });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
 
     // Crash peer so seed sees an unreachable, provider decides to
     // self-down on seed.  `leave()` runs internally — the seed's
@@ -345,9 +353,7 @@ describe('Cluster + DowningProvider — wiring', () => {
     await peer.cluster.transport.shutdown();
 
     await waitFor(() => {
-      const me = seed.cluster.getMembers().find(
-        (m) => m.address.equals(seed.cluster.selfAddress),
-      );
+      const me = seed.cluster.getMembers().find((m) => m.address.equals(seed.cluster.selfAddress));
       // After `leave()` runs, self is either marked 'leaving' or has
       // been GC'd from the members map entirely (downing path
       // depending on race).
@@ -361,13 +367,14 @@ describe('Cluster + DowningProvider — wiring', () => {
   test('downing provider that throws — error logged, cluster keeps running', async () => {
     const sysName = 'down-throws';
     const provider: DowningProvider = {
-      decide() { throw new Error('boom'); },
+      decide() {
+        throw new Error('boom');
+      },
     };
 
     const seed = await startNode(sysName, 64_031, { downing: provider });
     const peer = await startNode(sysName, 64_032, { seeds: [`${sysName}@h:64031`] });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
 
     await peer.cluster.transport.shutdown();
     // Even though provider throws, the cluster keeps running — peer
@@ -405,19 +412,19 @@ describe('Cluster + DowningProvider — wiring', () => {
     };
 
     const seed = await startNode(sysName, 64_041, {
-      downing: provider, failureDetector: FAST_EVICTION,
+      downing: provider,
+      failureDetector: FAST_EVICTION,
     });
     const peer = await startNode(sysName, 64_042, {
-      seeds: [`${sysName}@h:64041`], failureDetector: FAST_EVICTION,
+      seeds: [`${sysName}@h:64041`],
+      failureDetector: FAST_EVICTION,
     });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const peerKey = peer.cluster.selfAddress.toString();
 
     await peer.cluster.transport.shutdown();
     await awaitUnreachable(seed, 'a provider that never decides');
-    const parkedVersion = seed.cluster.getMembers()
-      .find((m) => m.address.toString() === peerKey)!.version;
+    const parkedVersion = seed.cluster.getMembers().find((m) => m.address.toString() === peerKey)!.version;
 
     // A bare sleep, deliberately: the thing under test is that nothing
     // happens for the rest of a window the detector used to act inside.  The
@@ -447,13 +454,14 @@ describe('Cluster + DowningProvider — wiring', () => {
     const provider: DowningProvider = { decide: () => new Set() };
 
     const seed = await startNode(sysName, 64_071, {
-      downing: provider, failureDetector: FAST_EVICTION,
+      downing: provider,
+      failureDetector: FAST_EVICTION,
     });
     const peer = await startNode(sysName, 64_072, {
-      seeds: [`${sysName}@h:64071`], failureDetector: FAST_EVICTION,
+      seeds: [`${sysName}@h:64071`],
+      failureDetector: FAST_EVICTION,
     });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const peerKey = peer.cluster.selfAddress.toString();
     const viewOfPeer = () => seed.cluster.getMembers().find((m) => m.address.toString() === peerKey);
 
@@ -476,8 +484,7 @@ describe('Cluster + DowningProvider — wiring', () => {
       members: [viewOfPeer()!.withStatus('leaving').toData()],
     };
     peer.cluster.transport.send(seed.cluster.selfAddress, leavingFrame);
-    await waitFor(() => viewOfPeer()?.status === 'leaving', 2_000, 10,
-      'the seed merged the peer at `leaving`');
+    await waitFor(() => viewOfPeer()?.status === 'leaving', 2_000, 10, 'the seed merged the peer at `leaving`');
 
     await peer.cluster.transport.shutdown();
     // A bare wait, for the same reason as the test above: the assertion is an
@@ -515,20 +522,19 @@ describe('Cluster + DowningProvider — wiring', () => {
         if (partitionSeenAt === 0) partitionSeenAt = Date.now();
         if (Date.now() - partitionSeenAt < thinkingTimeMs) return new Set();
         decidedAt = Date.now();
-        return new Set(view.allMembers
-          .filter((m) => view.unreachable.has(addrKey(m)))
-          .map(addrKey));
+        return new Set(view.allMembers.filter((m) => view.unreachable.has(addrKey(m))).map(addrKey));
       },
     };
 
     const seed = await startNode(sysName, 64_051, {
-      downing: provider, failureDetector: FAST_EVICTION,
+      downing: provider,
+      failureDetector: FAST_EVICTION,
     });
     const peer = await startNode(sysName, 64_052, {
-      seeds: [`${sysName}@h:64051`], failureDetector: FAST_EVICTION,
+      seeds: [`${sysName}@h:64051`],
+      failureDetector: FAST_EVICTION,
     });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const peerKey = peer.cluster.selfAddress.toString();
 
     const shutdownAt = Date.now();
@@ -571,7 +577,9 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
    * and a `down-after` the resolver's presence makes inert anyway (#929).
    */
   const WINDOW_EVICTION: FailureDetectorOptionsType = {
-    heartbeatIntervalMs: 40, unreachableAfterMs: 160, downAfterMs: 400,
+    heartbeatIntervalMs: 40,
+    unreachableAfterMs: 160,
+    downAfterMs: 400,
   };
 
   /**
@@ -581,7 +589,9 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
    * the partition the test is about for one it invented.
    */
   const CHURN_EVICTION: FailureDetectorOptionsType = {
-    heartbeatIntervalMs: 40, unreachableAfterMs: 320, downAfterMs: 8_000,
+    heartbeatIntervalMs: 40,
+    unreachableAfterMs: 320,
+    downAfterMs: 8_000,
   };
 
   test('a partitioned peer is arbitrated even while the membership keeps moving', async () => {
@@ -603,9 +613,7 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
     const provider: DowningProvider = {
       decide(view) {
         invocations++;
-        return new Set(view.allMembers
-          .filter((m) => view.unreachable.has(addrKey(m)))
-          .map(addrKey));
+        return new Set(view.allMembers.filter((m) => view.unreachable.has(addrKey(m))).map(addrKey));
       },
     };
 
@@ -615,13 +623,16 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
       splitBrainResolver: { stableAfterMs: STABLE_AFTER_MS },
     });
     const peer = await startNode(sysName, 64_222, {
-      seeds: [`${sysName}@h:64221`], failureDetector: CHURN_EVICTION,
+      seeds: [`${sysName}@h:64221`],
+      failureDetector: CHURN_EVICTION,
     });
     const churnSource = await startNode(sysName, 64_223, {
-      seeds: [`${sysName}@h:64221`], failureDetector: CHURN_EVICTION,
+      seeds: [`${sysName}@h:64221`],
+      failureDetector: CHURN_EVICTION,
     });
     await waitFor(
-      () => seed.cluster.upMembers().length === 3
+      () =>
+        seed.cluster.upMembers().length === 3
         && peer.cluster.upMembers().length === 3
         && churnSource.cluster.upMembers().length === 3,
       6_000,
@@ -635,16 +646,13 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
     // the full-view fingerprint never once holds still.  That is the shape of
     // an autoscaling group, not of an attack.
     let phantomPort = 65_300;
-    const churn = setInterval(
-      () => introducePhantom(churnSource, seed, sysName, phantomPort++), 200);
+    const churn = setInterval(() => introducePhantom(churnSource, seed, sysName, phantomPort++), 200);
     try {
       await peer.cluster.transport.shutdown();
       await waitFor(
         () => {
-          const record = seed.cluster.getMembers()
-            .find((m) => m.address.toString() === peerKey);
-          return record === undefined || record.status === 'down'
-            || record.status === 'removed';
+          const record = seed.cluster.getMembers().find((m) => m.address.toString() === peerKey);
+          return record === undefined || record.status === 'down' || record.status === 'removed';
         },
         8_000,
         25,
@@ -671,9 +679,7 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
     const provider: DowningProvider = {
       decide(view) {
         invocations++;
-        return new Set(view.allMembers
-          .filter((m) => view.unreachable.has(addrKey(m)))
-          .map(addrKey));
+        return new Set(view.allMembers.filter((m) => view.unreachable.has(addrKey(m))).map(addrKey));
       },
     };
 
@@ -683,10 +689,10 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
       splitBrainResolver: { stableAfterMs: 4_000 },
     });
     const peer = await startNode(sysName, 64_082, {
-      seeds: [`${sysName}@h:64081`], failureDetector: WINDOW_EVICTION,
+      seeds: [`${sysName}@h:64081`],
+      failureDetector: WINDOW_EVICTION,
     });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const peerKey = peer.cluster.selfAddress.toString();
 
     // Reset AFTER the join has settled: forming a cluster moves the view
@@ -718,9 +724,7 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
       decide(view) {
         if (view.unreachable.size === 0) return new Set();
         decidedAt = Date.now();
-        return new Set(view.allMembers
-          .filter((m) => view.unreachable.has(addrKey(m)))
-          .map(addrKey));
+        return new Set(view.allMembers.filter((m) => view.unreachable.has(addrKey(m))).map(addrKey));
       },
     };
 
@@ -730,10 +734,10 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
       splitBrainResolver: { stableAfterMs: STABLE_AFTER_MS },
     });
     const peer = await startNode(sysName, 64_092, {
-      seeds: [`${sysName}@h:64091`], failureDetector: WINDOW_EVICTION,
+      seeds: [`${sysName}@h:64091`],
+      failureDetector: WINDOW_EVICTION,
     });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const peerKey = peer.cluster.selfAddress.toString();
 
     const shutdownAt = Date.now();
@@ -774,10 +778,10 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
       splitBrainResolver: { stableAfterMs: STABLE_AFTER_MS, downAllWhenUnstable: true },
     });
     const peer = await startNode(sysName, 64_202, {
-      seeds: [`${sysName}@h:64201`], failureDetector: WINDOW_EVICTION,
+      seeds: [`${sysName}@h:64201`],
+      failureDetector: WINDOW_EVICTION,
     });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const selfKey = seed.cluster.selfAddress.toString();
 
     // One fresh address every 60 ms, so no 300 ms window can ever elapse
@@ -804,10 +808,8 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
     // Self left through `leave()`, and the peer was force-downed — escalation
     // downs everyone, which is the whole of what distinguishes it from a
     // strategy picking a side.
-    const peerRecord = seed.cluster.getMembers()
-      .find((m) => m.address.toString() === peer.cluster.selfAddress.toString());
-    expect(peerRecord === undefined || peerRecord.status === 'removed'
-      || peerRecord.status === 'down').toBe(true);
+    const peerRecord = seed.cluster.getMembers().find((m) => m.address.toString() === peer.cluster.selfAddress.toString());
+    expect(peerRecord === undefined || peerRecord.status === 'removed' || peerRecord.status === 'down').toBe(true);
     // The escalation waited: a live cluster really did spend a whole deadline
     // churning before the timer fired, rather than escalating on the first
     // tick that saw a moving view.  Measured from before the first node
@@ -824,8 +826,7 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
     // looking.  That identity, and the `<=` at its boundary, are bound in
     // `tests/unit/cluster/SplitBrainStabilityWindow.test.ts`, where the clock
     // is supplied and the assertion can be exact.
-    expect(escalatedAt - startedAt)
-      .toBeGreaterThanOrEqual(unstableEscalationDeadlineMs(STABLE_AFTER_MS));
+    expect(escalatedAt - startedAt).toBeGreaterThanOrEqual(unstableEscalationDeadlineMs(STABLE_AFTER_MS));
 
     await seed.sys.terminate();
     await peer.sys.terminate();
@@ -842,10 +843,10 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
       splitBrainResolver: { stableAfterMs: STABLE_AFTER_MS },
     });
     const peer = await startNode(sysName, 64_212, {
-      seeds: [`${sysName}@h:64211`], failureDetector: WINDOW_EVICTION,
+      seeds: [`${sysName}@h:64211`],
+      failureDetector: WINDOW_EVICTION,
     });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     const selfKey = seed.cluster.selfAddress.toString();
 
     let phantomPort = 65_100;
@@ -860,8 +861,7 @@ describe('Cluster + DowningProvider — the stability window (#839)', () => {
 
     const me = seed.cluster.getMembers().find((m) => m.address.toString() === selfKey);
     expect(me?.status).toBe('up');
-    const peerRecord = seed.cluster.getMembers()
-      .find((m) => m.address.toString() === peer.cluster.selfAddress.toString());
+    const peerRecord = seed.cluster.getMembers().find((m) => m.address.toString() === peer.cluster.selfAddress.toString());
     expect(peerRecord?.status).toBe('up');
 
     await stop(seed);
@@ -889,7 +889,9 @@ class ShutdownNeverSettlingTransport extends InMemoryTransport {
   }
 }
 
-class Idle extends Actor<unknown> { override onReceive(): void {} }
+class Idle extends Actor<unknown> {
+  override onReceive(): void {}
+}
 
 /**
  * Whether the system still takes a spawn — refused from the moment a teardown
@@ -932,7 +934,9 @@ describe('Cluster + DowningProvider — the shutdown pipeline after a self-down 
 
   /** The `#839` block's detector: fast enough that a test sees the view churn inside one window. */
   const ESCALATION_EVICTION: FailureDetectorOptionsType = {
-    heartbeatIntervalMs: 40, unreachableAfterMs: 160, downAfterMs: 400,
+    heartbeatIntervalMs: 40,
+    unreachableAfterMs: 160,
+    downAfterMs: 400,
   };
 
   type FirstPhaseObservation = { readonly reason: Reason; readonly selfStatus: MemberStatus | undefined };
@@ -959,8 +963,7 @@ describe('Cluster + DowningProvider — the shutdown pipeline after a self-down 
   ): Promise<{ seed: Node; peer: Node }> {
     const seed = await startNode(sysName, seedPort, seedOptions);
     const peer = await startNode(sysName, seedPort + 1, { seeds: [`${sysName}@h:${seedPort}`] });
-    await waitFor(() =>
-      seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
+    await waitFor(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2);
     return { seed, peer };
   }
 
@@ -1022,8 +1025,12 @@ describe('Cluster + DowningProvider — the shutdown pipeline after a self-down 
 
     await waitFor(() => seed.sys.isTerminated, 5_000, 25, 'the downed node terminated its ActorSystem');
     expect(seen).toEqual([{ reason: ClusterDowningReason.instance, selfStatus: 'removed' }]);
-    expect(log.records.some((record) => record.level === 'warn'
-      && record.message.startsWith('actor-ts.cluster.run-coordinated-shutdown-when-down is on'))).toBe(true);
+    expect(
+      log.records.some(
+        (record) =>
+          record.level === 'warn' && record.message.startsWith('actor-ts.cluster.run-coordinated-shutdown-when-down is on'),
+      ),
+    ).toBe(true);
 
     await peer.sys.terminate();
   }, 15_000);
@@ -1066,12 +1073,7 @@ describe('Cluster + DowningProvider — the shutdown pipeline after a self-down 
     let phantomPort = 65_500;
     const churn = setInterval(() => introducePhantom(peer, seed, sysName, phantomPort++), 60);
     try {
-      await waitFor(
-        () => seed.sys.isTerminated,
-        8_000,
-        25,
-        'the escalation downed this node and its pipeline ended the system',
-      );
+      await waitFor(() => seed.sys.isTerminated, 8_000, 25, 'the escalation downed this node and its pipeline ended the system');
     } finally {
       clearInterval(churn);
     }
@@ -1089,7 +1091,9 @@ describe('Cluster + DowningProvider — the shutdown pipeline after a self-down 
     const order: string[] = [];
     let entered = false;
     let release!: () => void;
-    const held = new Promise<void>((resolve) => { release = resolve; });
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     shutdown.addTask(Phases.BeforeServiceUnbind, 'held-open', async () => {
       entered = true;
       await held;
@@ -1097,7 +1101,9 @@ describe('Cluster + DowningProvider — the shutdown pipeline after a self-down 
     shutdown.addTask(Phases.BeforeActorSystemTerminate, 'last-before-the-terminator', () => {
       order.push(`last phase: accepts spawns=${acceptsSpawns(seed.sys)}`);
     });
-    void seed.sys.whenTerminated().then(() => { order.push('system down'); });
+    void seed.sys.whenTerminated().then(() => {
+      order.push('system down');
+    });
 
     await peer.cluster.transport.shutdown();
     await waitFor(() => entered, 5_000, 25, 'the downing-triggered run reached its first phase');
@@ -1110,11 +1116,7 @@ describe('Cluster + DowningProvider — the shutdown pipeline after a self-down 
 
     release();
     await seed.sys.whenTerminated();
-    expect(order).toEqual([
-      'terminate() returned: accepts spawns=true',
-      'last phase: accepts spawns=true',
-      'system down',
-    ]);
+    expect(order).toEqual(['terminate() returned: accepts spawns=true', 'last phase: accepts spawns=true', 'system down']);
     // Waited on rather than read: the terminator ends the system inside the
     // last phase, and the run records itself complete only once that phase
     // has returned, a few microtasks after `whenTerminated()` resolves.
@@ -1138,8 +1140,11 @@ describe('Cluster + DowningProvider — the shutdown pipeline after a self-down 
 
     await waitFor(() => seed.sys.isTerminated, 5_000, 25, 'the pipeline ran although the leave failed');
     expect(seen.map((observation) => observation.reason)).toEqual([ClusterDowningReason.instance]);
-    expect(log.records.some((record) => record.level === 'warn'
-      && record.message.includes('self-leave after downing decision failed'))).toBe(true);
+    expect(
+      log.records.some(
+        (record) => record.level === 'warn' && record.message.includes('self-leave after downing decision failed'),
+      ),
+    ).toBe(true);
 
     await peer.sys.terminate();
   }, 15_000);

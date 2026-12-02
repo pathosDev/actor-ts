@@ -47,11 +47,13 @@ export const scenario: BrokerScenario<AmqpContext> = {
     const inboxRef = context.system.spawnAnonymous(() => handler);
     // Shipped defaults: autoAcknowledge true, acknowledgment 'on-reply'.
     const amqp = spawnAmqp(context, {
-      bindings: [{
-        queue,
-        target: inboxRef as never,
-        queueOptions: { durable: false, autoDelete: true },
-      }],
+      bindings: [
+        {
+          queue,
+          target: inboxRef as never,
+          queueOptions: { durable: false, autoDelete: true },
+        },
+      ],
     });
     try {
       // The consumer registers on a channel the actor opens on its own

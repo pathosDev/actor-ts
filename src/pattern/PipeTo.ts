@@ -19,11 +19,7 @@ export type PipeToOptions = {
  *
  * Returns the same promise so callers can chain further logic if needed.
  */
-export function pipeTo<T>(
-  promise: Promise<T>,
-  recipient: ActorRef,
-  options: PipeToOptions = {},
-): Promise<T> {
+export function pipeTo<T>(promise: Promise<T>, recipient: ActorRef, options: PipeToOptions = {}): Promise<T> {
   const wrap = options.wrap ?? true;
   const sender = options.sender ?? null;
   promise.then(

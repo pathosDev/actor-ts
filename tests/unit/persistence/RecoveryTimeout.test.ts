@@ -56,18 +56,29 @@ const newObservations = (): Observations => ({ recoveryFailures: [], recovered: 
 class Account extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly observations: Observations) {
+  constructor(
+    persistenceId: string,
+    private readonly observations: Observations,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
 
-  initialState(): State { return { balance: 0 }; }
+  initialState(): State {
+    return { balance: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { balance: state.balance + event.amount }; }
+  onEvent(state: State, event: Event): State {
+    return { balance: state.balance + event.amount };
+  }
 
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
 
-  override onRecoveryFailure(reason: Error): void { this.observations.recoveryFailures.push(reason); }
+  override onRecoveryFailure(reason: Error): void {
+    this.observations.recoveryFailures.push(reason);
+  }
 
   async onCommand(_state: State, command: Command): Promise<void> {
     await this.persist({ kind: 'deposited', amount: command.amount });
@@ -168,7 +179,10 @@ async function failsWithinWindow(observations: Observations): Promise<boolean> {
   return awaitCondition(() => observations.recoveryFailures.length > 0, {
     timeoutMs: ABSENCE_WINDOW_MS,
     label: 'a recovery failure arrived',
-  }).then(() => true, () => false);
+  }).then(
+    () => true,
+    () => false,
+  );
 }
 
 describe('PersistentActor — a recovery-timeout past the host timer ceiling', () => {

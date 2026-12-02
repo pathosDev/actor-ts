@@ -13,7 +13,6 @@ import { MESSAGE_JSON_DEPTH, MESSAGE_JSON_LIMIT } from './Constants.js';
 /** Lifecycle state of an actor cell. */
 export type CellState = 'creating' | 'running' | 'suspended' | 'terminating' | 'terminated';
 
-
 /**
  * A name for a message, for tooling that lists what an actor handled.
  *
@@ -33,9 +32,7 @@ export function describeMessageType(message: unknown): string {
   const constructorName = (message as { constructor?: { name?: string } }).constructor?.name;
   if (typeof kind === 'string' && kind.length > 0) {
     // A tagged class carries both; showing them together beats choosing.
-    return constructorName === undefined || constructorName === 'Object'
-      ? kind
-      : `${constructorName}.${kind}`;
+    return constructorName === undefined || constructorName === 'Object' ? kind : `${constructorName}.${kind}`;
   }
   return constructorName ?? 'object';
 }
@@ -52,9 +49,7 @@ export function describeMessagePayload(message: unknown): string | null {
   try {
     const json = JSON.stringify(message, replacer(MESSAGE_JSON_DEPTH));
     if (json === undefined) return null;
-    return json.length > MESSAGE_JSON_LIMIT
-      ? `${json.slice(0, MESSAGE_JSON_LIMIT)}… (truncated)`
-      : json;
+    return json.length > MESSAGE_JSON_LIMIT ? `${json.slice(0, MESSAGE_JSON_LIMIT)}… (truncated)` : json;
   } catch {
     return null;
   }
@@ -71,7 +66,7 @@ function replacer(maxDepth: number): (this: unknown, key: string, value: unknown
     if (seen.has(value)) return '[Circular]';
     seen.add(value);
 
-    const parentDepth = typeof this === 'object' && this !== null ? depths.get(this) ?? 0 : 0;
+    const parentDepth = typeof this === 'object' && this !== null ? (depths.get(this) ?? 0) : 0;
     const depth = key === '' ? 0 : parentDepth + 1;
     if (depth > maxDepth) return '[…]';
     depths.set(value, depth);

@@ -110,8 +110,7 @@ describe('chat sample session secret (#791)', () => {
   test('values that read as "off" do not opt in', () => {
     for (const value of ['0', 'false', 'no', '', ' ']) {
       process.env[DEMO_SECRET_OPT_IN_VARIABLE] = value;
-      expect(() => new SessionStore(distributedData))
-        .toThrow(/CHAT_TOKEN_SECRET is not set/);
+      expect(() => new SessionStore(distributedData)).toThrow(/CHAT_TOKEN_SECRET is not set/);
     }
   });
 
@@ -163,8 +162,7 @@ describe('chat sample session secret (#791)', () => {
     const fromEmptyArgument = new SessionStore(distributedData, '');
     expect(fromEmptyArgument.usingDemoSecret).toBe(false);
     const minted = fromEmptyArgument.mintToken('alice');
-    expect(new SessionStore(distributedData, 'the-environments-secret').lookupToken(minted))
-      .toBe('alice');
+    expect(new SessionStore(distributedData, 'the-environments-secret').lookupToken(minted)).toBe('alice');
   });
 
   test('the opt-in tolerates the whitespace an env file leaves around a value', () => {
@@ -176,10 +174,7 @@ describe('chat sample session secret (#791)', () => {
     // whose message is about a variable they did set.
     for (const value of [' 1 ', '\t1', 'true\n', ' TRUE ']) {
       process.env[DEMO_SECRET_OPT_IN_VARIABLE] = value;
-      expect(
-        () => new SessionStore(distributedData),
-        `${JSON.stringify(value)} should read as an opt-in`,
-      ).not.toThrow();
+      expect(() => new SessionStore(distributedData), `${JSON.stringify(value)} should read as an opt-in`).not.toThrow();
     }
   });
 });
@@ -207,10 +202,7 @@ describe('chat sample session secret (#791)', () => {
  * not a transcription.
  */
 describe('chat sample startup warning (#791)', () => {
-  const source = readFileSync(
-    join(import.meta.dir, '..', '..', '..', 'examples', 'chat', 'backend', 'main.ts'),
-    'utf8',
-  );
+  const source = readFileSync(join(import.meta.dir, '..', '..', '..', 'examples', 'chat', 'backend', 'main.ts'), 'utf8');
 
   test('the warning is gated on the store’s own verdict', () => {
     // `sessions.usingDemoSecret`, not a second read of the environment: the
@@ -251,24 +243,16 @@ describe('chat sample startup warning (#791)', () => {
  * one more reason to key on content instead of on a line number.
  */
 describe('root README chat run line (#791)', () => {
-  const readme = readFileSync(
-    join(import.meta.dir, '..', '..', '..', 'README.md'),
-    'utf8',
-  );
+  const readme = readFileSync(join(import.meta.dir, '..', '..', '..', 'README.md'), 'utf8');
 
   test('the paragraph that runs the backend names a secret variable', () => {
     const paragraphs = readme.split(/\r?\n\r?\n/);
-    const runParagraphs = paragraphs.filter((paragraph) =>
-      paragraph.includes('bun examples/chat/backend/main.ts'));
-    expect(
-      runParagraphs.length,
-      'no README paragraph invokes the chat backend — did the run line move?',
-    ).toBeGreaterThan(0);
+    const runParagraphs = paragraphs.filter((paragraph) => paragraph.includes('bun examples/chat/backend/main.ts'));
+    expect(runParagraphs.length, 'no README paragraph invokes the chat backend — did the run line move?').toBeGreaterThan(0);
 
     for (const paragraph of runParagraphs) {
       expect(
-        paragraph.includes(TOKEN_SECRET_VARIABLE)
-          || paragraph.includes(DEMO_SECRET_OPT_IN_VARIABLE),
+        paragraph.includes(TOKEN_SECRET_VARIABLE) || paragraph.includes(DEMO_SECRET_OPT_IN_VARIABLE),
         `README paragraph runs the backend without naming a secret:\n${paragraph}`,
       ).toBe(true);
     }

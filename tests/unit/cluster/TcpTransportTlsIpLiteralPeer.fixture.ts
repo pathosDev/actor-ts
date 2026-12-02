@@ -124,15 +124,24 @@ const ascii = (text: string): Uint8Array => new TextEncoder().encode(text);
 
 function utcTime(date: Date): Uint8Array {
   const twoDigits = (value: number): string => String(value).padStart(2, '0');
-  return element(TAG_UTC_TIME, ascii(
-    twoDigits(date.getUTCFullYear() % 100) + twoDigits(date.getUTCMonth() + 1) + twoDigits(date.getUTCDate())
-      + twoDigits(date.getUTCHours()) + twoDigits(date.getUTCMinutes()) + twoDigits(date.getUTCSeconds()) + 'Z',
-  ));
+  return element(
+    TAG_UTC_TIME,
+    ascii(
+      twoDigits(date.getUTCFullYear() % 100)
+        + twoDigits(date.getUTCMonth() + 1)
+        + twoDigits(date.getUTCDate())
+        + twoDigits(date.getUTCHours())
+        + twoDigits(date.getUTCMinutes())
+        + twoDigits(date.getUTCSeconds())
+        + 'Z',
+    ),
+  );
 }
 
-const distinguishedName = (commonName: string): Uint8Array => sequence(
-  element(TAG_SET, sequence(objectIdentifier(OBJECT_IDENTIFIERS.commonName), element(TAG_UTF8_STRING, ascii(commonName)))),
-);
+const distinguishedName = (commonName: string): Uint8Array =>
+  sequence(
+    element(TAG_SET, sequence(objectIdentifier(OBJECT_IDENTIFIERS.commonName), element(TAG_UTF8_STRING, ascii(commonName)))),
+  );
 
 function extension(identifier: string, critical: boolean, value: Uint8Array): Uint8Array {
   const criticality = critical ? [element(TAG_BOOLEAN, Uint8Array.of(0xff))] : [];
@@ -174,7 +183,10 @@ function certificate(request: CertificateRequest): string {
   // ECDSA signatures come out of `sign` DER-encoded, which is the form X.509 carries.
   const signature = new Uint8Array(sign('sha256', toBeSigned, request.signingKey));
   const der = sequence(toBeSigned, signatureAlgorithm, element(TAG_BIT_STRING, Uint8Array.of(0), signature));
-  const lines = Buffer.from(der).toString('base64').match(/.{1,64}/g) ?? [];
+  const lines =
+    Buffer.from(der)
+      .toString('base64')
+      .match(/.{1,64}/g) ?? [];
   return `-----BEGIN CERTIFICATE-----\n${lines.join('\n')}\n-----END CERTIFICATE-----\n`;
 }
 
@@ -205,14 +217,20 @@ export function mintTlsMaterial(): TlsMaterial {
         extension(OBJECT_IDENTIFIERS.basicConstraints, false, sequence()),
         // digitalSignature: bit 0, seven unused bits after it.
         extension(OBJECT_IDENTIFIERS.keyUsage, true, keyUsage(7, 0x80)),
-        extension(OBJECT_IDENTIFIERS.extendedKeyUsage, false, sequence(
-          objectIdentifier(OBJECT_IDENTIFIERS.serverAuthentication),
-          objectIdentifier(OBJECT_IDENTIFIERS.clientAuthentication),
-        )),
+        extension(
+          OBJECT_IDENTIFIERS.extendedKeyUsage,
+          false,
+          sequence(
+            objectIdentifier(OBJECT_IDENTIFIERS.serverAuthentication),
+            objectIdentifier(OBJECT_IDENTIFIERS.clientAuthentication),
+          ),
+        ),
         extension(OBJECT_IDENTIFIERS.subjectAlternativeName, false, sequence(...subjectAlternativeNames)),
-        extension(OBJECT_IDENTIFIERS.authorityKeyIdentifier, false, sequence(
-          element(TAG_KEY_IDENTIFIER, keyIdentifier(authority.publicKey)),
-        )),
+        extension(
+          OBJECT_IDENTIFIERS.authorityKeyIdentifier,
+          false,
+          sequence(element(TAG_KEY_IDENTIFIER, keyIdentifier(authority.publicKey))),
+        ),
       ],
     });
     return { cert, key: keys.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString() };
@@ -248,8 +266,12 @@ class FirstWarningLogger implements Logger {
     });
   }
   error(_message: string, ..._args: unknown[]): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 }
 
 /**
@@ -291,7 +313,9 @@ export async function dialIpLiteralPeer(
   const diallerAddress = new NodeAddress(SYSTEM, '127.0.0.1', port === 65_535 ? 1 : port + 1, 'test-run');
 
   let settle: (outcome: DialOutcome) => void = () => {};
-  const outcome = new Promise<DialOutcome>((resolve) => { settle = resolve; });
+  const outcome = new Promise<DialOutcome>((resolve) => {
+    settle = resolve;
+  });
   const listener = new TcpTransport(listenerAddress, new NoopLogger(), {
     tls: { cert: presented.cert, key: presented.key, ca: material.ca },
   });

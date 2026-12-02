@@ -136,12 +136,10 @@ export class CircuitBreakerExtension implements Extension {
   private optionsFor(id: string, explicitOptions: CircuitBreakerOptions): CircuitBreakerOptionsType {
     const config = this.system.config;
     const fromDefaultBlock = readCircuitBreakerOptionsFromConfig(config, ConfigKeys.circuitBreaker.default);
-    const fromNamedBlock = id === DEFAULT_CIRCUIT_BREAKER_ID
-      ? {}
-      : readCircuitBreakerOptionsFromConfig(
-        config,
-        circuitBreakerKeysUnder(`${ConfigKeys.circuitBreaker.root}.${id}`),
-      );
+    const fromNamedBlock =
+      id === DEFAULT_CIRCUIT_BREAKER_ID
+        ? {}
+        : readCircuitBreakerOptionsFromConfig(config, circuitBreakerKeysUnder(`${ConfigKeys.circuitBreaker.root}.${id}`));
     return mergeOptions<CircuitBreakerOptionsType>(
       { ...CIRCUIT_BREAKER_BUILT_IN_DEFAULTS, scheduler: this.system.scheduler },
       { ...fromDefaultBlock, ...fromNamedBlock },

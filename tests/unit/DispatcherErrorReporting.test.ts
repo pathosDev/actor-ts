@@ -32,7 +32,9 @@ class RecordingRef extends ActorRef<unknown> {
     super();
     this.path = new ActorPath('', null, 'test-sys').child(pathName);
   }
-  tell(message: unknown): void { this.received.push(message); }
+  tell(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 /** The system logger, kept so the test can read what was written to it. */
@@ -44,15 +46,23 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   debug(_message: string): void {}
   info(_message: string): void {}
   warn(_message: string): void {}
-  error(message: string, ...args: unknown[]): void { this.sink.errors.push({ message, args }); }
+  error(message: string, ...args: unknown[]): void {
+    this.sink.errors.push({ message, args });
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /**
@@ -77,7 +87,9 @@ class ExplodingMailbox<T> extends Mailbox<T> {
 
 class Echo extends Actor<string> {
   readonly seen: string[] = [];
-  override onReceive(message: string): void { this.seen.push(message); }
+  override onReceive(message: string): void {
+    this.seen.push(message);
+  }
 }
 
 let consoleErrors: unknown[][];
@@ -85,7 +97,9 @@ const originalConsoleError = console.error;
 
 beforeEach(() => {
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
 });
 
 afterEach(() => {
@@ -95,9 +109,7 @@ afterEach(() => {
 describe('dispatcher failures reach the EventStream (#410)', () => {
   test('a failed actor turn is published as a DispatcherError naming the actor', async () => {
     const logger = new RecordingLogger();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('dispatcher-error-events', systemOptions);
     try {
       const probe = new RecordingRef('probe');
@@ -145,9 +157,7 @@ describe('dispatcher failures reach the EventStream (#410)', () => {
     // actor; `ActorSystem` never sees it, so anything that only wired
     // `system.dispatcher` would miss this failure entirely.
     const perActorDispatcher = new MicrotaskDispatcher();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('per-actor-dispatcher-errors', systemOptions);
     try {
       const probe = new RecordingRef('probe');
@@ -182,15 +192,15 @@ describe('dispatcher failures reach the EventStream (#410)', () => {
   });
 
   test('work handed straight to the dispatcher is published with a null actor', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('bare-dispatcher-errors', systemOptions);
     try {
       const probe = new RecordingRef('probe');
       system.eventStream.subscribe(probe, DispatcherError);
 
-      system.dispatcher.execute(() => { throw new Error('not an actor turn'); });
+      system.dispatcher.execute(() => {
+        throw new Error('not an actor turn');
+      });
       await awaitCondition(() => probe.received.length === 1, {
         timeoutMs: 4_000,
         label: 'the bare work unit was published',
@@ -208,15 +218,15 @@ describe('dispatcher failures reach the EventStream (#410)', () => {
   });
 
   test('a non-Error throw is normalised before it is published', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('non-error-throws', systemOptions);
     try {
       const probe = new RecordingRef('probe');
       system.eventStream.subscribe(probe, DispatcherError);
 
-      system.dispatcher.execute(() => { throw 'a bare string'; });
+      system.dispatcher.execute(() => {
+        throw 'a bare string';
+      });
       await awaitCondition(() => probe.received.length === 1, {
         timeoutMs: 4_000,
         label: 'the non-Error throw was published',
@@ -235,7 +245,9 @@ describe('the sink ActorSystem installs on its dispatcher (#410)', () => {
   test('a sink the caller already wired is not taken over', async () => {
     const dispatcher = new MicrotaskDispatcher();
     const mine: unknown[] = [];
-    dispatcher.onError = (error) => { mine.push(error); };
+    dispatcher.onError = (error) => {
+      mine.push(error);
+    };
 
     const systemOptions = ActorSystemOptions.create()
       .withDispatcher(dispatcher)
@@ -246,7 +258,9 @@ describe('the sink ActorSystem installs on its dispatcher (#410)', () => {
       const probe = new RecordingRef('probe');
       system.eventStream.subscribe(probe, DispatcherError);
 
-      dispatcher.execute(() => { throw new Error('mine to report'); });
+      dispatcher.execute(() => {
+        throw new Error('mine to report');
+      });
       await awaitCondition(() => mine.length === 1, {
         timeoutMs: 4_000,
         label: "the caller's own sink saw the failure",
@@ -273,7 +287,9 @@ describe('the sink ActorSystem installs on its dispatcher (#410)', () => {
     // reporting into a logger that has been closed.
     expect(dispatcher.onError).toBeUndefined();
 
-    dispatcher.execute(() => { throw new Error('after the system went away'); });
+    dispatcher.execute(() => {
+      throw new Error('after the system went away');
+    });
     await awaitCondition(() => consoleErrors.length === 1, {
       timeoutMs: 4_000,
       label: 'the detached dispatcher fell back to the console',

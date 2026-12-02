@@ -133,11 +133,7 @@ export const SentrySinkOptions = SentrySinkOptionsBuilder;
 export function sentrySink(options: SentrySinkOptions): LogSink {
   const settings = { ...(options as Partial<SentrySinkOptionsType>) };
   new SentrySinkOptionsValidator().validate(settings);
-  return new SentryLogSink(
-    settings.sdk!,
-    settings.minLevel ?? DEFAULT_SENTRY_MIN_LEVEL,
-    settings.sendLogs ?? true,
-  );
+  return new SentryLogSink(settings.sdk!, settings.minLevel ?? DEFAULT_SENTRY_MIN_LEVEL, settings.sendLogs ?? true);
 }
 
 class SentryLogSink implements LogSink {

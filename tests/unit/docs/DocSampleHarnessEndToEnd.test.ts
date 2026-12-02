@@ -46,7 +46,7 @@ const CONTINUED_PAGE = [
   '```ts',
   "import { InMemoryCacheOptions } from 'actor-ts/cache';",
   '',
-  "const tuned = InMemoryCacheOptions.create().withMaxEntries(20);",
+  'const tuned = InMemoryCacheOptions.create().withMaxEntries(20);',
   "await cache.set('key', 'value');",
   '```',
 ].join('\n');
@@ -196,9 +196,9 @@ function run(...extra: string[]): Run {
     const elapsed = Math.round(performance.now() - startedAt);
     throw new Error(
       `check-doc-samples.mjs ${extra.join(' ') || '(no flags)'} did not complete: `
-      + `${result.error?.message ?? `killed by ${result.signal}`} after ${elapsed} ms, `
-      + `against a ${RUN_BUDGET_MS} ms budget. Each run spawns two \`bunx tsc\` compiles; `
-      + 'if a real machine reaches this, the budget is wrong — report the figure on #1282.',
+        + `${result.error?.message ?? `killed by ${result.signal}`} after ${elapsed} ms, `
+        + `against a ${RUN_BUDGET_MS} ms budget. Each run spawns two \`bunx tsc\` compiles; `
+        + 'if a real machine reaches this, the budget is wrong — report the figure on #1282.',
     );
   }
   return { status: result.status ?? -1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
@@ -300,10 +300,14 @@ describe('the doc-sample harness over a fixture tree', () => {
     expect(report.stdout).toContain('reported fences by page');
   });
 
-  test('--report names the exemption reason so it can be reviewed', () => {
-    const measured = run('--measure');
-    expect(measured.stdout).toContain('two modules in one fence');
-  }, MEASURE_BUDGET_MS);
+  test(
+    '--report names the exemption reason so it can be reviewed',
+    () => {
+      const measured = run('--measure');
+      expect(measured.stdout).toContain('two modules in one fence');
+    },
+    MEASURE_BUDGET_MS,
+  );
 
   test('the generated tree is cleaned up', () => {
     expect(plain.stdout).not.toContain('ENOENT');
@@ -371,7 +375,11 @@ function fakeCompilerIn(directory: string, fake: FakeCompiler): void {
   writeFileSync(join(directory, 'output.txt'), fake.output, 'utf8');
   if (process.platform === 'win32') {
     const status = fake.signal === undefined ? fake.status : KILLED_ON_WINDOWS;
-    writeFileSync(join(directory, 'bunx.cmd'), `@echo off\r\ntype "%~dp0output.txt" 1>&2\r\nexit /b ${String(status)}\r\n`, 'utf8');
+    writeFileSync(
+      join(directory, 'bunx.cmd'),
+      `@echo off\r\ntype "%~dp0output.txt" 1>&2\r\nexit /b ${String(status)}\r\n`,
+      'utf8',
+    );
     return;
   }
   const end = fake.signal === undefined ? `exit ${String(fake.status)}` : `kill -${fake.signal.slice(3)} $$`;
@@ -422,7 +430,9 @@ describe('a compiler that did not run to completion fails the harness', () => {
       { cwd: ROOT, encoding: 'utf8', timeout: RUN_BUDGET_MS, env: environmentWithFirstOnPath(directory) },
     );
     if (result.error !== undefined || result.signal !== null) {
-      throw new Error(`check-doc-samples.mjs against the ${fake.name} stand-in did not complete: ${result.error?.message ?? `killed by ${result.signal}`}`);
+      throw new Error(
+        `check-doc-samples.mjs against the ${fake.name} stand-in did not complete: ${result.error?.message ?? `killed by ${result.signal}`}`,
+      );
     }
     return { status: result.status ?? -1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
   }
@@ -435,40 +445,52 @@ describe('a compiler that did not run to completion fails the harness', () => {
     { name: 'killed', output: '', status: 0, signal: 'SIGKILL' },
     { name: 'configuration-rejected', output: REJECTED_CONFIGURATION, status: 1 },
     { name: 'project-not-found', output: MISSING_PROJECT, status: 1 },
-  ])('$name: exit 2, and the run says the compiler did not finish instead of passing the fence', (fake) => {
-    const ended = runAgainst(fake);
-    expect(ended.stdout, 'a run that trusted the dead compiler prints OK').not.toContain('OK —');
-    expect(ended.stderr).toContain('the compiler did not run to completion');
-    expect(ended.status).toBe(2);
-  }, ONE_RUN_TEST_BUDGET_MS);
+  ])(
+    '$name: exit 2, and the run says the compiler did not finish instead of passing the fence',
+    (fake) => {
+      const ended = runAgainst(fake);
+      expect(ended.stdout, 'a run that trusted the dead compiler prints OK').not.toContain('OK —');
+      expect(ended.stderr).toContain('the compiler did not run to completion');
+      expect(ended.status).toBe(2);
+    },
+    ONE_RUN_TEST_BUDGET_MS,
+  );
 
-  test('a compiler that exits 0 with nothing to say is still believed', () => {
-    // The control: the stand-in is the compiler this run used — the fixture's
-    // fence is a real TS2345, which a real compile reports — and a clean exit
-    // is still the clean program it always was.
-    const clean = runAgainst({ name: 'clean', output: '', status: 0 });
-    expect(clean.stderr).toBe('');
-    expect(clean.stdout).toContain('OK — 1 self-contained doc samples compile');
-    expect(clean.status).toBe(0);
-  }, ONE_RUN_TEST_BUDGET_MS);
+  test(
+    'a compiler that exits 0 with nothing to say is still believed',
+    () => {
+      // The control: the stand-in is the compiler this run used — the fixture's
+      // fence is a real TS2345, which a real compile reports — and a clean exit
+      // is still the clean program it always was.
+      const clean = runAgainst({ name: 'clean', output: '', status: 0 });
+      expect(clean.stderr).toBe('');
+      expect(clean.stdout).toContain('OK — 1 self-contained doc samples compile');
+      expect(clean.status).toBe(0);
+    },
+    ONE_RUN_TEST_BUDGET_MS,
+  );
 
-  test('a tree with nothing to compile is not a crash, although the real compiler exits 2 on it', () => {
-    // `tsc` over a program with no inputs reports `error TS18003: No inputs were
-    // found` — no file, no line — and exits 2, the status of a crash.  It is a
-    // finished compile with nothing in it, so the diagnostic counts as one.
-    const empty = join(crashFixture, 'nothing-to-compile');
-    mkdirSync(empty, { recursive: true });
-    writeFileSync(join(empty, 'exempt.mdx'), EXEMPT_PAGE, 'utf8');
-    const result = spawnSync(
-      process.execPath,
-      [SCRIPT, `--docs=${relative(ROOT, empty).split('\\').join('/')}`, `--out=${crashOutName}`],
-      { cwd: ROOT, encoding: 'utf8', timeout: RUN_BUDGET_MS },
-    );
-    expect(result.stderr).toBe('');
-    expect(result.stdout).toContain('compiled             0');
-    expect(result.stdout).toContain('OK — 0 self-contained doc samples compile');
-    expect(result.status).toBe(0);
-  }, ONE_RUN_TEST_BUDGET_MS);
+  test(
+    'a tree with nothing to compile is not a crash, although the real compiler exits 2 on it',
+    () => {
+      // `tsc` over a program with no inputs reports `error TS18003: No inputs were
+      // found` — no file, no line — and exits 2, the status of a crash.  It is a
+      // finished compile with nothing in it, so the diagnostic counts as one.
+      const empty = join(crashFixture, 'nothing-to-compile');
+      mkdirSync(empty, { recursive: true });
+      writeFileSync(join(empty, 'exempt.mdx'), EXEMPT_PAGE, 'utf8');
+      const result = spawnSync(
+        process.execPath,
+        [SCRIPT, `--docs=${relative(ROOT, empty).split('\\').join('/')}`, `--out=${crashOutName}`],
+        { cwd: ROOT, encoding: 'utf8', timeout: RUN_BUDGET_MS },
+      );
+      expect(result.stderr).toBe('');
+      expect(result.stdout).toContain('compiled             0');
+      expect(result.stdout).toContain('OK — 0 self-contained doc samples compile');
+      expect(result.status).toBe(0);
+    },
+    ONE_RUN_TEST_BUDGET_MS,
+  );
 });
 
 /**
@@ -487,16 +509,20 @@ describe('an output directory outside the repository is refused', () => {
     if (outside !== '') rmSync(outside, { recursive: true, force: true });
   });
 
-  test('the run exits 2 without a verdict, rather than reporting a pass it did not check', () => {
-    outside = mkdtempSync(join(tmpdir(), 'doc-samples-outside-'));
-    const result = spawnSync(
-      process.execPath,
-      [SCRIPT, `--docs=${relative(ROOT, fixture).split('\\').join('/')}`, `--out=${join(outside, 'out')}`],
-      { cwd: ROOT, encoding: 'utf8', timeout: RUN_BUDGET_MS },
-    );
-    expect(result.stdout).not.toContain('OK —');
-    expect(result.stderr).toContain('--out');
-    expect(result.stderr).toContain('outside the repository');
-    expect(result.status).toBe(2);
-  }, ONE_RUN_TEST_BUDGET_MS);
+  test(
+    'the run exits 2 without a verdict, rather than reporting a pass it did not check',
+    () => {
+      outside = mkdtempSync(join(tmpdir(), 'doc-samples-outside-'));
+      const result = spawnSync(
+        process.execPath,
+        [SCRIPT, `--docs=${relative(ROOT, fixture).split('\\').join('/')}`, `--out=${join(outside, 'out')}`],
+        { cwd: ROOT, encoding: 'utf8', timeout: RUN_BUDGET_MS },
+      );
+      expect(result.stdout).not.toContain('OK —');
+      expect(result.stderr).toContain('--out');
+      expect(result.stderr).toContain('outside the repository');
+      expect(result.status).toBe(2);
+    },
+    ONE_RUN_TEST_BUDGET_MS,
+  );
 });

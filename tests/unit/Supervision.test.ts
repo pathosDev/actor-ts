@@ -20,8 +20,18 @@ import { TestKit } from '../../src/testkit/TestKit.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
 import { systemFixture } from './__shared__/SystemFixture.js';
 
-class FooError extends Error { constructor() { super('foo'); this.name = 'FooError'; } }
-class BarError extends Error { constructor() { super('bar'); this.name = 'BarError'; } }
+class FooError extends Error {
+  constructor() {
+    super('foo');
+    this.name = 'FooError';
+  }
+}
+class BarError extends Error {
+  constructor() {
+    super('bar');
+    this.name = 'BarError';
+  }
+}
 
 describe('Directive enum', () => {
   test('has the four standard directives', () => {
@@ -129,12 +139,16 @@ describe('DeathPactError', () => {
  * to assert the absence of a restart that simply had not happened yet.
  */
 class Boom extends Actor<string> {
-  override onReceive(_message: string): void { throw new Error('boom'); }
+  override onReceive(_message: string): void {
+    throw new Error('boom');
+  }
 }
 
 /** Records lifecycle events as `EventName:actorName` for easy assertions. */
 class LifecycleCollector extends Actor<ActorStopped | ActorRestarted> {
-  constructor(private readonly seen: string[]) { super(); }
+  constructor(private readonly seen: string[]) {
+    super();
+  }
   override onReceive(event: ActorStopped | ActorRestarted): void {
     this.seen.push(`${event.constructor.name}:${event.actor.path.name}`);
   }
@@ -197,10 +211,9 @@ describe('supervisor strategy in the spawn options', () => {
     parent.tell('fragile');
     parent.tell('resilient');
 
-    await awaitCondition(
-      () => seen.includes('ActorStopped:fragile') && seen.includes('ActorRestarted:resilient'),
-      { label: 'the fragile child stopped while its sibling restarted' },
-    );
+    await awaitCondition(() => seen.includes('ActorStopped:fragile') && seen.includes('ActorRestarted:resilient'), {
+      label: 'the fragile child stopped while its sibling restarted',
+    });
     expect(seen).not.toContain('ActorRestarted:fragile');
   });
 });
@@ -222,8 +235,12 @@ describe('restart and children', () => {
   test('children are stopped when their parent restarts', async () => {
     const events: string[] = [];
     class Child extends Actor<string> {
-      override postStop(): void { events.push('child:postStop'); }
-      override onReceive(m: string): void { events.push(`child:${m}`); }
+      override postStop(): void {
+        events.push('child:postStop');
+      }
+      override onReceive(m: string): void {
+        events.push(`child:${m}`);
+      }
     }
     class Parent extends Actor<string> {
       private child: import('../../src/ActorRef.js').ActorRef<string> | null = null;
@@ -239,24 +256,17 @@ describe('restart and children', () => {
 
     const parent = sys().spawn(Parent, 'stops-children');
     parent.tell('boom');
-    await awaitCondition(
-      () => events.filter((e) => e === 'parent:preStart').length >= 2,
-      { label: 'the parent restarted' },
-    );
+    await awaitCondition(() => events.filter((e) => e === 'parent:preStart').length >= 2, { label: 'the parent restarted' });
 
     // The outgoing instance's child was stopped, and the restart waited for
     // it before running preStart again — otherwise a named child could not
     // reclaim its name.
     expect(events).toContain('child:postStop');
-    expect(events.indexOf('child:postStop'))
-      .toBeLessThan(events.lastIndexOf('parent:preStart'));
+    expect(events.indexOf('child:postStop')).toBeLessThan(events.lastIndexOf('parent:preStart'));
 
     // The fresh instance's own child answers.
     parent.tell('still-here');
-    await awaitCondition(
-      () => events.includes('child:still-here'),
-      { label: "the new incarnation's child received a message" },
-    );
+    await awaitCondition(() => events.includes('child:still-here'), { label: "the new incarnation's child received a message" });
   });
 
   test('stopChildrenOnRestart() === false keeps the children', async () => {
@@ -264,8 +274,12 @@ describe('restart and children', () => {
     // which are supervised independently, opts out.
     const events: string[] = [];
     class Child extends Actor<string> {
-      override postStop(): void { events.push('child:postStop'); }
-      override onReceive(m: string): void { events.push(`child:${m}`); }
+      override postStop(): void {
+        events.push('child:postStop');
+      }
+      override onReceive(m: string): void {
+        events.push(`child:${m}`);
+      }
     }
     class Parent extends Actor<string> {
       private child: import('../../src/ActorRef.js').ActorRef<string> | null = null;
@@ -273,7 +287,9 @@ describe('restart and children', () => {
         events.push('parent:preStart');
         this.child ??= this.context.spawnAnonymous(Child);
       }
-      override stopChildrenOnRestart(): boolean { return false; }
+      override stopChildrenOnRestart(): boolean {
+        return false;
+      }
       override onReceive(m: string): void {
         if (m === 'boom') throw new FooError();
         this.child?.tell(m);
@@ -282,17 +298,13 @@ describe('restart and children', () => {
 
     const parent = sys().spawn(Parent, 'keeps-children');
     parent.tell('boom');
-    await awaitCondition(
-      () => events.filter((e) => e === 'parent:preStart').length >= 2,
-      { label: 'the parent restarted' },
-    );
+    await awaitCondition(() => events.filter((e) => e === 'parent:preStart').length >= 2, { label: 'the parent restarted' });
 
     expect(events).not.toContain('child:postStop');
     parent.tell('still-here');
-    await awaitCondition(
-      () => events.includes('child:still-here'),
-      { label: 'the surviving child received a message after the restart' },
-    );
+    await awaitCondition(() => events.includes('child:still-here'), {
+      label: 'the surviving child received a message after the restart',
+    });
   });
 
   test('a named child spawned in preStart survives a restart', async () => {
@@ -303,7 +315,9 @@ describe('restart and children', () => {
     // to go before rebuilding, so the name is free (#634).
     const events: string[] = [];
     class Child extends Actor<string> {
-      override onReceive(m: string): void { events.push(`child:${m}`); }
+      override onReceive(m: string): void {
+        events.push(`child:${m}`);
+      }
     }
     class Parent extends Actor<string> {
       private child: import('../../src/ActorRef.js').ActorRef<string> | null = null;
@@ -319,16 +333,12 @@ describe('restart and children', () => {
 
     const parent = sys().spawn(Parent, 'named-child-restart');
     parent.tell('boom');
-    await awaitCondition(
-      () => events.filter((e) => e === 'parent:preStart').length >= 2,
-      { label: 'the parent restarted without a name collision' },
-    );
+    await awaitCondition(() => events.filter((e) => e === 'parent:preStart').length >= 2, {
+      label: 'the parent restarted without a name collision',
+    });
 
     parent.tell('ping');
-    await awaitCondition(
-      () => events.includes('child:ping'),
-      { label: 'the re-spawned named child is reachable' },
-    );
+    await awaitCondition(() => events.includes('child:ping'), { label: 'the re-spawned named child is reachable' });
   });
 });
 
@@ -343,11 +353,15 @@ describe('resume after a failure', () => {
   test("a resumed actor's children are resumed with it", async () => {
     const events: string[] = [];
     class Grandchild extends Actor<string> {
-      override onReceive(m: string): void { events.push(`grandchild:${m}`); }
+      override onReceive(m: string): void {
+        events.push(`grandchild:${m}`);
+      }
     }
     class Child extends Actor<string> {
       private grandchild: import('../../src/ActorRef.js').ActorRef<string> | null = null;
-      override preStart(): void { this.grandchild = this.context.spawnAnonymous(Grandchild); }
+      override preStart(): void {
+        this.grandchild = this.context.spawnAnonymous(Grandchild);
+      }
       override onReceive(m: string): void {
         if (m === 'boom') throw new FooError();
         events.push(`child:${m}`);
@@ -359,8 +373,12 @@ describe('resume after a failure', () => {
       override supervisorStrategy(): SupervisorStrategy {
         return new OneForOneStrategy(() => Directive.Resume);
       }
-      override preStart(): void { this.child = this.context.spawnAnonymous(Child); }
-      override onReceive(m: string): void { this.child?.tell(m); }
+      override preStart(): void {
+        this.child = this.context.spawnAnonymous(Child);
+      }
+      override onReceive(m: string): void {
+        this.child?.tell(m);
+      }
     }
 
     const parent = sys().spawn(Parent, 'resume-subtree');
@@ -372,10 +390,9 @@ describe('resume after a failure', () => {
 
     // The whole branch must still be live — child *and* grandchild.
     parent.tell('after');
-    await awaitCondition(
-      () => events.includes('grandchild:after'),
-      { label: 'the grandchild processed a message after the resume' },
-    );
+    await awaitCondition(() => events.includes('grandchild:after'), {
+      label: 'the grandchild processed a message after the resume',
+    });
     expect(events).toContain('child:after');
   });
 });
@@ -393,14 +410,18 @@ describe('RestartBudget', () => {
   // adapter — the shape the contract exists to make ordinary (#1424).
   const manualClock = (): Clock & { advance: (ms: number) => void } => {
     let current = 1_000_000;
-    return { now: () => current, advance: (ms: number) => { current += ms; } };
+    return {
+      now: () => current,
+      advance: (ms: number) => {
+        current += ms;
+      },
+    };
   };
 
   test('grants exactly maxRetries restarts and refuses the next one', () => {
     const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 3 });
     const budget = new RestartBudget(strategy);
-    expect([budget.registerRestart(), budget.registerRestart(), budget.registerRestart()])
-      .toEqual([true, true, true]);
+    expect([budget.registerRestart(), budget.registerRestart(), budget.registerRestart()]).toEqual([true, true, true]);
     // The fourth attempt is the one `maxRetries: 3` does not cover — the OO
     // `registerRestart` would still grant it (`<= maxRetries + 1`).
     expect(budget.registerRestart()).toBe(false);
@@ -428,10 +449,7 @@ describe('RestartBudget', () => {
 
   test('the window slides — restarts older than withinTimeRangeMs stop counting', () => {
     const clock = manualClock();
-    const strategy = new OneForOneStrategy(
-      () => Directive.Restart,
-      { maxRetries: 2, withinTimeRangeMs: 1_000 },
-    );
+    const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2, withinTimeRangeMs: 1_000 });
     const budget = new RestartBudget(strategy, clock);
 
     expect(budget.registerRestart()).toBe(true);
@@ -448,15 +466,12 @@ describe('RestartBudget', () => {
 
   test('a partially-aged window frees exactly the entries that expired', () => {
     const clock = manualClock();
-    const strategy = new OneForOneStrategy(
-      () => Directive.Restart,
-      { maxRetries: 2, withinTimeRangeMs: 1_000 },
-    );
+    const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2, withinTimeRangeMs: 1_000 });
     const budget = new RestartBudget(strategy, clock);
 
-    expect(budget.registerRestart()).toBe(true);   // at t
+    expect(budget.registerRestart()).toBe(true); // at t
     clock.advance(600);
-    expect(budget.registerRestart()).toBe(true);   // at t+600
+    expect(budget.registerRestart()).toBe(true); // at t+600
     expect(budget.registerRestart()).toBe(false);
 
     // t+1001 drops only the first entry; the second is still 401ms old.
@@ -494,10 +509,7 @@ describe('RestartBudget', () => {
   // re-spawn tests below depend on both answering exactly.
   test('holdsRestarts is false once every recorded restart has aged out', () => {
     const clock = manualClock();
-    const strategy = new OneForOneStrategy(
-      () => Directive.Restart,
-      { maxRetries: 2, withinTimeRangeMs: 1_000 },
-    );
+    const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2, withinTimeRangeMs: 1_000 });
     const budget = new RestartBudget(strategy, clock);
     expect(budget.holdsRestarts()).toBe(false);
     expect(budget.registerRestart()).toBe(true);
@@ -508,10 +520,7 @@ describe('RestartBudget', () => {
 
   test('a restart exactly withinTimeRangeMs old still counts', () => {
     const clock = manualClock();
-    const strategy = new OneForOneStrategy(
-      () => Directive.Restart,
-      { maxRetries: 1, withinTimeRangeMs: 1_000 },
-    );
+    const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 1, withinTimeRangeMs: 1_000 });
     const budget = new RestartBudget(strategy, clock);
     expect(budget.registerRestart()).toBe(true);
     clock.advance(1_000);
@@ -547,9 +556,15 @@ describe('the restart allowance means the same thing in both implementations', (
   const sys = systemFixture('supervision-allowance');
 
   class AlwaysFails extends Actor<string> {
-    constructor(private readonly starts: { count: number }) { super(); }
-    override preStart(): void { this.starts.count++; }
-    override onReceive(): void { throw new FooError(); }
+    constructor(private readonly starts: { count: number }) {
+      super();
+    }
+    override preStart(): void {
+      this.starts.count++;
+    }
+    override onReceive(): void {
+      throw new FooError();
+    }
   }
 
   test('a child restarts exactly maxRetries times, then is stopped', async () => {
@@ -604,7 +619,9 @@ describe('AllForOneStrategy fans a failure out to every sibling', () => {
 
   /** Counts constructions per child name; `fail` throws, anything else is ignored. */
   class Sibling extends Actor<string> {
-    constructor(private readonly starts: Map<string, number>) { super(); }
+    constructor(private readonly starts: Map<string, number>) {
+      super();
+    }
     override preStart(): void {
       const name = this.context.self.path.name;
       this.starts.set(name, (this.starts.get(name) ?? 0) + 1);
@@ -619,7 +636,9 @@ describe('AllForOneStrategy fans a failure out to every sibling', () => {
   /** A parent over three siblings, failing only the one named in its message. */
   function parentClass(strategy: SupervisorStrategy, starts: Map<string, number>) {
     return class Parent extends Actor<string> {
-      override supervisorStrategy(): SupervisorStrategy { return strategy; }
+      override supervisorStrategy(): SupervisorStrategy {
+        return strategy;
+      }
       override preStart(): void {
         for (const name of SIBLINGS) this.context.spawn(() => new Sibling(starts), name);
       }
@@ -657,10 +676,9 @@ describe('AllForOneStrategy fans a failure out to every sibling', () => {
 
     parent.tell('first');
 
-    await awaitCondition(
-      () => SIBLINGS.every((name) => seen.includes(`ActorStopped:${name}`)),
-      { label: 'every sibling was stopped, not only the one that failed' },
-    );
+    await awaitCondition(() => SIBLINGS.every((name) => seen.includes(`ActorStopped:${name}`)), {
+      label: 'every sibling was stopped, not only the one that failed',
+    });
   });
 
   test('the same group under OneForOneStrategy restarts only the failing child', async () => {
@@ -695,15 +713,18 @@ describe('AllForOneStrategy fans a failure out to every sibling', () => {
  */
 describe('the parent restart budget slides over withinTimeRangeMs', () => {
   class AlwaysFails extends Actor<string> {
-    constructor(private readonly starts: { count: number }) { super(); }
-    override preStart(): void { this.starts.count++; }
-    override onReceive(): void { throw new FooError(); }
+    constructor(private readonly starts: { count: number }) {
+      super();
+    }
+    override preStart(): void {
+      this.starts.count++;
+    }
+    override onReceive(): void {
+      throw new FooError();
+    }
   }
 
-  const strategy = new OneForOneStrategy(
-    () => Directive.Restart,
-    { maxRetries: 2, withinTimeRangeMs: 1_000 },
-  );
+  const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2, withinTimeRangeMs: 1_000 });
 
   test('failures spaced beyond the window never exhaust the allowance', async () => {
     const { kit } = TestKit.withManualScheduler('supervision-window-spaced');
@@ -771,7 +792,9 @@ describe('the restart budget is kept per child', () => {
 
   /** Counts constructions per child name; `fail` throws, anything else is ignored. */
   class Sibling extends Actor<string> {
-    constructor(private readonly starts: Map<string, number>) { super(); }
+    constructor(private readonly starts: Map<string, number>) {
+      super();
+    }
     override preStart(): void {
       const name = this.context.self.path.name;
       this.starts.set(name, (this.starts.get(name) ?? 0) + 1);
@@ -791,7 +814,9 @@ describe('the restart budget is kept per child', () => {
    */
   function parentClass(build: () => SupervisorStrategy, starts: Map<string, number>, kids: readonly string[]) {
     return class Parent extends Actor<string> {
-      override supervisorStrategy(): SupervisorStrategy { return build(); }
+      override supervisorStrategy(): SupervisorStrategy {
+        return build();
+      }
       override preStart(): void {
         for (const name of kids) this.context.spawn(() => new Sibling(starts), name);
       }
@@ -801,17 +826,17 @@ describe('the restart budget is kept per child', () => {
     };
   }
 
-  const restartTwice = () => new OneForOneStrategy(
-    () => Directive.Restart,
-    { maxRetries: 2, withinTimeRangeMs: 60_000 },
-  );
+  const restartTwice = () => new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2, withinTimeRangeMs: 60_000 });
 
   test('five siblings that each fail once under maxRetries: 2 all restart', async () => {
     // One strategy instance for every decision: a tally keyed on identity
     // would let the fresh-per-call shape pass this case for the wrong reason.
     const stable = restartTwice();
     const starts = new Map<string, number>();
-    const parent = sys().spawn(parentClass(() => stable, starts, KIDS), 'five-siblings');
+    const parent = sys().spawn(
+      parentClass(() => stable, starts, KIDS),
+      'five-siblings',
+    );
     await awaitCondition(() => KIDS.every((name) => starts.get(name) === 1), { label: 'all five started' });
 
     for (const name of KIDS) parent.tell(name);
@@ -860,7 +885,10 @@ describe('the restart budget is kept per child', () => {
       const build = () => new OneForOneStrategy(() => Directive.Restart, options);
       const starts = new Map<string, number>();
       const seen: string[] = [];
-      const probe = sys().spawn(() => new LifecycleCollector(seen), `allowance-change-collector-${changed.maxRetries}-${changed.withinTimeRangeMs}`);
+      const probe = sys().spawn(
+        () => new LifecycleCollector(seen),
+        `allowance-change-collector-${changed.maxRetries}-${changed.withinTimeRangeMs}`,
+      );
       sys().eventStream.subscribe(probe, ActorStopped);
       const childName = `changing-${changed.maxRetries}-${changed.withinTimeRangeMs}`;
       const parent = sys().spawn(parentClass(build, starts, [childName]), `${childName}-parent`);
@@ -920,13 +948,21 @@ describe('the per-child restart budget survives re-creation under the same name'
       let starts = 0;
       const stopped: number[] = [];
       class Kid extends Actor<string> {
-        override preStart(): void { starts++; }
-        override onReceive(): void { throw new FooError(); }
+        override preStart(): void {
+          starts++;
+        }
+        override onReceive(): void {
+          throw new FooError();
+        }
       }
       const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2, withinTimeRangeMs: 1_000 });
       class Parent extends Actor<ParentCommand> {
-        override supervisorStrategy(): SupervisorStrategy { return strategy; }
-        override onTerminated(_signal: Terminated): void { stopped.push(starts); }
+        override supervisorStrategy(): SupervisorStrategy {
+          return strategy;
+        }
+        override onTerminated(_signal: Terminated): void {
+          stopped.push(starts);
+        }
         override onReceive(message: ParentCommand): void {
           if (message.kind === 'spawn') this.context.watch(this.context.spawn(Kid, 'kid'));
           else this.context.child('kid').forEach((kid) => kid.tell('fail' as never));
@@ -975,13 +1011,21 @@ describe('the per-child restart budget survives re-creation under the same name'
       let starts = 0;
       const stopped: number[] = [];
       class Kid extends Actor<string> {
-        override preStart(): void { starts++; }
-        override onReceive(): void { throw new FooError(); }
+        override preStart(): void {
+          starts++;
+        }
+        override onReceive(): void {
+          throw new FooError();
+        }
       }
       const strategy = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 2 });
       class Parent extends Actor<ParentCommand> {
-        override supervisorStrategy(): SupervisorStrategy { return strategy; }
-        override onTerminated(_signal: Terminated): void { stopped.push(starts); }
+        override supervisorStrategy(): SupervisorStrategy {
+          return strategy;
+        }
+        override onTerminated(_signal: Terminated): void {
+          stopped.push(starts);
+        }
         override onReceive(message: ParentCommand): void {
           if (message.kind === 'spawn') this.context.watch(this.context.spawn(Kid, 'kid'));
           else this.context.child('kid').forEach((kid) => kid.tell('fail' as never));

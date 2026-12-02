@@ -54,7 +54,9 @@ type Command = WorkCommand;
 let started: string[] = [];
 
 class Entity extends Actor<Command> {
-  override preStart(): void { started.push(this.entityId); }
+  override preStart(): void {
+    started.push(this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -62,7 +64,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { /* the spawn is the whole observation */ }
+  private onWork(): void {
+    /* the spawn is the whole observation */
+  }
 }
 
 type Node = {
@@ -77,10 +81,20 @@ const nodes: Node[] = [];
 const peers: InMemoryTransport[] = [];
 
 afterEach(async () => {
-  await Promise.all(peers.splice(0).map((peer) => peer.shutdown().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    peers.splice(0).map((peer) =>
+      peer.shutdown().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   for (const node of nodes.splice(0)) {
-    await node.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await node.kit.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await node.kit.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
   }
   started = [];
 });
@@ -113,7 +127,8 @@ async function startNode(name: string, port: number): Promise<Node> {
 }
 
 function countFor(registry: MetricsRegistry, className: string): number {
-  return registry.collect()
+  return registry
+    .collect()
     .filter((s) => s.name === 'actor_unhandled_total' && s.labels['class'] === className)
     .reduce((total, sample) => total + sample.value, 0);
 }
@@ -133,7 +148,9 @@ function idsOnOneShard(count: number): string[] {
 /** A bare transport that speaks the wire under its own identity. */
 async function bystanderPeer(name: string, port: number): Promise<InMemoryTransport> {
   const transport = new InMemoryTransport(address(name, port));
-  transport.setHandler(() => { /* replies are not under test */ });
+  transport.setHandler(() => {
+    /* replies are not under test */
+  });
   await transport.start();
   peers.push(transport);
   return transport;
@@ -158,9 +175,8 @@ async function liveShard(node: Node, entityId: string): Promise<ActorRef<unknown
 async function letterFor(node: Node, recipient: ActorRef<unknown> | string, kind: string): Promise<DeadLetter> {
   const path = typeof recipient === 'string' ? recipient : recipient.path.toString();
   return await node.probe.fishForMessage<DeadLetter>(
-    (m) => m instanceof DeadLetter
-      && m.recipient.path.toString() === path
-      && (m.message as { kind?: unknown } | null)?.kind === kind,
+    (m) =>
+      m instanceof DeadLetter && m.recipient.path.toString() === path && (m.message as { kind?: unknown } | null)?.kind === kind,
     RECEIVE_TIMEOUT_MS,
   );
 }
@@ -224,7 +240,7 @@ describe('Shard — a stats query with nowhere to answer is declined', () => {
     expect(countFor(node.registry, 'Shard')).toBe(1);
   });
 
-  test('a reply ref that is not this module\'s ActorRef but has a tell, an equals and a path is answered', async () => {
+  test("a reply ref that is not this module's ActorRef but has a tell, an equals and a path is answered", async () => {
     const node = await startNode('unhandled-shard-stats-foreign', 47_524);
     const [first, second] = idsOnOneShard(2) as [string, string];
     node.region.tell({ id: first, kind: 'work' });
@@ -239,7 +255,9 @@ describe('Shard — a stats query with nowhere to answer is declined', () => {
     // every member a ref offers, and no instance of this copy's class.
     const answered: unknown[] = [];
     const foreign = {
-      tell: (message: unknown): void => { answered.push(message); },
+      tell: (message: unknown): void => {
+        answered.push(message);
+      },
       equals: (other: unknown): boolean => other === foreign,
       path: { name: 'foreign', toString: (): string => 'actor-ts://elsewhere/user/foreign' },
     };
@@ -264,8 +282,17 @@ describe('Shard — a stats query with nowhere to answer is declined', () => {
     const shard = await node.cluster.sharding.shardRefFor(TYPE_NAME, hashShardId(first, NUM_SHARDS));
 
     const told: unknown[] = [];
-    const tellOnly = { tell: (message: unknown): void => { told.push(message); } };
-    const noPath = { tell: (message: unknown): void => { told.push(message); }, equals: (): boolean => false };
+    const tellOnly = {
+      tell: (message: unknown): void => {
+        told.push(message);
+      },
+    };
+    const noPath = {
+      tell: (message: unknown): void => {
+        told.push(message);
+      },
+      equals: (): boolean => false,
+    };
     shard.tell({ kind: 'sharding.GetShardStats', replyTo: tellOnly } as never);
     shard.tell({ kind: 'sharding.GetShardStats', replyTo: noPath } as never);
 
@@ -406,8 +433,9 @@ describe('ShardCoordinator — a sharding kind no arm claims is declined', () =>
     expect(countFor(node.registry, 'ShardCoordinator')).toBe(2);
     // Declining is all it does: the coordinator still places a shard nobody
     // has asked about before.
-    const elsewhere = Array.from({ length: 100 }, (_unused, index) => `user-${index}`)
-      .find((id) => hashShardId(id, NUM_SHARDS) !== hashShardId('user-0', NUM_SHARDS));
+    const elsewhere = Array.from({ length: 100 }, (_unused, index) => `user-${index}`).find(
+      (id) => hashShardId(id, NUM_SHARDS) !== hashShardId('user-0', NUM_SHARDS),
+    );
     if (elsewhere === undefined) throw new Error('no id hashes outside the first shard');
     await liveShard(node, elsewhere);
   });

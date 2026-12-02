@@ -23,14 +23,8 @@
  * through tells (local + cluster wire), and `cluster.envelope.received`
  * marks the network hop.
  */
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  RecordingTracer,
-  TracingExtensionId,
-} from '../../src/tracing/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { RecordingTracer, TracingExtensionId } from '../../src/tracing/index.js';
 
 class Step extends Actor<{ name: string; next?: ActorRef<{ name: string }> }> {
   override async onReceive(m: { name: string; next?: ActorRef<{ name: string }> }): Promise<void> {
@@ -71,9 +65,9 @@ setTimeout(async () => {
   for (const s of tracer.recorded()) {
     console.log(
       `  ${s.name.padEnd(24)} traceId=${s.context.traceId.slice(0, 8)}.. `
-      + `spanId=${s.context.spanId.slice(0, 8)}.. `
-      + `parent=${s.parent?.spanId.slice(0, 8) ?? '(root)     '}.. `
-      + `${(s.endTimeMs - s.startTimeMs).toString().padStart(3, ' ')}ms`,
+        + `spanId=${s.context.spanId.slice(0, 8)}.. `
+        + `parent=${s.parent?.spanId.slice(0, 8) ?? '(root)     '}.. `
+        + `${(s.endTimeMs - s.startTimeMs).toString().padStart(3, ' ')}ms`,
     );
   }
   await system.terminate();

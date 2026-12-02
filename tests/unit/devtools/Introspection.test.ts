@@ -3,12 +3,7 @@ import { Actor } from '../../../src/Actor.js';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
-import {
-  ActorLifecycleEvent,
-  ActorRestarted,
-  ActorStarted,
-  ActorStopped,
-} from '../../../src/SystemMessages.js';
+import { ActorLifecycleEvent, ActorRestarted, ActorStarted, ActorStopped } from '../../../src/SystemMessages.js';
 import { Directive, OneForOneStrategy } from '../../../src/Supervision.js';
 import type { ActorRef } from '../../../src/ActorRef.js';
 import type { CellInspection } from '../../../src/internal/Instrumentation.js';
@@ -123,7 +118,9 @@ describe('actor lifecycle events', () => {
     try {
       const seen: ActorStopped[] = [];
       class StopOnlyActor extends Actor<ActorStopped> {
-        override onReceive(event: ActorStopped): void { seen.push(event); }
+        override onReceive(event: ActorStopped): void {
+          seen.push(event);
+        }
       }
       const ref = system.spawn(StopOnlyActor, 'stop-probe');
       system.eventStream.subscribe(ref, ActorStopped);

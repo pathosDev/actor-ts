@@ -61,10 +61,7 @@ export const MultiNodeClusterFixture = {
    * construction would be wasted if a sibling `test.skip`/filter
    * skipped this block.
    */
-  create(
-    options: MultiNodeSpecOptionsType,
-    hooks: TestRunnerHooks,
-  ): MultiNodeClusterFixture {
+  create(options: MultiNodeSpecOptionsType, hooks: TestRunnerHooks): MultiNodeClusterFixture {
     let spec: MultiNodeSpec | null = null;
     let started = false;
 
@@ -86,14 +83,16 @@ export const MultiNodeClusterFixture = {
       spec(): MultiNodeSpec {
         if (!spec) {
           throw new Error(
-            'MultiNodeClusterFixture.spec(): the fixture has not started yet.  ' +
-            'Call this from inside a `test()` body — the beforeAll hook only runs ' +
-            'after all tests in the describe block are registered.',
+            'MultiNodeClusterFixture.spec(): the fixture has not started yet.  '
+              + 'Call this from inside a `test()` body — the beforeAll hook only runs '
+              + 'after all tests in the describe block are registered.',
           );
         }
         return spec;
       },
-      isStarted(): boolean { return started; },
+      isStarted(): boolean {
+        return started;
+      },
     };
   },
 };

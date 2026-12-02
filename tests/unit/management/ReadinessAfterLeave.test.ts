@@ -3,20 +3,13 @@ import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
-import {
-  CLUSTER_MEMBERSHIP_CHECK_NAME,
-  CLUSTER_TRANSPORT_CHECK_NAME,
-} from '../../../src/cluster/ClusterHealthChecks.js';
+import { CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME } from '../../../src/cluster/ClusterHealthChecks.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
 import { grpcHealthCheckImplementation } from '../../../src/io/broker/GrpcServerActor.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
-import {
-  healthChecksOf,
-  isHealthy,
-  managementRoutes,
-} from '../../../src/management/index.js';
+import { healthChecksOf, isHealthy, managementRoutes } from '../../../src/management/index.js';
 
 /**
  * A node that has left the cluster must not report READY (#655 regression).
@@ -46,9 +39,7 @@ type ReadinessBody = {
 };
 
 function silentSystem(name: string): ActorSystem {
-  return ActorSystem.create(name, ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off));
+  return ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
 }
 
 /**
@@ -65,19 +56,16 @@ async function joinSoloCluster(system: ActorSystem, port: number): Promise<Clust
 }
 
 /** Poll `/ready` until it reports `expected`, or give up and return the last body. */
-async function readyWhen(
-  port: number,
-  expected: number,
-): Promise<{ status: number; body: ReadinessBody }> {
+async function readyWhen(port: number, expected: number): Promise<{ status: number; body: ReadinessBody }> {
   const deadline = Date.now() + 5_000;
   let response = await fetch(`http://127.0.0.1:${port}/ready`);
-  let body = await response.json() as ReadinessBody;
+  let body = (await response.json()) as ReadinessBody;
   while (Date.now() < deadline && response.status !== expected) {
     // The poll cadence of the loop above, not a wait: `/ready` has to be asked
     // again each turn, and the caller tolerates the deadline expiring.
     await Bun.sleep(20);
     response = await fetch(`http://127.0.0.1:${port}/ready`);
-    body = await response.json() as ReadinessBody;
+    body = (await response.json()) as ReadinessBody;
   }
   return { status: response.status, body };
 }
@@ -95,13 +83,14 @@ describe('a node that left the cluster is not ready (#655)', () => {
     const before = await readyWhen(binding.port, 200);
     expect(before.status).toBe(200);
     expect(before.body.clusterReady).toBe(true);
-    expect(before.body.checks.map((c) => c.name).sort())
-      .toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
+    expect(before.body.checks.map((c) => c.name).sort()).toEqual(
+      [CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort(),
+    );
 
     await cluster.leave();
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/ready`);
-    const body = await response.json() as ReadinessBody;
+    const body = (await response.json()) as ReadinessBody;
     expect(response.status).toBe(503);
     expect(body.status).toBe('DOWN');
     expect(body.clusterReady).toBe(false);
@@ -147,7 +136,7 @@ describe('a node that left the cluster is not ready (#655)', () => {
   // The property the fix must not break in buying the one above: keeping the
   // checks past `leave()` would otherwise pin a re-joined process to 503
   // forever, because the dead incarnation's view of itself stays `leaving`.
-  test('re-joining replaces the dead incarnation\'s checks rather than adding to them', async () => {
+  test("re-joining replaces the dead incarnation's checks rather than adding to them", async () => {
     const system = silentSystem('rejoin');
     const port = 57_700 + Math.floor(Math.random() * 90);
     const first = await joinSoloCluster(system, port);
@@ -158,8 +147,7 @@ describe('a node that left the cluster is not ready (#655)', () => {
     const binding = await http.newServerAt('127.0.0.1', 0).bind(managementRoutes(system, second));
 
     const { status, body } = await readyWhen(binding.port, 200);
-    expect(body.checks.map((c) => c.name).sort())
-      .toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
+    expect(body.checks.map((c) => c.name).sort()).toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
     expect(status).toBe(200);
     expect(body.clusterReady).toBe(true);
 
@@ -179,7 +167,12 @@ describe('"no readiness checks" is a decision, not a vacuous truth (#655)', () =
   });
 
   test('a single failing result is not, however many pass beside it', () => {
-    expect(isHealthy([{ name: 'a', status: true }, { name: 'b', status: false }])).toBe(false);
+    expect(
+      isHealthy([
+        { name: 'a', status: true },
+        { name: 'b', status: false },
+      ]),
+    ).toBe(false);
     expect(isHealthy([{ name: 'a', status: true }])).toBe(true);
   });
 
@@ -189,7 +182,7 @@ describe('"no readiness checks" is a decision, not a vacuous truth (#655)', () =
     const binding = await http.newServerAt('127.0.0.1', 0).bind(managementRoutes(system, null));
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/ready`);
-    const body = await response.json() as ReadinessBody;
+    const body = (await response.json()) as ReadinessBody;
     expect(response.status).toBe(200);
     expect(body.checks).toEqual([]);
     expect(body.clusterReady).toBe(true);

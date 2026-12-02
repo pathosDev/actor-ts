@@ -105,7 +105,10 @@ const PROSE_ONLY_PAGES: ReadonlyMap<string, string> = new Map([
  * another one, with the reason.
  */
 const CENSUS_EXEMPT_PAGES: ReadonlyMap<string, string> = new Map([
-  ['reference/reference-conf.mdx', 'its one fence mirrors src/config/Reference.ts byte for byte, which ReferenceConfDocs holds; the helpers it names sit in HOCON comments'],
+  [
+    'reference/reference-conf.mdx',
+    'its one fence mirrors src/config/Reference.ts byte for byte, which ReferenceConfDocs holds; the helpers it names sit in HOCON comments',
+  ],
 ]);
 
 /**
@@ -125,7 +128,8 @@ const SCOPED_PAGES: Readonly<Record<string, { readonly heading: string }>> = {
  */
 const OPENS_LATE: Readonly<Record<Language, RegExp>> = {
   english: /\bfirst[ -]use\b|\bfirst used\b|\blaz(?:y|ily)\b|\bon demand\b|\bfirst persistence operation\b/i,
-  german: /\bbei der ersten (?:Verwendung|Nutzung)\b|\bbeim ersten Zugriff\b|\bzum ersten Mal genutzt\b|\berste[n]? (?:Benutzung|Nutzung|Verwendung) des Stores\b|\bbei Bedarf\b|\blazy\b/i,
+  german:
+    /\bbei der ersten (?:Verwendung|Nutzung)\b|\bbeim ersten Zugriff\b|\bzum ersten Mal genutzt\b|\berste[n]? (?:Benutzung|Nutzung|Verwendung) des Stores\b|\bbei Bedarf\b|\blazy\b/i,
 };
 
 /**
@@ -138,8 +142,10 @@ const OPENS_LATE: Readonly<Record<Language, RegExp>> = {
  * sentence links the overview section that says it.
  */
 const LATE_OPEN_EXPLAINED: Readonly<Record<Language, RegExp>> = {
-  english: /\bboot-time open (?:[\w-]+ ){0,3}off\b|\bnot a selected (?:one|store)\b|\(\/persistence\/overview\/#opening-the-stores-at-startup\)|\(#opening-the-stores-at-startup\)/,
-  german: /Öffnen beim Start (?:[\wäöüÄÖÜß-]+ ){0,3}(?:abgeschaltet|ab)\b|\babgeschaltete[mn]? Öffnen beim Start\b|\bkein ausgewählter\b|\(\/de\/persistence\/overview\/#stores-beim-start-öffnen\)|\(#stores-beim-start-öffnen\)/,
+  english:
+    /\bboot-time open (?:[\w-]+ ){0,3}off\b|\bnot a selected (?:one|store)\b|\(\/persistence\/overview\/#opening-the-stores-at-startup\)|\(#opening-the-stores-at-startup\)/,
+  german:
+    /Öffnen beim Start (?:[\wäöüÄÖÜß-]+ ){0,3}(?:abgeschaltet|ab)\b|\babgeschaltete[mn]? Öffnen beim Start\b|\bkein ausgewählter\b|\(\/de\/persistence\/overview\/#stores-beim-start-öffnen\)|\(#stores-beim-start-öffnen\)/,
 };
 
 /**
@@ -158,8 +164,10 @@ const WIRING = new RegExp(`\\b(?:${HELPERS.join('|')})\\b|\\bwithPersistence\\s*
 
 /** A fence that registers a backend: it names a helper, or fills a `plugins` slot. */
 function registersABackend(fence: Fence): boolean {
-  return new RegExp(`\\b(?:${HELPERS.join('|')})\\b`).test(fence.code)
-    || (/\bwithPersistence\s*\(/.test(fence.code) && /\bplugins\s*:/.test(fence.code));
+  return (
+    new RegExp(`\\b(?:${HELPERS.join('|')})\\b`).test(fence.code)
+    || (/\bwithPersistence\s*\(/.test(fence.code) && /\bplugins\s*:/.test(fence.code))
+  );
 }
 
 /**
@@ -228,7 +236,8 @@ function fencesOf(page: string): Fence[] {
       continue;
     }
     block.push(line);
-    const closes = marker !== null
+    const closes =
+      marker !== null
       && marker[1]![0] === opener.marker[0]
       && marker[1]!.length >= opener.marker.length
       && marker[2]!.trim() === '';
@@ -244,7 +253,10 @@ function fencesOf(page: string): Fence[] {
 function endOfString(code: string, start: number): number {
   const quote = code[start];
   for (let index = start + 1; index < code.length; index++) {
-    if (code[index] === '\\') { index++; continue; }
+    if (code[index] === '\\') {
+      index++;
+      continue;
+    }
     if (code[index] === quote) return index;
     if (quote !== '`' && code[index] === '\n') return index;
   }
@@ -273,7 +285,7 @@ function closingBracket(code: string, open: number): number {
       index = commentEnd + 1;
       continue;
     }
-    if (character === '\'' || character === '"' || character === '`') {
+    if (character === "'" || character === '"' || character === '`') {
       const stringEnd = endOfString(code, index);
       if (stringEnd < 0) return -1;
       index = stringEnd;
@@ -332,8 +344,10 @@ function pluginArrays(code: string): Span[] {
 
 /** Every `import … from '…'` statement, so a helper named in one is not taken for a use. */
 function importStatements(code: string): Span[] {
-  return [...code.matchAll(/^\s*import\s[\s\S]*?\sfrom\s*['"][^'"\n]+['"];?/gm)]
-    .map((statement) => ({ start: statement.index!, end: statement.index! + statement[0].length }));
+  return [...code.matchAll(/^\s*import\s[\s\S]*?\sfrom\s*['"][^'"\n]+['"];?/gm)].map((statement) => ({
+    start: statement.index!,
+    end: statement.index! + statement[0].length,
+  }));
 }
 
 /** The helpers' names as the fence spells them — an import alias (`registerPostgresPlugins as register`) included. */
@@ -364,7 +378,7 @@ function codeOnly(code: string): string {
     } else if (character === '/' && code[index + 1] === '*') {
       const commentEnd = code.indexOf('*/', index + 2);
       end = commentEnd < 0 ? code.length : commentEnd + 2;
-    } else if (character === '\'' || character === '"' || character === '`') {
+    } else if (character === "'" || character === '"' || character === '`') {
       const stringEnd = endOfString(code, index);
       end = stringEnd < 0 ? code.length : stringEnd + 1;
     }
@@ -386,7 +400,8 @@ type Plugin = Span & { readonly bodyStart: number; readonly parameter: string | 
  * The head of a plug-in, at the start of its element: an arrow function or a
  * function expression, `async` or not, its parameter typed or not.
  */
-const PLUGIN_HEAD = /^\s*(?:async\s+)?(?:function\b[^(]*\(\s*([A-Za-z_$][\w$]*)\s*(?::[^)]*)?\)\s*(?::[^{]*)?\{|\(\s*([A-Za-z_$][\w$]*)\s*(?::[^)]*)?\)\s*(?::[^=]*)?=>|([A-Za-z_$][\w$]*)\s*=>)/;
+const PLUGIN_HEAD =
+  /^\s*(?:async\s+)?(?:function\b[^(]*\(\s*([A-Za-z_$][\w$]*)\s*(?::[^)]*)?\)\s*(?::[^{]*)?\{|\(\s*([A-Za-z_$][\w$]*)\s*(?::[^)]*)?\)\s*(?::[^=]*)?=>|([A-Za-z_$][\w$]*)\s*=>)/;
 
 /** The plug-ins of the `plugins` array `array` spans, split at its top-level commas. */
 function pluginsIn(masked: string, array: Span): Plugin[] {
@@ -443,7 +458,10 @@ function functionsInside(masked: string, plugin: Plugin, before: number): Span[]
     if (head[0] === '=>') {
       let body = at + 2;
       while (/\s/.test(masked[body] ?? '')) body++;
-      spans.push({ start: at, end: masked[body] === '{' ? closingBracket(masked, body) : expressionEnd(masked, body, plugin.end) });
+      spans.push({
+        start: at,
+        end: masked[body] === '{' ? closingBracket(masked, body) : expressionEnd(masked, body, plugin.end),
+      });
     } else {
       const parameters = masked.indexOf('(', at);
       const parametersClose = parameters < 0 ? -1 : closingBracket(masked, parameters);
@@ -464,8 +482,9 @@ const encloses = (span: Span, at: number): boolean => at > span.start && (span.e
 function awaitsBefore(masked: string, plugin: Plugin, at: number, functions: readonly Span[]): boolean {
   const before = masked.slice(plugin.bodyStart, at);
   const own = /\bawait\s*(?:[A-Za-z_$][\w$]*\s*\.\s*)?$/.exec(before);
-  return [...before.slice(0, own === null ? before.length : own.index).matchAll(/\bawait\b/g)]
-    .some((found) => !functions.some((span) => encloses(span, plugin.bodyStart + found.index!)));
+  return [...before.slice(0, own === null ? before.length : own.index).matchAll(/\bawait\b/g)].some(
+    (found) => !functions.some((span) => encloses(span, plugin.bodyStart + found.index!)),
+  );
 }
 
 /**
@@ -478,7 +497,8 @@ function failureCaught(code: string, masked: string, plugin: Plugin, at: number,
   const callClose = closingBracket(code, callOpen);
   if (callClose > 0) {
     const chained = /^\s*\.\s*(catch|then)\s*\(/.exec(masked.slice(callClose + 1));
-    if (chained !== null && (chained[1] === 'catch' || callArguments(code, callClose + chained[0].length).length > 1)) return true;
+    if (chained !== null && (chained[1] === 'catch' || callArguments(code, callClose + chained[0].length).length > 1))
+      return true;
   }
   for (const attempt of masked.slice(plugin.bodyStart, at).matchAll(/\btry\s*\{/g)) {
     const blockClose = closingBracket(masked, plugin.bodyStart + attempt.index! + attempt[0].length - 1);
@@ -527,8 +547,9 @@ function statementBefore(masked: string, at: number): string | null {
 function unpassedPluginOptions(fence: Fence): string[] {
   const { code } = fence;
   const masked = codeOnly(code);
-  const handedToCreate = [...masked.matchAll(/\bActorSystem\s*\.\s*create\s*\(/g)]
-    .map((create) => /^\s*([A-Za-z_$][\w$]*)/.exec(callArguments(code, create.index! + create[0].length - 1)[1] ?? '')?.[1]);
+  const handedToCreate = [...masked.matchAll(/\bActorSystem\s*\.\s*create\s*\(/g)].map(
+    (create) => /^\s*([A-Za-z_$][\w$]*)/.exec(callArguments(code, create.index! + create[0].length - 1)[1] ?? '')?.[1],
+  );
   const problems: string[] = [];
   for (const call of masked.matchAll(/\bwithPersistence\s*\(/g)) {
     const at = call.index!;
@@ -541,9 +562,13 @@ function unpassedPluginOptions(fence: Fence): string[] {
     const line = fence.line + code.slice(0, at).split('\n').length;
     const local = /^\s*(?:export\s+)?(?:(?:const|let|var)\s+)?([A-Za-z_$][\w$]*)\s*(?::[^=]*)?=(?![=>])/.exec(statement)?.[1];
     if (local === undefined) {
-      problems.push(`line ${line}: the plugins of this withPersistence(...) are built and dropped, never handed to ActorSystem.create(...)`);
+      problems.push(
+        `line ${line}: the plugins of this withPersistence(...) are built and dropped, never handed to ActorSystem.create(...)`,
+      );
     } else if (handedToCreate.length > 0 && !handedToCreate.includes(local)) {
-      problems.push(`line ${line}: ${local} holds the plugins of this withPersistence(...), but no ActorSystem.create(...) is handed it`);
+      problems.push(
+        `line ${line}: ${local} holds the plugins of this withPersistence(...), but no ActorSystem.create(...) is handed it`,
+      );
     }
   }
   return problems;
@@ -592,20 +617,27 @@ function misplacedHelpers(fence: Fence): string[] {
     const callOpen = at + use[1]!.length + call[0].length - 1;
     const [extension = '', options] = callArguments(code, callOpen);
     if (parameter === null || extension !== parameter) {
-      problems.push(`line ${line}: ${helper}(${extension}, ...) is not handed the plug-in's own parameter (${parameter ?? 'none'})`);
+      problems.push(
+        `line ${line}: ${helper}(${extension}, ...) is not handed the plug-in's own parameter (${parameter ?? 'none'})`,
+      );
     }
     // The options are built into a local first and handed over by name — a
     // builder chain or an object literal nested into the call is refused, the
     // project-wide rule for every options builder.
     if (options !== undefined && !/^[A-Za-z_$][\w$]*$/.test(options)) {
-      problems.push(`line ${line}: ${helper}(..., ${options.split('\n')[0]}) builds its options inside the call instead of in a local`);
+      problems.push(
+        `line ${line}: ${helper}(..., ${options.split('\n')[0]}) builds its options inside the call instead of in a local`,
+      );
     }
     // The one asynchronous helper: its promise carries the codec probes, and
     // the startup can only wait for it if it reaches the slot — returned by an
     // expression-bodied plug-in or awaited inside an async one.  Called as a
     // statement, a failed probe is an unhandled rejection and the startup
     // carries on without it.
-    if (ASYNC_HELPERS.includes(helper) && !/(?:=>|\bawait|\breturn)\s*(?:[A-Za-z_$][\w$]*\s*\.\s*)?$/.test(code.slice(span.start, at))) {
+    if (
+      ASYNC_HELPERS.includes(helper)
+      && !/(?:=>|\bawait|\breturn)\s*(?:[A-Za-z_$][\w$]*\s*\.\s*)?$/.test(code.slice(span.start, at))
+    ) {
       problems.push(`line ${line}: the promise ${helper}(...) returns never reaches the plugins slot`);
     }
     // When it runs, and where its failure goes — for a call in a comment too,
@@ -632,7 +664,9 @@ function misplacedHelpers(fence: Fence): string[] {
   // where an instance goes.
   for (const setter of code.matchAll(/\.(setJournal|setSnapshotStore|setDurableStateStore)\s*\(/g)) {
     const line = fence.line + code.slice(0, setter.index!).split('\n').length;
-    problems.push(`line ${line}: ${setter[1]}(...) sets a store on the extension after create instead of in withPersistence(...)`);
+    problems.push(
+      `line ${line}: ${setter[1]}(...) sets a store on the extension after create instead of in withPersistence(...)`,
+    );
   }
   return problems;
 }
@@ -674,7 +708,10 @@ function proseOf(page: string, text: string): string {
     }
     kept.push(/^import\s.*\sfrom\s['"]/.test(line) ? '' : line);
   }
-  return kept.join('\n').replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  return kept
+    .join('\n')
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    .replace(/<!--[\s\S]*?-->/g, '');
 }
 
 /** The prose as sentences, each paragraph's line breaks folded into spaces. */
@@ -717,8 +754,10 @@ describe('the persistence pages register a backend through the plugins slot (#14
     }
 
     test(`${page}: a fence that wires persistence has the same code in English and German`, () => {
-      expect(wiringFenceDifferences(read('english', page), read('german', page)), `${page}: a wiring sample differs between the languages`)
-        .toEqual([]);
+      expect(
+        wiringFenceDifferences(read('english', page), read('german', page)),
+        `${page}: a wiring sample differs between the languages`,
+      ).toEqual([]);
     });
   }
 
@@ -752,7 +791,7 @@ function sharedCodeOf(fence: Fence): string {
     } else if (character === '/' && fence.code[index + 1] === '*') {
       const commentEnd = fence.code.indexOf('*/', index + 2);
       index = commentEnd < 0 ? fence.code.length : commentEnd + 2;
-    } else if (character === '\'' || character === '"' || character === '`') {
+    } else if (character === "'" || character === '"' || character === '`') {
       const stringEnd = endOfString(fence.code, index);
       const end = stringEnd < 0 ? fence.code.length : stringEnd + 1;
       code += fence.code.slice(index, end);
@@ -762,7 +801,10 @@ function sharedCodeOf(fence: Fence): string {
       index++;
     }
   }
-  const lines = code.split('\n').map((line) => line.trimEnd()).filter((line) => line.trim() !== '');
+  const lines = code
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .filter((line) => line.trim() !== '');
   return [language, ...lines].join('\n');
 }
 
@@ -791,7 +833,7 @@ describe('a store that opens late says it is the boot-time open turned off (#147
         expect(
           sentencesOpeningLate(language, page),
           `${pageFile(language, page)}: a sentence has a store open on first use without saying that is the `
-          + 'boot-time open turned off — the selected stores open at startup.',
+            + 'boot-time open turned off — the selected stores open at startup.',
         ).toEqual([]);
       });
     }
@@ -827,7 +869,7 @@ describe('the configuration reference says when a store creates its schema (#147
       expect(
         cells.flatMap((cell) => lateOpenSentences(language, cell)),
         `${pageFile(language, 'reference/configuration.mdx')}: an auto-create row has the store create its schema on `
-        + 'first use — a selected store opens, and creates it, at startup.',
+          + 'first use — a selected store opens, and creates it, at startup.',
       ).toEqual([]);
     });
   }
@@ -835,7 +877,9 @@ describe('the configuration reference says when a store creates its schema (#147
 
 const OVERVIEW = 'persistence/overview.mdx';
 
-const OVERVIEW_HEADINGS: Readonly<Record<Language, { readonly backends: string; readonly startup: string; readonly backendsAnchor: string }>> = {
+const OVERVIEW_HEADINGS: Readonly<
+  Record<Language, { readonly backends: string; readonly startup: string; readonly backendsAnchor: string }>
+> = {
   english: {
     backends: '## Pluggable backends',
     startup: '## Opening the stores at startup',
@@ -856,10 +900,13 @@ const OVERVIEW_HEADINGS: Readonly<Record<Language, { readonly backends: string; 
 function routeProblems(language: Language, text: string): string[] {
   const headings = OVERVIEW_HEADINGS[language];
   const routes = fencesOf(text).filter((fence) => /\bwithPersistence\s*\(/.test(fence.code) && /\bplugins\s*:/.test(fence.code));
-  if (routes.length !== 1) return [`the plugins route is shown ${routes.length} times, at lines ${routes.map((fence) => fence.line).join(', ')}`];
+  if (routes.length !== 1)
+    return [`the plugins route is shown ${routes.length} times, at lines ${routes.map((fence) => fence.line).join(', ')}`];
   const backends = sectionOf(text, headings.backends);
   const line = routes[0]!.line;
-  return line > backends.from && line < backends.to ? [] : [`the plugins route at line ${line} is not under "${headings.backends}"`];
+  return line > backends.from && line < backends.to
+    ? []
+    : [`the plugins route at line ${line} is not under "${headings.backends}"`];
 }
 
 /** What is wrong with the startup section of an overview page: it has to link the route rather than repeat it. */
@@ -922,25 +969,37 @@ describe('the scanner sees through the disguises of a post-create registration (
 
   test.each([
     ['a call after create', 'registerPostgresPlugins(system.extension(PersistenceExtensionId));', [notInPlugins(6)]],
-    ['an arrow wrapper after create', 'const wire = (persistence) => registerPostgresPlugins(persistence, registerOptions);', [notInPlugins(6)]],
+    [
+      'an arrow wrapper after create',
+      'const wire = (persistence) => registerPostgresPlugins(persistence, registerOptions);',
+      [notInPlugins(6)],
+    ],
     ['an alias', 'const register = registerPostgresPlugins;\nregister(extension);', [notCalled(6)]],
-    ['an import alias', "import { registerPostgresPlugins as wire } from 'actor-ts/persistence';\nwire(extension);", [notInPlugins(7)]],
+    [
+      'an import alias',
+      "import { registerPostgresPlugins as wire } from 'actor-ts/persistence';\nwire(extension);",
+      [notInPlugins(7)],
+    ],
     ['a namespace import', 'persistenceModule.registerPostgresPlugins(extension);', [notInPlugins(6)]],
     ['a comment', '// later, on the running system: registerPostgresPlugins(extension);', [notInPlugins(6)]],
     ['a template string', 'console.log(`${registerPostgresPlugins(extension)}`);', [notInPlugins(6)]],
     ['a wrapper function', 'function wire(target) { return registerPostgresPlugins(target); }', [notInPlugins(6)]],
     ['a computed member', "persistenceModule['registerPostgresPlugins'](extension);", [notCalled(6)]],
     ['call()', 'registerPostgresPlugins.call(undefined, extension);', [notCalled(6)]],
-    ['a store set on the extension', 'system.extension(PersistenceExtensionId).setJournal(journal);',
-      ['line 6: setJournal(...) sets a store on the extension after create instead of in withPersistence(...)']],
+    [
+      'a store set on the extension',
+      'system.extension(PersistenceExtensionId).setJournal(journal);',
+      ['line 6: setJournal(...) sets a store on the extension after create instead of in withPersistence(...)'],
+    ],
   ])('%s is refused', (_disguise, extra, problems) => {
     expect(misplacedHelpers(fence(`${route}\n${extra}`))).toEqual(problems);
   });
 
   test('a plug-in handed something other than its own parameter is refused', () => {
     const outer = route.replace('registerPostgresPlugins(persistence,', 'registerPostgresPlugins(extension,');
-    expect(misplacedHelpers(fence(outer)))
-      .toEqual(["line 4: registerPostgresPlugins(extension, ...) is not handed the plug-in's own parameter (persistence)"]);
+    expect(misplacedHelpers(fence(outer))).toEqual([
+      "line 4: registerPostgresPlugins(extension, ...) is not handed the plug-in's own parameter (persistence)",
+    ]);
   });
 
   test('options built inside the call are refused', () => {
@@ -957,13 +1016,15 @@ describe('the scanner sees through the disguises of a post-create registration (
       '  plugins: [(persistence) => { registerObjectStoragePlugins(persistence, pluginOptions); }],',
       '});',
     ].join('\n');
-    expect(misplacedHelpers(fence(dropped)))
-      .toEqual(['line 4: the promise registerObjectStoragePlugins(...) returns never reaches the plugins slot']);
+    expect(misplacedHelpers(fence(dropped))).toEqual([
+      'line 4: the promise registerObjectStoragePlugins(...) returns never reaches the plugins slot',
+    ]);
   });
 
   test('a helper imported and never wired is refused', () => {
-    expect(misplacedHelpers(fence("import { registerObjectStoragePlugins } from 'actor-ts/persistence';")))
-      .toEqual(['registerObjectStoragePlugins is imported but never wired']);
+    expect(misplacedHelpers(fence("import { registerObjectStoragePlugins } from 'actor-ts/persistence';"))).toEqual([
+      'registerObjectStoragePlugins is imported but never wired',
+    ]);
   });
 });
 
@@ -982,38 +1043,106 @@ describe('a plug-in registers before create returns, and its failure reaches the
   const fence = (code: string): Fence => ({ line: 1, text: `\`\`\`ts\n${code}\n\`\`\``, code });
   const sample = (plugin: string, create = "const system = ActorSystem.create('my-app', systemOptions);"): string =>
     ['const systemOptions = ActorSystemOptions.create().withPersistence({', `  plugins: [${plugin}],`, '});', create].join('\n');
-  const awaited = (helper: string): string => `line 3: ${helper}(...) runs after an await in its plug-in, so it registers after create returns`;
-  const deferred = (helper: string): string => `line 3: ${helper}(...) runs in a function its plug-in defers, so it registers after create returns`;
-  const caught = (helper: string): string => `line 3: a failure of ${helper}(...) is caught inside its plug-in and never reaches the startup`;
+  const awaited = (helper: string): string =>
+    `line 3: ${helper}(...) runs after an await in its plug-in, so it registers after create returns`;
+  const deferred = (helper: string): string =>
+    `line 3: ${helper}(...) runs in a function its plug-in defers, so it registers after create returns`;
+  const caught = (helper: string): string =>
+    `line 3: a failure of ${helper}(...) is caught inside its plug-in and never reaches the startup`;
 
   test.each([
     ['an arrow plug-in', '(persistence) => registerPostgresPlugins(persistence, registerOptions)'],
-    ['a block-bodied one keeping the handle', '(persistence) => { postgres = registerPostgresPlugins(persistence, registerOptions); }'],
-    ['an async one awaiting the object-storage helper', 'async (persistence) => { objectStorage = await registerObjectStoragePlugins(persistence, pluginOptions); }'],
+    [
+      'a block-bodied one keeping the handle',
+      '(persistence) => { postgres = registerPostgresPlugins(persistence, registerOptions); }',
+    ],
+    [
+      'an async one awaiting the object-storage helper',
+      'async (persistence) => { objectStorage = await registerObjectStoragePlugins(persistence, pluginOptions); }',
+    ],
     ['an expression-bodied object-storage plug-in', '(persistence) => registerObjectStoragePlugins(persistence, pluginOptions)'],
     ['a function expression', 'function (persistence) { return registerPostgresPlugins(persistence, registerOptions); }'],
-    ['a named async function expression', 'async function plugin(persistence) { objectStorage = await registerObjectStoragePlugins(persistence); }'],
-    ['a sync helper, then the awaited object-storage one', 'async (persistence) => { registerSqlitePlugins(persistence); objectStorage = await registerObjectStoragePlugins(persistence); }'],
+    [
+      'a named async function expression',
+      'async function plugin(persistence) { objectStorage = await registerObjectStoragePlugins(persistence); }',
+    ],
+    [
+      'a sync helper, then the awaited object-storage one',
+      'async (persistence) => { registerSqlitePlugins(persistence); objectStorage = await registerObjectStoragePlugins(persistence); }',
+    ],
     ['an await in a comment', 'async (persistence) => { /* no await before this */ registerSqlitePlugins(persistence); }'],
-    ['a try with finally only, which rethrows', 'async (persistence) => { try { objectStorage = await registerObjectStoragePlugins(persistence); } finally { log(); } }'],
-    ['a function the plug-in defines and finishes before registering', '(persistence) => { const log = () => audit(); registerSqlitePlugins(persistence); }'],
-    ['an await inside a function it defines and does not await', 'async (persistence) => { const warm = async () => { await cache.warm(); }; registerSqlitePlugins(persistence); }'],
+    [
+      'a try with finally only, which rethrows',
+      'async (persistence) => { try { objectStorage = await registerObjectStoragePlugins(persistence); } finally { log(); } }',
+    ],
+    [
+      'a function the plug-in defines and finishes before registering',
+      '(persistence) => { const log = () => audit(); registerSqlitePlugins(persistence); }',
+    ],
+    [
+      'an await inside a function it defines and does not await',
+      'async (persistence) => { const warm = async () => { await cache.warm(); }; registerSqlitePlugins(persistence); }',
+    ],
   ])('%s passes', (_shape, plugin) => {
     expect(wiringProblems(fence(sample(plugin)))).toEqual([]);
   });
 
   test.each([
-    ['an await before a synchronous helper', "async (persistence) => { const password = await vault.read('mariadb/password'); registerMariaDbPlugins(persistence, registerOptions); }", [awaited('registerMariaDbPlugins')]],
-    ['an await before the object-storage helper', "async (persistence) => { const key = await vault.read('key'); objectStorage = await registerObjectStoragePlugins(persistence, pluginOptions); }", [awaited('registerObjectStoragePlugins')]],
-    ['a commented-out registration after an await', 'async (persistence) => { await vault.ready(); /* registerSqlitePlugins(persistence); */ }', [awaited('registerSqlitePlugins')]],
-    ['a registration deferred with queueMicrotask', '(persistence) => { queueMicrotask(() => registerMsSqlPlugins(persistence, registerOptions)); }', [deferred('registerMsSqlPlugins')]],
-    ['a registration deferred with setTimeout', '(persistence) => { setTimeout(() => registerMsSqlPlugins(persistence, registerOptions), 0); }', [deferred('registerMsSqlPlugins')]],
-    ['a registration in a then callback', '(persistence) => loadSecret().then(() => registerPostgresPlugins(persistence, registerOptions))', [deferred('registerPostgresPlugins')]],
-    ['a registration in a function expression it defers', '(persistence) => { process.nextTick(function () { registerPostgresPlugins(persistence, registerOptions); }); }', [deferred('registerPostgresPlugins')]],
-    ['a rejection caught with catch', '(persistence) => registerObjectStoragePlugins(persistence, options).catch(() => undefined)', [caught('registerObjectStoragePlugins')]],
-    ['a rejection handled by then', '(persistence) => registerObjectStoragePlugins(persistence, options).then((handles) => handles, () => undefined)', [caught('registerObjectStoragePlugins')]],
-    ['a rejection caught by try', 'async (persistence) => { try { objectStorage = await registerObjectStoragePlugins(persistence, options); } catch { } }', [caught('registerObjectStoragePlugins')]],
-    ['a throw caught by try', '(persistence) => { try { registerPostgresPlugins(persistence, registerOptions); } catch (error) { console.warn(error); } }', [caught('registerPostgresPlugins')]],
+    [
+      'an await before a synchronous helper',
+      "async (persistence) => { const password = await vault.read('mariadb/password'); registerMariaDbPlugins(persistence, registerOptions); }",
+      [awaited('registerMariaDbPlugins')],
+    ],
+    [
+      'an await before the object-storage helper',
+      "async (persistence) => { const key = await vault.read('key'); objectStorage = await registerObjectStoragePlugins(persistence, pluginOptions); }",
+      [awaited('registerObjectStoragePlugins')],
+    ],
+    [
+      'a commented-out registration after an await',
+      'async (persistence) => { await vault.ready(); /* registerSqlitePlugins(persistence); */ }',
+      [awaited('registerSqlitePlugins')],
+    ],
+    [
+      'a registration deferred with queueMicrotask',
+      '(persistence) => { queueMicrotask(() => registerMsSqlPlugins(persistence, registerOptions)); }',
+      [deferred('registerMsSqlPlugins')],
+    ],
+    [
+      'a registration deferred with setTimeout',
+      '(persistence) => { setTimeout(() => registerMsSqlPlugins(persistence, registerOptions), 0); }',
+      [deferred('registerMsSqlPlugins')],
+    ],
+    [
+      'a registration in a then callback',
+      '(persistence) => loadSecret().then(() => registerPostgresPlugins(persistence, registerOptions))',
+      [deferred('registerPostgresPlugins')],
+    ],
+    [
+      'a registration in a function expression it defers',
+      '(persistence) => { process.nextTick(function () { registerPostgresPlugins(persistence, registerOptions); }); }',
+      [deferred('registerPostgresPlugins')],
+    ],
+    [
+      'a rejection caught with catch',
+      '(persistence) => registerObjectStoragePlugins(persistence, options).catch(() => undefined)',
+      [caught('registerObjectStoragePlugins')],
+    ],
+    [
+      'a rejection handled by then',
+      '(persistence) => registerObjectStoragePlugins(persistence, options).then((handles) => handles, () => undefined)',
+      [caught('registerObjectStoragePlugins')],
+    ],
+    [
+      'a rejection caught by try',
+      'async (persistence) => { try { objectStorage = await registerObjectStoragePlugins(persistence, options); } catch { } }',
+      [caught('registerObjectStoragePlugins')],
+    ],
+    [
+      'a throw caught by try',
+      '(persistence) => { try { registerPostgresPlugins(persistence, registerOptions); } catch (error) { console.warn(error); } }',
+      [caught('registerPostgresPlugins')],
+    ],
   ])('%s is refused', (_shape, plugin, problems) => {
     expect(wiringProblems(fence(sample(plugin)))).toEqual(problems);
   });
@@ -1023,19 +1152,34 @@ describe('a plug-in registers before create returns, and its failure reaches the
   test.each([
     ['handed to create', sample(arrow)],
     ['in a fence that creates no system', sample(arrow, '')],
-    ['built inside the create call', `const system = ActorSystem.create('my-app', ActorSystemOptions.create().withPersistence({ plugins: [${arrow}] }));`],
-    ['returned for a caller to pass', `function systemOptionsFor(registerOptions) {\n  return ActorSystemOptions.create().withPersistence({ plugins: [${arrow}] });\n}`],
+    [
+      'built inside the create call',
+      `const system = ActorSystem.create('my-app', ActorSystemOptions.create().withPersistence({ plugins: [${arrow}] }));`,
+    ],
+    [
+      'returned for a caller to pass',
+      `function systemOptionsFor(registerOptions) {\n  return ActorSystemOptions.create().withPersistence({ plugins: [${arrow}] });\n}`,
+    ],
   ])('options with plugins %s pass', (_shape, code) => {
     expect(wiringProblems(fence(code))).toEqual([]);
   });
 
   test.each([
-    ['a create without them', sample(arrow, "const system = ActorSystem.create('my-app');"),
-      ['line 2: systemOptions holds the plugins of this withPersistence(...), but no ActorSystem.create(...) is handed it']],
-    ['a create handed other options', sample(arrow, "const system = ActorSystem.create('my-app', otherOptions);"),
-      ['line 2: systemOptions holds the plugins of this withPersistence(...), but no ActorSystem.create(...) is handed it']],
-    ['options built and dropped', `ActorSystemOptions.create().withPersistence({ plugins: [${arrow}] });\nconst system = ActorSystem.create('my-app');`,
-      ['line 2: the plugins of this withPersistence(...) are built and dropped, never handed to ActorSystem.create(...)']],
+    [
+      'a create without them',
+      sample(arrow, "const system = ActorSystem.create('my-app');"),
+      ['line 2: systemOptions holds the plugins of this withPersistence(...), but no ActorSystem.create(...) is handed it'],
+    ],
+    [
+      'a create handed other options',
+      sample(arrow, "const system = ActorSystem.create('my-app', otherOptions);"),
+      ['line 2: systemOptions holds the plugins of this withPersistence(...), but no ActorSystem.create(...) is handed it'],
+    ],
+    [
+      'options built and dropped',
+      `ActorSystemOptions.create().withPersistence({ plugins: [${arrow}] });\nconst system = ActorSystem.create('my-app');`,
+      ['line 2: the plugins of this withPersistence(...) are built and dropped, never handed to ActorSystem.create(...)'],
+    ],
   ])('options with plugins and %s are refused', (_shape, code, problems) => {
     expect(wiringProblems(fence(code))).toEqual(problems);
   });
@@ -1053,23 +1197,41 @@ describe('the page rules hold on pages made to break them (#1473)', () => {
 
   test('a wiring fence that differs between the mirrors is reported, and nothing else', () => {
     const english = page('Prose.', ts(route), 'More prose.', ts('const unrelated = 1;'));
-    const german = page('Prosa.', ts(route.replace('registerOptions)', 'otherOptions)')), 'Mehr Prosa.', ts('const unrelated = 2;'));
+    const german = page(
+      'Prosa.',
+      ts(route.replace('registerOptions)', 'otherOptions)')),
+      'Mehr Prosa.',
+      ts('const unrelated = 2;'),
+    );
     expect(wiringFenceDifferences(english, english)).toEqual([]);
     expect(wiringFenceDifferences(english, german)).toEqual(['English :3 / German :3']);
-    expect(wiringFenceDifferences(english, page('Prosa.', ts(route)))).toEqual(['the mirrors hold 2 and 1 fences, so they cannot be paired']);
+    expect(wiringFenceDifferences(english, page('Prosa.', ts(route)))).toEqual([
+      'the mirrors hold 2 and 1 fences, so they cannot be paired',
+    ]);
   });
 
   test('the mirrors share the code of a wiring fence, not its comments', () => {
-    const commented = (lineComment: string, blockComment: string): string => page('Prose.', ts([
-      `// ${lineComment}`,
-      'const systemOptions = ActorSystemOptions.create().withPersistence({',
-      `  plugins: [(persistence) => registerSqlitePlugins(persistence)],   /* ${blockComment} */`,
-      "  endpoint: 'https://example.com//path',",
-      '});',
-    ].join('\n')));
+    const commented = (lineComment: string, blockComment: string): string =>
+      page(
+        'Prose.',
+        ts(
+          [
+            `// ${lineComment}`,
+            'const systemOptions = ActorSystemOptions.create().withPersistence({',
+            `  plugins: [(persistence) => registerSqlitePlugins(persistence)],   /* ${blockComment} */`,
+            "  endpoint: 'https://example.com//path',",
+            '});',
+          ].join('\n'),
+        ),
+      );
     const english = commented('the boot-time open covers it', 'path, tables, retention … from HOCON');
     // Translated comments, the kind AGENTS.md allows.
-    expect(wiringFenceDifferences(english, commented('das Öffnen beim Start deckt ihn ab', 'Pfad, Tabellen, Aufbewahrung … aus HOCON'))).toEqual([]);
+    expect(
+      wiringFenceDifferences(
+        english,
+        commented('das Öffnen beim Start deckt ihn ab', 'Pfad, Tabellen, Aufbewahrung … aus HOCON'),
+      ),
+    ).toEqual([]);
     // Code is code: a string that holds `//`, and the fence's language.
     expect(wiringFenceDifferences(english, english.replace('//path', '//other'))).toEqual(['English :3 / German :3']);
     expect(wiringFenceDifferences(english, english.replace('```ts', '```js'))).toEqual(['English :3 / German :3']);
@@ -1078,8 +1240,12 @@ describe('the page rules hold on pages made to break them (#1473)', () => {
   test('a paragraph is read sentence by sentence, so an explained sentence cannot cover the next one', () => {
     const paragraph = 'One store opens on first use when the boot-time open is turned off. Another one opens on first use.';
     expect(lateOpenSentences('english', paragraph)).toEqual(['Another one opens on first use.']);
-    expect(lateOpenSentences('german', 'Ein Store öffnet bei Bedarf, wenn das Öffnen beim Start abgeschaltet ist. Ein anderer öffnet bei Bedarf.'))
-      .toEqual(['Ein anderer öffnet bei Bedarf.']);
+    expect(
+      lateOpenSentences(
+        'german',
+        'Ein Store öffnet bei Bedarf, wenn das Öffnen beim Start abgeschaltet ist. Ein anderer öffnet bei Bedarf.',
+      ),
+    ).toEqual(['Ein anderer öffnet bei Bedarf.']);
   });
 
   const headings = OVERVIEW_HEADINGS.english;
@@ -1090,18 +1256,31 @@ describe('the page rules hold on pages made to break them (#1473)', () => {
     const linked = `See [the route]${headings.backendsAnchor}.`;
     expect(routeProblems('english', overview([ts(route)], [linked]))).toEqual([]);
     expect(startupLinkProblems('english', overview([ts(route)], [linked]))).toEqual([]);
-    expect(routeProblems('english', overview([ts(route), ts(route)], [linked]))).toEqual(['the plugins route is shown 2 times, at lines 5, 11']);
-    expect(routeProblems('english', overview(['Prose.'], [ts(route)]))).toEqual([`the plugins route at line 9 is not under "${headings.backends}"`]);
-    expect(startupLinkProblems('english', overview([ts(route)], [ts(route)])))
-      .toEqual([`"${headings.startup}" does not link "${headings.backendsAnchor}"`]);
+    expect(routeProblems('english', overview([ts(route), ts(route)], [linked]))).toEqual([
+      'the plugins route is shown 2 times, at lines 5, 11',
+    ]);
+    expect(routeProblems('english', overview(['Prose.'], [ts(route)]))).toEqual([
+      `the plugins route at line 9 is not under "${headings.backends}"`,
+    ]);
+    expect(startupLinkProblems('english', overview([ts(route)], [ts(route)]))).toEqual([
+      `"${headings.startup}" does not link "${headings.backendsAnchor}"`,
+    ]);
   });
 
   test('a fence inside a blockquote is a fence like any other, and its code is no prose', () => {
-    const quoted = page('> Note:', `> ${ts('registerPostgresPlugins(system.extension(PersistenceExtensionId));').split('\n').join('\n> ')}`);
-    expect(fencesOf(quoted).flatMap((fence) => wiringProblems(fence)))
-      .toEqual(['line 4: registerPostgresPlugins(...) is not inside the plugins array of a withPersistence(...) call']);
-    expect(proseOf('fixture.mdx', page('> Opened at startup.', `> ${ts('// the tables are created on first use').split('\n').join('\n> ')}`)))
-      .not.toContain('first use');
+    const quoted = page(
+      '> Note:',
+      `> ${ts('registerPostgresPlugins(system.extension(PersistenceExtensionId));').split('\n').join('\n> ')}`,
+    );
+    expect(fencesOf(quoted).flatMap((fence) => wiringProblems(fence))).toEqual([
+      'line 4: registerPostgresPlugins(...) is not inside the plugins array of a withPersistence(...) call',
+    ]);
+    expect(
+      proseOf(
+        'fixture.mdx',
+        page('> Opened at startup.', `> ${ts('// the tables are created on first use').split('\n').join('\n> ')}`),
+      ),
+    ).not.toContain('first use');
   });
 
   test('the census finds a registering fence on any page, at any depth, in either language, and skips the generated tree', () => {
@@ -1111,7 +1290,10 @@ describe('the page rules hold on pages made to break them (#1473)', () => {
         ['registers.mdx', page('Prose.', ts('registerSqlitePlugins(persistence);'))],
         ['de/only-german.mdx', page('Prosa.', ts(route))],
         ['nested/deeper/slot.md', page(ts(route))],
-        ['slot-only.mdx', page(ts('const systemOptions = ActorSystemOptions.create().withPersistence({ plugins: [postgresPlugin] });'))],
+        [
+          'slot-only.mdx',
+          page(ts('const systemOptions = ActorSystemOptions.create().withPersistence({ plugins: [postgresPlugin] });')),
+        ],
         ['api/generated.mdx', page(ts(route))],
         ['nested/api/handwritten.mdx', page(ts(route))],
         ['prose-only.mdx', page('It calls `registerPostgresPlugins` once.')],
@@ -1121,8 +1303,13 @@ describe('the page rules hold on pages made to break them (#1473)', () => {
         mkdirSync(dirname(join(root, path)), { recursive: true });
         writeFileSync(join(root, path), text);
       }
-      expect([...pagesRegisteringABackend(root)].sort())
-        .toEqual(['nested/api/handwritten.mdx', 'nested/deeper/slot.md', 'only-german.mdx', 'registers.mdx', 'slot-only.mdx']);
+      expect([...pagesRegisteringABackend(root)].sort()).toEqual([
+        'nested/api/handwritten.mdx',
+        'nested/deeper/slot.md',
+        'only-german.mdx',
+        'registers.mdx',
+        'slot-only.mdx',
+      ]);
     } finally {
       if (root !== '') rmSync(root, { recursive: true, force: true });
     }
@@ -1131,9 +1318,15 @@ describe('the page rules hold on pages made to break them (#1473)', () => {
 
 describe('the sentence check sees through the disguises of a store opening late (#1473)', () => {
   test.each([
-    ['english', 'The backend runs `CREATE TABLE` when the store opens — at startup, or on first use when the boot-time open is turned off.'],
+    [
+      'english',
+      'The backend runs `CREATE TABLE` when the store opens — at startup, or on first use when the boot-time open is turned off.',
+    ],
     ['english', 'A store wired by hand is not a selected one, so it opens on first use rather than with the startup.'],
-    ['german', 'Das Backend legt die Tabellen an, wenn der Store öffnet — beim Start, oder bei der ersten Verwendung, wenn das Öffnen beim Start abgeschaltet ist.'],
+    [
+      'german',
+      'Das Backend legt die Tabellen an, wenn der Store öffnet — beim Start, oder bei der ersten Verwendung, wenn das Öffnen beim Start abgeschaltet ist.',
+    ],
     ['german', 'Ein von Hand verdrahteter Store ist kein ausgewählter, er öffnet also bei der ersten Verwendung.'],
   ] as const)('%s: an explained late open passes', (language, prose) => {
     expect(lateOpenSentences(language, prose)).toEqual([]);
@@ -1153,6 +1346,8 @@ describe('the sentence check sees through the disguises of a store opening late 
   });
 
   test('an MDX comment renders nothing, so a sentence parked in one is not read', () => {
-    expect(proseOf('fixture.mdx', 'Opened at startup.\n\n{/* The tables are created on first use. */}\n')).not.toContain('first use');
+    expect(proseOf('fixture.mdx', 'Opened at startup.\n\n{/* The tables are created on first use. */}\n')).not.toContain(
+      'first use',
+    );
   });
 });

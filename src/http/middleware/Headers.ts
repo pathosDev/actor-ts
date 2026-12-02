@@ -14,10 +14,7 @@ import { HttpError, type HttpResponse } from '../Types.js';
  * a `Vary` the caller asked for as `vary`.  That is how CORS decoration used
  * to overwrite a handler's `Vary: Cookie` instead of merging into it (#603).
  */
-export function readHeader(
-  headers: Readonly<Record<string, string>> | undefined,
-  name: string,
-): string | undefined {
+export function readHeader(headers: Readonly<Record<string, string>> | undefined, name: string): string | undefined {
   if (!headers) return undefined;
   const wanted = name.toLowerCase();
   for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() === wanted) return v;

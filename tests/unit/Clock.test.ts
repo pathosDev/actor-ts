@@ -49,9 +49,7 @@ describe('Clock', () => {
 describe('ActorSystem.clock', () => {
   /** A system with logging off, since none of these assert on a log. */
   const systemWith = (name: string, scheduler?: ManualScheduler): ActorSystem => {
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     if (scheduler !== undefined) options.withScheduler(scheduler);
     return ActorSystem.create(name, options);
   };
@@ -105,7 +103,9 @@ describe('ActorSystem.clock', () => {
     const system = systemWith('clock-ticks', scheduler);
     try {
       const observed: number[] = [];
-      scheduler.scheduleAtFixedRateFunction(1_000, 1_000, () => { observed.push(system.clock.now()); });
+      scheduler.scheduleAtFixedRateFunction(1_000, 1_000, () => {
+        observed.push(system.clock.now());
+      });
       scheduler.advance(100_000);
       expect(observed.length).toBe(100);
       expect(new Set(observed).size).toBe(100);

@@ -32,10 +32,7 @@ import { ActorSystem } from '../../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../src/cluster/ClusterOptions.js';
-import {
-  MAX_REMEMBERED_ENTITIES_PER_SHARD,
-  MAX_REMEMBERED_ENTITY_ID_LENGTH,
-} from '../../../../src/cluster/Constants.js';
+import { MAX_REMEMBERED_ENTITIES_PER_SHARD, MAX_REMEMBERED_ENTITY_ID_LENGTH } from '../../../../src/cluster/Constants.js';
 import { InMemoryTransport } from '../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import type { WireMessage } from '../../../../src/cluster/Protocol.js';
@@ -69,7 +66,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type CoordinatorInternals = {
@@ -97,10 +96,20 @@ let running: Victim | null = null;
 const transports: InMemoryTransport[] = [];
 
 afterEach(async () => {
-  await Promise.all(transports.splice(0).map((t) => t.shutdown().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    transports.splice(0).map((t) =>
+      t.shutdown().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -155,16 +164,18 @@ async function startVictim(systemName: string, port: number): Promise<Victim> {
   };
   running = victim;
   regionRef.tell({ id: ENTITY_ID, kind: 'work' });
-  await awaitCondition(
-    () => delivered === 1 && (coordinator().entitiesPerShard.get(SHARD)?.has(ENTITY_ID) ?? false),
-    { timeoutMs: 4_000, label: 'the entity came up and the honest relay reached the coordinator' },
-  );
+  await awaitCondition(() => delivered === 1 && (coordinator().entitiesPerShard.get(SHARD)?.has(ENTITY_ID) ?? false), {
+    timeoutMs: 4_000,
+    label: 'the entity came up and the honest relay reached the coordinator',
+  });
   return victim;
 }
 
 async function attacker(name: string, port: number): Promise<InMemoryTransport> {
   const transport = new InMemoryTransport(new NodeAddress(name, 'h', port));
-  transport.setHandler(() => { /* replies are not read */ });
+  transport.setHandler(() => {
+    /* replies are not read */
+  });
   await transport.start();
   transports.push(transport);
   return transport;
@@ -175,13 +186,12 @@ function forge(from: InMemoryTransport, victim: Victim, to: string, body: unknow
 }
 
 const started = (shardId: number, entityId: unknown): EntityStarted =>
-  ({ kind: 'sharding.EntityStarted', shardId, entityId } as EntityStarted);
+  ({ kind: 'sharding.EntityStarted', shardId, entityId }) as EntityStarted;
 
 const stopped = (shardId: number, entityId: unknown): EntityStopped =>
-  ({ kind: 'sharding.EntityStopped', shardId, entityId } as EntityStopped);
+  ({ kind: 'sharding.EntityStopped', shardId, entityId }) as EntityStopped;
 
-const remembered = (victim: Victim): string[] =>
-  Array.from(victim.coordinator().entitiesPerShard.get(SHARD) ?? []).sort();
+const remembered = (victim: Victim): string[] => Array.from(victim.coordinator().entitiesPerShard.get(SHARD) ?? []).sort();
 
 describe('the region takes lifecycle reports only from its own shards (#1267)', () => {
   test('an EntityStarted off the wire does not enter the index, nor reach the coordinator', async () => {
@@ -229,7 +239,7 @@ describe('the region takes lifecycle reports only from its own shards (#1267)', 
   });
 });
 
-describe('a shard whose home moved away is still the region\'s own (#1267)', () => {
+describe("a shard whose home moved away is still the region's own (#1267)", () => {
   test('an EntityStarted from a shard actor still running after its home moved is indexed', async () => {
     // A ShardHome naming another node drops the shard from `localShards`, but
     // the shard actor runs on until its hand-off stops it, and the entities it
@@ -248,13 +258,13 @@ describe('a shard whose home moved away is still the region\'s own (#1267)', () 
     resolved.value.tell(started(SHARD, 'late-starter') as never);
     await awaitCondition(() => victim.region().shardEntities.get(SHARD)?.has('late-starter') ?? false, {
       timeoutMs: 4_000,
-      label: 'the moving shard\'s entity was indexed',
+      label: "the moving shard's entity was indexed",
     });
     expect(victim.region().entityActivity.has('late-starter')).toBe(true);
   });
 });
 
-describe('the coordinator takes lifecycle reports only from the shard\'s host (#1267)', () => {
+describe("the coordinator takes lifecycle reports only from the shard's host (#1267)", () => {
   test('an EntityStarted from a member that does not host the shard is refused', async () => {
     const victim = await startVictim('1267-coordinator-started', 44_426);
     const evil = await attacker('evil-1267-coordinator-started', 44_427);

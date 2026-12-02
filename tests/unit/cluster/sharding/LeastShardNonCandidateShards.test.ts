@@ -37,14 +37,21 @@ describe('LeastShardAllocationStrategy proposes the shards of a node that is no 
   test('ahead of the threshold: candidates too level to balance still take them', () => {
     // A spread of 0 against a threshold of 5: balancing alone moves nothing.
     const strategy = new LeastShardAllocationStrategy(5, 10);
-    const current = loadsOf([[a, [0]], [b, [1]], [y, [2, 3]]]);
+    const current = loadsOf([
+      [a, [0]],
+      [b, [1]],
+      [y, [2, 3]],
+    ]);
 
     expect(sorted(strategy.rebalance(current, [a, b], new Set()))).toEqual([2, 3]);
   });
 
   test('with a single candidate, which has no one to balance against', () => {
     const strategy = new LeastShardAllocationStrategy(1, 10);
-    const current = loadsOf([[a, [0, 1]], [y, [2, 3]]]);
+    const current = loadsOf([
+      [a, [0, 1]],
+      [y, [2, 3]],
+    ]);
 
     expect(sorted(strategy.rebalance(current, [a], new Set()))).toEqual([2, 3]);
   });
@@ -54,33 +61,54 @@ describe('LeastShardAllocationStrategy proposes the shards of a node that is no 
     // Listed out of order on purpose: the answer does not follow the map's
     // order.  `y` sorts before `z`, so both of `y`'s go first (4 and 9), then
     // the lower of `z`'s (1) — not 7, and not `z`'s two ahead of `y`'s.
-    const current = loadsOf([[a, []], [b, []], [z, [7, 1]], [y, [9, 4]]]);
+    const current = loadsOf([
+      [a, []],
+      [b, []],
+      [z, [7, 1]],
+      [y, [9, 4]],
+    ]);
 
     expect(sorted(strategy.rebalance(current, [a, b], new Set()))).toEqual([1, 4, 9]);
   });
 
   test('a shard already in flight is skipped and does not use up the budget', () => {
     const strategy = new LeastShardAllocationStrategy(1, 2);
-    const current = loadsOf([[a, []], [b, []], [y, [2, 3, 4]]]);
+    const current = loadsOf([
+      [a, []],
+      [b, []],
+      [y, [2, 3, 4]],
+    ]);
 
     expect(sorted(strategy.rebalance(current, [a, b], new Set([2])))).toEqual([3, 4]);
   });
 
   test('what the budget leaves goes to balancing the candidates, as before', () => {
     const strategy = new LeastShardAllocationStrategy(1, 3);
-    const current = loadsOf([[a, [10, 11, 12, 13]], [b, []], [y, [2]]]);
+    const current = loadsOf([
+      [a, [10, 11, 12, 13]],
+      [b, []],
+      [y, [2]],
+    ]);
 
     const proposed = strategy.rebalance(current, [a, b], new Set());
 
     // The non-candidate's shard first, then two of the busiest candidate's.
     expect(proposed.size).toBe(3);
     expect(proposed.has(2)).toBe(true);
-    expect(sorted(proposed).filter((shardId) => shardId !== 2).every((shardId) => shardId >= 10)).toBe(true);
+    expect(
+      sorted(proposed)
+        .filter((shardId) => shardId !== 2)
+        .every((shardId) => shardId >= 10),
+    ).toBe(true);
   });
 
   test('a budget the non-candidates use up leaves nothing for balancing', () => {
     const strategy = new LeastShardAllocationStrategy(1, 2);
-    const current = loadsOf([[a, [10, 11, 12, 13]], [b, []], [y, [2, 3]]]);
+    const current = loadsOf([
+      [a, [10, 11, 12, 13]],
+      [b, []],
+      [y, [2, 3]],
+    ]);
 
     expect(sorted(strategy.rebalance(current, [a, b], new Set()))).toEqual([2, 3]);
   });
@@ -88,7 +116,10 @@ describe('LeastShardAllocationStrategy proposes the shards of a node that is no 
   test('with no node outside the candidates the answer is the balancing one', () => {
     // The shape every pre-existing case has: nothing changes for it.
     const strategy = new LeastShardAllocationStrategy(1, 10);
-    const current = loadsOf([[a, [0, 1, 2, 3]], [b, []]]);
+    const current = loadsOf([
+      [a, [0, 1, 2, 3]],
+      [b, []],
+    ]);
 
     const proposed = strategy.rebalance(current, [a, b], new Set());
     expect(proposed.size).toBeGreaterThan(0);

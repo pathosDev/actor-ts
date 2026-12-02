@@ -78,14 +78,12 @@ export function readLeaseBackendFromConfig(config: Config): LeaseBackend | undef
   if (backend === 'in-memory') {
     throw new ConfigError(
       `${key} = in-memory is not selectable: an InMemoryLease keeps its records in its own isolate, `
-      + 'so two nodes never contend on one and a lease built from configuration would gate nothing. '
-      + 'Name kubernetes, or build an InMemoryLease in code for a test and pass it to withLease(...).',
+        + 'so two nodes never contend on one and a lease built from configuration would gate nothing. '
+        + 'Name kubernetes, or build an InMemoryLease in code for a test and pass it to withLease(...).',
     );
   }
   if (!isLeaseBackend(backend)) {
-    throw new ConfigError(
-      `${key} must be one of ${CONFIG_SELECTABLE_LEASE_BACKENDS.join(' | ')} (got "${backend}")`,
-    );
+    throw new ConfigError(`${key} must be one of ${CONFIG_SELECTABLE_LEASE_BACKENDS.join(' | ')} (got "${backend}")`);
   }
   return backend;
 }
@@ -148,7 +146,9 @@ let substituteBackend: LeaseBackendBuilder | null = null;
  */
 export function _substituteLeaseBackendForTest(builder: LeaseBackendBuilder): () => void {
   substituteBackend = builder;
-  return () => { substituteBackend = null; };
+  return () => {
+    substituteBackend = null;
+  };
 }
 
 /**
@@ -227,14 +227,14 @@ export function configuredLeaseFor(config: Config, requestedBy: string): Configu
   if (backend === 'none') {
     throw new ConfigError(
       `${requestedBy} asks for a lease built from configuration, but ${backendKey} = none, so there is `
-      + `no backend to build it with. Set ${backendKey} = kubernetes, or pass a lease in code with withLease(...).`,
+        + `no backend to build it with. Set ${backendKey} = kubernetes, or pass a lease in code with withLease(...).`,
     );
   }
   const settings = settingsOf(config, backend);
   if (settings.ttlMs === undefined) {
     throw new ConfigError(
       `${requestedBy} needs ${ConfigKeys.coordination.lease.ttl}, which ships unset: it is how long the other `
-      + 'side waits out a holder that went silent, and no default can know what this deployment can stand.',
+        + 'side waits out a holder that went silent, and no default can know what this deployment can stand.',
     );
   }
   checkNamingTheConfigKey(settings);

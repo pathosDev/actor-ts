@@ -10,7 +10,10 @@ const run = (mw: Middleware, handlerHeaders?: Record<string, string>): Promise<H
   Promise.resolve(mw(request, async () => ({ status: Status.OK, body: 'x', headers: handlerHeaders })));
 /** Drive the middleware over a `next` that throws — the idiomatic short-circuit. */
 const rethrownBy = (mw: Middleware, error: unknown): Promise<unknown> =>
-  Promise.resolve(mw(request, () => Promise.reject(error))).then(() => null, (rethrown: unknown) => rethrown);
+  Promise.resolve(mw(request, () => Promise.reject(error))).then(
+    () => null,
+    (rethrown: unknown) => rethrown,
+  );
 
 describe('securityHeaders', () => {
   test('emits the default header set', async () => {
@@ -74,7 +77,8 @@ describe('securityHeaders', () => {
   });
 
   test('COEP is emitted when opted in', async () => {
-    const headers = (await run(securityHeaders(SecurityHeadersOptions.create().withCrossOriginEmbedderPolicy('require-corp')))).headers ?? {};
+    const headers =
+      (await run(securityHeaders(SecurityHeadersOptions.create().withCrossOriginEmbedderPolicy('require-corp')))).headers ?? {};
     expect(headers['cross-origin-embedder-policy']).toBe('require-corp');
   });
 
@@ -93,7 +97,10 @@ describe('securityHeaders', () => {
   });
 
   test('a header the thrower set itself still wins', async () => {
-    const thrown = new HttpError(Status.Unauthorized, 'no', undefined, { 'www-authenticate': 'Basic', 'x-frame-options': 'SAMEORIGIN' });
+    const thrown = new HttpError(Status.Unauthorized, 'no', undefined, {
+      'www-authenticate': 'Basic',
+      'x-frame-options': 'SAMEORIGIN',
+    });
     const headers = ((await rethrownBy(securityHeaders(), thrown)) as HttpError).headers ?? {};
     expect(headers['x-frame-options']).toBe('SAMEORIGIN');
     expect(headers['www-authenticate']).toBe('Basic');

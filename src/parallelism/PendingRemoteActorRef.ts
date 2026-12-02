@@ -61,7 +61,9 @@ export class PendingRemoteActorRef<TMessage = unknown> extends ActorRef<TMessage
   }
 
   /** Whether delivery has switched to the worker's actor. */
-  get isResolved(): boolean { return this.target !== null; }
+  get isResolved(): boolean {
+    return this.target !== null;
+  }
 
   /** @internal The worker acknowledged the spawn: replay the queue, in order, then forward everything. */
   _resolve(target: ActorRef<TMessage>): void {
@@ -85,9 +87,13 @@ export class PendingRemoteActorRef<TMessage = unknown> extends ActorRef<TMessage
     }
   }
 
-  override _defaultAskTimeoutMs(): number { return this.system._defaultAskTimeoutMs; }
+  override _defaultAskTimeoutMs(): number {
+    return this.system._defaultAskTimeoutMs;
+  }
 
-  override _virtualScheduler(): Scheduler | null { return this.system._virtualScheduler; }
+  override _virtualScheduler(): Scheduler | null {
+    return this.system._virtualScheduler;
+  }
 
   /** The worker's rendering once known — node-prefixed, like any remote ref — and the bare path until then. */
   override toString(): string {

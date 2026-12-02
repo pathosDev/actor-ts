@@ -149,15 +149,14 @@ export function cached(options: ResponseCacheOptions) {
       if (identity === undefined && carriesCredentials(request)) return handler(request);
 
       const userKey = await options.key(request);
-      const cacheKey = identity === undefined
-        ? `${prefix}${userKey}`
-        : `${prefix}${encodeURIComponent(await identity(request))}:${userKey}`;
+      const cacheKey =
+        identity === undefined ? `${prefix}${userKey}` : `${prefix}${encodeURIComponent(await identity(request))}:${userKey}`;
 
       // 1. Cache hit?  The entry is re-checked against today's rules, so an
       // entry stored before them (a shared Redis outlives a deploy) is
       // never served either.
       const hit = await options.cache.get<CachedResponse>(cacheKey);
-      if (hit.isSome() && await servable(hit.value, request)) {
+      if (hit.isSome() && (await servable(hit.value, request))) {
         return decodeResponse(hit.value);
       }
 
@@ -172,7 +171,7 @@ export function cached(options: ResponseCacheOptions) {
       const existingFlight = inflight.get(cacheKey);
       if (existingFlight) {
         const flight = await existingFlight;
-        if (flight.vary !== null && await varyMatches(flight.vary, request)) return flight.response;
+        if (flight.vary !== null && (await varyMatches(flight.vary, request))) return flight.response;
         return handler(request);
       }
 
@@ -188,8 +187,11 @@ export function cached(options: ResponseCacheOptions) {
         return { response, vary };
       })();
       inflight.set(cacheKey, work);
-      try { return (await work).response; }
-      finally { inflight.delete(cacheKey); }
+      try {
+        return (await work).response;
+      } finally {
+        inflight.delete(cacheKey);
+      }
     };
   };
 }
@@ -205,10 +207,12 @@ export function cached(options: ResponseCacheOptions) {
 async function sharedVary(r: HttpResponse, request: HttpRequest): Promise<ReadonlyArray<VariedHeader> | null> {
   if (r.body instanceof ReadableStream) return null;
   if (!headersShareable(r.headers)) return null;
-  return Promise.all(varyNames(r.headers).map(async (name) => ({
-    name,
-    digest: await headerDigest(headerValue(request.headers, name)),
-  })));
+  return Promise.all(
+    varyNames(r.headers).map(async (name) => ({
+      name,
+      digest: await headerDigest(headerValue(request.headers, name)),
+    })),
+  );
 }
 
 /** The stored form of a response {@link sharedVary} found shareable. */
@@ -281,13 +285,16 @@ function headersShareable(headers: Readonly<Record<string, string>> | undefined)
 function varyNames(headers: Readonly<Record<string, string>> | undefined): string[] {
   const vary = headers === undefined ? undefined : headerValue(headers, 'vary');
   if (vary === undefined) return [];
-  return vary.split(',').map((name) => name.trim().toLowerCase()).filter((name) => name.length > 0);
+  return vary
+    .split(',')
+    .map((name) => name.trim().toLowerCase())
+    .filter((name) => name.length > 0);
 }
 
 /** Whether `request`'s value of every varied header digests to the recorded one. */
 async function varyMatches(recorded: ReadonlyArray<VariedHeader>, request: HttpRequest): Promise<boolean> {
   for (const { name, digest } of recorded) {
-    if (await headerDigest(headerValue(request.headers, name)) !== digest) return false;
+    if ((await headerDigest(headerValue(request.headers, name))) !== digest) return false;
   }
   return true;
 }

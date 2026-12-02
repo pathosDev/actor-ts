@@ -29,7 +29,11 @@ import { GrpcServerOptions, type GrpcServerOptionsType } from '../../../../src/i
 type CapturedService = { definition: unknown; implementation: Record<string, unknown> };
 
 function fakeServer(captured: CapturedService[]): { addService: (d: unknown, i: Record<string, unknown>) => void } {
-  return { addService: (definition, implementation) => { captured.push({ definition, implementation }); } };
+  return {
+    addService: (definition, implementation) => {
+      captured.push({ definition, implementation });
+    },
+  };
 }
 
 /** Stands in for `@grpc/proto-loader` — records the descriptor it was handed. */
@@ -65,26 +69,29 @@ async function check(
 ): Promise<{ error: { code: number; message: string } | null; response?: unknown }> {
   const implementation = grpcHealthCheckImplementation(health, packageName, serviceName);
   return new Promise((resolve) => {
-    implementation.Check(
-      { request: service === undefined ? undefined : { service } },
-      (error, response) => resolve({ error, response }),
+    implementation.Check({ request: service === undefined ? undefined : { service } }, (error, response) =>
+      resolve({ error, response }),
     );
   });
 }
 
 describe('servingStatusOf — readiness aggregation', () => {
   test('every check passing is SERVING', () => {
-    expect(servingStatusOf([
-      { name: 'journal', status: true },
-      { name: 'shards', status: true },
-    ])).toBe('SERVING');
+    expect(
+      servingStatusOf([
+        { name: 'journal', status: true },
+        { name: 'shards', status: true },
+      ]),
+    ).toBe('SERVING');
   });
 
   test('a single failing check is NOT_SERVING', () => {
-    expect(servingStatusOf([
-      { name: 'journal', status: true },
-      { name: 'shards', status: false, detail: 'rebalancing' },
-    ])).toBe('NOT_SERVING');
+    expect(
+      servingStatusOf([
+        { name: 'journal', status: true },
+        { name: 'shards', status: false, detail: 'rebalancing' },
+      ]),
+    ).toBe('NOT_SERVING');
   });
 
   // Same answer the management `/ready` endpoint gives for an empty
@@ -154,7 +161,9 @@ describe('grpcHealthCheckImplementation — Check', () => {
   // the health service must not turn it into a transport error.
   test('a throwing readiness check reads as NOT_SERVING', async () => {
     const health = new HealthCheckRegistry();
-    health.addReadiness(() => { throw new Error('journal unreachable'); });
+    health.addReadiness(() => {
+      throw new Error('journal unreachable');
+    });
     const result = await check(health, '');
     expect(result.error).toBeNull();
     expect(result.response).toEqual({ status: 'NOT_SERVING' });
@@ -191,8 +200,11 @@ describe('GrpcServerActor — health service registration', () => {
   test('registers grpc.health.v1.Health as a second service', () => {
     const captured: CapturedService[] = [];
     const seen: { json?: Record<string, unknown>; options?: Record<string, unknown> } = {};
-    wiringOf('sensor.v1', 'SensorService')
-      .addHealthService(fakeServer(captured), fakeProtoLoader(seen), new HealthCheckRegistry());
+    wiringOf('sensor.v1', 'SensorService').addHealthService(
+      fakeServer(captured),
+      fakeProtoLoader(seen),
+      new HealthCheckRegistry(),
+    );
 
     expect(captured.length).toBe(1);
     expect(captured[0]?.definition).toEqual({ Check: { path: '/grpc.health.v1.Health/Check' } });
@@ -202,8 +214,7 @@ describe('GrpcServerActor — health service registration', () => {
   // grpc-js answers it with UNIMPLEMENTED and clients fall back to `Check`.
   test('implements Check and leaves Watch to the UNIMPLEMENTED default', () => {
     const captured: CapturedService[] = [];
-    wiringOf('sensor.v1', 'SensorService')
-      .addHealthService(fakeServer(captured), fakeProtoLoader({}), new HealthCheckRegistry());
+    wiringOf('sensor.v1', 'SensorService').addHealthService(fakeServer(captured), fakeProtoLoader({}), new HealthCheckRegistry());
 
     expect(Object.keys(captured[0]?.implementation ?? {})).toEqual(['Check']);
   });
@@ -212,8 +223,7 @@ describe('GrpcServerActor — health service registration', () => {
     const captured: CapturedService[] = [];
     const health = new HealthCheckRegistry();
     health.addReadiness(() => ({ name: 'journal', status: false }));
-    wiringOf('sensor.v1', 'SensorService')
-      .addHealthService(fakeServer(captured), fakeProtoLoader({}), health);
+    wiringOf('sensor.v1', 'SensorService').addHealthService(fakeServer(captured), fakeProtoLoader({}), health);
 
     const registered = captured[0]?.implementation['Check'] as (
       call: { request: unknown },
@@ -227,25 +237,32 @@ describe('GrpcServerActor — health service registration', () => {
 
   test('a package definition without the health service is an error, not a silent skip', () => {
     const brokenLoader = { loadSync: () => ({}), fromJSON: () => ({}) };
-    expect(() => wiringOf('sensor.v1', 'SensorService')
-      .addHealthService(fakeServer([]), brokenLoader, new HealthCheckRegistry()))
-      .toThrow(GRPC_HEALTH_SERVICE_NAME);
+    expect(() =>
+      wiringOf('sensor.v1', 'SensorService').addHealthService(fakeServer([]), brokenLoader, new HealthCheckRegistry()),
+    ).toThrow(GRPC_HEALTH_SERVICE_NAME);
   });
 });
 
 describe('health.proto descriptor — the wire contract', () => {
   /** The descriptor as handed to the loader; `nested` chains are the protobuf.js JSON shape. */
-  function healthNamespace(): Record<string, { fields?: Record<string, { type: string; id: number }>; nested?: Record<string, { values: Record<string, number> }>; methods?: Record<string, { requestType: string; responseType: string; responseStream?: boolean }> }> {
+  function healthNamespace(): Record<
+    string,
+    {
+      fields?: Record<string, { type: string; id: number }>;
+      nested?: Record<string, { values: Record<string, number> }>;
+      methods?: Record<string, { requestType: string; responseType: string; responseStream?: boolean }>;
+    }
+  > {
     const seen: { json?: Record<string, unknown>; options?: Record<string, unknown> } = {};
-    wiringOf('sensor.v1', 'SensorService')
-      .addHealthService(fakeServer([]), fakeProtoLoader(seen), new HealthCheckRegistry());
-    const root = seen.json as { nested: Record<string, { nested: Record<string, { nested: Record<string, { nested: never }> }> }> };
+    wiringOf('sensor.v1', 'SensorService').addHealthService(fakeServer([]), fakeProtoLoader(seen), new HealthCheckRegistry());
+    const root = seen.json as {
+      nested: Record<string, { nested: Record<string, { nested: Record<string, { nested: never }> }> }>;
+    };
     return root.nested['grpc']!.nested['health']!.nested['v1']!.nested;
   }
 
   test('declares the three health.proto members under grpc.health.v1', () => {
-    expect(Object.keys(healthNamespace()).sort())
-      .toEqual(['Health', 'HealthCheckRequest', 'HealthCheckResponse']);
+    expect(Object.keys(healthNamespace()).sort()).toEqual(['Health', 'HealthCheckRequest', 'HealthCheckResponse']);
   });
 
   test('HealthCheckRequest.service is string field 1', () => {
@@ -257,8 +274,12 @@ describe('health.proto descriptor — the wire contract', () => {
   });
 
   test('ServingStatus carries the four canonical values in order', () => {
-    expect(healthNamespace()['HealthCheckResponse']?.nested?.['ServingStatus']?.values)
-      .toEqual({ UNKNOWN: 0, SERVING: 1, NOT_SERVING: 2, SERVICE_UNKNOWN: 3 });
+    expect(healthNamespace()['HealthCheckResponse']?.nested?.['ServingStatus']?.values).toEqual({
+      UNKNOWN: 0,
+      SERVING: 1,
+      NOT_SERVING: 2,
+      SERVICE_UNKNOWN: 3,
+    });
   });
 
   test('Health declares unary Check and server-streaming Watch', () => {
@@ -272,8 +293,7 @@ describe('health.proto descriptor — the wire contract', () => {
   // loader options, so `service` arrives as a plain string either way.
   test('is loaded with the same proto-loader options as the user service', () => {
     const seen: { json?: Record<string, unknown>; options?: Record<string, unknown> } = {};
-    wiringOf('sensor.v1', 'SensorService')
-      .addHealthService(fakeServer([]), fakeProtoLoader(seen), new HealthCheckRegistry());
+    wiringOf('sensor.v1', 'SensorService').addHealthService(fakeServer([]), fakeProtoLoader(seen), new HealthCheckRegistry());
     expect(seen.options).toMatchObject({ keepCase: true, defaults: true, enums: String });
   });
 });
@@ -281,9 +301,7 @@ describe('health.proto descriptor — the wire contract', () => {
 describe('GrpcServerOptions — withHealth', () => {
   test('withHealth writes the `health` field (builder ⇔ field lockstep)', () => {
     const health = new HealthCheckRegistry();
-    const grpcServerOptions = GrpcServerOptions.create()
-      .withBind('127.0.0.1:0')
-      .withHealth(health);
+    const grpcServerOptions = GrpcServerOptions.create().withBind('127.0.0.1:0').withHealth(health);
     expect(grpcServerOptions.build().health).toBe(health);
   });
 

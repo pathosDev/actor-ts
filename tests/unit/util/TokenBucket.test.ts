@@ -17,7 +17,9 @@ function mockClock(start: number = 1_000_000): Clock & { advance(ms: number): vo
   let now = start;
   return {
     now: () => now,
-    advance(ms: number): void { now += ms; },
+    advance(ms: number): void {
+      now += ms;
+    },
   };
 }
 
@@ -36,7 +38,9 @@ describe('TokenBucket', () => {
     const clock = mockClock();
     const bucket = new TokenBucket({ qps: 10, burst: 5, clock });
     // Drain the bucket.
-    while (bucket.tryConsume(1)) { /* drain */ }
+    while (bucket.tryConsume(1)) {
+      /* drain */
+    }
     expect(bucket.tryConsume(1)).toBe(false);
 
     // 100 ms at 10 qps = 1 token earned.
@@ -78,7 +82,9 @@ describe('TokenBucket', () => {
     const bucket = new TokenBucket({ qps: 10, burst: 5, clock });
     expect(bucket.timeUntilNext(1)).toBe(0); // bucket starts full
 
-    while (bucket.tryConsume(1)) { /* drain */ }
+    while (bucket.tryConsume(1)) {
+      /* drain */
+    }
     // 0 tokens, qps=10 → 1 token in 100 ms.
     expect(bucket.timeUntilNext(1)).toBe(100);
     // Need 3 tokens → 300 ms.
@@ -90,7 +96,7 @@ describe('TokenBucket', () => {
     expect(bucket.timeUntilNext(1)).toBe(50);
   });
 
-  test('rejects qps and burst values that aren\'t finite positive numbers', () => {
+  test("rejects qps and burst values that aren't finite positive numbers", () => {
     expect(() => new TokenBucket({ qps: 0 })).toThrow(/qps/);
     expect(() => new TokenBucket({ qps: -1 })).toThrow(/qps/);
     expect(() => new TokenBucket({ qps: NaN })).toThrow(/qps/);
@@ -101,7 +107,9 @@ describe('TokenBucket', () => {
   test('resetToFull restores capacity and resets the refill clock', () => {
     const clock = mockClock();
     const bucket = new TokenBucket({ qps: 10, burst: 5, clock });
-    while (bucket.tryConsume(1)) { /* drain */ }
+    while (bucket.tryConsume(1)) {
+      /* drain */
+    }
     expect(bucket.currentTokens()).toBe(0);
     bucket.resetToFull();
     expect(bucket.currentTokens()).toBe(5);
@@ -110,7 +118,9 @@ describe('TokenBucket', () => {
   test('currentTokens reflects elapsed time since the last refill', () => {
     const clock = mockClock();
     const bucket = new TokenBucket({ qps: 100, burst: 10, clock });
-    while (bucket.tryConsume(1)) { /* drain */ }
+    while (bucket.tryConsume(1)) {
+      /* drain */
+    }
     expect(bucket.currentTokens()).toBe(0);
     clock.advance(50); // 50 ms × 100 qps / 1000 = 5 tokens earned.
     expect(bucket.currentTokens()).toBeCloseTo(5);

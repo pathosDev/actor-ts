@@ -539,40 +539,28 @@ for (const sink of SINKS) {
     });
 
     test('an empty block yields no settings at all, not a bag of undefined', () => {
-      expectExactOptions(
-        snapshotOfSink(sink, Config.parseString(`${sink.root} {}`)),
-        { enabled: false, options: {} },
-      );
+      expectExactOptions(snapshotOfSink(sink, Config.parseString(`${sink.root} {}`)), { enabled: false, options: {} });
     });
 
     test('the switch is on for enabled = true, and off for false or absent', () => {
-      expectExactOptions(
-        snapshotOfSink(sink, Config.parseString(`${sink.root}.enabled = true`)),
-        { enabled: true, options: {} },
-      );
-      expectExactOptions(
-        snapshotOfSink(sink, Config.parseString(`${sink.root}.enabled = false`)),
-        { enabled: false, options: {} },
-      );
+      expectExactOptions(snapshotOfSink(sink, Config.parseString(`${sink.root}.enabled = true`)), { enabled: true, options: {} });
+      expectExactOptions(snapshotOfSink(sink, Config.parseString(`${sink.root}.enabled = false`)), {
+        enabled: false,
+        options: {},
+      });
       expectExactOptions(snapshotOfSink(sink, Config.empty()), { enabled: false, options: {} });
     });
 
     test('min-level takes every level name, and hands an unknown one on unparsed', () => {
       for (const [name, level] of LEVEL_NAMES) {
-        expectExactOptions(
-          sink.read(Config.parseString(`${sink.root}.min-level = "${name}"`)),
-          { minLevel: level },
-        );
+        expectExactOptions(sink.read(Config.parseString(`${sink.root}.min-level = "${name}"`)), { minLevel: level });
       }
       // Not defaulted: the sink's validator then refuses it naming the field,
       // which says more than records quietly arriving at the wrong level.
       // An Object.prototype member is handed on as the string it was too,
       // not as whatever the prototype holds under that name.
       for (const unknown of ['warning', ...OBJECT_PROTOTYPE_NAMES, 'Constructor']) {
-        expectExactOptions(
-          sink.read(Config.parseString(`${sink.root}.min-level = "${unknown}"`)),
-          { minLevel: unknown },
-        );
+        expectExactOptions(sink.read(Config.parseString(`${sink.root}.min-level = "${unknown}"`)), { minLevel: unknown });
       }
     });
   });
@@ -585,10 +573,7 @@ describe('actor-ts.logger.sinks.otlp: an empty string counts as unset, like ever
   // `enabled = true` alone refused to start.
   for (const leaf of ['url', 'service-name', 'scope-name']) {
     test(`${leaf} = "" is absent from the options, not a value to refuse`, () => {
-      expectExactOptions(
-        readOtlpSinkOptionsFromConfig(Config.parseString(`actor-ts.logger.sinks.otlp.${leaf} = ""`)),
-        {},
-      );
+      expectExactOptions(readOtlpSinkOptionsFromConfig(Config.parseString(`actor-ts.logger.sinks.otlp.${leaf} = ""`)), {});
     });
   }
 });
@@ -602,9 +587,9 @@ describe('every published sink leaf reaches its own field, and nothing else move
     // A row whose value equals the shipped one would pass whether or not the
     // reader ever looked at its leaf.
     const shipped = referenceSnapshots();
-    const inert = LEAVES
-      .filter((leafCase) => Object.is(readPath(shipped[leafCase.sink], leafCase.lands), leafCase.value))
-      .map(pathOf);
+    const inert = LEAVES.filter((leafCase) => Object.is(readPath(shipped[leafCase.sink], leafCase.lands), leafCase.value)).map(
+      pathOf,
+    );
     expect(inert).toEqual([]);
   });
 
@@ -618,7 +603,7 @@ describe('every published sink leaf reaches its own field, and nothing else move
     const shippedTree = reference.toJSON();
     const kindOf = (leafCase: LeafCase): LeafKind =>
       KIND_DECLARATIONS.get(pathOf(leafCase))?.kind
-        ?? inferKind(readPath(shippedTree, pathOf(leafCase)) as Parameters<typeof inferKind>[0]);
+      ?? inferKind(readPath(shippedTree, pathOf(leafCase)) as Parameters<typeof inferKind>[0]);
     const quantityRows = LEAVES.filter((leafCase) => kindOf(leafCase) === 'duration' || kindOf(leafCase) === 'size');
     expect(quantityRows.length, 'no row is a duration or a size: the kind lookup reads nothing').toBeGreaterThan(5);
     const unitless = quantityRows
@@ -736,10 +721,7 @@ describe('readLoggerLevelFromConfig', () => {
     // Object.prototype members that survive the lower-casing; they came back
     // as a function and an object, a level nothing compares above.
     for (const unknown of ['warning', 'verbose', '', ...OBJECT_PROTOTYPE_NAMES, 'Constructor', ' __PROTO__ ']) {
-      expectExactOptions(
-        readLoggerLevelFromConfig(Config.parseString(`actor-ts.logger.level = "${unknown}"`)),
-        LogLevel.Info,
-      );
+      expectExactOptions(readLoggerLevelFromConfig(Config.parseString(`actor-ts.logger.level = "${unknown}"`)), LogLevel.Info);
     }
   });
 

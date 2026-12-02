@@ -1,10 +1,5 @@
 import type { Journal } from '../Journal.js';
-import {
-  JournalConcurrencyError,
-  JournalError,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../JournalTypes.js';
+import { JournalConcurrencyError, JournalError, type JournalEntry, type PersistentEvent } from '../JournalTypes.js';
 import {
   DEFAULT_CASSANDRA_TAG_INDEX_TABLE,
   createCassandraClient,
@@ -111,9 +106,7 @@ export class CassandraJournal implements Journal {
     await this.ensureStarted();
     const table = this.qualified(STORAGE_IDENTITY_TABLE);
     if (this.options.autoCreateTables ?? DEFAULT_AUTO_CREATE_TABLES) {
-      await this.client.execute(
-        `CREATE TABLE IF NOT EXISTS ${table} ( singleton int PRIMARY KEY, identity text )`,
-      );
+      await this.client.execute(`CREATE TABLE IF NOT EXISTS ${table} ( singleton int PRIMARY KEY, identity text )`);
     }
     // The same LWT the append path trusts — losing the claim to a sibling
     // store on the same keyspace is the expected path.
@@ -122,11 +115,7 @@ export class CassandraJournal implements Journal {
       [1, crypto.randomUUID()],
       this.conditionalOptions(),
     );
-    const response = await this.client.execute(
-      `SELECT identity FROM ${table} WHERE singleton = ?`,
-      [1],
-      this.readOptions(),
-    );
+    const response = await this.client.execute(`SELECT identity FROM ${table} WHERE singleton = ?`, [1], this.readOptions());
     const identity = (response.rows[0] as { identity?: unknown } | undefined)?.identity;
     if (typeof identity !== 'string' || identity.length === 0) {
       throw new JournalError('CassandraJournal.storageIdentity: identity row missing after insert');
@@ -147,14 +136,16 @@ export class CassandraJournal implements Journal {
   private ownsClient: boolean;
 
   constructor(options: CassandraJournalOptions) {
-    this.options = (options as CassandraJournalOptionsType);
+    this.options = options as CassandraJournalOptionsType;
     new CassandraJournalOptionsValidator().validate(this.options);
     this.client = this.options.client ?? (undefined as unknown as CassandraClientLike);
     this.ownsClient = !this.options.client;
   }
 
   /** The configured payload serializer — read by `CassandraQuery` so tag reads decode like the journal. */
-  get serializer(): SerializerSource | undefined { return this.options.serializer; }
+  get serializer(): SerializerSource | undefined {
+    return this.options.serializer;
+  }
 
   /**
    * Explicitly connect + ensure schema.  Called lazily on first use.
@@ -228,7 +219,11 @@ export class CassandraJournal implements Journal {
     if (!this.ownsClient || !this.client) return;
     const client = this.client;
     this.client = undefined as unknown as CassandraClientLike;
-    try { await client.shutdown(); } catch { /* the start's own failure is the one to report */ }
+    try {
+      await client.shutdown();
+    } catch {
+      /* the start's own failure is the one to report */
+    }
   }
 
   private throwIfClosed(): void {
@@ -237,9 +232,7 @@ export class CassandraJournal implements Journal {
 
   /** CQL query options for data-path reads/writes, honouring the configured consistency level. */
   private readOptions(): { prepare: boolean; consistency?: number } {
-    return this.options.consistency === undefined
-      ? { prepare: true }
-      : { prepare: true, consistency: this.options.consistency };
+    return this.options.consistency === undefined ? { prepare: true } : { prepare: true, consistency: this.options.consistency };
   }
 
   /**
@@ -318,7 +311,8 @@ export class CassandraJournal implements Journal {
     const tagBatches = new Map<string, CassandraBatchQuery[]>();
     const enqueue = <K>(batches: Map<K, CassandraBatchQuery[]>, key: K, statement: CassandraBatchQuery): void => {
       const batch = batches.get(key);
-      if (batch === undefined) batches.set(key, [statement]); else batch.push(statement);
+      if (batch === undefined) batches.set(key, [statement]);
+      else batch.push(statement);
     };
     const run = async (batch: CassandraBatchQuery[]): Promise<void> => {
       try {
@@ -336,8 +330,7 @@ export class CassandraJournal implements Journal {
         const tagList = entry.tags ? Array.from(entry.tags) : null;
         const payload = encodePayload(entry.event, this.options.serializer);
         enqueue(eventBatches, partition, {
-          query:
-            `INSERT INTO ${this.qualified(this.eventsTable)} (persistence_id, partition_nr, sequence_nr, timestamp, payload, tags) VALUES (?, ?, ?, ?, ?, ?)`,
+          query: `INSERT INTO ${this.qualified(this.eventsTable)} (persistence_id, partition_nr, sequence_nr, timestamp, payload, tags) VALUES (?, ?, ?, ?, ?, ?)`,
           params: [persistenceId, partition, seq, now, payload, tagList],
         });
         // Tag-index side-table dual-write (#44).  One row per (event, tag)
@@ -345,7 +338,8 @@ export class CassandraJournal implements Journal {
         // also carries the full tag set, letting `CassandraQuery` JS-
         // refine multi-tag filters without a follow-up read.
         if (this.options.useTagIndex && tagList && tagList.length > 0) {
-          for (const tag of tagList) enqueue(tagBatches, tag, this.tagIndexInsert(tag, now, persistenceId, seq, payload, tagList));
+          for (const tag of tagList)
+            enqueue(tagBatches, tag, this.tagIndexInsert(tag, now, persistenceId, seq, payload, tagList));
         }
         written.push({
           persistenceId: persistenceId,
@@ -387,7 +381,9 @@ export class CassandraJournal implements Journal {
           ['_all', persistenceId],
           this.readOptions(),
         );
-      } catch { /* non-fatal — listing is best-effort */ }
+      } catch {
+        /* non-fatal — listing is best-effort */
+      }
     }
 
     return written;
@@ -484,11 +480,7 @@ export class CassandraJournal implements Journal {
    * is its own partition, so batching them is exactly the multi-partition
    * batch `append` splits itself up to avoid.
    */
-  private async deleteTagIndexRows(
-    persistenceId: string,
-    partition: number,
-    toSeq: number,
-  ): Promise<void> {
+  private async deleteTagIndexRows(persistenceId: string, partition: number, toSeq: number): Promise<void> {
     // Only the three columns the side table's key is rebuilt from — pulling
     // `payload` back for a prefix being compacted would be the largest read
     // in the delete path and nothing here reads it.
@@ -554,7 +546,9 @@ export class CassandraJournal implements Journal {
         ['_all', persistenceId],
         this.readOptions(),
       );
-    } catch { /* non-fatal — listing is best-effort */ }
+    } catch {
+      /* non-fatal — listing is best-effort */
+    }
   }
 
   async persistenceIds(): Promise<string[]> {
@@ -565,7 +559,7 @@ export class CassandraJournal implements Journal {
         ['_all'],
         this.readOptions(),
       );
-      return (response.rows as unknown as Array<{ persistence_id: string }>).map(r => r.persistence_id);
+      return (response.rows as unknown as Array<{ persistence_id: string }>).map((r) => r.persistence_id);
     } catch (e) {
       throw new JournalError(`CassandraJournal.persistenceIds failed: ${(e as Error).message}`, e);
     }
@@ -586,30 +580,25 @@ export class CassandraJournal implements Journal {
    * already had, and bucketing it is a schema migration rather than a paging
    * concern.
    */
-  async persistenceIdsPaginated(
-    afterPersistenceId: string | undefined,
-    limit: number,
-  ): Promise<string[]> {
+  async persistenceIdsPaginated(afterPersistenceId: string | undefined, limit: number): Promise<string[]> {
     await this.ensureStarted();
     const table = this.qualified(this.allIdsTable);
     try {
-      const response = afterPersistenceId === undefined
-        ? await this.client.execute(
-          `SELECT persistence_id FROM ${table} WHERE tag = ? LIMIT ?`,
-          ['_all', limit],
-          this.readOptions(),
-        )
-        : await this.client.execute(
-          `SELECT persistence_id FROM ${table} WHERE tag = ? AND persistence_id > ? LIMIT ?`,
-          ['_all', afterPersistenceId, limit],
-          this.readOptions(),
-        );
-      return (response.rows as unknown as Array<{ persistence_id: string }>)
-        .map(r => r.persistence_id);
+      const response =
+        afterPersistenceId === undefined
+          ? await this.client.execute(
+              `SELECT persistence_id FROM ${table} WHERE tag = ? LIMIT ?`,
+              ['_all', limit],
+              this.readOptions(),
+            )
+          : await this.client.execute(
+              `SELECT persistence_id FROM ${table} WHERE tag = ? AND persistence_id > ? LIMIT ?`,
+              ['_all', afterPersistenceId, limit],
+              this.readOptions(),
+            );
+      return (response.rows as unknown as Array<{ persistence_id: string }>).map((r) => r.persistence_id);
     } catch (e) {
-      throw new JournalError(
-        `CassandraJournal.persistenceIdsPaginated failed: ${(e as Error).message}`, e,
-      );
+      throw new JournalError(`CassandraJournal.persistenceIdsPaginated failed: ${(e as Error).message}`, e);
     }
   }
 
@@ -621,22 +610,40 @@ export class CassandraJournal implements Journal {
     // rather than leaving it connected.
     const pending = this.startPromise;
     if (pending !== null) {
-      try { await pending; } catch { /* the caller that started it reports the failure */ }
+      try {
+        await pending;
+      } catch {
+        /* the caller that started it reports the failure */
+      }
     }
     // What is left is a started client: a start that failed shut its own
     // client down and dropped it (#1473).
     if (this.ownsClient && this.client) {
-      try { await this.client.shutdown(); } catch { /* ignore */ }
+      try {
+        await this.client.shutdown();
+      } catch {
+        /* ignore */
+      }
     }
   }
 
   /* ========================== internal ========================== */
 
-  private get eventsTable(): string { return this.options.eventsTable ?? DEFAULT_EVENTS_TABLE; }
-  private get metadataTable(): string { return this.options.metadataTable ?? DEFAULT_CASSANDRA_METADATA_TABLE; }
-  private get allIdsTable(): string { return this.options.allIdsTable ?? DEFAULT_CASSANDRA_ALL_IDS_TABLE; }
-  private get tagIndexTable(): string { return this.options.tagIndexTable ?? DEFAULT_CASSANDRA_TAG_INDEX_TABLE; }
-  private get compactionMarksTable(): string { return this.options.compactionMarksTable ?? DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE; }
+  private get eventsTable(): string {
+    return this.options.eventsTable ?? DEFAULT_EVENTS_TABLE;
+  }
+  private get metadataTable(): string {
+    return this.options.metadataTable ?? DEFAULT_CASSANDRA_METADATA_TABLE;
+  }
+  private get allIdsTable(): string {
+    return this.options.allIdsTable ?? DEFAULT_CASSANDRA_ALL_IDS_TABLE;
+  }
+  private get tagIndexTable(): string {
+    return this.options.tagIndexTable ?? DEFAULT_CASSANDRA_TAG_INDEX_TABLE;
+  }
+  private get compactionMarksTable(): string {
+    return this.options.compactionMarksTable ?? DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE;
+  }
   /**
    * `keyspace.tagIndexTable`, validated — the form `CassandraQuery` targets.
    *
@@ -645,11 +652,17 @@ export class CassandraJournal implements Journal {
    * other CQL site here goes through (security audit #614).  Exposing only
    * the qualified form removes the seam rather than documenting around it.
    */
-  get qualifiedTagIndexTable(): string { return this.qualified(this.tagIndexTable); }
+  get qualifiedTagIndexTable(): string {
+    return this.qualified(this.tagIndexTable);
+  }
   /** Whether dual-writes to the tag-index side table are enabled. */
-  get useTagIndex(): boolean { return this.options.useTagIndex === true; }
+  get useTagIndex(): boolean {
+    return this.options.useTagIndex === true;
+  }
   /** Whether appends claim their sequence range with an LWT (#475).  On by default. */
-  private get lightweightTransactions(): boolean { return this.options.lightweightTransactions ?? DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS; }
+  private get lightweightTransactions(): boolean {
+    return this.options.lightweightTransactions ?? DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS;
+  }
 
   private qualified(table: string): string {
     // keyspace + table are interpolated into CQL (identifiers can't be bound)
@@ -703,13 +716,13 @@ export class CassandraJournal implements Journal {
     // safe: it fails to apply rather than overwriting anything.
     const claim = metadataExists
       ? await this.executeConditional(
-        `UPDATE ${this.qualified(this.metadataTable)} SET max_sequence_nr = ?, updated_at = ? WHERE persistence_id = ? IF max_sequence_nr = ?`,
-        [lastSeq, now, persistenceId, expectedSeq],
-      )
+          `UPDATE ${this.qualified(this.metadataTable)} SET max_sequence_nr = ?, updated_at = ? WHERE persistence_id = ? IF max_sequence_nr = ?`,
+          [lastSeq, now, persistenceId, expectedSeq],
+        )
       : await this.executeConditional(
-        `INSERT INTO ${this.qualified(this.metadataTable)} (persistence_id, max_sequence_nr, updated_at) VALUES (?, ?, ?) IF NOT EXISTS`,
-        [persistenceId, lastSeq, now],
-      );
+          `INSERT INTO ${this.qualified(this.metadataTable)} (persistence_id, max_sequence_nr, updated_at) VALUES (?, ?, ?) IF NOT EXISTS`,
+          [persistenceId, lastSeq, now],
+        );
     if (claim.applied) return;
     throw new JournalConcurrencyError(persistenceId, expectedSeq, claim.currentSeq ?? expectedSeq);
   }
@@ -771,26 +784,32 @@ export class CassandraJournal implements Journal {
         }
         return;
       }
-      const raised = current === null
-        ? await this.executeConditional(
-          `INSERT INTO ${table} (persistence_id, deleted_to) VALUES (?, ?) IF NOT EXISTS`,
-          [persistenceId, throughSeq],
-        )
-        : await this.executeConditional(
-          `UPDATE ${table} SET deleted_to = ? WHERE persistence_id = ? IF deleted_to = ?`,
-          [throughSeq, persistenceId, current],
-        );
+      const raised =
+        current === null
+          ? await this.executeConditional(`INSERT INTO ${table} (persistence_id, deleted_to) VALUES (?, ?) IF NOT EXISTS`, [
+              persistenceId,
+              throughSeq,
+            ])
+          : await this.executeConditional(`UPDATE ${table} SET deleted_to = ? WHERE persistence_id = ? IF deleted_to = ?`, [
+              throughSeq,
+              persistenceId,
+              current,
+            ]);
       if (raised.applied) return;
     }
   }
 
   /** One tag-index row: the statement `append` batches per tag and `repairStream` rewrites. */
   private tagIndexInsert(
-    tag: string, timestamp: number, persistenceId: string, sequenceNr: number, payload: unknown, tags: ReadonlyArray<string>,
+    tag: string,
+    timestamp: number,
+    persistenceId: string,
+    sequenceNr: number,
+    payload: unknown,
+    tags: ReadonlyArray<string>,
   ): CassandraBatchQuery {
     return {
-      query:
-        `INSERT INTO ${this.qualified(this.tagIndexTable)} (tag, timestamp, persistence_id, sequence_nr, payload, tags) VALUES (?, ?, ?, ?, ?, ?)`,
+      query: `INSERT INTO ${this.qualified(this.tagIndexTable)} (tag, timestamp, persistence_id, sequence_nr, payload, tags) VALUES (?, ?, ?, ?, ?, ?)`,
       params: [tag, timestamp, persistenceId, sequenceNr, payload, tags],
     };
   }
@@ -916,7 +935,14 @@ export class CassandraJournal implements Journal {
         for (const row of kept) {
           const tags = row.tags ?? [];
           for (const tag of tags) {
-            const insert = this.tagIndexInsert(tag, Number(row.timestamp), persistenceId, Number(row.sequence_nr), row.payload, tags);
+            const insert = this.tagIndexInsert(
+              tag,
+              Number(row.timestamp),
+              persistenceId,
+              Number(row.sequence_nr),
+              row.payload,
+              tags,
+            );
             await this.client.execute(insert.query, insert.params ?? [], this.readOptions());
             tagRowsWritten++;
           }
@@ -950,12 +976,14 @@ export class CassandraJournal implements Journal {
     assertValidPersistenceId(persistenceId, 'CassandraJournal.prepareRecovery');
     await this.ensureStarted();
     const head = await this.readHighestSeq(persistenceId);
-    if (head === 0 || await this.hasEvent(persistenceId, head)) return undefined;
+    if (head === 0 || (await this.hasEvent(persistenceId, head))) return undefined;
     const repair = await this.repairStream(persistenceId);
     if (repair.head === repair.previousHead) return undefined;
-    return `journal head ${repair.previousHead} had no event behind it — rewound to ${repair.head}, `
+    return (
+      `journal head ${repair.previousHead} had no event behind it — rewound to ${repair.head}, `
       + `the last event or compaction mark it can account for, by repairOnRecovery, which deleted ${repair.removedEvents} event(s) `
-      + `stranded above it; the append that claimed ${repair.head + 1}..${repair.previousHead} is lost`;
+      + `stranded above it; the append that claimed ${repair.head + 1}..${repair.previousHead} is lost`
+    );
   }
 
   /** Whether the event row at `sequenceNr` exists — one point read. */
@@ -982,19 +1010,16 @@ export class CassandraJournal implements Journal {
    * leaves the claim committed with events missing — the window
    * `repairStream` closes (#1168).
    */
-  private async releaseSequenceRange(
-    persistenceId: string,
-    previousSeq: number,
-    claimedSeq: number,
-    now: number,
-  ): Promise<void> {
+  private async releaseSequenceRange(persistenceId: string, previousSeq: number, claimedSeq: number, now: number): Promise<void> {
     try {
       await this.client.execute(
         `UPDATE ${this.qualified(this.metadataTable)} SET max_sequence_nr = ?, updated_at = ? WHERE persistence_id = ? IF max_sequence_nr = ?`,
         [previousSeq, now, persistenceId, claimedSeq],
         this.conditionalOptions(),
       );
-    } catch { /* best-effort — the original failure is what the caller sees */ }
+    } catch {
+      /* best-effort — the original failure is what the caller sees */
+    }
   }
 
   /**
@@ -1019,8 +1044,8 @@ export class CassandraJournal implements Journal {
     if (typeof applied !== 'boolean') {
       throw new JournalError(
         `CassandraJournal.append: conditional metadata write returned no [applied] marker`
-        + ` — the driver did not execute it as a lightweight transaction.`
-        + ` Set lightweightTransactions: false to opt out of LWT-serialized appends.`,
+          + ` — the driver did not execute it as a lightweight transaction.`
+          + ` Set lightweightTransactions: false to opt out of LWT-serialized appends.`,
       );
     }
     const current = row['max_sequence_nr'];
@@ -1042,34 +1067,34 @@ export class CassandraJournal implements Journal {
   private async ensureTables(): Promise<void> {
     await this.client.execute(
       `CREATE TABLE IF NOT EXISTS ${this.qualified(this.eventsTable)} (`
-      + ` persistence_id text,`
-      + ` partition_nr bigint,`
-      + ` sequence_nr bigint,`
-      + ` timestamp bigint,`
-      + ` payload text,`
-      + ` tags set<text>,`
-      + ` PRIMARY KEY ((persistence_id, partition_nr), sequence_nr)`
-      + ` ) WITH CLUSTERING ORDER BY (sequence_nr ASC)`,
+        + ` persistence_id text,`
+        + ` partition_nr bigint,`
+        + ` sequence_nr bigint,`
+        + ` timestamp bigint,`
+        + ` payload text,`
+        + ` tags set<text>,`
+        + ` PRIMARY KEY ((persistence_id, partition_nr), sequence_nr)`
+        + ` ) WITH CLUSTERING ORDER BY (sequence_nr ASC)`,
     );
     await this.client.execute(
       `CREATE TABLE IF NOT EXISTS ${this.qualified(this.metadataTable)} (`
-      + ` persistence_id text PRIMARY KEY,`
-      + ` max_sequence_nr bigint,`
-      + ` updated_at bigint`
-      + ` )`,
+        + ` persistence_id text PRIMARY KEY,`
+        + ` max_sequence_nr bigint,`
+        + ` updated_at bigint`
+        + ` )`,
     );
     await this.client.execute(
       `CREATE TABLE IF NOT EXISTS ${this.qualified(this.compactionMarksTable)} (`
-      + ` persistence_id text PRIMARY KEY,`
-      + ` deleted_to bigint`
-      + ` )`,
+        + ` persistence_id text PRIMARY KEY,`
+        + ` deleted_to bigint`
+        + ` )`,
     );
     await this.client.execute(
       `CREATE TABLE IF NOT EXISTS ${this.qualified(this.allIdsTable)} (`
-      + ` tag text,`
-      + ` persistence_id text,`
-      + ` PRIMARY KEY (tag, persistence_id)`
-      + ` )`,
+        + ` tag text,`
+        + ` persistence_id text,`
+        + ` PRIMARY KEY (tag, persistence_id)`
+        + ` )`,
     );
     if (this.useTagIndex) {
       // Side table for indexed `eventsByTag` queries (#44).  Each row
@@ -1080,14 +1105,14 @@ export class CassandraJournal implements Journal {
       // multi-tag filters without an extra read of `events`.
       await this.client.execute(
         `CREATE TABLE IF NOT EXISTS ${this.qualified(this.tagIndexTable)} (`
-        + ` tag text,`
-        + ` timestamp bigint,`
-        + ` persistence_id text,`
-        + ` sequence_nr bigint,`
-        + ` payload text,`
-        + ` tags set<text>,`
-        + ` PRIMARY KEY ((tag), timestamp, persistence_id, sequence_nr)`
-        + ` ) WITH CLUSTERING ORDER BY (timestamp ASC, persistence_id ASC, sequence_nr ASC)`,
+          + ` tag text,`
+          + ` timestamp bigint,`
+          + ` persistence_id text,`
+          + ` sequence_nr bigint,`
+          + ` payload text,`
+          + ` tags set<text>,`
+          + ` PRIMARY KEY ((tag), timestamp, persistence_id, sequence_nr)`
+          + ` ) WITH CLUSTERING ORDER BY (timestamp ASC, persistence_id ASC, sequence_nr ASC)`,
       );
     }
   }

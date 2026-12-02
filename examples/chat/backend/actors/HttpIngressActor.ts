@@ -30,18 +30,10 @@
  * K8s Service); that's out of scope for the local sample.
  */
 import * as path from 'node:path';
-import {
-  Actor,
-  type ActorFactory,
-  type ActorRef,
-  type ActorSystem,
-} from '../../../../src/index.js';
+import { Actor, type ActorFactory, type ActorRef, type ActorSystem } from '../../../../src/index.js';
 import { FastifyBackend } from '../../../../src/http/backend/FastifyBackend.js';
 import type { ServerBinding } from '../../../../src/http/backend/HttpServerBackend.js';
-import type {
-  Subscribe,
-  Unsubscribe,
-} from '../../../../src/cluster/pubsub/Messages.js';
+import type { Subscribe, Unsubscribe } from '../../../../src/cluster/pubsub/Messages.js';
 import { WebsocketIngressActor } from './WebsocketIngressActor.js';
 import { buildRoutes } from '../routes.js';
 import type { ChatRoomCommand } from './ChatRoomActor.js';
@@ -101,14 +93,14 @@ export type HttpIngressDeps = {
 export class HttpIngressActor extends Actor<never> {
   private binding: ServerBinding | null = null;
 
-  constructor(private readonly deps: HttpIngressDeps) { super(); }
+  constructor(private readonly deps: HttpIngressDeps) {
+    super();
+  }
 
   override async preStart(): Promise<void> {
     const { host, httpPort, staticDir, system, tls } = this.deps;
     const scheme = tls ? 'https' : 'http';
-    this.log.info(
-      `[ingress] this node won the singleton — binding ${scheme}://${host}:${httpPort}`,
-    );
+    this.log.info(`[ingress] this node won the singleton — binding ${scheme}://${host}:${httpPort}`);
 
     // Fastify's constructor accepts a `https` option — when set it
     // wraps a Node `https.Server` instead of a plain `http.Server`,
@@ -126,29 +118,26 @@ export class HttpIngressActor extends Actor<never> {
     // @fastify/websocket plugin is registered automatically by the
     // backend when it sees a websocket() route.
     const ingress = system.spawn(
-      () => new WebsocketIngressActor({
-        chatRoomRegion: this.deps.chatRoomRegion,
-        directMessageChannelRegion: this.deps.directMessageChannelRegion,
-        onlineUsers: this.deps.onlineUsers,
-        mediator: this.deps.mediator,
-        sessions: this.deps.sessions,
-        roomDirectory: this.deps.roomDirectory,
-        readReceipts: this.deps.readReceipts,
-      }),
+      () =>
+        new WebsocketIngressActor({
+          chatRoomRegion: this.deps.chatRoomRegion,
+          directMessageChannelRegion: this.deps.directMessageChannelRegion,
+          onlineUsers: this.deps.onlineUsers,
+          mediator: this.deps.mediator,
+          sessions: this.deps.sessions,
+          roomDirectory: this.deps.roomDirectory,
+          readReceipts: this.deps.readReceipts,
+        }),
       'ws-ingress',
     );
 
     this.binding = await system.http(httpPort, { host, backend }).bind(buildRoutes(ingress, staticDir));
-    this.log.info(
-      `[ingress] HTTP server listening on ${scheme}://${this.binding.host}:${this.binding.port}/`,
-    );
+    this.log.info(`[ingress] HTTP server listening on ${scheme}://${this.binding.host}:${this.binding.port}/`);
   }
 
   override async postStop(): Promise<void> {
     if (!this.binding) return;
-    this.log.info(
-      `[ingress] giving up HTTP port ${this.binding.port} (failover or shutdown)`,
-    );
+    this.log.info(`[ingress] giving up HTTP port ${this.binding.port} (failover or shutdown)`);
     try {
       await this.binding.unbind();
     } catch (e) {

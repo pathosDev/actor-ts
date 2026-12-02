@@ -17,10 +17,7 @@ describe('FailureDetector — threshold semantics (#452)', () => {
     // same elapsed silence, so with 2s/5s a peer is unreachable between 2s and
     // 5s and down from 5s — it is not down at 2+5=7s.
     const detector = new FailureDetector(
-      FailureDetectorOptions.create()
-        .withHeartbeatIntervalMs(500)
-        .withUnreachableAfterMs(2_000)
-        .withDownAfterMs(5_000),
+      FailureDetectorOptions.create().withHeartbeatIntervalMs(500).withUnreachableAfterMs(2_000).withDownAfterMs(5_000),
     );
     const node = peer(2551);
     detector.heartbeat(node, 0);
@@ -33,11 +30,7 @@ describe('FailureDetector — threshold semantics (#452)', () => {
   });
 
   test('a peer spends downAfterMs - unreachableAfterMs in the unreachable state', () => {
-    const detector = new FailureDetector(
-      FailureDetectorOptions.create()
-        .withUnreachableAfterMs(1_000)
-        .withDownAfterMs(1_500),
-    );
+    const detector = new FailureDetector(FailureDetectorOptions.create().withUnreachableAfterMs(1_000).withDownAfterMs(1_500));
     const node = peer(2552);
     detector.heartbeat(node, 0);
 
@@ -53,17 +46,13 @@ describe('FailureDetectorOptionsValidator — ordering rule (#452)', () => {
     // unreachable branch dead code — the peer skips straight to down and the
     // state that lets a transient blip recover never happens.  Nothing used to
     // reject this.
-    const options = FailureDetectorOptions.create()
-      .withUnreachableAfterMs(3_000)
-      .withDownAfterMs(3_000);
+    const options = FailureDetectorOptions.create().withUnreachableAfterMs(3_000).withDownAfterMs(3_000);
     expect(() => new FailureDetector(options)).toThrow(OptionsError);
     expect(() => new FailureDetector(options)).toThrow(/greater than unreachableAfterMs/);
   });
 
   test('rejects downAfterMs smaller than unreachableAfterMs', () => {
-    const options = FailureDetectorOptions.create()
-      .withUnreachableAfterMs(3_000)
-      .withDownAfterMs(2_000);
+    const options = FailureDetectorOptions.create().withUnreachableAfterMs(3_000).withDownAfterMs(2_000);
     expect(() => new FailureDetector(options)).toThrow(OptionsError);
   });
 
@@ -84,22 +73,17 @@ describe('FailureDetectorOptionsValidator — ordering rule (#452)', () => {
   });
 
   test('accepts a valid ordering and the built-in defaults', () => {
-    expect(() => new FailureDetector(
-      FailureDetectorOptions.create()
-        .withUnreachableAfterMs(2_000)
-        .withDownAfterMs(5_000),
-    )).not.toThrow();
+    expect(
+      () => new FailureDetector(FailureDetectorOptions.create().withUnreachableAfterMs(2_000).withDownAfterMs(5_000)),
+    ).not.toThrow();
 
-    expect(defaultFailureDetectorOptions.downAfterMs)
-      .toBeGreaterThan(defaultFailureDetectorOptions.unreachableAfterMs);
+    expect(defaultFailureDetectorOptions.downAfterMs).toBeGreaterThan(defaultFailureDetectorOptions.unreachableAfterMs);
     expect(() => new FailureDetector()).not.toThrow();
   });
 
   test('an unset threshold still falls through to the defaults', () => {
     // Only one field set: the merge fills the rest, and the cross-field rule
     // must not fire on the partial input.
-    expect(() => new FailureDetector(
-      FailureDetectorOptions.create().withHeartbeatIntervalMs(250),
-    )).not.toThrow();
+    expect(() => new FailureDetector(FailureDetectorOptions.create().withHeartbeatIntervalMs(250))).not.toThrow();
   });
 });

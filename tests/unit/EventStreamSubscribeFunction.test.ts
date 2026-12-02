@@ -23,8 +23,12 @@ import { awaitCondition } from '../util/AwaitCondition.js';
  * exists to keep safe.
  */
 
-class EventA { constructor(public readonly payload: string) {} }
-class EventB { constructor(public readonly payload: number) {} }
+class EventA {
+  constructor(public readonly payload: string) {}
+}
+class EventB {
+  constructor(public readonly payload: number) {}
+}
 
 type UserLoggedInEvent = { readonly kind: 'user-logged-in'; readonly userId: string };
 const UserLoggedInEvent = EventKey.of<UserLoggedInEvent>('user-logged-in');
@@ -37,13 +41,18 @@ class RecordingRef extends ActorRef<unknown> {
     super();
     this.path = new ActorPath('', null, 'test-sys').child(pathName);
   }
-  tell(message: unknown): void { this.received.push(message); }
+  tell(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 /** A ref that writes into a log it shares with the callbacks, so the delivery order is observable. */
 class OrderRecordingRef extends ActorRef<unknown> {
   readonly path: ActorPath;
-  constructor(pathName: string, private readonly order: string[]) {
+  constructor(
+    pathName: string,
+    private readonly order: string[],
+  ) {
     super();
     this.path = new ActorPath('', null, 'test-sys').child(pathName);
   }
@@ -57,27 +66,30 @@ function recordLog(bus: EventStream): { warnings: string[]; debugLines: string[]
   const warnings: string[] = [];
   const debugLines: string[] = [];
   bus.log = {
-    warn: (message: string) => { warnings.push(message); },
-    debug: (message: string) => { debugLines.push(message); },
+    warn: (message: string) => {
+      warnings.push(message);
+    },
+    debug: (message: string) => {
+      debugLines.push(message);
+    },
   };
   return { warnings, debugLines };
 }
 
 function quietSystemOptions() {
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 }
 
 /** True only when `A` and `B` are the same type — assignability in one direction is not enough. */
-type Exactly<A, B> =
-  (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Exactly<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 describe('EventStream.subscribeFunction delivers to a plain callback', () => {
   test('a matching event reaches the callback before publish returns', () => {
     const bus = new EventStream();
     const seen: EventA[] = [];
-    bus.subscribeFunction(EventA, (event) => { seen.push(event); });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(event);
+    });
 
     const event = new EventA('hello');
     bus.publish(event);
@@ -90,8 +102,12 @@ describe('EventStream.subscribeFunction delivers to a plain callback', () => {
     const bus = new EventStream();
     const byKey: string[] = [];
     const byString: unknown[] = [];
-    bus.subscribeFunction(UserLoggedInEvent, (event) => { byKey.push(event.userId); });
-    bus.subscribeFunction('user-logged-in', (event) => { byString.push(event); });
+    bus.subscribeFunction(UserLoggedInEvent, (event) => {
+      byKey.push(event.userId);
+    });
+    bus.subscribeFunction('user-logged-in', (event) => {
+      byString.push(event);
+    });
 
     bus.publish({ kind: 'user-logged-in', userId: 'user-42' });
     expect(byKey).toEqual(['user-42']);
@@ -103,7 +119,9 @@ describe('EventStream.subscribeFunction delivers to a plain callback', () => {
     // calls are two handles, and each removes its own.
     const bus = new EventStream();
     let calls = 0;
-    const count = (): void => { calls++; };
+    const count = (): void => {
+      calls++;
+    };
     const removeFirst = bus.subscribeFunction(EventA, count);
     bus.subscribeFunction(EventA, count);
 
@@ -117,8 +135,12 @@ describe('EventStream.subscribeFunction delivers to a plain callback', () => {
   test('the handle removes exactly its own subscription, and a second call does nothing', () => {
     const bus = new EventStream();
     const seen: string[] = [];
-    const removeFirst = bus.subscribeFunction(EventA, (event) => { seen.push(`first:${event.payload}`); });
-    bus.subscribeFunction(EventA, (event) => { seen.push(`second:${event.payload}`); });
+    const removeFirst = bus.subscribeFunction(EventA, (event) => {
+      seen.push(`first:${event.payload}`);
+    });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(`second:${event.payload}`);
+    });
 
     removeFirst();
     removeFirst();
@@ -144,7 +166,9 @@ describe('EventStream.subscribeFunction delivers to a plain callback', () => {
   test('unsubscribe, which every actor stop calls, leaves callbacks alone', () => {
     const bus = new EventStream();
     const seen: string[] = [];
-    bus.subscribeFunction(EventA, (event) => { seen.push(event.payload); });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(event.payload);
+    });
     const listener = new RecordingRef('listener');
     bus.subscribe(listener, EventA);
 
@@ -169,8 +193,12 @@ describe('EventStream.subscribeFunction delivers to a plain callback', () => {
     const system = ActorSystem.create('es-callback-lifecycle', quietSystemOptions());
     const started: ActorStarted[] = [];
     const stopped: ActorStopped[] = [];
-    system.eventStream.subscribeFunction(ActorStarted, (event) => { started.push(event); });
-    system.eventStream.subscribeFunction(ActorStopped, (event) => { stopped.push(event); });
+    system.eventStream.subscribeFunction(ActorStarted, (event) => {
+      started.push(event);
+    });
+    system.eventStream.subscribeFunction(ActorStopped, (event) => {
+      stopped.push(event);
+    });
 
     class Quiet extends Actor<string> {
       override onReceive(): void {}
@@ -201,7 +229,9 @@ describe('EventStream.subscribeFunction while an event is being delivered', () =
     bus.subscribeFunction(EventA, () => {
       if (subscribedLate) return;
       subscribedLate = true;
-      bus.subscribeFunction(EventA, (event) => { late.push(event.payload); });
+      bus.subscribeFunction(EventA, (event) => {
+        late.push(event.payload);
+      });
     });
 
     bus.publish(new EventA('in flight'));
@@ -214,8 +244,12 @@ describe('EventStream.subscribeFunction while an event is being delivered', () =
     const bus = new EventStream();
     const seen: string[] = [];
     let removeSecond = (): void => {};
-    bus.subscribeFunction(EventA, () => { removeSecond(); });
-    removeSecond = bus.subscribeFunction(EventA, (event) => { seen.push(event.payload); });
+    bus.subscribeFunction(EventA, () => {
+      removeSecond();
+    });
+    removeSecond = bus.subscribeFunction(EventA, (event) => {
+      seen.push(event.payload);
+    });
 
     bus.publish(new EventA('x'));
     expect(seen).toEqual([]);
@@ -247,7 +281,9 @@ describe('EventStream.subscribeFunction and the end of the system', () => {
   /** Spawn a `Quiet` actor and wait until its start has been published. */
   async function spawnStarted(system: ActorSystem, name: string): Promise<ActorRef<string>> {
     const started: ActorStarted[] = [];
-    const remove = system.eventStream.subscribeFunction(ActorStarted, (event) => { started.push(event); });
+    const remove = system.eventStream.subscribeFunction(ActorStarted, (event) => {
+      started.push(event);
+    });
     const ref = system.spawn(Quiet, name);
     await awaitCondition(() => started.some((event) => event.actor.equals(ref)), {
       timeoutMs: 2_000,
@@ -261,7 +297,9 @@ describe('EventStream.subscribeFunction and the end of the system', () => {
     const system = ActorSystem.create('es-callback-terminate', quietSystemOptions());
     const stopped: ActorStopped[] = [];
     const late: string[] = [];
-    system.eventStream.subscribeFunction(ActorStopped, (event) => { stopped.push(event); });
+    system.eventStream.subscribeFunction(ActorStopped, (event) => {
+      stopped.push(event);
+    });
     const remove = system.eventStream.subscribeFunction(EventA, (event) => {
       late.push(`EventA ${event.payload}`);
     });
@@ -290,7 +328,9 @@ describe('EventStream.subscribeFunction and the end of the system', () => {
     const ref = await spawnStarted(system, 'stopped-while-listened-to');
     const terminated = system.terminate();
     const stopped: ActorStopped[] = [];
-    system.eventStream.subscribeFunction(ActorStopped, (event) => { stopped.push(event); });
+    system.eventStream.subscribeFunction(ActorStopped, (event) => {
+      stopped.push(event);
+    });
 
     await assertCompletesWithin(terminated, 2_000, 'terminate() with a callback subscribed during it');
     expect(stopped.some((event) => event.actor.equals(ref))).toBe(true);
@@ -314,11 +354,11 @@ describe('EventStream.subscribeFunction and the end of the system', () => {
         system.eventStream.publish(new EventA('while the logger closes'));
       }
     }
-    const options = ActorSystemOptions.create()
-      .withLogger(new PublishingOnCloseLogger())
-      .withLogLevel(LogLevel.Off);
+    const options = ActorSystemOptions.create().withLogger(new PublishingOnCloseLogger()).withLogLevel(LogLevel.Off);
     system = ActorSystem.create('es-callback-logger-close', options);
-    system.eventStream.subscribeFunction(EventA, (event) => { seen.push(event.payload); });
+    system.eventStream.subscribeFunction(EventA, (event) => {
+      seen.push(event.payload);
+    });
 
     await assertCompletesWithin(system.terminate(), 2_000, 'terminate() with a closing logger');
     expect(terminatedWhileClosing).toEqual([true]);
@@ -329,16 +369,19 @@ describe('EventStream.subscribeFunction and the end of the system', () => {
     // Nothing would ever end it: the end it waits for has happened.
     const system = ActorSystem.create('es-callback-refused', quietSystemOptions());
     await assertCompletesWithin(system.terminate(), 2_000, 'terminate() of an idle system');
-    expect(() => system.eventStream.subscribeFunction(EventA, () => {}))
-      .toThrow(/^EventStream\.subscribeFunction: .*terminated/);
+    expect(() => system.eventStream.subscribeFunction(EventA, () => {})).toThrow(/^EventStream\.subscribeFunction: .*terminated/);
     expect(system.eventStream.hasSubscribers).toBe(false);
   });
 
   test('the end reaches a delivery already in flight', () => {
     const bus = new EventStream();
     const seen: string[] = [];
-    bus.subscribeFunction(EventA, () => { bus._endCallbackSubscriptions(); });
-    bus.subscribeFunction(EventA, (event) => { seen.push(event.payload); });
+    bus.subscribeFunction(EventA, () => {
+      bus._endCallbackSubscriptions();
+    });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(event.payload);
+    });
 
     bus.publish(new EventA('x'));
     expect(seen).toEqual([]);
@@ -371,7 +414,9 @@ describe('EventStream.subscribeFunction contains a failing callback', () => {
       throw new Error('callback boom');
     });
     const seen: string[] = [];
-    bus.subscribeFunction(EventA, (event) => { seen.push(event.payload); });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(event.payload);
+    });
 
     expect(() => bus.publish(new EventA('x'))).not.toThrow();
     expect(seen).toEqual(['x']);
@@ -414,13 +459,19 @@ describe('EventStream.subscribeFunction contains a failing callback', () => {
     const system = ActorSystem.create('es-callback-throwing-channel', quietSystemOptions());
     const { warnings } = recordLog(system.eventStream);
     const throwingChannel = {
-      [Symbol.hasInstance](_candidate: unknown): boolean { throw new Error('hasInstance boom'); },
+      [Symbol.hasInstance](_candidate: unknown): boolean {
+        throw new Error('hasInstance boom');
+      },
     };
     let throwingChannelCalls = 0;
-    system.eventStream.subscribeFunction(throwingChannel as never, () => { throwingChannelCalls++; });
+    system.eventStream.subscribeFunction(throwingChannel as never, () => {
+      throwingChannelCalls++;
+    });
     // Subscribed second, so it is reached only if the throw stayed contained.
     const started: ActorStarted[] = [];
-    system.eventStream.subscribeFunction(ActorStarted, (event) => { started.push(event); });
+    system.eventStream.subscribeFunction(ActorStarted, (event) => {
+      started.push(event);
+    });
 
     class Quiet extends Actor<string> {
       override onReceive(): void {}
@@ -441,8 +492,7 @@ describe('EventStream.subscribeFunction contains a failing callback', () => {
 
     expect(throwingChannelCalls).toBe(0);
     expect(warnings.length).toBeGreaterThan(0);
-    expect(warnings.filter((warning) => !warning.includes('matching an event against an unnamed channel threw')))
-      .toEqual([]);
+    expect(warnings.filter((warning) => !warning.includes('matching an event against an unnamed channel threw'))).toEqual([]);
   });
 });
 
@@ -477,8 +527,7 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
       return { reached, warnings };
     };
 
-    expect(chain(MAX_EVENT_STREAM_CALLBACK_DEPTH))
-      .toEqual({ reached: MAX_EVENT_STREAM_CALLBACK_DEPTH, warnings: [] });
+    expect(chain(MAX_EVENT_STREAM_CALLBACK_DEPTH)).toEqual({ reached: MAX_EVENT_STREAM_CALLBACK_DEPTH, warnings: [] });
     const deeper = chain(MAX_EVENT_STREAM_CALLBACK_DEPTH + 1);
     expect(deeper.reached).toBe(MAX_EVENT_STREAM_CALLBACK_DEPTH);
     expect(deeper.warnings).toHaveLength(1);
@@ -493,7 +542,9 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
       echoes++;
       bus.publish(new EventA(event.payload));
     });
-    bus.subscribeFunction(EventA, () => { bystanders++; });
+    bus.subscribeFunction(EventA, () => {
+      bystanders++;
+    });
 
     bus.publish(new EventA('loop'));
     expect(warnings).toHaveLength(1);
@@ -509,7 +560,9 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
     recordLog(bus);
     const listener = new RecordingRef('listener');
     bus.subscribe(listener, EventA);
-    bus.subscribeFunction(EventA, (event) => { bus.publish(new EventA(event.payload)); });
+    bus.subscribeFunction(EventA, (event) => {
+      bus.publish(new EventA(event.payload));
+    });
 
     bus.publish(new EventA('loop'));
     // The outermost publish, plus one per callback call.
@@ -524,8 +577,13 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
    * past any per-test timeout, which cannot interrupt it — capped, it fails on
    * the count instead.
    */
-  function loopOf(callbackCount: number, publishesPerCall: number): {
-    calls: number; warnings: number; actorReceived: number;
+  function loopOf(
+    callbackCount: number,
+    publishesPerCall: number,
+  ): {
+    calls: number;
+    warnings: number;
+    actorReceived: number;
   } {
     const CALL_CAP = 10_000;
     const bus = new EventStream();
@@ -556,15 +614,19 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
   // outermost publish gives each of its k callbacks a cascade of its own:
   // k * (16 + 15 * (k - 1)) calls and k warnings.  The actor subscriber still
   // receives everything — the outermost event, and every publish of every call.
-  const loopShapes: ReadonlyArray<readonly [string, number, number, { calls: number; warnings: number; actorReceived: number }]> = [
-    ['one callback publishing twice per call', 1, 2, { calls: 16, warnings: 1, actorReceived: 33 }],
-    ['two callbacks publishing once per call', 2, 1, { calls: 62, warnings: 2, actorReceived: 63 }],
-    ['three callbacks publishing once per call', 3, 1, { calls: 138, warnings: 3, actorReceived: 139 }],
-  ];
+  const loopShapes: ReadonlyArray<readonly [string, number, number, { calls: number; warnings: number; actorReceived: number }]> =
+    [
+      ['one callback publishing twice per call', 1, 2, { calls: 16, warnings: 1, actorReceived: 33 }],
+      ['two callbacks publishing once per call', 2, 1, { calls: 62, warnings: 2, actorReceived: 63 }],
+      ['three callbacks publishing once per call', 3, 1, { calls: 138, warnings: 3, actorReceived: 139 }],
+    ];
 
-  test.each(loopShapes)('the bound limits the work of %s, not only its depth', (_label, callbackCount, publishesPerCall, expected) => {
-    expect(loopOf(callbackCount, publishesPerCall)).toEqual(expected);
-  });
+  test.each(loopShapes)(
+    'the bound limits the work of %s, not only its depth',
+    (_label, callbackCount, publishesPerCall, expected) => {
+      expect(loopOf(callbackCount, publishesPerCall)).toEqual(expected);
+    },
+  );
 
   test('a cut cascade leaves the cascades of the other callbacks alone', () => {
     // The outermost event reaches every callback, and what each of them
@@ -574,10 +636,16 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
     // published for the looping cascade's echoes did not.
     const bus = new EventStream();
     const { warnings } = recordLog(bus);
-    bus.subscribeFunction(EventA, () => { bus.publish(new EventA('echo')); });
-    bus.subscribeFunction(EventA, (event) => { bus.publish(new EventB(event.payload.length)); });
+    bus.subscribeFunction(EventA, () => {
+      bus.publish(new EventA('echo'));
+    });
+    bus.subscribeFunction(EventA, (event) => {
+      bus.publish(new EventB(event.payload.length));
+    });
     const forwarded: number[] = [];
-    bus.subscribeFunction(EventB, (event) => { forwarded.push(event.payload); });
+    bus.subscribeFunction(EventB, (event) => {
+      forwarded.push(event.payload);
+    });
 
     bus.publish(new EventA('outermost'));
     expect(forwarded).toEqual(['outermost'.length]);
@@ -590,7 +658,9 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
     // publish, so it belongs to that callback's cascade, not to the cut one.
     const bus = new EventStream();
     recordLog(bus);
-    bus.subscribeFunction(EventA, () => { bus.publish(new EventA('echo')); });
+    bus.subscribeFunction(EventA, () => {
+      bus.publish(new EventA('echo'));
+    });
     const publishingChannel = {
       [Symbol.hasInstance](candidate: unknown): boolean {
         if (candidate instanceof EventA && candidate.payload === 'outermost') bus.publish(new EventB(1));
@@ -599,7 +669,9 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
     };
     bus.subscribeFunction(publishingChannel as never, () => {});
     const announced: number[] = [];
-    bus.subscribeFunction(EventB, (event) => { announced.push(event.payload); });
+    bus.subscribeFunction(EventB, (event) => {
+      announced.push(event.payload);
+    });
 
     bus.publish(new EventA('outermost'));
     expect(announced).toEqual([1]);
@@ -626,15 +698,23 @@ describe('EventStream.subscribeFunction bounds a callback that publishes', () =>
     // guarded now and nothing escapes, but the depth is the thing that must
     // never stay raised: every later publish would find the bound reached.
     const bus = new EventStream();
-    bus.log = { warn: () => { throw new Error('logger boom'); } };
-    const remove = bus.subscribeFunction(EventA, () => { throw new Error('callback boom'); });
+    bus.log = {
+      warn: () => {
+        throw new Error('logger boom');
+      },
+    };
+    const remove = bus.subscribeFunction(EventA, () => {
+      throw new Error('callback boom');
+    });
     for (let attempt = 0; attempt < MAX_EVENT_STREAM_CALLBACK_DEPTH; attempt++) {
       expect(() => bus.publish(new EventA('x'))).not.toThrow();
     }
     remove();
 
     let calls = 0;
-    bus.subscribeFunction(EventA, () => { calls++; });
+    bus.subscribeFunction(EventA, () => {
+      calls++;
+    });
     bus.publish(new EventA('y'));
     expect(calls).toBe(1);
   });
@@ -651,15 +731,15 @@ describe('EventStream.subscribeFunction refuses what it cannot deliver to', () =
 
   test.each(notCallbacks)('refuses %s as the callback with a TypeError', (_label, candidate) => {
     const bus = new EventStream();
-    expect(() => bus.subscribeFunction(EventA, candidate as never))
-      .toThrow(/^EventStream\.subscribeFunction: callback must be a function/);
+    expect(() => bus.subscribeFunction(EventA, candidate as never)).toThrow(
+      /^EventStream\.subscribeFunction: callback must be a function/,
+    );
     expect(bus.hasSubscribers).toBe(false);
   });
 
   test('an ActorRef in the callback slot is pointed at subscribe', () => {
     const bus = new EventStream();
-    expect(() => bus.subscribeFunction(EventA, new RecordingRef('a-ref') as never))
-      .toThrow(/subscribe\(ref, channel\)/);
+    expect(() => bus.subscribeFunction(EventA, new RecordingRef('a-ref') as never)).toThrow(/subscribe\(ref, channel\)/);
   });
 
   // `subscribe` takes the subscriber first and `subscribeFunction` the channel
@@ -669,20 +749,26 @@ describe('EventStream.subscribeFunction refuses what it cannot deliver to', () =
   // in the channel slot warned on every publish of every event for the life of
   // the system, and a function expression matched nothing and said nothing.
   const swappedCalls: ReadonlyArray<readonly [string, (bus: EventStream) => unknown]> = [
-    ['an arrow callback in front of a class', (bus) => bus.subscribeFunction(
-      ((_event: EventA) => {}) as never, EventA as never)],
-    ['a function expression in front of a class', (bus) => bus.subscribeFunction(
-      function onEvent(_event: EventA) {} as never, EventA as never)],
-    ['a callback in front of a key', (bus) => bus.subscribeFunction(
-      ((_event: UserLoggedInEvent) => {}) as never, UserLoggedInEvent as never)],
-    ['a callback in front of a kind string', (bus) => bus.subscribeFunction(
-      ((_event: UserLoggedInEvent) => {}) as never, 'user-logged-in' as never)],
+    ['an arrow callback in front of a class', (bus) => bus.subscribeFunction(((_event: EventA) => {}) as never, EventA as never)],
+    [
+      'a function expression in front of a class',
+      (bus) => bus.subscribeFunction(function onEvent(_event: EventA) {} as never, EventA as never),
+    ],
+    [
+      'a callback in front of a key',
+      (bus) => bus.subscribeFunction(((_event: UserLoggedInEvent) => {}) as never, UserLoggedInEvent as never),
+    ],
+    [
+      'a callback in front of a kind string',
+      (bus) => bus.subscribeFunction(((_event: UserLoggedInEvent) => {}) as never, 'user-logged-in' as never),
+    ],
   ];
 
   test.each(swappedCalls)('refuses %s, naming the order', (_label, subscribeSwapped) => {
     const bus = new EventStream();
-    expect(() => subscribeSwapped(bus))
-      .toThrow(/^EventStream\.subscribeFunction: callback must be a function — got .*subscribeFunction\(channel, callback\)/);
+    expect(() => subscribeSwapped(bus)).toThrow(
+      /^EventStream\.subscribeFunction: callback must be a function — got .*subscribeFunction\(channel, callback\)/,
+    );
     expect(bus.hasSubscribers).toBe(false);
   });
 
@@ -699,13 +785,26 @@ describe('EventStream.subscribeFunction refuses what it cannot deliver to', () =
     const bus = new EventStream();
     const seen: string[] = [];
     const handlers = {
-      class(event: EventA): void { seen.push(`method named class:${event.payload}`); },
+      class(event: EventA): void {
+        seen.push(`method named class:${event.payload}`);
+      },
     };
-    bus.subscribeFunction(EventA, (event) => { seen.push(`arrow:${event.payload}`); });
-    bus.subscribeFunction(EventA, function named(event) { seen.push(`function:${event.payload}`); });
-    bus.subscribeFunction(EventA, async (event) => { seen.push(`async:${event.payload}`); });
+    bus.subscribeFunction(EventA, (event) => {
+      seen.push(`arrow:${event.payload}`);
+    });
+    bus.subscribeFunction(EventA, function named(event) {
+      seen.push(`function:${event.payload}`);
+    });
+    bus.subscribeFunction(EventA, async (event) => {
+      seen.push(`async:${event.payload}`);
+    });
     bus.subscribeFunction(EventA, handlers.class);
-    bus.subscribeFunction(EventA, ((event: EventA) => { seen.push(`bound:${event.payload}`); }).bind(null));
+    bus.subscribeFunction(
+      EventA,
+      ((event: EventA) => {
+        seen.push(`bound:${event.payload}`);
+      }).bind(null),
+    );
 
     bus.publish(new EventA('x'));
     expect(seen).toEqual(['arrow:x', 'function:x', 'async:x', 'method named class:x', 'bound:x']);
@@ -714,8 +813,7 @@ describe('EventStream.subscribeFunction refuses what it cannot deliver to', () =
   test('refuses an unusable channel, as subscribe does', () => {
     const bus = new EventStream();
     for (const channel of [undefined, null, 42, {}, '']) {
-      expect(() => bus.subscribeFunction(channel as never, () => {}))
-        .toThrow(/^EventStream\.subscribeFunction: /);
+      expect(() => bus.subscribeFunction(channel as never, () => {})).toThrow(/^EventStream\.subscribeFunction: /);
     }
     expect(bus.hasSubscribers).toBe(false);
   });

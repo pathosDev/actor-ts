@@ -5,13 +5,7 @@
  *
  *   bun run examples/lifecycle/coordinated-shutdown.ts
  */
-import {
-  Actor,
-  ActorSystem,
-  CoordinatedShutdownId,
-  Phases,
-  UnknownReason,
-} from '../../src/index.js';
+import { Actor, ActorSystem, CoordinatedShutdownId, Phases, UnknownReason } from '../../src/index.js';
 
 class Worker extends Actor<'tick'> {
   override preStart(): void {
@@ -35,11 +29,11 @@ async function main(): Promise<void> {
   });
   cs.addTask(Phases.ServiceUnbind, 'close-http-listeners', async () => {
     console.log('2. closing HTTP listeners');
-    await new Promise(r => setTimeout(r, 30));
+    await new Promise((r) => setTimeout(r, 30));
   });
   cs.addTask(Phases.ServiceRequestsDone, 'drain-in-flight', async () => {
     console.log('3. waiting for in-flight requests');
-    await new Promise(r => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 20));
   });
   cs.addTask(Phases.ClusterLeave, 'leave-cluster', async () => {
     console.log('4. leaving cluster (noop — we have no cluster here)');
@@ -52,7 +46,7 @@ async function main(): Promise<void> {
   // Not a drain sleep: the worker is never told anything.  Its heartbeats come
   // from the fixed-delay timer it arms in preStart, and the drain does not
   // wait for work that is not enqueued yet — this is what produces them.
-  await new Promise(r => setTimeout(r, 150));
+  await new Promise((r) => setTimeout(r, 150));
 
   console.log('--- cs.run() ---');
   await cs.run(UnknownReason.instance);

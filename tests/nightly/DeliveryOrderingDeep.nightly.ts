@@ -21,11 +21,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
-import {
-  deliveryScenario,
-  deliveryScheduler,
-  runScheduledDelivery,
-} from '../util/ScheduledDelivery.js';
+import { deliveryScenario, deliveryScheduler, runScheduledDelivery } from '../util/ScheduledDelivery.js';
 
 /** Cases per night — a little over a minute on a hosted runner at ~20 ms a case. */
 const NIGHTLY_RUNS = 3_000;
@@ -37,16 +33,16 @@ const NIGHTLY_MAXIMUM_SENDS = 8;
 const NIGHTLY_TIMEOUT_MS = 15 * 60_000;
 
 describe('reliable delivery under a controlled resolution order — deep', () => {
-  test('no loss, no duplicate handling and no sequence gap, whichever hop lands first', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        deliveryScheduler(),
-        deliveryScenario(NIGHTLY_MAXIMUM_SENDS),
-        async (scheduler, scenario) => {
+  test(
+    'no loss, no duplicate handling and no sequence gap, whichever hop lands first',
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(deliveryScheduler(), deliveryScenario(NIGHTLY_MAXIMUM_SENDS), async (scheduler, scenario) => {
           expect(await runScheduledDelivery(scheduler, scenario)).toEqual([]);
-        },
-      ),
-      { numRuns: NIGHTLY_RUNS },
-    );
-  }, NIGHTLY_TIMEOUT_MS);
+        }),
+        { numRuns: NIGHTLY_RUNS },
+      );
+    },
+    NIGHTLY_TIMEOUT_MS,
+  );
 });

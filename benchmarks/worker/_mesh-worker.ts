@@ -23,9 +23,7 @@ import { Counter, COUNTER_NAME } from './_mesh-counter.js';
 
 async function main(): Promise<void> {
   const context = await WorkerNode.join();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(context.systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(context.self.host)

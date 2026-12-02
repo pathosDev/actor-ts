@@ -74,7 +74,8 @@ describe('toPeerCertificate', () => {
   test('a non-string CN is ignored rather than coerced', () => {
     // The certificate comes off the wire by way of the TLS stack; a shape
     // that is not what we expect should narrow the match, never widen it.
-    expect(toPeerCertificate({ subject: { CN: ['a', 'b'] }, subjectaltname: 'DNS:node-d' }))
-      .toEqual({ subjectAlternativeNames: ['node-d'] });
+    expect(toPeerCertificate({ subject: { CN: ['a', 'b'] }, subjectaltname: 'DNS:node-d' })).toEqual({
+      subjectAlternativeNames: ['node-d'],
+    });
   });
 });

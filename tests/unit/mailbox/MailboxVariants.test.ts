@@ -24,7 +24,7 @@ describe('BoundedMailbox — overflow policies', () => {
     const mbox = new BoundedMailbox<string>({ capacity: 3, overflow: 'drop-head' });
     for (const s of ['a', 'b', 'c', 'd', 'e']) mbox.enqueue({ message: s, sender: null });
     expect(mbox.size).toBe(3);
-    const drained = mbox.drainUser().map(e => e.message);
+    const drained = mbox.drainUser().map((e) => e.message);
     expect(drained).toEqual(['c', 'd', 'e']);
     expect(mbox.droppedCount).toBe(2);
   });
@@ -44,7 +44,7 @@ describe('BoundedMailbox — overflow policies', () => {
     expect(mbox.size).toBe(3);
 
     mbox.resume();
-    expect(mbox.drainUser().map(e => e.message)).toEqual(['d', 'e', 'f']);
+    expect(mbox.drainUser().map((e) => e.message)).toEqual(['d', 'e', 'f']);
   });
 
   test('drop-head counts only drops that really happened — #407', () => {
@@ -61,7 +61,7 @@ describe('BoundedMailbox — overflow policies', () => {
     for (const s of ['c', 'd', 'e']) mbox.enqueue({ message: s, sender: null });
     mbox.resume();
 
-    const survivors = mbox.drainUser().map(e => e.message);
+    const survivors = mbox.drainUser().map((e) => e.message);
     expect(survivors).toEqual(['d', 'e']);
     expect(mbox.droppedCount).toBe(3);
     expect(drops).toEqual(['drop-head', 'drop-head', 'drop-head']);
@@ -70,7 +70,7 @@ describe('BoundedMailbox — overflow policies', () => {
   test('drop-new discards the incoming message when full', () => {
     const mbox = new BoundedMailbox<string>({ capacity: 2, overflow: 'drop-new' });
     for (const s of ['a', 'b', 'c', 'd']) mbox.enqueue({ message: s, sender: null });
-    const drained = mbox.drainUser().map(e => e.message);
+    const drained = mbox.drainUser().map((e) => e.message);
     expect(drained).toEqual(['a', 'b']);
     expect(mbox.droppedCount).toBe(2);
   });
@@ -80,7 +80,7 @@ describe('BoundedMailbox — overflow policies', () => {
     mbox.enqueue({ message: 'a', sender: null });
     mbox.enqueue({ message: 'b', sender: null });
     expect(() => mbox.enqueue({ message: 'c', sender: null })).not.toThrow();
-    expect(mbox.drainUser().map(e => e.message)).toEqual(['a', 'b']);
+    expect(mbox.drainUser().map((e) => e.message)).toEqual(['a', 'b']);
     expect(mbox.droppedCount).toBe(1);
   });
 
@@ -97,8 +97,11 @@ describe('BoundedMailbox — overflow policies', () => {
     // the messages `unstashAll()` just put back.
     const mbox = new BoundedMailbox<string>({ capacity: 2, overflow: 'drop-head' });
     for (const s of ['a', 'b']) mbox.enqueue({ message: s, sender: null });
-    mbox.prependUser([{ message: 's1', sender: null }, { message: 's2', sender: null }]);
-    expect(mbox.drainUser().map(e => e.message)).toEqual(['s1', 's2']);
+    mbox.prependUser([
+      { message: 's1', sender: null },
+      { message: 's2', sender: null },
+    ]);
+    expect(mbox.drainUser().map((e) => e.message)).toEqual(['s1', 's2']);
     expect(mbox.droppedCount).toBe(2);
   });
 
@@ -107,7 +110,7 @@ describe('BoundedMailbox — overflow policies', () => {
     for (const s of ['a', 'b']) mbox.enqueue({ message: s, sender: null });
     expect(() => mbox.prependUser([{ message: 's1', sender: null }])).toThrow(MailboxFullError);
     // Nothing admitted, nothing counted — the caller still owns the batch.
-    expect(mbox.drainUser().map(e => e.message)).toEqual(['a', 'b']);
+    expect(mbox.drainUser().map((e) => e.message)).toEqual(['a', 'b']);
     expect(mbox.droppedCount).toBe(0);
   });
 });
@@ -117,9 +120,7 @@ describe('BoundedMailbox — overflow policies', () => {
 // overflow enum and missing capacity.
 describe('BoundedMailbox — options validation', () => {
   test('builder form is equivalent to a plain object', () => {
-    const mbox = new BoundedMailbox<string>(BoundedMailboxOptions.create()
-      .withCapacity(2)
-      .withOverflow('drop-new'));
+    const mbox = new BoundedMailbox<string>(BoundedMailboxOptions.create().withCapacity(2).withOverflow('drop-new'));
     for (const s of ['a', 'b', 'c']) mbox.enqueue({ message: s, sender: null });
     expect(mbox.size).toBe(2);
     expect(mbox.droppedCount).toBe(1);
@@ -145,12 +146,9 @@ describe('BoundedMailbox — options validation', () => {
 describe('PriorityMailbox', () => {
   test('higher priority (lower number) dequeues first', () => {
     const mbox = new PriorityMailbox<{ kind: string }>({
-      priorityFor: (m) => m.kind === 'urgent' ? 0 : m.kind === 'normal' ? 10 : 20,
+      priorityFor: (m) => (m.kind === 'urgent' ? 0 : m.kind === 'normal' ? 10 : 20),
     });
-    for (const m of [
-      { kind: 'low' }, { kind: 'normal' }, { kind: 'urgent' },
-      { kind: 'low' }, { kind: 'urgent' },
-    ]) {
+    for (const m of [{ kind: 'low' }, { kind: 'normal' }, { kind: 'urgent' }, { kind: 'low' }, { kind: 'urgent' }]) {
       mbox.enqueue({ message: m, sender: null });
     }
     const order: string[] = [];
@@ -169,7 +167,7 @@ describe('PriorityMailbox', () => {
   test('drainUser returns all messages in priority order', () => {
     const mbox = new PriorityMailbox<number>({ priorityFor: (n) => n });
     for (const n of [5, 1, 3, 2, 4]) mbox.enqueue({ message: n, sender: null });
-    const drained = mbox.drainUser().map(e => e.message);
+    const drained = mbox.drainUser().map((e) => e.message);
     expect(drained).toEqual([1, 2, 3, 4, 5]);
   });
 
@@ -274,8 +272,8 @@ describe('PriorityMailbox — capacity and overflow', () => {
       onDrop: (reason) => reasons.push(reason),
     });
     for (const n of [1, 2]) mbox.enqueue({ message: n, sender: null });
-    mbox.enqueue({ message: 9, sender: null });   // worse than everything queued
-    mbox.enqueue({ message: 0, sender: null });   // better than everything queued
+    mbox.enqueue({ message: 9, sender: null }); // worse than everything queued
+    mbox.enqueue({ message: 0, sender: null }); // better than everything queued
     expect(mbox.drainUser().map((e) => e.message)).toEqual([0, 1]);
     expect(reasons).toEqual(['drop-new', 'drop-head']);
   });
@@ -297,7 +295,7 @@ describe('PriorityMailbox — capacity and overflow', () => {
       overflow: 'drop-new',
     });
     for (const n of [5, 6]) mbox.enqueue({ message: n, sender: null });
-    mbox.enqueue({ message: 0, sender: null });   // urgent, and dropped anyway
+    mbox.enqueue({ message: 0, sender: null }); // urgent, and dropped anyway
     expect(mbox.drainUser().map((e) => e.message)).toEqual([5, 6]);
     expect(mbox.droppedCount).toBe(1);
   });
@@ -349,7 +347,10 @@ describe('PriorityMailbox — capacity and overflow', () => {
       overflow: 'drop-lowest-priority',
     });
     for (const n of [1, 2]) mbox.enqueue({ message: n, sender: null });
-    mbox.prependUser([{ message: 9, sender: null }, { message: 0, sender: null }]);
+    mbox.prependUser([
+      { message: 9, sender: null },
+      { message: 0, sender: null },
+    ]);
     expect(mbox.drainUser().map((e) => e.message)).toEqual([0, 1]);
     expect(mbox.droppedCount).toBe(2);
   });
@@ -390,12 +391,10 @@ describe('PriorityMailbox — capacity and overflow', () => {
 // landed on a bystander.
 describe('PriorityMailbox.prependUser keeps undroppable envelopes (#729)', () => {
   /** A lifecycle notification the framework cannot send again. */
-  const notification = (label: string): Envelope<string> =>
-    ({ message: label, sender: null, undroppable: true });
+  const notification = (label: string): Envelope<string> => ({ message: label, sender: null, undroppable: true });
 
   /** Ranks a notification LAST — the adversarial case for this mailbox. */
-  const rankNotificationLast = (message: string): number =>
-    (message.startsWith('death') ? 9 : 0);
+  const rankNotificationLast = (message: string): number => (message.startsWith('death') ? 9 : 0);
 
   test('drop-new admits the replayed notification instead of discarding it', () => {
     const reasons: MailboxDropReason[] = [];
@@ -483,8 +482,7 @@ describe('PriorityMailbox.prependUser keeps undroppable envelopes (#729)', () =>
 // callback that threw took out whoever called `tell`.
 describe('PriorityMailbox — a priority the callback cannot produce', () => {
   type Tagged = { readonly label: string; readonly priority?: number };
-  const drain = (mbox: PriorityMailbox<Tagged>): string[] =>
-    mbox.drainUser().map((envelope) => envelope.message.label);
+  const drain = (mbox: PriorityMailbox<Tagged>): string[] => mbox.drainUser().map((envelope) => envelope.message.label);
 
   test('an undefined priority sorts LAST, not first', () => {
     const mbox = new PriorityMailbox<Tagged>({ priorityFor: (m) => m.priority as number });
@@ -493,7 +491,8 @@ describe('PriorityMailbox — a priority the callback cannot produce', () => {
       { label: 'normal', priority: 5 },
       { label: 'unrankable-a' },
       { label: 'unrankable-b' },
-    ]) mbox.enqueue({ message, sender: null });
+    ])
+      mbox.enqueue({ message, sender: null });
     // The class documents "lower is higher priority", so a priority that
     // could not be determined must not outrank one that was stated.
     expect(drain(mbox)).toEqual(['urgent', 'normal', 'unrankable-a', 'unrankable-b']);
@@ -505,28 +504,22 @@ describe('PriorityMailbox — a priority the callback cannot produce', () => {
     // tie-break, for the same reason it broke the comparison — so the two
     // unrankable messages used to come out reversed.
     const mbox = new PriorityMailbox<Tagged>({ priorityFor: (m) => Number(m.priority) });
-    for (const message of [
-      { label: 'unrankable-a' },
-      { label: 'ranked', priority: 7 },
-      { label: 'unrankable-b' },
-    ]) mbox.enqueue({ message, sender: null });
+    for (const message of [{ label: 'unrankable-a' }, { label: 'ranked', priority: 7 }, { label: 'unrankable-b' }])
+      mbox.enqueue({ message, sender: null });
     expect(drain(mbox)).toEqual(['ranked', 'unrankable-a', 'unrankable-b']);
   });
 
   test('a non-number priority sorts last — a string compares false exactly like NaN', () => {
     const mbox = new PriorityMailbox<Tagged>({
-      priorityFor: (m) => (m.priority ?? ('high' as unknown as number)),
+      priorityFor: (m) => m.priority ?? ('high' as unknown as number),
     });
     // The string arrives AFTER the ranked messages on purpose.  Before the
     // guard, an already-queued unrankable entry drifted tailward as later
     // inserts pushed past it, so enqueuing it first happened to produce the
     // right order for the wrong reason — the head-insert only shows when the
     // unrankable message is the arriving one.
-    for (const message of [
-      { label: 'one', priority: 1 },
-      { label: 'nine', priority: 9 },
-      { label: 'stringly' },
-    ]) mbox.enqueue({ message, sender: null });
+    for (const message of [{ label: 'one', priority: 1 }, { label: 'nine', priority: 9 }, { label: 'stringly' }])
+      mbox.enqueue({ message, sender: null });
     expect(drain(mbox)).toEqual(['one', 'nine', 'stringly']);
   });
 
@@ -540,7 +533,8 @@ describe('PriorityMailbox — a priority the callback cannot produce', () => {
       { label: 'middle', priority: 0 },
       { label: 'first', priority: Number.NEGATIVE_INFINITY },
       { label: 'unrankable' },
-    ]) mbox.enqueue({ message, sender: null });
+    ])
+      mbox.enqueue({ message, sender: null });
     // An explicit +Infinity still sorts behind the unrankable sentinel, which
     // is MAX_SAFE_INTEGER — "we could not tell" is not worse than a caller's
     // deliberate "absolutely last".
@@ -558,7 +552,10 @@ describe('PriorityMailbox — a priority the callback cannot produce', () => {
       ['minus-one', 'unrankable', 'ten', 'five'],
     ];
     const priorities: Readonly<Record<string, number | undefined>> = {
-      'minus-one': -1, five: 5, ten: 10, unrankable: undefined,
+      'minus-one': -1,
+      five: 5,
+      ten: 10,
+      unrankable: undefined,
     };
     for (const order of orders) {
       const mbox = new PriorityMailbox<Tagged>({ priorityFor: (m) => priorities[m.label] as number });
@@ -587,7 +584,9 @@ describe('PriorityMailbox — a priority the callback cannot produce', () => {
     const failures: Array<{ cause: unknown; label: string }> = [];
     const thrown = new Error('boom');
     const priorityOptions = PriorityMailboxOptions.create<Tagged>()
-      .withPriorityFor(() => { throw thrown; })
+      .withPriorityFor(() => {
+        throw thrown;
+      })
       .withOnPriorityError((cause, message) => failures.push({ cause, label: message.label }));
     const mbox = new PriorityMailbox<Tagged>(priorityOptions);
     mbox.enqueue({ message: { label: 'thrower' }, sender: null });
@@ -629,7 +628,8 @@ describe('PriorityMailbox — a priority the callback cannot produce', () => {
       { label: 'command', priority: 1 },
       { label: 'normal', priority: 5 },
       { label: 'bulk', priority: 9 },
-    ]) mbox.enqueue({ message, sender: null });
+    ])
+      mbox.enqueue({ message, sender: null });
     for (let index = 0; index < 4; index++) {
       mbox.enqueue({ message: { label: `unrankable-${index}` }, sender: null });
     }
@@ -644,15 +644,19 @@ describe('PriorityMailbox — a priority the callback cannot produce', () => {
     // check — so it is the third path through the same unguarded call, and
     // the framework has no second copy of a `Terminated` to send.
     const mbox = new PriorityMailbox<Tagged>({
-      priorityFor: () => { throw new Error('cannot rank a Terminated'); },
+      priorityFor: () => {
+        throw new Error('cannot rank a Terminated');
+      },
       capacity: 1,
       overflow: 'drop-lowest-priority',
     });
-    expect(() => mbox.enqueueSignal({
-      message: { label: 'terminated' },
-      sender: null,
-      undroppable: true,
-    })).not.toThrow();
+    expect(() =>
+      mbox.enqueueSignal({
+        message: { label: 'terminated' },
+        sender: null,
+        undroppable: true,
+      }),
+    ).not.toThrow();
     expect(mbox.size).toBe(1);
     expect(drain(mbox)).toEqual(['terminated']);
   });
@@ -676,8 +680,7 @@ describe('PriorityMailbox — options validation', () => {
     // inside the sender's `tell`, a long way from the mistake.
     expect(() => new PriorityMailbox({})).toThrow(OptionsError);
     expect(() => new PriorityMailbox({})).toThrow(/priorityFor/);
-    expect(() => new PriorityMailbox(PriorityMailboxOptions.create<number>().withCapacity(2)))
-      .toThrow(/priorityFor/);
+    expect(() => new PriorityMailbox(PriorityMailboxOptions.create<number>().withCapacity(2))).toThrow(/priorityFor/);
   });
 
   test('a non-callable priorityFor throws OptionsError', () => {
@@ -696,10 +699,8 @@ describe('PriorityMailbox — options validation', () => {
     // `drop-head` is deliberately absent: the head here is the message the
     // priority function called most important.
     const priorityFor = (n: number): number => n;
-    expect(() => new PriorityMailbox<number>({ priorityFor, capacity: 2, overflow: 'drop-head' as never }))
-      .toThrow(OptionsError);
-    expect(() => new PriorityMailbox<number>({ priorityFor, capacity: 2, overflow: 'drop-head' as never }))
-      .toThrow(/overflow/);
+    expect(() => new PriorityMailbox<number>({ priorityFor, capacity: 2, overflow: 'drop-head' as never })).toThrow(OptionsError);
+    expect(() => new PriorityMailbox<number>({ priorityFor, capacity: 2, overflow: 'drop-head' as never })).toThrow(/overflow/);
   });
 
   test('rejects an overflow policy without a capacity', () => {
@@ -711,19 +712,18 @@ describe('PriorityMailbox — options validation', () => {
 
 describe('ActorOptions.withMailbox — end-to-end via actor', () => {
   test('actor uses the custom priority mailbox', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('mbox-pri', kitOptions);
     const probe = kit.createTestProbe();
 
     class Worker extends Actor<{ label: string; pri: number }> {
-      override onReceive(m: { label: string; pri: number }): void { probe.tell(m.label); }
+      override onReceive(m: { label: string; pri: number }): void {
+        probe.tell(m.label);
+      }
     }
-    const options = ActorOptions.create<{ label: string; pri: number }>()
-      .withMailbox(
-        () => new PriorityMailbox({ priorityFor: (m: { label: string; pri: number }) => m.pri }) as never,
-      );
+    const options = ActorOptions.create<{ label: string; pri: number }>().withMailbox(
+      () => new PriorityMailbox({ priorityFor: (m: { label: string; pri: number }) => m.pri }) as never,
+    );
     const ref = kit.system.spawnAnonymous(Worker, options);
 
     // Send burst while the actor is still being initialised so multiple
@@ -733,7 +733,8 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
       { label: 'a', pri: 1 },
       { label: 'd', pri: 9 },
       { label: 'b', pri: 3 },
-    ]) ref.tell(m);
+    ])
+      ref.tell(m);
 
     // Wait for the actor to have drained all four into the probe.  The loop
     // below then reads them out with a short per-item timeout, which was the
@@ -745,8 +746,11 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
     });
     const got: string[] = [];
     while (true) {
-      try { got.push(await probe.receiveOne(100) as string); }
-      catch { break; }
+      try {
+        got.push((await probe.receiveOne(100)) as string);
+      } catch {
+        break;
+      }
     }
     // Priorities 1,3,5,9 → labels a,b,c,d.
     expect(got).toEqual(['a', 'b', 'c', 'd']);
@@ -754,28 +758,29 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
   });
 
   test('withMailboxOverflow reaches the mailbox — reject refuses without throwing at the tell site', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('mbox-overflow-option', kitOptions);
 
     class Slow extends Actor<number> {
-      // A fixture: the handler has to still be busy while the sends arrive, or the
-      // capacity-2 mailbox never overflows and `reject` is never exercised.
-      override async onReceive(_m: number): Promise<void> { await sleep(50); }
+      override async onReceive(_m: number): Promise<void> {
+        // A fixture: the handler has to still be busy while the sends arrive, or the
+        // capacity-2 mailbox never overflows and `reject` is never exercised.
+        await sleep(50);
+      }
     }
-    const options = ActorOptions.create<number>()
-      .withMailboxCapacity(2)
-      .withMailboxOverflow('reject');
+    const options = ActorOptions.create<number>().withMailboxCapacity(2).withMailboxOverflow('reject');
     const ref = kit.system.spawnAnonymous(Slow, options);
 
     // Capacity 2 and a handler that will not keep up: the third tell finds a
     // full mailbox.  `reject` refuses it on a queue that dead-letters its
     // refusals — that, and not a throw into the sender, is what it buys over
     // a quiet drop (#919).
-    expect(() => { for (let i = 0; i < 32; i++) ref.tell(i); }).not.toThrow();
+    expect(() => {
+      for (let i = 0; i < 32; i++) ref.tell(i);
+    }).not.toThrow();
     const mailbox = (ref as unknown as { getCell(): { _mailboxForTest(): unknown } })
-      .getCell()._mailboxForTest() as BoundedMailbox<number>;
+      .getCell()
+      ._mailboxForTest() as BoundedMailbox<number>;
     expect(mailbox.droppedCount).toBeGreaterThan(0);
     expect(mailbox.deadLetterDrops).toBe(true);
     await kit.system.terminate();
@@ -790,13 +795,13 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
     // old 10 000 ceiling is queued behind it, and then every message is
     // required back in order.  Capacity 3 / drop-new fails it, 10 000 /
     // drop-head fails it, and a PriorityMailbox fails the ordering.
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('mbox-default', kitOptions);
 
     let release: () => void = () => {};
-    const latch = new Promise<void>((resolve) => { release = resolve; });
+    const latch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const handled: number[] = [];
 
     class Sink extends Actor<number> {
@@ -810,9 +815,11 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
     const COUNT = 20_000;
     for (let i = 0; i < COUNT; i++) ref.tell(i);
 
-    const cell = (ref as unknown as {
-      getCell(): { _mailboxForTest(): { size: number } };
-    }).getCell();
+    const cell = (
+      ref as unknown as {
+        getCell(): { _mailboxForTest(): { size: number } };
+      }
+    ).getCell();
     const mailbox = cell._mailboxForTest();
     // Read the depth BEFORE releasing the latch: message 0 cannot complete,
     // so the queue genuinely holds the rest.  Past the old ceiling is the
@@ -839,16 +846,18 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
     // The inverse of the guard above, and the only non-Docker coverage of
     // the `onDrop` -> `actor_mailbox_dropped_total` chain: the cell wires
     // the callback only for the capacity path, never for `withMailbox`.
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('mbox-optin', kitOptions);
 
     let release: () => void = () => {};
-    const latch = new Promise<void>((resolve) => { release = resolve; });
+    const latch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
 
     class Sink extends Actor<number> {
-      override async onReceive(n: number): Promise<void> { if (n === 0) await latch; }
+      override async onReceive(n: number): Promise<void> {
+        if (n === 0) await latch;
+      }
     }
     const options = ActorOptions.create<number>().withMailboxCapacity(4);
     const ref = kit.system.spawnAnonymous(Sink, options);
@@ -872,13 +881,13 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
   // this the pill head-inserted and the actor stopped on the spot.  No
   // attacker and no malformed traffic: the framework's own shutdown path.
   test('ref.stop() still drains the backlog first with a field-derived priorityFor', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('mbox-pri-poison-pill', kitOptions);
 
     let release: () => void = () => {};
-    const latch = new Promise<void>((resolve) => { release = resolve; });
+    const latch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     const handled: string[] = [];
 
     type Work = { readonly label: string; readonly priority: number };
@@ -887,12 +896,15 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
         if (m.label === 'w0') await latch;
         handled.push(m.label);
       }
-      override postStop(): void { handled.push('STOPPED'); }
+      override postStop(): void {
+        handled.push('STOPPED');
+      }
     }
     // Field-derived is one of the three shapes the mailboxes page recommends,
     // and it is the one that returns `undefined` for a PoisonPill.
-    const options = ActorOptions.create<Work>()
-      .withMailbox(() => new PriorityMailbox<Work>({ priorityFor: (m) => m.priority }) as never);
+    const options = ActorOptions.create<Work>().withMailbox(
+      () => new PriorityMailbox<Work>({ priorityFor: (m) => m.priority }) as never,
+    );
     const ref = kit.system.spawnAnonymous(Worker, options);
 
     // Wedge the actor on w0 so w1..w4 are genuinely queued when the pill
@@ -912,17 +924,19 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
   });
 
   test('a throwing priorityFor faults nothing in the sender — the tell returns', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('mbox-pri-throwing-callback', kitOptions);
     const failures: unknown[] = [];
     const handled: string[] = [];
 
     type Work = { readonly kind: 'work'; readonly label: string };
     class Worker extends Actor<Work> {
-      override onReceive(m: Work): void { handled.push(m.label); }
-      override postStop(): void { handled.push('STOPPED'); }
+      override onReceive(m: Work): void {
+        handled.push(m.label);
+      }
+      override postStop(): void {
+        handled.push('STOPPED');
+      }
     }
     // The shape the repo's own example used: an exhaustive match, which throws
     // on anything it was not written for — including the framework's own
@@ -933,8 +947,7 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
         return 5;
       })
       .withOnPriorityError((cause) => failures.push(cause));
-    const options = ActorOptions.create<Work>()
-      .withMailbox(() => new PriorityMailbox<Work>(priorityOptions) as never);
+    const options = ActorOptions.create<Work>().withMailbox(() => new PriorityMailbox<Work>(priorityOptions) as never);
     const ref = kit.system.spawnAnonymous(Worker, options);
 
     ref.tell({ kind: 'work', label: 'a' });
@@ -952,9 +965,7 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
   });
 
   test('bounded mailbox with drop-new tolerates a burst without throwing', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('mbox-bnd', kitOptions);
     const received: number[] = [];
 
@@ -966,8 +977,9 @@ describe('ActorOptions.withMailbox — end-to-end via actor', () => {
         received.push(m);
       }
     }
-    const options = ActorOptions.create<number>()
-      .withMailbox(() => new BoundedMailbox<number>({ capacity: 3, overflow: 'drop-new' }) as never);
+    const options = ActorOptions.create<number>().withMailbox(
+      () => new BoundedMailbox<number>({ capacity: 3, overflow: 'drop-new' }) as never,
+    );
     const ref = kit.system.spawnAnonymous(Slow, options);
 
     for (let i = 0; i < 8; i++) ref.tell(i);
@@ -995,11 +1007,10 @@ describe('a bound never reaches the system queue (#794)', () => {
    */
 
   /** A system command shaped as the cell builds them — only `message` is read. */
-  const systemEnvelope = (sequence: number): Envelope<unknown> =>
-    ({ message: { kind: 'failure', sequence }, sender: null });
+  const systemEnvelope = (sequence: number): Envelope<unknown> => ({ message: { kind: 'failure', sequence }, sender: null });
 
   const sequencesOf = (envelopes: Array<Envelope<unknown>>): number[] =>
-    envelopes.map(e => (e.message as { sequence: number }).sequence);
+    envelopes.map((e) => (e.message as { sequence: number }).sequence);
 
   test('BoundedMailbox bounds the user queue and leaves the system queue alone', () => {
     const drops: MailboxDropReason[] = [];
@@ -1072,10 +1083,7 @@ describe('actor-ts.mailbox.default — the global bound (#862)', () => {
    * literal top-level key, so the system would go on reading the reference
    * value and every assertion below would be about the default instead.
    */
-  const kitWithMailboxDefault = (
-    name: string,
-    mailboxDefault: Record<string, number | string>,
-  ): TestKit => {
+  const kitWithMailboxDefault = (name: string, mailboxDefault: Record<string, number | string>): TestKit => {
     const kitOptions = TestKitOptions.create()
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off)
@@ -1084,16 +1092,21 @@ describe('actor-ts.mailbox.default — the global bound (#862)', () => {
   };
 
   /** The queue an actor actually got, through the cell's test seam. */
-  const mailboxOf = (ref: object): unknown =>
-    (ref as { getCell(): { _mailboxForTest(): unknown } }).getCell()._mailboxForTest();
+  const mailboxOf = (ref: object): unknown => (ref as { getCell(): { _mailboxForTest(): unknown } }).getCell()._mailboxForTest();
 
   let release: () => void = () => {};
   let latch: Promise<void> = Promise.resolve();
-  const arm = (): void => { latch = new Promise<void>((resolve) => { release = resolve; }); };
+  const arm = (): void => {
+    latch = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+  };
 
   /** Wedges on message 0 so the rest genuinely have to queue behind it. */
   class Latched extends Actor<number> {
-    override async onReceive(n: number): Promise<void> { if (n === 0) await latch; }
+    override async onReceive(n: number): Promise<void> {
+      if (n === 0) await latch;
+    }
   }
 
   test('a /user actor that pins no mailbox gets the configured bound', async () => {
@@ -1124,7 +1137,9 @@ describe('actor-ts.mailbox.default — the global bound (#862)', () => {
     arm();
     const ref = kit.system.spawnAnonymous(Latched);
 
-    expect(() => { for (let i = 0; i < 32; i++) ref.tell(i); }).not.toThrow();
+    expect(() => {
+      for (let i = 0; i < 32; i++) ref.tell(i);
+    }).not.toThrow();
     const bounded = mailboxOf(ref) as BoundedMailbox<number>;
     expect(bounded.droppedCount).toBeGreaterThan(0);
     expect(bounded.deadLetterDrops).toBe(true);
@@ -1187,9 +1202,11 @@ describe('actor-ts.mailbox.default — the global bound (#862)', () => {
     // by name.  Reached through the private field because there is no public
     // handle on a guardian cell, which is itself why the bound cannot be
     // scoped by anything a caller passes in at the top.
-    const guardian = (kit.system as unknown as {
-      userGuardianCell: { _mailboxForTest(): unknown };
-    }).userGuardianCell;
+    const guardian = (
+      kit.system as unknown as {
+        userGuardianCell: { _mailboxForTest(): unknown };
+      }
+    ).userGuardianCell;
     expect(guardian._mailboxForTest()).not.toBeInstanceOf(BoundedMailbox);
 
     // ...while its child, spawned the way an application spawns, is bounded.

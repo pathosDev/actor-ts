@@ -9,10 +9,7 @@
  *   bun run examples/persistence/bank-account.ts
  */
 import { match, P } from 'ts-pattern';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import {
   PersistentActor,
   SqliteJournal,
@@ -34,8 +31,12 @@ type Event = DepositedEvent | WithdrewEvent;
 type State = { balance: number };
 
 class Account extends PersistentActor<Command, Event, State> {
-  constructor(readonly persistenceId: string) { super(); }
-  initialState(): State { return { balance: 0 }; }
+  constructor(readonly persistenceId: string) {
+    super();
+  }
+  initialState(): State {
+    return { balance: 0 };
+  }
   onEvent(s: State, e: Event): State {
     return match(e)
       .with({ kind: 'deposited' }, (d) => this.onDeposited(s, d))
@@ -51,7 +52,9 @@ class Account extends PersistentActor<Command, Event, State> {
     return { balance: s.balance - d.amount };
   }
 
-  snapshotPolicy() { return everyNEvents<State, Event>(5); }
+  snapshotPolicy() {
+    return everyNEvents<State, Event>(5);
+  }
   async onCommand(s: State, command: Command): Promise<void> {
     await match(command)
       .with({ kind: 'deposit', amount: P.number.gt(0) }, (c) => this.onDeposit(c))
@@ -65,14 +68,15 @@ class Account extends PersistentActor<Command, Event, State> {
   }
 
   private async onDeposit(c: DepositCommand): Promise<void> {
-    await this.persist({ kind: 'deposited', amount: c.amount },
-      (st) => this.reply({ balance: st.balance }));
+    await this.persist({ kind: 'deposited', amount: c.amount }, (st) => this.reply({ balance: st.balance }));
   }
 
   private async onWithdraw(s: State, c: WithdrawCommand): Promise<void> {
-    if (c.amount > s.balance) { this.reply(new Error('rejected')); return; }
-    await this.persist({ kind: 'withdrew', amount: c.amount },
-      (st) => this.reply({ balance: st.balance }));
+    if (c.amount > s.balance) {
+      this.reply(new Error('rejected'));
+      return;
+    }
+    await this.persist({ kind: 'withdrew', amount: c.amount }, (st) => this.reply({ balance: st.balance }));
   }
 
   private async onBalance(s: State): Promise<void> {
@@ -88,9 +92,7 @@ class Account extends PersistentActor<Command, Event, State> {
 async function main(): Promise<void> {
   const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
   const journal = new SqliteJournal(journalOptions);
-  const snapshotOptions = SqliteSnapshotStoreOptions.create()
-    .withPath(':memory:')
-    .withKeepN(2);
+  const snapshotOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withKeepN(2);
   const snapshots = new SqliteSnapshotStore(snapshotOptions);
 
   // --- first incarnation: record events ---

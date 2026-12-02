@@ -48,21 +48,13 @@ describe('multi-node PubSub', () => {
     try {
       await spec.start();
       // Wait for all three to converge so that pubsub gossip can spread.
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       // Stand up a mediator on each node.  start() is idempotent per cluster.
-      const pubsubOptions = DistributedPubSubOptions.create()
-        .withGossipIntervalMs(80);
-      const medA = spec.systemFor('a').extension(DistributedPubSubId)
-        .start(spec.clusterFor('a'), pubsubOptions);
-      const medB = spec.systemFor('b').extension(DistributedPubSubId)
-        .start(spec.clusterFor('b'), pubsubOptions);
-      const medC = spec.systemFor('c').extension(DistributedPubSubId)
-        .start(spec.clusterFor('c'), pubsubOptions);
+      const pubsubOptions = DistributedPubSubOptions.create().withGossipIntervalMs(80);
+      const medA = spec.systemFor('a').extension(DistributedPubSubId).start(spec.clusterFor('a'), pubsubOptions);
+      const medB = spec.systemFor('b').extension(DistributedPubSubId).start(spec.clusterFor('b'), pubsubOptions);
+      const medC = spec.systemFor('c').extension(DistributedPubSubId).start(spec.clusterFor('c'), pubsubOptions);
 
       const probeB = new TestProbe(spec.systemFor('b'));
       const probeC = new TestProbe(spec.systemFor('c'));
@@ -109,22 +101,14 @@ describe('multi-node PubSub', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
-      const pubsubOptions = DistributedPubSubOptions.create()
-        .withGossipIntervalMs(80);
-      const medA = spec.systemFor('a').extension(DistributedPubSubId)
-        .start(spec.clusterFor('a'), pubsubOptions);
-      const medB = spec.systemFor('b').extension(DistributedPubSubId)
-        .start(spec.clusterFor('b'), pubsubOptions);
+      const pubsubOptions = DistributedPubSubOptions.create().withGossipIntervalMs(80);
+      const medA = spec.systemFor('a').extension(DistributedPubSubId).start(spec.clusterFor('a'), pubsubOptions);
+      const medB = spec.systemFor('b').extension(DistributedPubSubId).start(spec.clusterFor('b'), pubsubOptions);
       // We deliberately don't start C's pubsub mediator subscribe — we just
       // want to assert that only the explicit subscriber on B fires.
-      spec.systemFor('c').extension(DistributedPubSubId)
-        .start(spec.clusterFor('c'), pubsubOptions);
+      spec.systemFor('c').extension(DistributedPubSubId).start(spec.clusterFor('c'), pubsubOptions);
 
       const probeB = new TestProbe(spec.systemFor('b'));
       const probeC = new TestProbe(spec.systemFor('c'));
@@ -186,14 +170,9 @@ describe('multi-node PubSub', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
-      const pubsubOptions = DistributedPubSubOptions.create()
-        .withGossipIntervalMs(NO_ANTI_ENTROPY_MS);
+      const pubsubOptions = DistributedPubSubOptions.create().withGossipIntervalMs(NO_ANTI_ENTROPY_MS);
       const probeA = new TestProbe(spec.systemFor('a'));
       const probeB = new TestProbe(spec.systemFor('b'));
       const probeC = new TestProbe(spec.systemFor('c'));
@@ -201,18 +180,15 @@ describe('multi-node PubSub', () => {
       // Strictly one at a time: each mediator is subscribed and has said so
       // before the next one exists.  Awaiting the acknowledgment is what
       // makes the order an order rather than three calls in a row.
-      const medA = spec.systemFor('a').extension(DistributedPubSubId)
-        .start(spec.clusterFor('a'), pubsubOptions);
+      const medA = spec.systemFor('a').extension(DistributedPubSubId).start(spec.clusterFor('a'), pubsubOptions);
       medA.tell(new Subscribe('orders', probeA, probeA));
       await probeA.expectMessageType(SubscribeAcknowledgment, 2_000);
 
-      const medB = spec.systemFor('b').extension(DistributedPubSubId)
-        .start(spec.clusterFor('b'), pubsubOptions);
+      const medB = spec.systemFor('b').extension(DistributedPubSubId).start(spec.clusterFor('b'), pubsubOptions);
       medB.tell(new Subscribe('orders', probeB, probeB));
       await probeB.expectMessageType(SubscribeAcknowledgment, 2_000);
 
-      const medC = spec.systemFor('c').extension(DistributedPubSubId)
-        .start(spec.clusterFor('c'), pubsubOptions);
+      const medC = spec.systemFor('c').extension(DistributedPubSubId).start(spec.clusterFor('c'), pubsubOptions);
       medC.tell(new Subscribe('orders', probeC, probeC));
       await probeC.expectMessageType(SubscribeAcknowledgment, 2_000);
 

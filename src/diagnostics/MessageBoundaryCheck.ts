@@ -73,8 +73,10 @@ export class MessageBoundaryCheck {
 
   /** Whether either mode is on — the system builds no check otherwise. */
   static isEnabled(options: MessageBoundaryOptionsType): boolean {
-    return (options.structuredClone ?? DEFAULT_MESSAGE_BOUNDARY_STRUCTURED_CLONE) !== 'off'
-      || (options.serializerRoundTrip ?? DEFAULT_MESSAGE_BOUNDARY_SERIALIZER_ROUND_TRIP) !== 'off';
+    return (
+      (options.structuredClone ?? DEFAULT_MESSAGE_BOUNDARY_STRUCTURED_CLONE) !== 'off'
+      || (options.serializerRoundTrip ?? DEFAULT_MESSAGE_BOUNDARY_SERIALIZER_ROUND_TRIP) !== 'off'
+    );
   }
 
   /**
@@ -114,7 +116,7 @@ export class MessageBoundaryCheck {
     this.warned.add(key);
     this.host.log.warn(
       `[message-boundary] ${messageType} to ${recipient.toString()} would not survive the ${boundary} boundary: ${detail} `
-      + '(reported once per type)',
+        + '(reported once per type)',
     );
   }
 }
@@ -205,7 +207,7 @@ function findPrototypeLoss(value: unknown, at: string, seen: Set<object>): strin
     const name = (prototype as { constructor?: { name?: string } }).constructor?.name || '(anonymous class)';
     return at === '$'
       ? `it is an instance of ${name}, which arrives as a plain object without its prototype — `
-        + 'send plain data (a `kind`-discriminated object) instead'
+          + 'send plain data (a `kind`-discriminated object) instead'
       : `the value at ${at} is an instance of ${name}, which arrives as a plain object without its prototype`;
   }
   if (value instanceof Map) {

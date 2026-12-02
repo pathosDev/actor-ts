@@ -177,9 +177,10 @@ function compactionInterval(snapshot: RememberedSnapshotEvent | null): number {
 }
 
 /** The last snapshot in `events`, and the lifecycle events after it. */
-function splitAtLastSnapshot(
-  events: ReadonlyArray<StoredRememberEvent>,
-): { readonly snapshot: RememberedSnapshotEvent | null; readonly tail: RememberEvent[] } {
+function splitAtLastSnapshot(events: ReadonlyArray<StoredRememberEvent>): {
+  readonly snapshot: RememberedSnapshotEvent | null;
+  readonly tail: RememberEvent[];
+} {
   let snapshot: RememberedSnapshotEvent | null = null;
   let tail: RememberEvent[] = [];
   for (const event of events) {

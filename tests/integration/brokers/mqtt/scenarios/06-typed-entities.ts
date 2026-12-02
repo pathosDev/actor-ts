@@ -27,10 +27,7 @@ class ReadingActor extends MqttActor<Reading, ReadingSelf> {
   readonly received: MqttMessage<Reading>[] = [];
 
   constructor(brokerUrl: string, clientId: string, subTopic: string) {
-    const mqttOptions = MqttOptions.create()
-      .withBrokerUrl(brokerUrl)
-      .withClientId(clientId)
-      .withCleanSession(true);
+    const mqttOptions = MqttOptions.create().withBrokerUrl(brokerUrl).withClientId(clientId).withCleanSession(true);
     super(mqttOptions);
     this.subscribe(subTopic, { qos: 1 });
   }
@@ -70,8 +67,7 @@ export const scenario: BrokerScenario<MqttContext> = {
         kind: 'publish',
         publish: { topic: subTopic, payload: JSON.stringify(inbound), qos: 1 },
       });
-      await waitFor(`reader received an inbound reading on ${subTopic}`,
-        () => reader.received.length >= 1, 5_000);
+      await waitFor(`reader received an inbound reading on ${subTopic}`, () => reader.received.length >= 1, 5_000);
       const got = reader.received[0]!.payload.entity();
       if (got.sensor !== inbound.sensor || got.celsius !== inbound.celsius) {
         throw new Error(`entity() decode mismatch: ${JSON.stringify(got)}`);
@@ -80,8 +76,7 @@ export const scenario: BrokerScenario<MqttContext> = {
       // 2) Entity publish: reader encodes via the codec → inbox decodes.
       const outbound: Reading = { sensor: 'bedroom', celsius: 19 };
       readerRef.tell({ kind: 'send', topic: outTopic, reading: outbound });
-      await waitFor(`entity published to ${outTopic}`,
-        () => inbox.received.some((m) => m.topic === outTopic), 5_000);
+      await waitFor(`entity published to ${outTopic}`, () => inbox.received.some((m) => m.topic === outTopic), 5_000);
       const outMessage = inbox.received.find((m) => m.topic === outTopic)!;
       const decoded = outMessage.payload.entity<Reading>();
       if (decoded.sensor !== outbound.sensor || decoded.celsius !== outbound.celsius) {
@@ -90,8 +85,7 @@ export const scenario: BrokerScenario<MqttContext> = {
 
       // 3) Raw string publish: bytes sent verbatim.
       readerRef.tell({ kind: 'sendRaw', topic: rawTopic, text: 'plain-text' });
-      await waitFor(`raw string published to ${rawTopic}`,
-        () => inbox.received.some((m) => m.topic === rawTopic), 5_000);
+      await waitFor(`raw string published to ${rawTopic}`, () => inbox.received.some((m) => m.topic === rawTopic), 5_000);
       const rawMessage = inbox.received.find((m) => m.topic === rawTopic)!;
       if (rawMessage.payload.text() !== 'plain-text') {
         throw new Error(`raw publish mismatch: got ${rawMessage.payload.text()}`);

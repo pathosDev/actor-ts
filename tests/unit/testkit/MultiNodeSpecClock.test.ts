@@ -19,9 +19,7 @@ import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
  */
 
 const specWith = (scheduler?: ManualScheduler): MultiNodeSpec => {
-  const options = MultiNodeSpecOptions.create()
-    .withRoles(['a', 'b'])
-    .withGossipIntervalMs(100);
+  const options = MultiNodeSpecOptions.create().withRoles(['a', 'b']).withGossipIntervalMs(100);
   if (scheduler !== undefined) options.withScheduler(scheduler);
   return new MultiNodeSpec(options);
 };
@@ -75,9 +73,9 @@ describe('MultiNodeSpec on a shared virtual clock', () => {
     const spec = specWith(scheduler);
     try {
       await spec.start();
-      await expect(
-        spec.advanceUntil(() => false, { budgetMs: 500, description: 'something impossible' }),
-      ).rejects.toThrow(/something impossible did not hold within 500 ms of virtual time/);
+      await expect(spec.advanceUntil(() => false, { budgetMs: 500, description: 'something impossible' })).rejects.toThrow(
+        /something impossible did not hold within 500 ms of virtual time/,
+      );
     } finally {
       await spec.stop();
     }
@@ -103,7 +101,9 @@ describe('MultiNodeSpec on a shared virtual clock', () => {
       await spec.systemFor('a').terminate();
 
       let fired = false;
-      scheduler.scheduleOnceFunction(1_000, () => { fired = true; });
+      scheduler.scheduleOnceFunction(1_000, () => {
+        fired = true;
+      });
       scheduler.advance(1_000);
 
       expect(fired).toBe(true);

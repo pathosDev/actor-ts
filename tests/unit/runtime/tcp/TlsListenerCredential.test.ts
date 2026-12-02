@@ -22,10 +22,7 @@
  * half and dial one-way TLS under a configuration that read as mTLS.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import {
-  assertListenerTlsIsCoherent,
-  listenerUsesTls,
-} from '../../../../src/runtime/tcp/TcpBackend.js';
+import { assertListenerTlsIsCoherent, listenerUsesTls } from '../../../../src/runtime/tcp/TcpBackend.js';
 import { BunTcpBackend } from '../../../../src/runtime/tcp/BunTcpBackend.js';
 import { DenoTcpBackend } from '../../../../src/runtime/tcp/DenoTcpBackend.js';
 import { NodeTcpBackend } from '../../../../src/runtime/tcp/NodeTcpBackend.js';
@@ -36,34 +33,35 @@ const KEY = '-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY--
 const CA = '-----BEGIN CERTIFICATE-----\nnot-a-real-ca\n-----END CERTIFICATE-----';
 
 const noopHandlers = {
-  onOpen: () => {}, onData: () => {}, onClose: () => {}, onError: () => {},
+  onOpen: () => {},
+  onData: () => {},
+  onClose: () => {},
+  onError: () => {},
 };
 
 describe('a half-configured listener credential is refused', () => {
   test('a certificate without its key throws, naming the missing half', () => {
-    expect(() => assertListenerTlsIsCoherent({ cert: CERT }, 'Node.js'))
-      .toThrow(/`cert` is set on this listener but `key` is not/);
+    expect(() => assertListenerTlsIsCoherent({ cert: CERT }, 'Node.js')).toThrow(
+      /`cert` is set on this listener but `key` is not/,
+    );
   });
 
   test('a key without its certificate throws, naming the missing half', () => {
-    expect(() => assertListenerTlsIsCoherent({ key: KEY }, 'Bun'))
-      .toThrow(/`key` is set on this listener but `cert` is not/);
+    expect(() => assertListenerTlsIsCoherent({ key: KEY }, 'Bun')).toThrow(/`key` is set on this listener but `cert` is not/);
   });
 
   test('the message says what would otherwise have happened', () => {
     // The value of failing closed is that the operator learns *why*: a startup
     // failure that only says "bad TLS options" leaves the far more alarming
     // fact — the listener was about to serve plaintext — undiscovered.
-    expect(() => assertListenerTlsIsCoherent({ cert: CERT }, 'Node.js'))
-      .toThrow(/bind in PLAINTEXT/);
+    expect(() => assertListenerTlsIsCoherent({ cert: CERT }, 'Node.js')).toThrow(/bind in PLAINTEXT/);
   });
 
   test('the message rules out the file-path reading of these fields', () => {
     // The fields have never accepted a path — not here and not in Node, Bun or
     // Deno underneath — so an operator debugging a rejected listener should not
     // spend the next hour testing whether one was expected.
-    expect(() => assertListenerTlsIsCoherent({ key: KEY }, 'Deno'))
-      .toThrow(/not a path to a file/);
+    expect(() => assertListenerTlsIsCoherent({ key: KEY }, 'Deno')).toThrow(/not a path to a file/);
   });
 
   test('empty material counts as absent, not as configured', () => {
@@ -71,10 +69,12 @@ describe('a half-configured listener credential is refused', () => {
     // the time it reaches this layer.  Treating it as "set" would defer the
     // failure to the TLS stack, which reports a PEM parse error and never
     // mentions which field was empty.
-    expect(() => assertListenerTlsIsCoherent({ cert: '', key: KEY }, 'Node.js'))
-      .toThrow(/`key` is set on this listener but `cert` is not/);
-    expect(() => assertListenerTlsIsCoherent({ cert: CERT, key: new Uint8Array(0) }, 'Node.js'))
-      .toThrow(/`cert` is set on this listener but `key` is not/);
+    expect(() => assertListenerTlsIsCoherent({ cert: '', key: KEY }, 'Node.js')).toThrow(
+      /`key` is set on this listener but `cert` is not/,
+    );
+    expect(() => assertListenerTlsIsCoherent({ cert: CERT, key: new Uint8Array(0) }, 'Node.js')).toThrow(
+      /`cert` is set on this listener but `key` is not/,
+    );
   });
 
   test('a listener with no server credential at all is refused', () => {
@@ -82,10 +82,8 @@ describe('a half-configured listener credential is refused', () => {
     // what to present.  On a listener there is nothing to hand the client, so
     // the bind would fall through to plaintext exactly as the half-configured
     // case did.
-    expect(() => assertListenerTlsIsCoherent({ ca: CA }, 'Node.js'))
-      .toThrow(/carries no `cert` and no `key`/);
-    expect(() => assertListenerTlsIsCoherent({}, 'Bun'))
-      .toThrow(/carries no `cert` and no `key`/);
+    expect(() => assertListenerTlsIsCoherent({ ca: CA }, 'Node.js')).toThrow(/carries no `cert` and no `key`/);
+    expect(() => assertListenerTlsIsCoherent({}, 'Bun')).toThrow(/carries no `cert` and no `key`/);
   });
 
   test('a complete credential still binds', () => {
@@ -109,8 +107,7 @@ describe('listenerUsesTls — the decision and the check are one call', () => {
   test('the runtime-specific rules still apply through it', () => {
     // Deno cannot host mTLS at all; the credential rule must not have shadowed
     // that check by running first and passing.
-    expect(() => listenerUsesTls({ cert: CERT, key: KEY, ca: CA }, 'Deno'))
-      .toThrow(/cannot HOST an mTLS listener on Deno/);
+    expect(() => listenerUsesTls({ cert: CERT, key: KEY, ca: CA }, 'Deno')).toThrow(/cannot HOST an mTLS listener on Deno/);
   });
 });
 
@@ -121,10 +118,7 @@ describe('the adapters refuse to bind rather than downgrading', () => {
    * asserting on the helper alone would not have caught the original defect,
    * because the helper was never called on this path.
    */
-  async function expectNoPlaintextBind(
-    listen: () => Promise<TcpListener>,
-    pattern: RegExp,
-  ): Promise<void> {
+  async function expectNoPlaintextBind(listen: () => Promise<TcpListener>, pattern: RegExp): Promise<void> {
     let listener: TcpListener | undefined;
     try {
       listener = await listen();
@@ -138,18 +132,26 @@ describe('the adapters refuse to bind rather than downgrading', () => {
 
   test('BunTcpBackend', async () => {
     await expectNoPlaintextBind(
-      () => new BunTcpBackend().listen({
-        host: '127.0.0.1', port: 0, tls: { cert: CERT }, handlers: noopHandlers,
-      }),
+      () =>
+        new BunTcpBackend().listen({
+          host: '127.0.0.1',
+          port: 0,
+          tls: { cert: CERT },
+          handlers: noopHandlers,
+        }),
       /`cert` is set on this listener but `key` is not/,
     );
   });
 
   test('NodeTcpBackend', async () => {
     await expectNoPlaintextBind(
-      () => new NodeTcpBackend().listen({
-        host: '127.0.0.1', port: 0, tls: { key: KEY, ca: CA }, handlers: noopHandlers,
-      }),
+      () =>
+        new NodeTcpBackend().listen({
+          host: '127.0.0.1',
+          port: 0,
+          tls: { key: KEY, ca: CA },
+          handlers: noopHandlers,
+        }),
       /`key` is set on this listener but `cert` is not/,
     );
   });
@@ -159,16 +161,27 @@ describe('the adapters refuse to bind rather than downgrading', () => {
     let bound = false;
     Object.defineProperty(globalThis, 'Deno', {
       value: {
-        listenTls: () => { bound = true; throw new Error('unreachable'); },
-        listen: () => { bound = true; throw new Error('unreachable'); },
+        listenTls: () => {
+          bound = true;
+          throw new Error('unreachable');
+        },
+        listen: () => {
+          bound = true;
+          throw new Error('unreachable');
+        },
       },
       configurable: true,
       writable: true,
     });
     try {
-      await expect(new DenoTcpBackend().listen({
-        host: '127.0.0.1', port: 0, tls: { cert: CERT }, handlers: noopHandlers,
-      })).rejects.toThrow(/`cert` is set on this listener but `key` is not/);
+      await expect(
+        new DenoTcpBackend().listen({
+          host: '127.0.0.1',
+          port: 0,
+          tls: { cert: CERT },
+          handlers: noopHandlers,
+        }),
+      ).rejects.toThrow(/`cert` is set on this listener but `key` is not/);
       // Neither branch may run: falling back to `Deno.listen` would be the
       // plaintext downgrade itself.
       expect(bound).toBe(false);
@@ -181,7 +194,9 @@ describe('the adapters refuse to bind rather than downgrading', () => {
     // The rule must not have turned "no TLS" into an error — every non-TLS
     // cluster takes this path.
     const listener = await new BunTcpBackend().listen({
-      host: '127.0.0.1', port: 0, handlers: noopHandlers,
+      host: '127.0.0.1',
+      port: 0,
+      handlers: noopHandlers,
     });
     expect(listener.port).toBeGreaterThan(0);
     await listener.close();
@@ -238,9 +253,14 @@ describe('the dial path: one-way TLS untouched, half a client credential refused
     // never listens, so `{ ca }` alone is its normal configuration and the
     // listener rule must not reach it.
     const dials = recordingDeno();
-    const error = await dialError(() => new DenoTcpBackend().connect({
-      host: '10.0.0.1', port: 2552, tls: { ca: CA }, handlers: noopHandlers,
-    }));
+    const error = await dialError(() =>
+      new DenoTcpBackend().connect({
+        host: '10.0.0.1',
+        port: 2552,
+        tls: { ca: CA },
+        handlers: noopHandlers,
+      }),
+    );
     expect(error?.message).toMatch(/stop here/);
     expect(dials).toHaveLength(1);
     expect(dials[0]!['caCerts']).toEqual([CA]);
@@ -255,9 +275,14 @@ describe('the dial path: one-way TLS untouched, half a client credential refused
   for (const [label, tls, present] of halves) {
     test(`DenoTcpBackend refuses ${label}, dialling nothing`, async () => {
       const dials = recordingDeno();
-      const error = await dialError(() => new DenoTcpBackend().connect({
-        host: '10.0.0.1', port: 2552, tls, handlers: noopHandlers,
-      }));
+      const error = await dialError(() =>
+        new DenoTcpBackend().connect({
+          host: '10.0.0.1',
+          port: 2552,
+          tls,
+          handlers: noopHandlers,
+        }),
+      );
       expect(error?.message).toContain(`\`${present}\``);
       expect(error?.message).toMatch(/half a client credential/);
       expect(dials).toHaveLength(0);
@@ -265,9 +290,14 @@ describe('the dial path: one-way TLS untouched, half a client credential refused
 
     test(`NodeTcpBackend refuses ${label}, dialling nothing`, async () => {
       const { backend, dials } = recordingNodeBackend();
-      const error = await dialError(() => backend.connect({
-        host: '10.0.0.1', port: 2552, tls, handlers: noopHandlers,
-      }));
+      const error = await dialError(() =>
+        backend.connect({
+          host: '10.0.0.1',
+          port: 2552,
+          tls,
+          handlers: noopHandlers,
+        }),
+      );
       expect(error?.message).toMatch(/half a client credential/);
       expect(dials).toHaveLength(0);
     });
@@ -282,9 +312,15 @@ describe('the dial path: one-way TLS untouched, half a client credential refused
           return Promise.reject(new Error('stop here — the options are what this test is about'));
         },
       };
-      const error = await dialError(() => new BunTcpBackend(delegate as never).connect({
-        host: '10.0.0.1', port: 2552, tls, handlers: noopHandlers, signal: new AbortController().signal,
-      }));
+      const error = await dialError(() =>
+        new BunTcpBackend(delegate as never).connect({
+          host: '10.0.0.1',
+          port: 2552,
+          tls,
+          handlers: noopHandlers,
+          signal: new AbortController().signal,
+        }),
+      );
       expect(error?.message).toMatch(/half a client credential/);
       expect(dials).toHaveLength(0);
     });
@@ -292,9 +328,14 @@ describe('the dial path: one-way TLS untouched, half a client credential refused
 
   test('the refusal names neither value — one of them is a private key', async () => {
     recordingDeno();
-    const error = await dialError(() => new DenoTcpBackend().connect({
-      host: '10.0.0.1', port: 2552, tls: { key: KEY, ca: CA }, handlers: noopHandlers,
-    }));
+    const error = await dialError(() =>
+      new DenoTcpBackend().connect({
+        host: '10.0.0.1',
+        port: 2552,
+        tls: { key: KEY, ca: CA },
+        handlers: noopHandlers,
+      }),
+    );
     expect(error?.message).not.toContain('not-a-real-key');
   });
 });

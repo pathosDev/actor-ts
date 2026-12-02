@@ -47,7 +47,9 @@ export class InProcessJournalEventBus implements JournalEventBus {
 
   publish(event: PersistentEvent<unknown>): void {
     for (const listener of this.listeners) {
-      try { listener(event); } catch (err) {
+      try {
+        listener(event);
+      } catch (err) {
         // eslint-disable-next-line no-console
         console.warn('JournalEventBus: subscriber threw on publish', err);
       }
@@ -56,8 +58,12 @@ export class InProcessJournalEventBus implements JournalEventBus {
 
   subscribe(listener: (event: PersistentEvent<unknown>) => void): () => void {
     this.listeners.add(listener);
-    return () => { this.listeners.delete(listener); };
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
-  subscriberCount(): number { return this.listeners.size; }
+  subscriberCount(): number {
+    return this.listeners.size;
+  }
 }

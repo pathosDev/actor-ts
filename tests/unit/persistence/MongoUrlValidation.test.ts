@@ -170,7 +170,7 @@ describe('a replica-set seed list reaches all three stores (#1490)', () => {
   }
 });
 
-describe('the format\'s other shapes are accepted', () => {
+describe("the format's other shapes are accepted", () => {
   test.each([...ACCEPTED])('%s: %p', (_name, url) => {
     expect(() => assertMongoUrl('MongoJournalOptions', url)).not.toThrow();
   });
@@ -193,7 +193,10 @@ describe('mongodb+srv takes exactly one host and no port, as the driver requires
   }
 
   test('one name, with or without userinfo, options and a database, is accepted', () => {
-    for (const url of ['mongodb+srv://cluster.example.net', `mongodb+srv://app:${PASSWORD}@cluster.example.net/app?retryWrites=true&w=majority`]) {
+    for (const url of [
+      'mongodb+srv://cluster.example.net',
+      `mongodb+srv://app:${PASSWORD}@cluster.example.net/app?retryWrites=true&w=majority`,
+    ]) {
       for (const [, validate] of VALIDATORS) expect(() => validate(url)).not.toThrow();
     }
   });
@@ -270,7 +273,7 @@ function runtimeParsesHost(literal: string): boolean {
 }
 
 describe('an IP literal is judged the way the driver judges it', () => {
-  test('an IPv6 literal with an IPv4 tail gets the verdict of this runtime\'s URL parser (seed 1424, first counterexample)', () => {
+  test("an IPv6 literal with an IPv4 tail gets the verdict of this runtime's URL parser (seed 1424, first counterexample)", () => {
     // The property below found it.  Bun 1.4.2's URL refuses this literal and
     // Node 26.10 and Deno 2.6.8 accept it; the driver parses every host with
     // URL, so on Bun it cannot dial it either (mongodb 7.6: "Unable to parse
@@ -290,19 +293,30 @@ describe('an IP literal is judged the way the driver judges it', () => {
 
   test('the same address written in hex is accepted on every runtime', () => {
     expect(runtimeParsesHost('[63::4:3:14:f2d2:e41c]')).toBe(true);
-    expect(() => assertMongoUrl('MongoJournalOptions', 'mongodb://h1.example.com:27017,[63::4:3:14:f2d2:e41c]:1523/app')).not.toThrow();
+    expect(() =>
+      assertMongoUrl('MongoJournalOptions', 'mongodb://h1.example.com:27017,[63::4:3:14:f2d2:e41c]:1523/app'),
+    ).not.toThrow();
   });
 });
 
 describe('generated seed lists', () => {
-  const port = fc.option(fc.integer({ min: 1, max: 65_535 }).map((value) => `:${value}`), { nil: '' });
+  const port = fc.option(
+    fc.integer({ min: 1, max: 65_535 }).map((value) => `:${value}`),
+    { nil: '' },
+  );
   // Hex groups only: an IPv4 tail is judged by the runtime's URL parser, and
   // Bun's refuses some that Node's accepts — see the example tests above.
-  const ipV6Literal = fc.ipV6().filter((address) => !address.includes('.')).map((address) => `[${address}]`);
+  const ipV6Literal = fc
+    .ipV6()
+    .filter((address) => !address.includes('.'))
+    .map((address) => `[${address}]`);
   const host = fc.oneof(fc.domain(), fc.ipV4(), ipV6Literal);
   const entry = fc.tuple(host, port).map(([name, suffix]) => name + suffix);
   const credential = fc.string({ minLength: 1, maxLength: 12 }).map(encodeURIComponent);
-  const userinfo = fc.option(fc.tuple(credential, credential).map(([user, password]) => `${user}:${password}@`), { nil: '' });
+  const userinfo = fc.option(
+    fc.tuple(credential, credential).map(([user, password]) => `${user}:${password}@`),
+    { nil: '' },
+  );
   const tail = fc.constantFrom('', '/', '/app', '/app?replicaSet=rs', '?replicaSet=rs&w=majority');
 
   test('any list of well-formed hosts is accepted by all three validators', () => {

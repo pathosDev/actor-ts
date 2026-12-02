@@ -32,11 +32,11 @@ import type { RoomName } from '../../shared/rooms.js';
 
 /* --------------------------- public messages --------------------------- */
 
-export type AddToRoomCommand      = { readonly kind: 'AddToRoom';      readonly room: RoomName; readonly username: string };
+export type AddToRoomCommand = { readonly kind: 'AddToRoom'; readonly room: RoomName; readonly username: string };
 export type RemoveFromRoomCommand = { readonly kind: 'RemoveFromRoom'; readonly room: RoomName; readonly username: string };
-export type SubscribeCommand      = { readonly kind: 'Subscribe';      readonly room: RoomName; readonly ref: ActorRef<UsersChanged> };
-export type UnsubscribeCommand    = { readonly kind: 'Unsubscribe';    readonly room: RoomName; readonly ref: ActorRef<UsersChanged> };
-export type GetUsersCommand       = { readonly kind: 'GetUsers';       readonly room: RoomName; readonly replyTo: ActorRef<UsersChanged> };
+export type SubscribeCommand = { readonly kind: 'Subscribe'; readonly room: RoomName; readonly ref: ActorRef<UsersChanged> };
+export type UnsubscribeCommand = { readonly kind: 'Unsubscribe'; readonly room: RoomName; readonly ref: ActorRef<UsersChanged> };
+export type GetUsersCommand = { readonly kind: 'GetUsers'; readonly room: RoomName; readonly replyTo: ActorRef<UsersChanged> };
 
 export type OnlineUsersCommand =
   | AddToRoomCommand

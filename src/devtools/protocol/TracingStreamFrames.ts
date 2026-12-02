@@ -84,10 +84,6 @@ export type TracingBufferResult = {
 };
 
 /** @internal */
-export function spanBatchPayload(
-  atMs: number,
-  spans: ReadonlyArray<WireSpan>,
-  dropped: number,
-): SpanBatchPayload {
+export function spanBatchPayload(atMs: number, spans: ReadonlyArray<WireSpan>, dropped: number): SpanBatchPayload {
   return { kind: 'span-batch', atMs, spans, dropped };
 }

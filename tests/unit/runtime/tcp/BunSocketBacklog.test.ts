@@ -36,8 +36,12 @@ function nativeStandIn(room: number): NativeStandIn {
       this.room -= taken;
       return taken;
     },
-    end(): void { this.ended = true; },
-    terminate(): void { this.terminated = true; },
+    end(): void {
+      this.ended = true;
+    },
+    terminate(): void {
+      this.terminated = true;
+    },
   };
 }
 

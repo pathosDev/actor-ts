@@ -63,11 +63,10 @@ export class ClusterExtension implements Extension {
   }
 }
 
-export const ClusterExtensionId: ExtensionId<ClusterExtension> =
-  extensionId<ClusterExtension>(
-    'actor-ts/cluster',
-    () => new ClusterExtension(),
-  );
+export const ClusterExtensionId: ExtensionId<ClusterExtension> = extensionId<ClusterExtension>(
+  'actor-ts/cluster',
+  () => new ClusterExtension(),
+);
 
 /**
  * Convenience accessor mirroring `metricsOf` / `tracerOf` —

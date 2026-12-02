@@ -67,10 +67,7 @@ import type { FailureDetectorOptionsType } from '../../../../../src/cluster/Fail
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import type { MemberStatus, WireMessage } from '../../../../../src/cluster/Protocol.js';
-import type {
-  CoordinatorStateData,
-  CoordinatorStateStore,
-} from '../../../../../src/cluster/sharding/CoordinatorState.js';
+import type { CoordinatorStateData, CoordinatorStateStore } from '../../../../../src/cluster/sharding/CoordinatorState.js';
 import { StartShardingOptions } from '../../../../../src/cluster/sharding/StartShardingOptions.js';
 import { hashShardId } from '../../../../../src/cluster/sharding/ShardAllocator.js';
 import { entityName } from '../../../../../src/cluster/sharding/Shard.js';
@@ -207,9 +204,13 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  override postStop(): void { stoppedEntities.push(this.self.path.toString()); }
+  override postStop(): void {
+    stoppedEntities.push(this.self.path.toString());
+  }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 /** One `RegionEvicted` a coordinator put on the wire, as the sweep stamped it. */
@@ -294,7 +295,9 @@ type Node = JoinedNode & { region: ActorRef<Command> };
  * does with a silent node.
  */
 class NeverDecides implements DowningProvider {
-  decide(): DowningDecision { return new Set<string>(); }
+  decide(): DowningDecision {
+    return new Set<string>();
+  }
 }
 
 /** What a case may change about a node's membership; unset means the defaults. */
@@ -340,17 +343,19 @@ const running: JoinedNode[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    await node.cluster.leave().catch(() => { /* best-effort */ });
-    await node.system.terminate().catch(() => { /* best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
   delivered = 0;
   stoppedEntities.length = 0;
 });
 
 async function joinNode(systemName: string, port: number, options: ClusterFixture): Promise<JoinedNode> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const transport = new FaultInjectingTransport(new NodeAddress(systemName, 'h', port));
   const clusterOptions = ClusterOptions.create()
@@ -398,7 +403,9 @@ async function startNode(systemName: string, port: number, options: ClusterFixtu
 function snapshotStore(snapshot: CoordinatorStateData): CoordinatorStateStore {
   return {
     load: async () => snapshot,
-    save: async () => { /* discarded: the case is about the seeding, not the persistence */ },
+    save: async () => {
+      /* discarded: the case is about the seeding, not the persistence */
+    },
   };
 }
 
@@ -432,14 +439,12 @@ function coordinatorStateOnceLive(node: Node): CoordinatorState | undefined {
 
 /** The coordinator's entry for the region living on `address`, if it still has one. */
 function regionOn(leader: Node, address: NodeAddress): RegionInfoView | undefined {
-  return Array.from(coordinatorState(leader).regions.values())
-    .find((info) => info.node.equals(address));
+  return Array.from(coordinatorState(leader).regions.values()).find((info) => info.node.equals(address));
 }
 
 /** The registry key of that entry — what `shardHome` names as a shard's home. */
 function regionKeyOn(leader: Node, address: NodeAddress): string | undefined {
-  return Array.from(coordinatorState(leader).regions.entries())
-    .find(([, info]) => info.node.equals(address))?.[0];
+  return Array.from(coordinatorState(leader).regions.entries()).find(([, info]) => info.node.equals(address))?.[0];
 }
 
 /** The status `observer` holds for the member at `address`, or `absent`. */
@@ -448,10 +453,7 @@ function statusOn(observer: Node, address: NodeAddress): MemberStatus | 'absent'
 }
 
 function hostsShard(node: Node, shardId: number): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${shardId}`,
-  ]).isSome();
+  return node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${shardId}`]).isSome();
 }
 
 /**
@@ -463,11 +465,9 @@ function hostsShard(node: Node, shardId: number): boolean {
  * exactly this actor.
  */
 function hostsEntity(node: Node, shardId: number, entityId: string): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${shardId}`,
-    entityName(entityId),
-  ]).isSome();
+  return node.system
+    ._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${shardId}`, entityName(entityId)])
+    .isSome();
 }
 
 /** The shard ids a region still believes it owns — what {@link route} reads. */
@@ -489,7 +489,10 @@ function ownedShards(node: Node): ReadonlySet<number> {
  * is what the later cases add, applied to both nodes alike.
  */
 async function twoNodesHostingOneShard(
-  systemName: string, base: number, leaderDetects: boolean, otherDetects: boolean,
+  systemName: string,
+  base: number,
+  leaderDetects: boolean,
+  otherDetects: boolean,
   fixture: MembershipFixture = {},
 ): Promise<{ seed: Node; other: Node; shardId: number; entityId: string }> {
   // The seed is the leader (lowest address), so it hosts the active coordinator.
@@ -509,8 +512,9 @@ async function twoNodesHostingOneShard(
   // `HashAllocationStrategy` places shard n on `sorted[n % 2]`, and the seed
   // sorts first — so an odd shard id belongs to the other node.
   const numShards = fixture.numShards ?? NUM_SHARDS;
-  const entityId = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6']
-    .find((id) => hashShardId(id, numShards) % 2 === 1);
+  const entityId = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6'].find(
+    (id) => hashShardId(id, numShards) % 2 === 1,
+  );
   expect(entityId).toBeDefined();
   const shardId = hashShardId(entityId!, numShards);
 
@@ -537,8 +541,7 @@ async function awaitFirstBeat(seed: Node, other: Node): Promise<void> {
 
 describe('ClusterSharding — a region that goes silent (#853)', () => {
   test('the coordinator re-homes the shards of a region that stops beating', async () => {
-    const { seed, other, shardId, entityId } =
-      await twoNodesHostingOneShard('stale-region-on', 47_520, true, true);
+    const { seed, other, shardId, entityId } = await twoNodesHostingOneShard('stale-region-on', 47_520, true, true);
     await awaitFirstBeat(seed, other);
 
     // From here the region is alive, registered and hosting — and mute.  Its
@@ -548,7 +551,7 @@ describe('ClusterSharding — a region that goes silent (#853)', () => {
 
     await awaitCondition(() => hostsShard(seed, shardId), {
       timeoutMs: 5_000,
-      label: 'the surviving region was given the silent one\'s shard',
+      label: "the surviving region was given the silent one's shard",
     });
     expect([seed, other].every((node) => node.cluster.upMembers().length === 2)).toBe(true);
     // The eviction is a *removal*, not merely a re-home: a coordinator that
@@ -560,13 +563,16 @@ describe('ClusterSharding — a region that goes silent (#853)', () => {
     // one: `onRegister` carries `lastHeartbeatAtMs` across a surviving entry
     // and `awaitFirstBeat` proved this one was non-null, so `null` here can
     // only mean the entry was deleted and rebuilt.
-    await awaitCondition(() => {
-      const info = regionOn(seed, other.cluster.selfAddress);
-      return info === undefined || info.lastHeartbeatAtMs === null;
-    }, {
-      timeoutMs: 5_000,
-      label: "the silent region's registry entry was removed, not merely re-homed",
-    });
+    await awaitCondition(
+      () => {
+        const info = regionOn(seed, other.cluster.selfAddress);
+        return info === undefined || info.lastHeartbeatAtMs === null;
+      },
+      {
+        timeoutMs: 5_000,
+        label: "the silent region's registry entry was removed, not merely re-homed",
+      },
+    );
 
     // And the shard is genuinely usable at its new home, not merely re-listed.
     seed.region.tell({ id: entityId, kind: 'work' });
@@ -590,8 +596,7 @@ describe('ClusterSharding — a region that goes silent (#853)', () => {
     // homes never overlap for an instant: the notice and the new home's
     // `ShardHome` are both asynchronous, so the overlap is bounded rather than
     // zero.  What the defect made it was unbounded — permanent.
-    const { seed, other, shardId, entityId } =
-      await twoNodesHostingOneShard('stale-region-handoff', 47_550, true, true);
+    const { seed, other, shardId, entityId } = await twoNodesHostingOneShard('stale-region-handoff', 47_550, true, true);
     await awaitFirstBeat(seed, other);
     expect(hostsEntity(other, shardId, entityId)).toBe(true);
 
@@ -599,19 +604,16 @@ describe('ClusterSharding — a region that goes silent (#853)', () => {
 
     await awaitCondition(() => hostsShard(seed, shardId), {
       timeoutMs: 5_000,
-      label: 'the surviving region was given the silent one\'s shard',
+      label: "the surviving region was given the silent one's shard",
     });
 
     // The entity stopped *on the evicted node* — latching, so it cannot be
     // read on the wrong side of the re-registration that follows.
     const evictedEntityPath = `actor-ts://${other.system.name}/`;
-    await awaitCondition(
-      () => stoppedEntities.some((path) => path.startsWith(evictedEntityPath)),
-      {
-        timeoutMs: 5_000,
-        label: 'the evicted region stopped the entity it was still serving',
-      },
-    );
+    await awaitCondition(() => stoppedEntities.some((path) => path.startsWith(evictedEntityPath)), {
+      timeoutMs: 5_000,
+      label: 'the evicted region stopped the entity it was still serving',
+    });
     await awaitCondition(() => !hostsShard(other, shardId), {
       timeoutMs: 5_000,
       label: 'the evicted region gave up the shard actor as well',
@@ -626,10 +628,9 @@ describe('ClusterSharding — a region that goes silent (#853)', () => {
     // alive, in the cluster and hosting nothing, and nothing would put it back
     // — `ensureRegistered` re-enters only from a leader or membership change,
     // and the register retry the acknowledgment cancelled is not re-armed.
-    const { seed, other, shardId } = await twoNodesHostingOneShard(
-      'stale-region-rejoin', 47_560, true, true,
-      { failureDetector: REJOIN_FAILURE_DETECTOR },
-    );
+    const { seed, other, shardId } = await twoNodesHostingOneShard('stale-region-rejoin', 47_560, true, true, {
+      failureDetector: REJOIN_FAILURE_DETECTOR,
+    });
     await awaitFirstBeat(seed, other);
 
     other.transport.dropBeats = true;
@@ -641,13 +642,10 @@ describe('ClusterSharding — a region that goes silent (#853)', () => {
     // whose beat record is back to `null` is the same fact, latched:
     // `awaitFirstBeat` proved it was non-null, and `onRegister` only carries
     // that value across an entry that survived.
-    await awaitCondition(
-      () => regionOn(seed, other.cluster.selfAddress)?.lastHeartbeatAtMs === null,
-      {
-        timeoutMs: 5_000,
-        label: 'the evicted region registered again on its own initiative',
-      },
-    );
+    await awaitCondition(() => regionOn(seed, other.cluster.selfAddress)?.lastHeartbeatAtMs === null, {
+      timeoutMs: 5_000,
+      label: 'the evicted region registered again on its own initiative',
+    });
     // A fresh entry has beaten to nobody, so it is not a sweep candidate — which
     // is what stops a permanently muted region from cycling through eviction and
     // re-registration every `stale-after`.  Re-read, so the assertion is about
@@ -671,8 +669,7 @@ describe('ClusterSharding — a region that goes silent (#853)', () => {
     // node, so this is the discriminating half: the region still beats, the
     // coordinator still records the beat, and the only thing that changes is
     // whether the sweep runs.
-    const { seed, other, shardId } =
-      await twoNodesHostingOneShard('stale-region-off', 47_530, false, true);
+    const { seed, other, shardId } = await twoNodesHostingOneShard('stale-region-off', 47_530, false, true);
     await awaitFirstBeat(seed, other);
 
     other.transport.dropBeats = true;
@@ -700,8 +697,7 @@ describe('ClusterSharding — a region that goes silent (#853)', () => {
     //
     // Nothing needs muting here: with `staleRegionDetection` off on its own
     // node the region arms no heartbeat timer at all.
-    const { seed, other, shardId } =
-      await twoNodesHostingOneShard('stale-region-unarmed', 47_540, true, false);
+    const { seed, other, shardId } = await twoNodesHostingOneShard('stale-region-unarmed', 47_540, true, false);
 
     // An absence again, and unpollable for the same reason as the case above:
     // the region is still there at t=0 and has to be still there afterwards.
@@ -762,14 +758,11 @@ describe('ClusterSharding — a region on a node that is cut off (#853, #1467)',
     // moves it to `unreachable` and parks it there: the downing provider never
     // decides.  The node may be running its shard the whole time, so re-homing
     // it here is what would give it a second live home.
-    const { seed, other, shardId } = await twoNodesHostingOneShard(
-      'stale-region-partition', 47_590, true, true,
-      {
-        downing: new NeverDecides(),
-        failureDetector: PARTITION_FAILURE_DETECTOR,
-        staleAfterMs: PARTITION_STALE_AFTER_MS,
-      },
-    );
+    const { seed, other, shardId } = await twoNodesHostingOneShard('stale-region-partition', 47_590, true, true, {
+      downing: new NeverDecides(),
+      failureDetector: PARTITION_FAILURE_DETECTOR,
+      staleAfterMs: PARTITION_STALE_AFTER_MS,
+    });
     await awaitFirstBeat(seed, other);
     const otherAddress = other.cluster.selfAddress;
     const homeKey = regionKeyOn(seed, otherAddress);
@@ -797,10 +790,14 @@ describe('ClusterSharding — a region on a node that is cut off (#853, #1467)',
     await awaitCondition(() => violation() !== '', {
       timeoutMs: PARTITION_WATCH_MS,
       intervalMs: 20,
-      label: 'a second home for the cut-off node\'s shard (not expected)',
+      label: "a second home for the cut-off node's shard (not expected)",
     }).then(
-      () => { throw new Error(`during the partition: ${violation()}`); },
-      () => { /* the window ran out with the shard where it was: the pass */ },
+      () => {
+        throw new Error(`during the partition: ${violation()}`);
+      },
+      () => {
+        /* the window ran out with the shard where it was: the pass */
+      },
     );
 
     // Read again directly, so a sampler that could not see anything cannot pass.
@@ -835,13 +832,14 @@ describe('ClusterSharding — a region on a node that is cut off (#853, #1467)',
       staleAfterMs: HEAL_STALE_AFTER_MS,
     });
     await converge([seed, other]);
-    await awaitCondition(
-      () => seed.cluster.sharding.isRegistered(TYPE_NAME) && other.cluster.sharding.isRegistered(TYPE_NAME),
-      { timeoutMs: 4_000, label: 'both regions registered' },
-    );
+    await awaitCondition(() => seed.cluster.sharding.isRegistered(TYPE_NAME) && other.cluster.sharding.isRegistered(TYPE_NAME), {
+      timeoutMs: 4_000,
+      label: 'both regions registered',
+    });
     // An odd shard: `HashAllocationStrategy` puts it on the second of two nodes.
-    const entityId = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6']
-      .find((id) => hashShardId(id, NUM_SHARDS) % 2 === 1)!;
+    const entityId = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6'].find(
+      (id) => hashShardId(id, NUM_SHARDS) % 2 === 1,
+    )!;
     const shardId = hashShardId(entityId, NUM_SHARDS);
     seed.region.tell({ id: entityId, kind: 'work' });
     await awaitCondition(() => hostsShard(other, shardId), {
@@ -860,10 +858,11 @@ describe('ClusterSharding — a region on a node that is cut off (#853, #1467)',
     });
     // Silent well past a window while parked: judged on that silence, the
     // region would be evicted the moment its node is back.
-    await awaitCondition(
-      () => Date.now() - cutAt >= HEAL_STALE_AFTER_MS + 400 || seed.transport.evictionNotices.length > 0,
-      { timeoutMs: 4_000, intervalMs: 20, label: 'the cut outlasted a window' },
-    );
+    await awaitCondition(() => Date.now() - cutAt >= HEAL_STALE_AFTER_MS + 400 || seed.transport.evictionNotices.length > 0, {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the cut outlasted a window',
+    });
     expect(seed.transport.evictionNotices).toEqual([]);
     expect(statusOn(seed, otherAddress)).toBe('unreachable');
 
@@ -880,8 +879,12 @@ describe('ClusterSharding — a region on a node that is cut off (#853, #1467)',
       intervalMs: 10,
       label: 'an eviction right after the node came back (not expected)',
     }).then(
-      () => { throw new Error('the region was evicted on the silence of the cut, right after its node came back'); },
-      () => { /* the window ran out with the region still registered */ },
+      () => {
+        throw new Error('the region was evicted on the silence of the cut, right after its node came back');
+      },
+      () => {
+        /* the window ran out with the region still registered */
+      },
     );
     expect(coordinatorState(seed).shardHome.get(shardId)).toBe(homeKey);
 
@@ -892,8 +895,12 @@ describe('ClusterSharding — a region on a node that is cut off (#853, #1467)',
       intervalMs: 20,
       label: 'an eviction once the region beats again (not expected)',
     }).then(
-      () => { throw new Error('the region was evicted although it beats again'); },
-      () => { /* a full window with the region beating */ },
+      () => {
+        throw new Error('the region was evicted although it beats again');
+      },
+      () => {
+        /* a full window with the region beating */
+      },
     );
     expect(regionOn(seed, otherAddress)).toBeDefined();
     expect(hostsShard(other, shardId)).toBe(true);
@@ -902,8 +909,7 @@ describe('ClusterSharding — a region on a node that is cut off (#853, #1467)',
 
 describe('ClusterSharding — a region seeded from a coordinator-state snapshot (#853)', () => {
   /** The odd shard ids — what `HashAllocationStrategy` places on the second node of two. */
-  const oddShards = Array.from({ length: NUM_SHARDS }, (_, shardId) => shardId)
-    .filter((shardId) => shardId % 2 === 1);
+  const oddShards = Array.from({ length: NUM_SHARDS }, (_, shardId) => shardId).filter((shardId) => shardId % 2 === 1);
 
   /** A snapshot homing {@link oddShards} to one region on `address` at `path`. */
   function snapshotNaming(name: string, seedPort: number, address: NodeAddress, path: string): CoordinatorStateData {
@@ -948,11 +954,14 @@ describe('ClusterSharding — a region seeded from a coordinator-state snapshot 
     expect(oddShards.every((shardId) => coordinatorState(seed).shardHome.get(shardId) === ghostKey)).toBe(true);
 
     const eviction: { at: number | null } = { at: null };
-    await awaitCondition(() => {
-      if (oddShards.some((shardId) => coordinatorState(seed).shardHome.get(shardId) === ghostKey)) return false;
-      eviction.at = Date.now();
-      return true;
-    }, { timeoutMs: 4_000, intervalMs: 5, label: "the seeded region's shards were re-homed" });
+    await awaitCondition(
+      () => {
+        if (oddShards.some((shardId) => coordinatorState(seed).shardHome.get(shardId) === ghostKey)) return false;
+        eviction.at = Date.now();
+        return true;
+      },
+      { timeoutMs: 4_000, intervalMs: 5, label: "the seeded region's shards were re-homed" },
+    );
     expect(coordinatorState(seed).regions.has(ghostKey)).toBe(false);
     // Re-homed, not merely unhomed: the one region that is there took them.
     const seedKey = regionKeyOn(seed, seed.cluster.selfAddress);
@@ -1022,12 +1031,17 @@ describe('ClusterSharding — a region seeded from a coordinator-state snapshot 
     // Held for three windows and sampled throughout.  An absence cannot be
     // polled *for*, so this polls for the eviction, and the window running out
     // is the pass.
-    await awaitCondition(
-      () => seed.transport.evictionNotices.length > 0 || !coordinatorState(seed).regions.has(otherKey),
-      { timeoutMs: REGISTERING_WATCH_MS, intervalMs: 20, label: 'an eviction of the registered region (not expected)' },
-    ).then(
-      () => { throw new Error('the registered region was evicted as if it were still seeded'); },
-      () => { /* the window ran out with the region registered: the pass */ },
+    await awaitCondition(() => seed.transport.evictionNotices.length > 0 || !coordinatorState(seed).regions.has(otherKey), {
+      timeoutMs: REGISTERING_WATCH_MS,
+      intervalMs: 20,
+      label: 'an eviction of the registered region (not expected)',
+    }).then(
+      () => {
+        throw new Error('the registered region was evicted as if it were still seeded');
+      },
+      () => {
+        /* the window ran out with the region registered: the pass */
+      },
     );
 
     // Read again directly, so a sampler that could not see anything cannot pass.
@@ -1044,10 +1058,10 @@ describe('ClusterSharding — a region that is busy but no longer beating (#853)
   // other way for three windows; each binds one of the frames that count.
 
   test('a region that keeps asking for shard homes is not evicted', async () => {
-    const { seed, other, shardId } = await twoNodesHostingOneShard(
-      'stale-region-busy-asking', 47_640, true, true,
-      { staleAfterMs: BUSY_STALE_AFTER_MS, numShards: BUSY_NUM_SHARDS },
-    );
+    const { seed, other, shardId } = await twoNodesHostingOneShard('stale-region-busy-asking', 47_640, true, true, {
+      staleAfterMs: BUSY_STALE_AFTER_MS,
+      numShards: BUSY_NUM_SHARDS,
+    });
     await awaitFirstBeat(seed, other);
     const beatenEntry = regionOn(seed, other.cluster.selfAddress);
 
@@ -1084,10 +1098,9 @@ describe('ClusterSharding — a region that is busy but no longer beating (#853)
   }, 30_000);
 
   test('a region that keeps answering statistics queries is not evicted', async () => {
-    const { seed, other } = await twoNodesHostingOneShard(
-      'stale-region-busy-stats', 47_642, true, true,
-      { staleAfterMs: BUSY_STALE_AFTER_MS },
-    );
+    const { seed, other } = await twoNodesHostingOneShard('stale-region-busy-stats', 47_642, true, true, {
+      staleAfterMs: BUSY_STALE_AFTER_MS,
+    });
     await awaitFirstBeat(seed, other);
     const beatenEntry = regionOn(seed, other.cluster.selfAddress);
 
@@ -1111,10 +1124,10 @@ describe('ClusterSharding — a region that is busy but no longer beating (#853)
     // that it agreed to be swept once it stops talking — only the beat says
     // that.  A region on a node with detection off asks for one home and then
     // goes quiet; it never beat, so its silence must cost it nothing.
-    const { seed, other, shardId } =
-      await twoNodesHostingOneShard('stale-region-unarmed-traffic', 47_644, true, false);
-    const entityId = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6', 'user-7', 'user-8']
-      .find((id) => hashShardId(id, NUM_SHARDS) !== shardId);
+    const { seed, other, shardId } = await twoNodesHostingOneShard('stale-region-unarmed-traffic', 47_644, true, false);
+    const entityId = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6', 'user-7', 'user-8'].find(
+      (id) => hashShardId(id, NUM_SHARDS) !== shardId,
+    );
     expect(entityId).toBeDefined();
 
     other.region.tell({ id: entityId!, kind: 'work' });
@@ -1178,9 +1191,7 @@ describe('ClusterSharding.isRegistered across an eviction (#853, #1465)', () => 
     // region side will ever notice: the node is up and the leader has not
     // moved.  A beat from a region it does not know is how the coordinator
     // can, and it answers one with a request to register.
-    const { seed, other, shardId, entityId } = await twoNodesHostingOneShard(
-      'stale-region-lost-notice', 62_300, true, true,
-    );
+    const { seed, other, shardId, entityId } = await twoNodesHostingOneShard('stale-region-lost-notice', 62_300, true, true);
     await awaitFirstBeat(seed, other);
     const otherAddress = other.cluster.selfAddress;
 

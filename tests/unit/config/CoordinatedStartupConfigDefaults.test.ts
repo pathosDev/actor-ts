@@ -90,14 +90,16 @@ describe('readCoordinatedStartupOptionsFromConfig', () => {
     expectExactOptions(readCoordinatedStartupOptionsFromConfig(config), {});
   });
 
-  test('a phase child is held to the shutdown block\'s rules: an unknown setting or a bare value is a ConfigError', () => {
+  test("a phase child is held to the shutdown block's rules: an unknown setting or a bare value is a ConfigError", () => {
     const misspelt = Config.parseString('actor-ts.coordinated-startup.phases.persistence-start.timout = 5s');
     expect(() => readCoordinatedStartupOptionsFromConfig(misspelt)).toThrow(ConfigError);
-    expect(() => readCoordinatedStartupOptionsFromConfig(misspelt))
-      .toThrow(/actor-ts\.coordinated-startup\.phases\.persistence-start\.timout is not a phase setting/);
+    expect(() => readCoordinatedStartupOptionsFromConfig(misspelt)).toThrow(
+      /actor-ts\.coordinated-startup\.phases\.persistence-start\.timout is not a phase setting/,
+    );
 
     const bare = Config.parseString('actor-ts.coordinated-startup.phases.persistence-start = 5s');
-    expect(() => readCoordinatedStartupOptionsFromConfig(bare))
-      .toThrow(/actor-ts\.coordinated-startup\.phases\.persistence-start must be a block/);
+    expect(() => readCoordinatedStartupOptionsFromConfig(bare)).toThrow(
+      /actor-ts\.coordinated-startup\.phases\.persistence-start must be a block/,
+    );
   });
 });

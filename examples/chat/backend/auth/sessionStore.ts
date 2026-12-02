@@ -128,17 +128,15 @@ export function resolveSessionSecret(override?: string): ResolvedSessionSecret {
   // is a terrible one, but the entropy of a key is not something this can
   // judge and a guess at it would be worse than the honest answer.  The empty
   // string is exempt only because it cannot be a key at all.
-  const configured = override !== undefined && override !== ''
-    ? override
-    : process.env[TOKEN_SECRET_VARIABLE];
+  const configured = override !== undefined && override !== '' ? override : process.env[TOKEN_SECRET_VARIABLE];
   if (!configured && !demoSecretAllowed()) {
     throw new Error(
       `${TOKEN_SECRET_VARIABLE} is not set. Session tokens are HMAC-signed, `
-      + 'so without it this sample would sign them with a constant published '
-      + 'in its own source, and anyone could mint a token for any user. Set '
-      + `${TOKEN_SECRET_VARIABLE} to a strong random value, shared by every `
-      + `cluster node — or set ${DEMO_SECRET_OPT_IN_VARIABLE}=1 to accept the `
-      + 'demo secret for a local run.',
+        + 'so without it this sample would sign them with a constant published '
+        + 'in its own source, and anyone could mint a token for any user. Set '
+        + `${TOKEN_SECRET_VARIABLE} to a strong random value, shared by every `
+        + `cluster node — or set ${DEMO_SECRET_OPT_IN_VARIABLE}=1 to accept the `
+        + 'demo secret for a local run.',
     );
   }
   // `||`, not `??`: `configured` is the *environment's* value on the branch
@@ -178,9 +176,7 @@ export class SessionStore {
     // `typeof … === 'object'` separates the two forms exactly: the other two
     // things `secret` can be are `string` and `undefined`, and both are the
     // resolve-here case.
-    const resolved = typeof secret === 'object'
-      ? secret
-      : resolveSessionSecret(secret);
+    const resolved = typeof secret === 'object' ? secret : resolveSessionSecret(secret);
     this.usingDemoSecret = resolved.usingDemoSecret;
     this.secret = Buffer.from(resolved.secret, 'utf-8');
   }
@@ -287,9 +283,11 @@ function b64url(b: Buffer): string {
 }
 
 function isPayload(v: unknown): v is TokenPayload {
-  return typeof v === 'object'
+  return (
+    typeof v === 'object'
     && v !== null
     && typeof (v as { u?: unknown }).u === 'string'
     && typeof (v as { i?: unknown }).i === 'number'
-    && typeof (v as { e?: unknown }).e === 'number';
+    && typeof (v as { e?: unknown }).e === 'number'
+  );
 }

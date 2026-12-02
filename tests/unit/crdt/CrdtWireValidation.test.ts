@@ -13,11 +13,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { decodeCrdt } from '../../../src/crdt/DistributedData.js';
-import {
-  MAX_COUNTER_SLOT,
-  MAX_CRDT_ENTRIES,
-  MAX_MV_REGISTER_ENTRIES,
-} from '../../../src/crdt/Constants.js';
+import { MAX_COUNTER_SLOT, MAX_CRDT_ENTRIES, MAX_MV_REGISTER_ENTRIES } from '../../../src/crdt/Constants.js';
 import { CrdtDecodeError } from '../../../src/crdt/CrdtWireValidation.js';
 import { GCounter } from '../../../src/crdt/GCounter.js';
 import { GCounterMap } from '../../../src/crdt/GCounterMap.js';
@@ -34,26 +30,20 @@ describe('GCounter payloads (#720)', () => {
   test('a non-numeric slot is rejected', () => {
     // `merge` takes a componentwise max and `value()` sums the slots, so a
     // string here makes `value()` return a string cluster-wide.
-    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: '9' } })))
-      .toThrow(CrdtDecodeError);
+    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: '9' } }))).toThrow(CrdtDecodeError);
   });
 
   test('a negative or fractional slot is rejected', () => {
-    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: -1 } })))
-      .toThrow(CrdtDecodeError);
-    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: 1.5 } })))
-      .toThrow(CrdtDecodeError);
+    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: -1 } }))).toThrow(CrdtDecodeError);
+    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: 1.5 } }))).toThrow(CrdtDecodeError);
   });
 
   test('an out-of-range slot is rejected before it can pin a replica', () => {
     // Max never decreases, so accepting this once fixes that replica's
     // counter at the ceiling for the lifetime of the data.
-    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: Number.MAX_VALUE } })))
-      .toThrow(CrdtDecodeError);
-    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: Infinity } })))
-      .toThrow(CrdtDecodeError);
-    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: NaN } })))
-      .toThrow(CrdtDecodeError);
+    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: Number.MAX_VALUE } }))).toThrow(CrdtDecodeError);
+    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: Infinity } }))).toThrow(CrdtDecodeError);
+    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { a: NaN } }))).toThrow(CrdtDecodeError);
   });
 
   test('a missing or non-object state is rejected', () => {
@@ -74,19 +64,32 @@ describe('GCounter slot ceiling (#720)', () => {
     // once is that replica's floor for the lifetime of the key, and no exposed
     // API lowers it again.  `Number.MAX_SAFE_INTEGER` passes every other rule
     // in the decoder, which is exactly why it is the value the attack writes.
-    expect(() => GCounter.fromJSON(wire({
-      kind: 'GCounter', state: { 'sys@10.0.0.5:2552': Number.MAX_SAFE_INTEGER },
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      GCounter.fromJSON(
+        wire({
+          kind: 'GCounter',
+          state: { 'sys@10.0.0.5:2552': Number.MAX_SAFE_INTEGER },
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('the ceiling itself decodes and the first value past it does not', () => {
-    const atCeiling = GCounter.fromJSON(wire({
-      kind: 'GCounter', state: { a: MAX_COUNTER_SLOT },
-    }));
+    const atCeiling = GCounter.fromJSON(
+      wire({
+        kind: 'GCounter',
+        state: { a: MAX_COUNTER_SLOT },
+      }),
+    );
     expect(atCeiling.value()).toBe(MAX_COUNTER_SLOT);
-    expect(() => GCounter.fromJSON(wire({
-      kind: 'GCounter', state: { a: MAX_COUNTER_SLOT + 1 },
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      GCounter.fromJSON(
+        wire({
+          kind: 'GCounter',
+          state: { a: MAX_COUNTER_SLOT + 1 },
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('no wire-valid counter can sum outside the safe range', () => {
@@ -98,8 +101,7 @@ describe('GCounter slot ceiling (#720)', () => {
     // return a rounded number from state every rule in the decoder had passed.
     const lossy: Record<string, number> = {};
     for (let i = 0; i < 8; i++) lossy[`r${i}`] = Number.MAX_SAFE_INTEGER;
-    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: lossy })))
-      .toThrow(CrdtDecodeError);
+    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: lossy }))).toThrow(CrdtDecodeError);
 
     // And the largest counter the decoder does accept still sums exactly, so
     // the ceiling is the tight bound rather than a round number under it.
@@ -113,28 +115,41 @@ describe('GCounter slot ceiling (#720)', () => {
   test('the PNCounter frame from the exploit walkthrough is refused', () => {
     // Verbatim from the report: a decrement slot pinned at MAX_SAFE_INTEGER
     // made `value()` report ~-9e15 for a key the attacker never owned.
-    expect(() => PNCounter.fromJSON(wire({
-      kind: 'PNCounter',
-      p: { kind: 'GCounter', state: {} },
-      n: { kind: 'GCounter', state: { 'sys@10.0.0.7:2552': Number.MAX_SAFE_INTEGER } },
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      PNCounter.fromJSON(
+        wire({
+          kind: 'PNCounter',
+          p: { kind: 'GCounter', state: {} },
+          n: { kind: 'GCounter', state: { 'sys@10.0.0.7:2552': Number.MAX_SAFE_INTEGER } },
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('GCounterMap inherits the ceiling through its per-key counters', () => {
-    expect(() => GCounterMap.fromJSON<string>(wire({
-      kind: 'GCounterMap',
-      counters: { '"sku-1"': { kind: 'GCounter', state: { a: Number.MAX_SAFE_INTEGER } } },
-      keyValues: { '"sku-1"': '"sku-1"' },
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      GCounterMap.fromJSON<string>(
+        wire({
+          kind: 'GCounterMap',
+          counters: { '"sku-1"': { kind: 'GCounter', state: { a: Number.MAX_SAFE_INTEGER } } },
+          keyValues: { '"sku-1"': '"sku-1"' },
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('a vector-clock entry is bounded by the same rule', () => {
     // Same shape of harm one type over: an entry claiming 2^53 - 1 writes
     // dominates every honest entry in `MVRegister.merge` and is never
     // superseded, so the register wedges on the attacker's value.
-    expect(() => MVRegister.fromJSON(wire({
-      kind: 'MVRegister', entries: [{ value: 1, vc: { a: Number.MAX_SAFE_INTEGER } }],
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      MVRegister.fromJSON(
+        wire({
+          kind: 'MVRegister',
+          entries: [{ value: 1, vc: { a: Number.MAX_SAFE_INTEGER } }],
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('increment refuses to build a slot its own decoder would reject', () => {
@@ -164,53 +179,93 @@ describe('LWWRegister timestamps (#724)', () => {
     // It would beat every honest write from now on — and be re-gossiped, so
     // the whole cluster converges on the wedge.
     const year3000 = Date.parse('3000-01-01T00:00:00Z');
-    expect(() => LWWRegister.fromJSON(wire({
-      kind: 'LWWRegister', value: 'x', timestamp: year3000, replica: 'evil',
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      LWWRegister.fromJSON(
+        wire({
+          kind: 'LWWRegister',
+          value: 'x',
+          timestamp: year3000,
+          replica: 'evil',
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('a negative or non-numeric timestamp is rejected', () => {
-    expect(() => LWWRegister.fromJSON(wire({
-      kind: 'LWWRegister', value: 'x', timestamp: -1, replica: 'a',
-    }))).toThrow(CrdtDecodeError);
-    expect(() => LWWRegister.fromJSON(wire({
-      kind: 'LWWRegister', value: 'x', timestamp: 'now', replica: 'a',
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      LWWRegister.fromJSON(
+        wire({
+          kind: 'LWWRegister',
+          value: 'x',
+          timestamp: -1,
+          replica: 'a',
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
+    expect(() =>
+      LWWRegister.fromJSON(
+        wire({
+          kind: 'LWWRegister',
+          value: 'x',
+          timestamp: 'now',
+          replica: 'a',
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('ordinary clock drift is still accepted', () => {
     // The bound has to tolerate real skew, or it becomes an availability bug
     // of its own on a cluster with imperfect NTP.
     const slightlyAhead = Date.now() + 30_000;
-    const register = LWWRegister.fromJSON<string>(wire({
-      kind: 'LWWRegister', value: 'x', timestamp: slightlyAhead, replica: 'a',
-    }));
+    const register = LWWRegister.fromJSON<string>(
+      wire({
+        kind: 'LWWRegister',
+        value: 'x',
+        timestamp: slightlyAhead,
+        replica: 'a',
+      }),
+    );
     expect(register.value()).toBe('x');
   });
 });
 
 describe('ORSet tombstones and tags (#722)', () => {
   test('a non-array tombstone list is rejected', () => {
-    expect(() => ORSet.fromJSON(wire({
-      kind: 'ORSet', elements: {}, tombstones: { a: 'not-an-array' },
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      ORSet.fromJSON(
+        wire({
+          kind: 'ORSet',
+          elements: {},
+          tombstones: { a: 'not-an-array' },
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('a non-string tag inside a tombstone list is rejected', () => {
     // Tombstones are honoured on merge, so a malformed one is not inert —
     // it decides which of a peer's adds survive.
-    expect(() => ORSet.fromJSON(wire({
-      kind: 'ORSet', elements: {}, tombstones: { a: ['ok', 7] },
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      ORSet.fromJSON(
+        wire({
+          kind: 'ORSet',
+          elements: {},
+          tombstones: { a: ['ok', 7] },
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('a well-formed set still decodes', () => {
-    const set = ORSet.fromJSON<string>(wire({
-      kind: 'ORSet',
-      elements: { '"x"': ['a#1'] },
-      elementValues: { '"x"': '"x"' },
-      tombstones: {},
-    }));
+    const set = ORSet.fromJSON<string>(
+      wire({
+        kind: 'ORSet',
+        elements: { '"x"': ['a#1'] },
+        elementValues: { '"x"': '"x"' },
+        tombstones: {},
+      }),
+    );
     expect(set.has('x')).toBe(true);
   });
 
@@ -218,13 +273,15 @@ describe('ORSet tombstones and tags (#722)', () => {
     // Tags are minted from entropy now, so the sequence a legacy peer ships
     // has nothing to feed.  Dropping the whole set over an unread field would
     // stall a rolling upgrade in the one direction that still works.
-    const set = ORSet.fromJSON<string>(wire({
-      kind: 'ORSet',
-      elements: { '"x"': ['a#1'] },
-      elementValues: { '"x"': '"x"' },
-      tombstones: {},
-      counters: { a: 1 },
-    }));
+    const set = ORSet.fromJSON<string>(
+      wire({
+        kind: 'ORSet',
+        elements: { '"x"': ['a#1'] },
+        elementValues: { '"x"': '"x"' },
+        tombstones: {},
+        counters: { a: 1 },
+      }),
+    );
     expect(set.has('x')).toBe(true);
     expect('counters' in set.toJSON()).toBe(false);
   });
@@ -235,40 +292,58 @@ describe('MVRegister entry bounds (#698)', () => {
     // `merge` compares every entry against every other to find the causally
     // maximal ones — quadratic by nature, so the bound must be on the input.
     const entries = Array.from({ length: MAX_MV_REGISTER_ENTRIES + 1 }, (_, i) => ({
-      value: 0, vc: { [`r${i}`]: 1 },
+      value: 0,
+      vc: { [`r${i}`]: 1 },
     }));
-    expect(() => MVRegister.fromJSON(wire({ kind: 'MVRegister', entries })))
-      .toThrow(CrdtDecodeError);
+    expect(() => MVRegister.fromJSON(wire({ kind: 'MVRegister', entries }))).toThrow(CrdtDecodeError);
   });
 
   test('rejection is immediate, not after the quadratic scan', () => {
     // A decoder that built the register first and complained afterwards
     // would satisfy the test above while still burning the CPU.
     const entries = Array.from({ length: MAX_MV_REGISTER_ENTRIES + 1 }, (_, i) => ({
-      value: 0, vc: { [`r${i}`]: 1 },
+      value: 0,
+      vc: { [`r${i}`]: 1 },
     }));
     const started = performance.now();
-    expect(() => MVRegister.fromJSON(wire({ kind: 'MVRegister', entries })))
-      .toThrow(CrdtDecodeError);
+    expect(() => MVRegister.fromJSON(wire({ kind: 'MVRegister', entries }))).toThrow(CrdtDecodeError);
     expect(performance.now() - started).toBeLessThan(250);
   });
 
   test('a malformed vector clock is rejected', () => {
-    expect(() => MVRegister.fromJSON(wire({
-      kind: 'MVRegister', entries: [{ value: 1, vc: { a: 'one' } }],
-    }))).toThrow(CrdtDecodeError);
-    expect(() => MVRegister.fromJSON(wire({
-      kind: 'MVRegister', entries: [{ value: 1, vc: null }],
-    }))).toThrow(CrdtDecodeError);
-    expect(() => MVRegister.fromJSON(wire({
-      kind: 'MVRegister', entries: 'not-an-array',
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      MVRegister.fromJSON(
+        wire({
+          kind: 'MVRegister',
+          entries: [{ value: 1, vc: { a: 'one' } }],
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
+    expect(() =>
+      MVRegister.fromJSON(
+        wire({
+          kind: 'MVRegister',
+          entries: [{ value: 1, vc: null }],
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
+    expect(() =>
+      MVRegister.fromJSON(
+        wire({
+          kind: 'MVRegister',
+          entries: 'not-an-array',
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('a well-formed register still decodes and merges', () => {
-    const register = MVRegister.fromJSON<number>(wire({
-      kind: 'MVRegister', entries: [{ value: 1, vc: { a: 1 } }],
-    }));
+    const register = MVRegister.fromJSON<number>(
+      wire({
+        kind: 'MVRegister',
+        entries: [{ value: 1, vc: { a: 1 } }],
+      }),
+    );
     expect(register.values()).toEqual([1]);
   });
 });
@@ -278,8 +353,7 @@ describe('prototype-polluting keys (#767)', () => {
     // Accepting it is the worst outcome: the entry lives in memory but every
     // `Record`-building re-encode omits it, so it never gossips and never
     // persists while this replica still believes it holds the key.
-    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { ['__proto__']: 1 } })))
-      .toThrow(CrdtDecodeError);
+    expect(() => GCounter.fromJSON(wire({ kind: 'GCounter', state: { ['__proto__']: 1 } }))).toThrow(CrdtDecodeError);
   });
 });
 
@@ -314,9 +388,16 @@ describe('LWWRegister replica ids (#724)', () => {
     // `ReplicaId` is a bare `type ReplicaId = string`, so nothing at runtime
     // stopped the wire from carrying something else into the tie-break.
     for (const replica of [5, null, { id: 'a' }, ['\uFFFF'], true]) {
-      expect(() => LWWRegister.fromJSON(wire({
-        kind: 'LWWRegister', value: 'x', timestamp: now, replica,
-      }))).toThrow(CrdtDecodeError);
+      expect(() =>
+        LWWRegister.fromJSON(
+          wire({
+            kind: 'LWWRegister',
+            value: 'x',
+            timestamp: now,
+            replica,
+          }),
+        ),
+      ).toThrow(CrdtDecodeError);
     }
   });
 
@@ -335,22 +416,30 @@ describe('LWWRegister replica ids (#724)', () => {
   test('an LWWMap entry inherits the check', () => {
     // Every map entry funnels through `LWWRegister.fromJSON`, and a map is
     // the realistic carrier — feature flags, per-user settings.
-    expect(() => LWWMap.fromJSON(wire({
-      kind: 'LWWMap',
-      registers: { '"flag"': { kind: 'LWWRegister', value: false, timestamp: now, replica: 7 } },
-      keyValues: { '"flag"': '"flag"' },
-    }))).toThrow(CrdtDecodeError);
+    expect(() =>
+      LWWMap.fromJSON(
+        wire({
+          kind: 'LWWMap',
+          registers: { '"flag"': { kind: 'LWWRegister', value: false, timestamp: now, replica: 7 } },
+          keyValues: { '"flag"': '"flag"' },
+        }),
+      ),
+    ).toThrow(CrdtDecodeError);
   });
 
   test('a well-formed register, and an empty one, still decode', () => {
-    const register = LWWRegister.fromJSON<string>(wire({
-      kind: 'LWWRegister', value: 'x', timestamp: now, replica: 'sys@a:1',
-    }));
+    const register = LWWRegister.fromJSON<string>(
+      wire({
+        kind: 'LWWRegister',
+        value: 'x',
+        timestamp: now,
+        replica: 'sys@a:1',
+      }),
+    );
     expect(register.value()).toBe('x');
     // `LWWRegister.empty()` stamps `replica: ''` — a string, and it has to
     // keep round-tripping or every never-assigned register stops decoding.
-    expect(LWWRegister.fromJSON<string>(wire(LWWRegister.empty<string>().toJSON())).value())
-      .toBeNull();
+    expect(LWWRegister.fromJSON<string>(wire(LWWRegister.empty<string>().toJSON())).value()).toBeNull();
   });
 });
 

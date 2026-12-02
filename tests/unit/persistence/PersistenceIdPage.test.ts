@@ -10,10 +10,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { persistenceIdPage } from '../../../src/persistence/Journal.js';
-import {
-  defaultPersistenceIdPageSize,
-  resolvePageSize,
-} from '../../../src/persistence/query/PersistenceQuery.js';
+import { defaultPersistenceIdPageSize, resolvePageSize } from '../../../src/persistence/query/PersistenceQuery.js';
 
 describe('persistenceIdPage', () => {
   test('sorts ascending regardless of the order the journal enumerated in', () => {

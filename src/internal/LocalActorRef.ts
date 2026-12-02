@@ -44,7 +44,9 @@ export class LocalActorRef<TMessage = unknown> extends ActorRef<TMessage> {
     return this.cell.system._defaultAskTimeoutMs;
   }
 
-  override _virtualScheduler(): Scheduler | null { return this.cell.system._virtualScheduler; }
+  override _virtualScheduler(): Scheduler | null {
+    return this.cell.system._virtualScheduler;
+  }
 
   /** @internal */
   getCell(): ActorCell<TMessage> {

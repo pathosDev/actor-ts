@@ -22,14 +22,14 @@ import {
 import type { ShardedDaemonProcessOptions, ShardedDaemonProcessOptionsType } from './ShardedDaemonProcessOptions.js';
 
 /** Envelope the sharded region routes to daemon #index. */
-type DaemonEnvelope<T> = { readonly index: number; readonly body: T | Wakeup; };
+type DaemonEnvelope<T> = { readonly index: number; readonly body: T | Wakeup };
 
 /** Internal no-op message used to materialize a daemon on startup. */
-type Wakeup = { readonly kind: 'sharded-daemon.wakeup'; };
+type Wakeup = { readonly kind: 'sharded-daemon.wakeup' };
 const WAKEUP: Wakeup = { kind: 'sharded-daemon.wakeup' };
 
 /** What a host sends itself, through its shard's passivation, to go away for good. */
-type Retire = { readonly kind: 'sharded-daemon.retire'; };
+type Retire = { readonly kind: 'sharded-daemon.retire' };
 const RETIRE: Retire = { kind: 'sharded-daemon.retire' };
 
 export interface ShardedDaemonProcessHandle<T> {
@@ -63,11 +63,7 @@ export interface ShardedDaemonProcessHandle<T> {
  * machinery to materialize it on the node the coordinator chose.
  */
 export class ShardedDaemonProcess {
-  static init<T>(
-    system: ActorSystem,
-    cluster: Cluster,
-    options: ShardedDaemonProcessOptions<T>,
-  ): ShardedDaemonProcessHandle<T> {
+  static init<T>(system: ActorSystem, cluster: Cluster, options: ShardedDaemonProcessOptions<T>): ShardedDaemonProcessHandle<T> {
     // The config seam this module had none of: `options` used to be cast
     // straight to the settings type, so a daemon set was tunable from code and
     // from nowhere else (#854).  The merge runs BEFORE the validator so the
@@ -98,9 +94,7 @@ export class ShardedDaemonProcess {
     const indexByEntityId = new Map(entityIds.map((entityId, index) => [entityId, index] as const));
     const startOptions = StartShardingOptions.create<DaemonEnvelope<T>>()
       .withTypeName(`daemon-${resolvedOptions.name}`)
-      .withEntityActor(
-        () => new DaemonHost<T>(resolvedOptions.actorFor, indexByEntityId) as unknown as Actor<DaemonEnvelope<T>>,
-      )
+      .withEntityActor(() => new DaemonHost<T>(resolvedOptions.actorFor, indexByEntityId) as unknown as Actor<DaemonEnvelope<T>>)
       // An index outside `0..numDaemons-1` has no id in the table; its decimal
       // string names no daemon either, so its host retires (see `DaemonHost`).
       .withExtractEntityId((env) => entityIds[env.index] ?? String(env.index))
@@ -135,10 +129,7 @@ export class ShardedDaemonProcess {
     // makes sure the SDP-owned messages keep flowing.
     const unsubscribe = cluster.subscribe((evt) =>
       match(evt)
-        .with(
-          P.union(P.instanceOf(LeaderChanged), P.instanceOf(MemberRemoved)),
-          () => onTopologyChanged(wakeAll),
-        )
+        .with(P.union(P.instanceOf(LeaderChanged), P.instanceOf(MemberRemoved)), () => onTopologyChanged(wakeAll))
         .otherwise(() => onOtherClusterEvent()),
     );
 
@@ -151,9 +142,7 @@ export class ShardedDaemonProcess {
     const livenessIntervalMs = resolvedOptions.livenessIntervalMs ?? DEFAULT_DAEMON_LIVENESS_INTERVAL_MS;
     let livenessTimer: Cancellable | null = null;
     if (livenessIntervalMs > 0) {
-      livenessTimer = system.scheduler.scheduleAtFixedRateFunction(
-        livenessIntervalMs, livenessIntervalMs, wakeAll,
-      );
+      livenessTimer = system.scheduler.scheduleAtFixedRateFunction(livenessIntervalMs, livenessIntervalMs, wakeAll);
     }
 
     let stopped = false;
@@ -183,7 +172,9 @@ class DaemonHost<T> extends Actor<DaemonEnvelope<T>> {
   constructor(
     private readonly actorFor: (i: number) => ActorClassOrFactory<T>,
     private readonly indexByEntityId: ReadonlyMap<string, number>,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     const index = this.indexByEntityId.get(this.entityId);
@@ -217,7 +208,7 @@ class DaemonHost<T> extends Actor<DaemonEnvelope<T>> {
   private retire(): void {
     this.log.warn(
       `[sharding] daemon entity '${this.entityId}' names no daemon index of this set; `
-      + 'retiring it (a pre-0.19 remembered id, or an index outside 0..numDaemons-1)',
+        + 'retiring it (a pre-0.19 remembered id, or an index outside 0..numDaemons-1)',
     );
     this.context.parent.toNullable()?.tell(new Passivate(RETIRE, this.self) as never);
   }

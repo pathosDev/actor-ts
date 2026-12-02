@@ -65,7 +65,9 @@ class RewritingJournal implements Journal {
     return this.underlying.delete(persistenceId, toSeq);
   }
 
-  persistenceIds(): Promise<string[]> { return this.underlying.persistenceIds(); }
+  persistenceIds(): Promise<string[]> {
+    return this.underlying.persistenceIds();
+  }
 }
 
 /**
@@ -82,10 +84,16 @@ class Ledger extends PersistentActor<Command, AppendedEvent, State> {
     super();
   }
 
-  initialState(): State { return { total: 0 }; }
-  onEvent(state: State, event: AppendedEvent): State { return { total: state.total + event.value }; }
+  initialState(): State {
+    return { total: 0 };
+  }
+  onEvent(state: State, event: AppendedEvent): State {
+    return { total: state.total + event.value };
+  }
 
-  override onRecoveryFailure(reason: Error): void { this.onFailure(reason); }
+  override onRecoveryFailure(reason: Error): void {
+    this.onFailure(reason);
+  }
 
   async onCommand(state: State, command: Command): Promise<void> {
     if (command.kind === 'append') {
@@ -103,13 +111,8 @@ type Fixture = {
   totals: number[];
 };
 
-function makeSystem(
-  name: string,
-  rewrite: (events: PersistentEvent<unknown>[]) => PersistentEvent<unknown>[],
-): Fixture {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+function makeSystem(name: string, rewrite: (events: PersistentEvent<unknown>[]) => PersistentEvent<unknown>[]): Fixture {
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, options);
   const underlying = new InMemoryJournal();
   const extension = system.extension(PersistenceExtensionId);
@@ -140,7 +143,12 @@ describe('recovery over a journal that breaks its read contract (#122)', () => {
     await seed(fixture.underlying, 'ledger-shuffled', [1, 2, 3]);
 
     const ledger = fixture.system.spawn(
-      () => new Ledger('ledger-shuffled', (e) => fixture.failures.push(e), (t) => fixture.totals.push(t)),
+      () =>
+        new Ledger(
+          'ledger-shuffled',
+          (e) => fixture.failures.push(e),
+          (t) => fixture.totals.push(t),
+        ),
       'shuffled',
     );
     // The actor stops itself once the hook returns, so the append can
@@ -169,7 +177,12 @@ describe('recovery over a journal that breaks its read contract (#122)', () => {
     await seed(fixture.underlying, 'ledger-hole', [1, 2, 3]);
 
     fixture.system.spawn(
-      () => new Ledger('ledger-hole', (e) => fixture.failures.push(e), (t) => fixture.totals.push(t)),
+      () =>
+        new Ledger(
+          'ledger-hole',
+          (e) => fixture.failures.push(e),
+          (t) => fixture.totals.push(t),
+        ),
       'hole',
     );
 
@@ -193,7 +206,12 @@ describe('recovery over a journal that breaks its read contract (#122)', () => {
     await fixture.underlying.delete('ledger-compacted', 1);
 
     fixture.system.spawn(
-      () => new Ledger('ledger-compacted', (e) => fixture.failures.push(e), (t) => fixture.totals.push(t)),
+      () =>
+        new Ledger(
+          'ledger-compacted',
+          (e) => fixture.failures.push(e),
+          (t) => fixture.totals.push(t),
+        ),
       'compacted',
     );
 
@@ -217,7 +235,12 @@ describe('recovery over a journal that breaks its read contract (#122)', () => {
     await fixture.underlying.delete('ledger-fully-compacted', 3);
 
     const ledger = fixture.system.spawn(
-      () => new Ledger('ledger-fully-compacted', (e) => fixture.failures.push(e), (t) => fixture.totals.push(t)),
+      () =>
+        new Ledger(
+          'ledger-fully-compacted',
+          (e) => fixture.failures.push(e),
+          (t) => fixture.totals.push(t),
+        ),
       'fully-compacted',
     );
     ledger.tell({ kind: 'report' });
@@ -241,7 +264,12 @@ describe('recovery over a journal that breaks its read contract (#122)', () => {
     await fixture.underlying.delete('ledger-single-compacted', 1);
 
     const ledger = fixture.system.spawn(
-      () => new Ledger('ledger-single-compacted', (e) => fixture.failures.push(e), (t) => fixture.totals.push(t)),
+      () =>
+        new Ledger(
+          'ledger-single-compacted',
+          (e) => fixture.failures.push(e),
+          (t) => fixture.totals.push(t),
+        ),
       'single-compacted',
     );
     ledger.tell({ kind: 'report' });
@@ -263,7 +291,12 @@ describe('recovery over a journal that breaks its read contract (#122)', () => {
     await seed(fixture.underlying, 'ledger-control', [1, 2, 3]);
 
     const ledger = fixture.system.spawn(
-      () => new Ledger('ledger-control', (e) => fixture.failures.push(e), (t) => fixture.totals.push(t)),
+      () =>
+        new Ledger(
+          'ledger-control',
+          (e) => fixture.failures.push(e),
+          (t) => fixture.totals.push(t),
+        ),
       'control',
     );
     ledger.tell({ kind: 'report' });

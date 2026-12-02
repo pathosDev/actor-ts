@@ -20,10 +20,7 @@ import { ClusterOptions } from '../../../../src/cluster/ClusterOptions.js';
 import type { ActorRef } from '../../../../src/ActorRef.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { RemoteActorRef } from '../../../../src/cluster/RemoteActorRef.js';
-import {
-  MessageChannelTransport,
-  type PortLike,
-} from '../../../../src/cluster/transports/MessageChannelTransport.js';
+import { MessageChannelTransport, type PortLike } from '../../../../src/cluster/transports/MessageChannelTransport.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { TestProbe } from '../../../../src/testkit/TestProbe.js';
 import { WorkerBroker } from '../../../../src/worker/WorkerBroker.js';
@@ -49,12 +46,7 @@ type Node = {
 type Greeting = { readonly kind: 'greeting'; readonly text: string };
 type Question = { readonly kind: 'question'; readonly text: string; readonly replyTo: ActorRef<string> };
 
-async function startNode(
-  systemName: string,
-  addr: NodeAddress,
-  broker: WorkerBroker,
-  seeds: string[] = [],
-): Promise<Node> {
+async function startNode(systemName: string, addr: NodeAddress, broker: WorkerBroker, seeds: string[] = []): Promise<Node> {
   const ch = new MessageChannel();
   const brokerPort = ch.port1 as unknown as PortLike;
   const workerPort = ch.port2 as unknown as PortLike;
@@ -87,10 +79,7 @@ describe('WorkerBroker ↔ MessageChannelTransport end-to-end', () => {
     const nodeA = await startNode('wm-two', addrA, broker);
     const nodeB = await startNode('wm-two', addrB, broker, [addrA.toString()]);
 
-    await waitFor(() =>
-      nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      2_000,
-    );
+    await waitFor(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, 2_000);
 
     await stopNode(nodeA);
     await stopNode(nodeB);
@@ -104,30 +93,32 @@ describe('WorkerBroker ↔ MessageChannelTransport end-to-end', () => {
 
     const nodeA = await startNode('wm-msg', addrA, broker);
     const nodeB = await startNode('wm-msg', addrB, broker, [addrA.toString()]);
-    await waitFor(() =>
-      nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      2_000,
-    );
+    await waitFor(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, 2_000);
 
     // The receiver lives on B and records what reaches it; a probe on B is
     // how the test reads the receiver's mailbox without a second hop.
     const received = new TestProbe(nodeB.system);
     class Sink extends Actor<Greeting> {
-      override onReceive(message: Greeting): void { received.tell(message); }
+      override onReceive(message: Greeting): void {
+        received.tell(message);
+      }
     }
     nodeB.system.spawn(Sink, 'sink');
 
     // The sender lives on A and holds nothing but a remote ref to B's actor.
     const remote = new RemoteActorRef<Greeting>(addrB, `actor-ts://wm-msg/user/sink`, nodeA.cluster);
     class Greeter extends Actor<string> {
-      override onReceive(text: string): void { remote.tell({ kind: 'greeting', text }); }
+      override onReceive(text: string): void {
+        remote.tell({ kind: 'greeting', text });
+      }
     }
     const greeter = nodeA.system.spawn(Greeter, 'greeter');
     greeter.tell('hello across the broker');
 
     expect(await received.receiveOne(2_000)).toEqual({ kind: 'greeting', text: 'hello across the broker' });
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
     broker.close();
   });
 
@@ -138,10 +129,7 @@ describe('WorkerBroker ↔ MessageChannelTransport end-to-end', () => {
 
     const nodeA = await startNode('wm-ask', addrA, broker);
     const nodeB = await startNode('wm-ask', addrB, broker, [addrA.toString()]);
-    await waitFor(() =>
-      nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      2_000,
-    );
+    await waitFor(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, 2_000);
 
     class Echo extends Actor<Question> {
       override onReceive(question: Question): void {
@@ -154,10 +142,12 @@ describe('WorkerBroker ↔ MessageChannelTransport end-to-end', () => {
     // The reply ref the ask synthesises on A is rewritten to a wire marker
     // on the way out and rebuilt on B; B's reply crosses back through the
     // broker to the ref A registered for it.
-    expect(await remote.ask<string>({ kind: 'question', text: 'who are you' }, 2_000))
-      .toBe(`${addrB.toString()} says who are you`);
+    expect(await remote.ask<string>({ kind: 'question', text: 'who are you' }, 2_000)).toBe(
+      `${addrB.toString()} says who are you`,
+    );
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
     broker.close();
   });
 
@@ -168,10 +158,7 @@ describe('WorkerBroker ↔ MessageChannelTransport end-to-end', () => {
 
     const nodeA = await startNode('wm-sender', addrA, broker);
     const nodeB = await startNode('wm-sender', addrB, broker, [addrA.toString()]);
-    await waitFor(() =>
-      nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      2_000,
-    );
+    await waitFor(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, 2_000);
 
     const observed = new TestProbe(nodeB.system);
     class SenderReporter extends Actor<Greeting> {
@@ -199,7 +186,8 @@ describe('WorkerBroker ↔ MessageChannelTransport end-to-end', () => {
     expect(await observed.receiveOne(2_000)).toBe('actor-ts://wm-sender/user/caller');
     expect(await heardBack.receiveOne(2_000)).toEqual({ kind: 'greeting', text: 'and to you' });
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
     broker.close();
   });
 
@@ -215,11 +203,14 @@ describe('WorkerBroker ↔ MessageChannelTransport end-to-end', () => {
     nodes.push(await startNode('wm-three', addrs[1]!, broker, [addrs[0]!.toString()]));
     nodes.push(await startNode('wm-three', addrs[2]!, broker, [addrs[0]!.toString()]));
 
-    await waitFor(() => nodes.every(node => node.cluster.upMembers().length === 3), 3_000);
+    await waitFor(() => nodes.every((node) => node.cluster.upMembers().length === 3), 3_000);
 
     for (const node of nodes) {
-      const ups = node.cluster.upMembers().map(m => m.address.toString()).sort();
-      expect(ups).toEqual(addrs.map(nodeA => nodeA.toString()).sort());
+      const ups = node.cluster
+        .upMembers()
+        .map((m) => m.address.toString())
+        .sort();
+      expect(ups).toEqual(addrs.map((nodeA) => nodeA.toString()).sort());
     }
 
     for (const node of nodes) await stopNode(node);
@@ -231,7 +222,9 @@ describe('WorkerBroker ↔ MessageChannelTransport end-to-end', () => {
     const addrA = new NodeAddress('wm-orphan', 'w', 1, 'test-run');
     const nodeA = await startNode('wm-orphan', addrA, broker);
 
-    class NoopActor extends Actor<string> { override onReceive(_: string): void {} }
+    class NoopActor extends Actor<string> {
+      override onReceive(_: string): void {}
+    }
     const ref = nodeA.system.spawn(NoopActor, 'noop');
     ref.tell('hello');
     // An absence: the claim is that a tell to a purely local actor over a
@@ -271,7 +264,9 @@ describe('WorkerBroker — a forged `from` does not survive the hop (#774)', () 
     broker.register(victim, victimChannel.port1 as unknown as PortLike);
     const transport = new MessageChannelTransport(victim, victimChannel.port2 as unknown as PortLike);
     const reportedSenders: NodeAddress[] = [];
-    transport.setHandler((from) => { reportedSenders.push(from); });
+    transport.setHandler((from) => {
+      reportedSenders.push(from);
+    });
     await transport.start();
 
     // Nothing special about the attacker's wiring: it is an ordinary
@@ -288,7 +283,7 @@ describe('WorkerBroker — a forged `from` does not survive the hop (#774)', () 
 
     await waitFor(() => reportedSenders.length === 1, 2_000, 5, 'the forged frame to arrive');
     expect(reportedSenders[0]!.toString()).toBe(hostile.toString());
-    expect(transport.peers().map(p => p.toString())).not.toContain(impersonated.toString());
+    expect(transport.peers().map((p) => p.toString())).not.toContain(impersonated.toString());
 
     await transport.shutdown();
     hostileChannel.port2.close();

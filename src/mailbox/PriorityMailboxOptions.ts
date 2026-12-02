@@ -192,8 +192,6 @@ export class PriorityMailboxOptionsValidator<T> extends OptionsValidator<Priorit
  * {@link PriorityMailboxOptionsBuilder} OR a plain
  * {@link PriorityMailboxOptionsType} object.
  */
-export type PriorityMailboxOptions<T> =
-  | PriorityMailboxOptionsBuilder<T>
-  | Partial<PriorityMailboxOptionsType<T>>;
+export type PriorityMailboxOptions<T> = PriorityMailboxOptionsBuilder<T> | Partial<PriorityMailboxOptionsType<T>>;
 /** Value alias so `PriorityMailboxOptions.create()` / `new PriorityMailboxOptions()` resolve to the builder. */
 export const PriorityMailboxOptions = PriorityMailboxOptionsBuilder;

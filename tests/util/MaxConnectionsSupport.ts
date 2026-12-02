@@ -48,7 +48,9 @@ const VERDICT_MS = 1_000;
 
 /** Close a server and wait for it, tolerating one that never opened. */
 async function closeServer(server: Server): Promise<void> {
-  await new Promise<void>((resolve) => { server.close(() => resolve()); });
+  await new Promise<void>((resolve) => {
+    server.close(() => resolve());
+  });
 }
 
 /**
@@ -85,7 +87,9 @@ function open(port: number, opened: Socket[]): Promise<Socket> {
 
 function closedWithin(socket: Socket, withinMs: number): Promise<boolean> {
   return new Promise((resolve) => {
-    socket.on('data', () => { /* drain, or 'close' never arrives */ });
+    socket.on('data', () => {
+      /* drain, or 'close' never arrives */
+    });
     socket.once('close', () => resolve(true));
     const timer = setTimeout(() => resolve(false), withinMs);
     (timer as { unref?: () => void }).unref?.();
@@ -93,10 +97,7 @@ function closedWithin(socket: Socket, withinMs: number): Promise<boolean> {
 }
 
 /** Open `cap + 1` connections and report what happened to the last one. */
-async function pastCap(
-  port: number,
-  cap: number,
-): Promise<boolean> {
+async function pastCap(port: number, cap: number): Promise<boolean> {
   const opened: Socket[] = [];
   try {
     for (let index = 0; index < cap; index++) await open(port, opened);
@@ -124,7 +125,9 @@ export async function probeMaxConnectionsSupport(): Promise<MaxConnectionsSuppor
   const guardClosesPastCap = await withServer(
     // No `maxConnections` here on purpose: with the property unset, the only
     // thing that can close the connection is the code in this repository.
-    (server) => { enforceMaxConnections(server, 1); },
+    (server) => {
+      enforceMaxConnections(server, 1);
+    },
     (port) => pastCap(port, 1),
   );
   return {
@@ -136,25 +139,28 @@ export async function probeMaxConnectionsSupport(): Promise<MaxConnectionsSuppor
 
 /** One paragraph naming which of the three cases this machine is in. */
 export function explainMaxConnections(support: MaxConnectionsSupport): string {
-  const reading = `runtime closes past the cap: ${support.runtimeClosesPastCap}; `
+  const reading =
+    `runtime closes past the cap: ${support.runtimeClosesPastCap}; `
     + `runtime emits 'connection' past the cap: ${support.runtimeEmitsConnectionPastCap}; `
     + `the framework's own guard closes past the cap: ${support.guardClosesPastCap}`;
   const diagnosis = support.runtimeClosesPastCap
     ? 'This runtime DOES enforce the cap on a bare node:http server, so the '
-      + 'failure is in how the framework reaches the backend\'s server — not in '
+      + "failure is in how the framework reaches the backend's server — not in "
       + 'the runtime. Look at applyServerOptions and what the backend hands it.'
     : support.runtimeEmitsConnectionPastCap
-      ? 'This runtime ignores server.maxConnections but does emit \'connection\', '
+      ? "This runtime ignores server.maxConnections but does emit 'connection', "
         + 'so enforceMaxConnections can hold the cap and something stopped it '
         + 'from being installed.'
-      : 'This runtime neither closes the connection nor emits \'connection\' for '
+      : "This runtime neither closes the connection nor emits 'connection' for "
         + 'it — the socket is left in the listen backlog. enforceMaxConnections '
         + 'cannot see a socket the server never accepts, so writing '
         + 'server.maxConnections DISABLES the portable guard rather than adding '
         + 'to it. The fix is to stop writing the property where this holds.';
-  return `\n\nmax-connections support on ${process.platform}`
+  return (
+    `\n\nmax-connections support on ${process.platform}`
     + `${process.versions.bun ? ` / bun ${process.versions.bun}` : ''} — ${reading}.\n${diagnosis}\n`
-    + 'See #1505 and tests/unit/http/MaxConnectionsGuard.test.ts.';
+    + 'See #1505 and tests/unit/http/MaxConnectionsGuard.test.ts.'
+  );
 }
 
 /** The probe and its explanation, for use directly as an assertion message. */

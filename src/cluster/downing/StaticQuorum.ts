@@ -1,9 +1,4 @@
-import {
-  addrKey,
-  type ClusterPartitionView,
-  type DowningDecision,
-  type DowningProvider,
-} from './DowningProvider.js';
+import { addrKey, type ClusterPartitionView, type DowningDecision, type DowningProvider } from './DowningProvider.js';
 import { StaticQuorumOptionsValidator } from './StaticQuorumOptions.js';
 import type { StaticQuorumOptions, StaticQuorumOptionsType } from './StaticQuorumOptions.js';
 
@@ -26,9 +21,10 @@ export class StaticQuorum implements DowningProvider {
   }
 
   decide(view: ClusterPartitionView): DowningDecision {
-    const candidates = view.allMembers.filter((m) =>
-      (m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable') &&
-      (!this.options.role || m.hasRole(this.options.role))
+    const candidates = view.allMembers.filter(
+      (m) =>
+        (m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable')
+        && (!this.options.role || m.hasRole(this.options.role)),
     );
 
     const reachable = candidates.filter((m) => !view.unreachable.has(addrKey(m)));

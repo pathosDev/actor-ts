@@ -41,11 +41,7 @@ export type WaitForPortOptions = {
  * TCP-connect succeeds as soon as the broker's accept loop is up,
  * which is the right granularity for "broker is ready to be talked to".
  */
-export function waitForPort(
-  host: string,
-  port: number,
-  options: WaitForPortOptions = {},
-): Promise<void> {
+export function waitForPort(host: string, port: number, options: WaitForPortOptions = {}): Promise<void> {
   const deadlineMs = options.deadlineMs ?? 30_000;
   const intervalMs = options.intervalMs ?? 250;
   const description = options.description ?? `${host}:${port}`;
@@ -67,10 +63,12 @@ export function waitForPort(
         settled = true;
         sock.destroy();
         if (Date.now() >= deadline) {
-          reject(new Error(
-            `waitForPort: ${description} (${host}:${port}) not open after ` +
-            `${Math.round((Date.now() - start) / 1000)}s — last attempt failed`,
-          ));
+          reject(
+            new Error(
+              `waitForPort: ${description} (${host}:${port}) not open after `
+                + `${Math.round((Date.now() - start) / 1000)}s — last attempt failed`,
+            ),
+          );
           return;
         }
         setTimeout(attempt, intervalMs);
@@ -92,10 +90,7 @@ export function waitForPort(
  * (Silo `/minio/health/live`, RabbitMQ `/api/healthchecks/node`).
  * Falls back to `waitForPort` semantics when the URL is unreachable.
  */
-export async function waitForHttp(
-  url: string,
-  options: WaitForPortOptions = {},
-): Promise<void> {
+export async function waitForHttp(url: string, options: WaitForPortOptions = {}): Promise<void> {
   const deadlineMs = options.deadlineMs ?? 30_000;
   const intervalMs = options.intervalMs ?? 250;
   const description = options.description ?? url;
@@ -112,7 +107,6 @@ export async function waitForHttp(
     await new Promise((r) => setTimeout(r, intervalMs));
   }
   throw new Error(
-    `waitForHttp: ${description} (${url}) did not return < 400 within ` +
-    `${Math.round((Date.now() - start) / 1000)}s`,
+    `waitForHttp: ${description} (${url}) did not return < 400 within ` + `${Math.round((Date.now() - start) / 1000)}s`,
   );
 }

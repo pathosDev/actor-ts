@@ -99,10 +99,7 @@ describe('DistributedData — a `__proto__` store key (#767)', () => {
   test('reaches the peer it is gossiped to', async () => {
     const a = await startNode('proto-a', 48_301);
     const b = await startNode('proto-b', 48_302, ['proto-a@h:48301']);
-    await waitFor(
-      () => a.upMembers().length >= 2 && b.upMembers().length >= 2,
-      'the two-node cluster converged',
-    );
+    await waitFor(() => a.upMembers().length >= 2 && b.upMembers().length >= 2, 'the two-node cluster converged');
 
     const dataA = a.system.extension(DistributedDataId).start(a);
     const dataB = b.system.extension(DistributedDataId).start(b);
@@ -136,7 +133,11 @@ describe('DistributedData — a `__proto__` store key (#767)', () => {
     const record = await store.load<{ entries: Record<string, unknown> }>('ddata|replica-a');
     expect(record.isNone()).toBe(false);
     const persisted = record.isNone() ? {} : record.value.state.entries;
-    expect(Object.entries(persisted).map(([key]) => key).sort()).toEqual(['__proto__', 'ordinary']);
+    expect(
+      Object.entries(persisted)
+        .map(([key]) => key)
+        .sort(),
+    ).toEqual(['__proto__', 'ordinary']);
 
     const reloaded = await durable.load();
     expect((reloaded.get('__proto__') as GCounter | undefined)?.value()).toBe(9);
@@ -148,10 +149,7 @@ describe('DistributedData — a `__proto__` store key (#767)', () => {
     // tells anyone else — converging nowhere while looking healthy.
     const a = await startNode('proto-relay-a', 48_311);
     const b = await startNode('proto-relay-b', 48_312, ['proto-relay-a@h:48311']);
-    await waitFor(
-      () => a.upMembers().length >= 2 && b.upMembers().length >= 2,
-      'the two-node relay cluster converged',
-    );
+    await waitFor(() => a.upMembers().length >= 2 && b.upMembers().length >= 2, 'the two-node relay cluster converged');
 
     const dataA = a.system.extension(DistributedDataId).start(a);
     const dataB = b.system.extension(DistributedDataId).start(b);
@@ -161,9 +159,7 @@ describe('DistributedData — a `__proto__` store key (#767)', () => {
     const evil = await attacker('proto-evil', 48_313);
     const from = JSON.stringify(new NodeAddress('proto-evil', 'h', 48_313).toJSON());
     const planted = JSON.stringify(GCounter.empty().increment('proto-evil', 6).toJSON());
-    evil.send(a.selfAddress, parsedFrame(
-      `{"kind":"ddata-gossip","from":${from},"entries":{"__proto__":${planted}}}`,
-    ));
+    evil.send(a.selfAddress, parsedFrame(`{"kind":"ddata-gossip","from":${from},"entries":{"__proto__":${planted}}}`));
 
     await waitFor(() => dataA.keys().includes('__proto__'), 'the planted key landed on A');
     await waitFor(() => dataB.keys().includes('__proto__'), 'A re-gossiped the planted key to B');
@@ -192,8 +188,11 @@ describe('CRDT collections — a `__proto__` entry id (#767)', () => {
     const counterMap = GCounterMap.empty<string>({ identity }).increment('replica-a', '__proto__', 3);
     expect(Object.keys(counterMap.toJSON().counters)).toEqual(['__proto__']);
 
-    const orMap = ORMap.empty<string, GCounter>({ identity })
-      .put('replica-a', '__proto__', GCounter.empty().increment('replica-a', 2));
+    const orMap = ORMap.empty<string, GCounter>({ identity }).put(
+      'replica-a',
+      '__proto__',
+      GCounter.empty().increment('replica-a', 2),
+    );
     expect(Object.keys(orMap.toJSON().values)).toEqual(['__proto__']);
   });
 
@@ -201,16 +200,14 @@ describe('CRDT collections — a `__proto__` entry id (#767)', () => {
     // `ORSet` already refused one; `LWWMap` and `ORMap` decoded it and then
     // dropped it on the way back out, which is the silent half of the defect.
     const lwwMapJson = JSON.parse(
-      '{"kind":"LWWMap","registers":{"__proto__":'
-      + '{"kind":"LWWRegister","value":1,"timestamp":1000,"replica":"r"}}}',
+      '{"kind":"LWWMap","registers":{"__proto__":' + '{"kind":"LWWRegister","value":1,"timestamp":1000,"replica":"r"}}}',
     );
     expect(() => LWWMap.fromJSON(lwwMapJson)).toThrow(CrdtDecodeError);
 
     const orMapJson = JSON.parse(
       '{"kind":"ORMap","keyset":{"kind":"ORSet","elements":{},"elementValues":{},'
-      + '"tombstones":{},"counters":{}},"values":{"__proto__":{"kind":"GCounter","state":{}}}}',
+        + '"tombstones":{},"counters":{}},"values":{"__proto__":{"kind":"GCounter","state":{}}}}',
     );
-    expect(() => ORMap.fromJSON(orMapJson, (inner) => GCounter.fromJSON(inner as never)))
-      .toThrow(CrdtDecodeError);
+    expect(() => ORMap.fromJSON(orMapJson, (inner) => GCounter.fromJSON(inner as never))).toThrow(CrdtDecodeError);
   });
 });

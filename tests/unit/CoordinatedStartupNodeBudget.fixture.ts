@@ -25,11 +25,13 @@ const scenario = process.argv[2];
 const hung = scenario === 'hung';
 const startupOptions = CoordinatedStartupOptions.create()
   .withDefaultPhaseTimeoutMs(hung ? 300 : 60_000)
-  .withTasks([{
-    phase: StartupPhases.PersistenceStart,
-    name: hung ? 'hung-connect' : 'quick-connect',
-    task: () => (hung ? new Promise<void>(() => {}) : Promise.resolve()),
-  }]);
+  .withTasks([
+    {
+      phase: StartupPhases.PersistenceStart,
+      name: hung ? 'hung-connect' : 'quick-connect',
+      task: () => (hung ? new Promise<void>(() => {}) : Promise.resolve()),
+    },
+  ]);
 const systemOptions = ActorSystemOptions.create().withCoordinatedStartup(startupOptions);
 const system = ActorSystem.create(`startup-budget-${scenario}`, systemOptions);
 console.log('CREATED');

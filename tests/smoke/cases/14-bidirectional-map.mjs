@@ -27,15 +27,21 @@ export async function run({ actorTs, loadEntry }) {
   const { BidirectionalMap } = actorTs;
   const { JsonSerializer, CborSerializer } = await loadEntry('serialization');
 
-  const source = new BidirectionalMap([['ada', 1], ['grace', 2]]);
+  const source = new BidirectionalMap([
+    ['ada', 1],
+    ['grace', 2],
+  ]);
 
-  for (const [label, serializer] of [['json', new JsonSerializer()], ['cbor', new CborSerializer()]]) {
+  for (const [label, serializer] of [
+    ['json', new JsonSerializer()],
+    ['cbor', new CborSerializer()],
+  ]) {
     const restored = serializer.fromBinary(serializer.toBinary(source), serializer.manifest(source));
 
     if (!(restored instanceof BidirectionalMap)) {
       throw new Error(
         `${label}: round-trip lost the class: got ${restored?.constructor?.name ?? typeof restored} — `
-        + 'the instanceof check in the codec did not match, so the tag was never emitted',
+          + 'the instanceof check in the codec did not match, so the tag was never emitted',
       );
     }
     if (restored.get('ada') !== 1) throw new Error(`${label}: forward direction lost: ${restored.get('ada')}`);
@@ -48,8 +54,7 @@ export async function run({ actorTs, loadEntry }) {
     // `valueSize` reads the reverse map, which is never written to the wire.
     if (restored.keySize !== 2 || restored.valueSize !== 2) {
       throw new Error(
-        `${label}: counts came back as keySize=${restored.keySize} `
-        + `valueSize=${restored.valueSize}, expected 2 and 2`,
+        `${label}: counts came back as keySize=${restored.keySize} ` + `valueSize=${restored.valueSize}, expected 2 and 2`,
       );
     }
 
@@ -70,7 +75,7 @@ export async function run({ actorTs, loadEntry }) {
   if (displaced.keySize !== 1 || displaced.valueSize !== 1) {
     throw new Error(
       `displacement left the counts disagreeing: keySize=${displaced.keySize} `
-      + `valueSize=${displaced.valueSize}, expected 1 and 1`,
+        + `valueSize=${displaced.valueSize}, expected 1 and 1`,
     );
   }
 }

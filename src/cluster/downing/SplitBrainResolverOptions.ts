@@ -209,8 +209,7 @@ export class SplitBrainResolverOptionsBuilder extends OptionsBuilder<SplitBrainR
  * asked for into a decision made on the first mid-partition tick, which is the
  * behaviour this whole key exists to remove.
  */
-export class SplitBrainResolverOptionsValidator
-  extends OptionsValidator<SplitBrainResolverOptionsType> {
+export class SplitBrainResolverOptionsValidator extends OptionsValidator<SplitBrainResolverOptionsType> {
   constructor() {
     super('SplitBrainResolverOptions');
   }
@@ -236,12 +235,10 @@ export class SplitBrainResolverOptionsValidator
  * constructed object, this one answers "when to ask it" and returns values.
  * One reader for both would have to return two unrelated shapes.
  */
-export function readSplitBrainResolverOptionsFromConfig(
-  config: Config,
-): Partial<SplitBrainResolverOptionsType> {
+export function readSplitBrainResolverOptionsFromConfig(config: Config): Partial<SplitBrainResolverOptionsType> {
   const keys = ConfigKeys.cluster.splitBrainResolver;
   const out: {
-    -readonly [K in keyof SplitBrainResolverOptionsType]?: SplitBrainResolverOptionsType[K]
+    -readonly [K in keyof SplitBrainResolverOptionsType]?: SplitBrainResolverOptionsType[K];
   } = {};
   if (config.hasPath(keys.stableAfter)) out.stableAfterMs = config.getDuration(keys.stableAfter);
   // `getBoolean`, not `getString`: this leaf really is a boolean, and HOCON
@@ -259,7 +256,6 @@ export function readSplitBrainResolverOptionsFromConfig(
  * {@link SplitBrainResolverOptionsBuilder} OR a plain
  * {@link SplitBrainResolverOptionsType} object.
  */
-export type SplitBrainResolverOptions =
-  SplitBrainResolverOptionsBuilder | Partial<SplitBrainResolverOptionsType>;
+export type SplitBrainResolverOptions = SplitBrainResolverOptionsBuilder | Partial<SplitBrainResolverOptionsType>;
 /** Value alias so `SplitBrainResolverOptions.create()` resolves to the builder. */
 export const SplitBrainResolverOptions = SplitBrainResolverOptionsBuilder;

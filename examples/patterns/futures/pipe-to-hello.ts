@@ -25,7 +25,10 @@ async function main(): Promise<void> {
   pipeTo(Promise.reject(new Error('boom')), ref);
 
   // "after" delays the creation of the promise itself.
-  pipeTo(after(30, () => Promise.resolve(99)), ref);
+  pipeTo(
+    after(30, () => Promise.resolve(99)),
+    ref,
+  );
 
   // Not a drain sleep: `pipeTo` tells the actor from a promise nobody awaits,
   // so at terminate() time the handler's mailbox is empty and the tree looks

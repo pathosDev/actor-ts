@@ -49,8 +49,14 @@ function journalTables(label: string): { events: string; tags: string; meta: str
 async function captureWarnings(body: () => Promise<void>): Promise<string[]> {
   const captured: string[] = [];
   const original = console.warn;
-  console.warn = (...args: unknown[]): void => { captured.push(String(args[0])); };
-  try { await body(); } finally { console.warn = original; }
+  console.warn = (...args: unknown[]): void => {
+    captured.push(String(args[0]));
+  };
+  try {
+    await body();
+  } finally {
+    console.warn = original;
+  }
   return captured;
 }
 
@@ -78,13 +84,9 @@ function assert(condition: boolean, message: string): void {
  * left bare on purpose, so the server default is exercised too — it is logged
  * rather than asserted for the same reason.
  */
-function collationAdvisoryScenarios(
-  poolConfig: Record<string, unknown>,
-): ReadonlyArray<BrokerScenario<SqlPersistenceContext>> {
+function collationAdvisoryScenarios(poolConfig: Record<string, unknown>): ReadonlyArray<BrokerScenario<SqlPersistenceContext>> {
   const openJournal = (events: string): MariaDbJournal => {
-    const journalOptions = MariaDbJournalOptions.create()
-      .withPoolConfig(poolConfig)
-      .withEventsTable(events);
+    const journalOptions = MariaDbJournalOptions.create().withPoolConfig(poolConfig).withEventsTable(events);
     return new MariaDbJournal(journalOptions);
   };
 
@@ -124,8 +126,7 @@ function collationAdvisoryScenarios(
               await journal.highestSeq('collation-probe');
             });
             const advisory = warnings.find((line) => line.includes('on a case-folding collation'));
-            assert(advisory !== undefined,
-              `expected a collation advisory, saw ${JSON.stringify(warnings)}`);
+            assert(advisory !== undefined, `expected a collation advisory, saw ${JSON.stringify(warnings)}`);
             for (const named of [
               `${tables.events}.persistence_id (utf8mb4_general_ci)`,
               `${tables.tags}.persistence_id (utf8mb4_general_ci)`,
@@ -156,9 +157,10 @@ function collationAdvisoryScenarios(
         } finally {
           await journal.close();
         }
-        assert(warnings.length === 0,
-          'the DDL pins utf8mb4_bin, so a schema it created must not be advised about; '
-          + `saw ${JSON.stringify(warnings)}`);
+        assert(
+          warnings.length === 0,
+          'the DDL pins utf8mb4_bin, so a schema it created must not be advised about; ' + `saw ${JSON.stringify(warnings)}`,
+        );
 
         const rawPool = await buildMariaDbPool({ poolConfig });
         try {
@@ -203,8 +205,7 @@ async function main(): Promise<void> {
     env: process.env,
     label: 'mariadb',
     async makeJournal() {
-      const journalOptions = MariaDbJournalOptions.create()
-        .withPoolConfig(poolConfig);
+      const journalOptions = MariaDbJournalOptions.create().withPoolConfig(poolConfig);
       return new MariaDbJournal(journalOptions);
     },
     // Where the JOIN meets a real MariaDB — including the collation, which no
@@ -219,8 +220,7 @@ async function main(): Promise<void> {
       return new MariaDbSnapshotStore(snapshotStoreOptions);
     },
     async makeDurableStateStore() {
-      const durableStateOptions = MariaDbDurableStateStoreOptions.create()
-        .withPoolConfig(poolConfig);
+      const durableStateOptions = MariaDbDurableStateStoreOptions.create().withPoolConfig(poolConfig);
       return new MariaDbDurableStateStore(durableStateOptions);
     },
   };

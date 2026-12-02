@@ -55,8 +55,7 @@ describe('the built-in terminator has a budget of its own (#920)', () => {
     const shutdown = system.extension(CoordinatedShutdownId);
 
     expect(shutdown.phaseDefinition(Phases.ServiceUnbind)?.timeoutMs).toBe(20);
-    expect(shutdown.phaseDefinition(Phases.ActorSystemTerminate)?.timeoutMs)
-      .toBe(DEFAULT_ACTOR_SYSTEM_TERMINATE_TIMEOUT_MS);
+    expect(shutdown.phaseDefinition(Phases.ActorSystemTerminate)?.timeoutMs).toBe(DEFAULT_ACTOR_SYSTEM_TERMINATE_TIMEOUT_MS);
     await system.terminate();
   });
 
@@ -67,7 +66,7 @@ describe('the built-in terminator has a budget of its own (#920)', () => {
     // 80 ms of work in the terminator's phase against a 20 ms generic budget:
     // under the old seeding the phase abandoned it at 20 ms.
     shutdown.addTask(Phases.ActorSystemTerminate, 'slow-flush', async () => {
-      await sleep(80);   // the task's own duration IS the assertion: it outlasts the 20 ms generic budget
+      await sleep(80); // the task's own duration IS the assertion: it outlasts the 20 ms generic budget
       seen.push('flushed');
     });
 
@@ -98,11 +97,17 @@ describe('overall-timeout bounds the whole run (#920)', () => {
     const shutdown = system.extension(CoordinatedShutdownId);
     const later: string[] = [];
     shutdown.addTask(Phases.ServiceUnbind, 'never-settles', () => new Promise<void>(() => {}));
-    shutdown.addTask(Phases.ServiceStop, 'later', () => { later.push('ran'); });
+    shutdown.addTask(Phases.ServiceStop, 'later', () => {
+      later.push('ran');
+    });
 
     const startedAt = Date.now();
     let outcome = 'resolved';
-    try { await shutdown.run(); } catch (e) { outcome = `rejected: ${(e as Error).message}`; }
+    try {
+      await shutdown.run();
+    } catch (e) {
+      outcome = `rejected: ${(e as Error).message}`;
+    }
 
     expect(Date.now() - startedAt).toBeLessThan(5_000);
     expect(outcome).toContain('overall-timeout');
@@ -124,9 +129,14 @@ describe('overall-timeout bounds the whole run (#920)', () => {
     shutdown.addTask(Phases.ServiceUnbind, 'never-settles', () => new Promise<void>(() => {}));
     const statuses: number[] = [];
 
-    await withExitStandIn((status) => { statuses.push(status); }, async () => {
-      await shutdown.run().catch(() => {});
-    });
+    await withExitStandIn(
+      (status) => {
+        statuses.push(status);
+      },
+      async () => {
+        await shutdown.run().catch(() => {});
+      },
+    );
 
     expect(statuses).toEqual([1]);
     await system.terminate();
@@ -143,10 +153,12 @@ describe('overall-timeout bounds the whole run (#920)', () => {
     expect(shutdown.overallTimeoutMs).toBe(0);
     const seen: string[] = [];
     shutdown.addTask(Phases.ServiceUnbind, 'slow', async () => {
-      await sleep(60);   // the phase's own duration IS the assertion: it must outlive a 0 ms deadline
+      await sleep(60); // the phase's own duration IS the assertion: it must outlive a 0 ms deadline
       seen.push('unbound');
     });
-    shutdown.addTask(Phases.ServiceStop, 'later', () => { seen.push('stopped'); });
+    shutdown.addTask(Phases.ServiceStop, 'later', () => {
+      seen.push('stopped');
+    });
 
     await shutdown.run();
 
@@ -207,7 +219,7 @@ describe('an abandoned task is reported, and exit-process does not exit under it
       phases: { 'service-unbind': { timeout: '10ms' } },
     });
     const shutdown = system.extension(CoordinatedShutdownId);
-    shutdown.addTask(Phases.ServiceUnbind, 'overruns', () => sleep(60));   // overrunning the 10 ms budget is the point
+    shutdown.addTask(Phases.ServiceUnbind, 'overruns', () => sleep(60)); // overrunning the 10 ms budget is the point
 
     await shutdown.run();
 
@@ -229,12 +241,17 @@ describe('an abandoned task is reported, and exit-process does not exit under it
     const shutdown = system.extension(CoordinatedShutdownId);
     const state = { settled: false };
     shutdown.addTask(Phases.ServiceUnbind, 'overruns', async () => {
-      await sleep(80);   // the overrun the exit has to wait out IS the assertion
+      await sleep(80); // the overrun the exit has to wait out IS the assertion
       state.settled = true;
     });
     const seenAtExit: boolean[] = [];
 
-    await withExitStandIn(() => { seenAtExit.push(state.settled); }, () => shutdown.run());
+    await withExitStandIn(
+      () => {
+        seenAtExit.push(state.settled);
+      },
+      () => shutdown.run(),
+    );
 
     expect(seenAtExit).toEqual([true]);
   });
@@ -250,7 +267,12 @@ describe('an abandoned task is reported, and exit-process does not exit under it
     const statuses: number[] = [];
     const startedAt = Date.now();
 
-    await withExitStandIn((status) => { statuses.push(status); }, () => shutdown.run());
+    await withExitStandIn(
+      (status) => {
+        statuses.push(status);
+      },
+      () => shutdown.run(),
+    );
 
     expect(Date.now() - startedAt).toBeLessThan(5_000);
     expect(statuses).toHaveLength(1);
@@ -268,7 +290,10 @@ describe('an abandoned task is reported, and exit-process does not exit under it
     });
     const shutdown = system.extension(CoordinatedShutdownId);
     const releases: Array<() => void> = [];
-    const heldOpen = (): Promise<void> => new Promise<void>((resolve) => { releases.push(resolve); });
+    const heldOpen = (): Promise<void> =>
+      new Promise<void>((resolve) => {
+        releases.push(resolve);
+      });
     shutdown.addTask(Phases.BeforeServiceUnbind, 'earlier', heldOpen);
     shutdown.addTask(Phases.ServiceUnbind, 'later', heldOpen);
 

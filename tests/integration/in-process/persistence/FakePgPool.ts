@@ -22,14 +22,17 @@ import type { PgClientLike, PgPoolLike, PgQueryResult } from '../../../../src/pe
 import { pagePersistenceIds } from './PersistenceIdPaging.js';
 import { isTagJoinQuery, runTagJoinQuery } from './TagJoinQuery.js';
 
-type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number; };
-type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number; };
-type SnapRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number; };
-type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number; };
+type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number };
+type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number };
+type SnapRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number };
+type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number };
 
 class PgUniqueViolation extends Error {
   readonly code = '23505';
-  constructor(message: string) { super(message); this.name = 'PgUniqueViolation'; }
+  constructor(message: string) {
+    super(message);
+    this.name = 'PgUniqueViolation';
+  }
 }
 
 const norm = (sql: string): string => sql.replace(/\s+/g, ' ').trim();
@@ -84,7 +87,13 @@ export class FakePgPool implements PgPoolLike {
     if (/^INSERT INTO \w+\s*\(persistence_id, sequence_nr, payload, tags, timestamp\)/i.test(sql)) {
       const table = tableFrom(sql, 'INTO');
       const arr = this.events.get(table) ?? (this.events.set(table, []), this.events.get(table)!);
-      const [persistence_id, sequence_nr, payload, tags, timestamp] = valuesArray as [string, number, string, string | null, number];
+      const [persistence_id, sequence_nr, payload, tags, timestamp] = valuesArray as [
+        string,
+        number,
+        string,
+        string | null,
+        number,
+      ];
       if (arr.some((r) => r.persistence_id === persistence_id && r.sequence_nr === sequence_nr)) {
         throw new PgUniqueViolation(`duplicate key (${persistence_id}, ${sequence_nr})`);
       }
@@ -96,8 +105,10 @@ export class FakePgPool implements PgPoolLike {
       const table = tableFrom(sql, 'INTO');
       const arr = this.tags.get(table) ?? (this.tags.set(table, []), this.tags.get(table)!);
       const [persistence_id, sequence_nr, tag, timestamp] = valuesArray as [string, number, string, number];
-      const dup = arr.some((r) => r.tag === tag && r.timestamp === timestamp && r.persistence_id === persistence_id && r.sequence_nr === sequence_nr);
-      if (!dup) arr.push({ persistence_id, sequence_nr, tag, timestamp });  // ON CONFLICT DO NOTHING
+      const dup = arr.some(
+        (r) => r.tag === tag && r.timestamp === timestamp && r.persistence_id === persistence_id && r.sequence_nr === sequence_nr,
+      );
+      if (!dup) arr.push({ persistence_id, sequence_nr, tag, timestamp }); // ON CONFLICT DO NOTHING
       return { rows: [], rowCount: dup ? 0 : 1 };
     }
 
@@ -106,7 +117,9 @@ export class FakePgPool implements PgPoolLike {
       const hasUpper = sql.includes('sequence_nr <= $3');
       const [persistenceId, from, to] = valuesArray as [string, number, number?];
       const rows = (this.events.get(table) ?? [])
-        .filter((r) => r.persistence_id === persistenceId && r.sequence_nr >= from && (!hasUpper || r.sequence_nr <= (to as number)))
+        .filter(
+          (r) => r.persistence_id === persistenceId && r.sequence_nr >= from && (!hasUpper || r.sequence_nr <= (to as number)),
+        )
         .sort((a, b) => a.sequence_nr - b.sequence_nr)
         .map((r) => ({ ...r, sequence_nr: String(r.sequence_nr), timestamp: String(r.timestamp) }));
       return { rows, rowCount: rows.length };
@@ -117,7 +130,8 @@ export class FakePgPool implements PgPoolLike {
     // is the only statement with an `e.`-qualified select list.
     if (isTagJoinQuery(sql)) {
       const rows = runTagJoinQuery(
-        sql, valuesArray,
+        sql,
+        valuesArray,
         (table) => this.tags.get(table) ?? [],
         (table) => this.events.get(table) ?? [],
       ).map((r) => ({ ...r, sequence_nr: String(r.sequence_nr), timestamp: String(r.timestamp) }));
@@ -138,22 +152,38 @@ export class FakePgPool implements PgPoolLike {
         const [persistenceId, toSeq] = valuesArray as [string, number];
         for (const map of [this.tags, this.events]) {
           const arr = map.get(table);
-          if (arr) map.set(table, arr.filter((r) => !(r.persistence_id === persistenceId && (r as { sequence_nr: number }).sequence_nr <= toSeq)) as never);
+          if (arr)
+            map.set(
+              table,
+              arr.filter(
+                (r) => !(r.persistence_id === persistenceId && (r as { sequence_nr: number }).sequence_nr <= toSeq),
+              ) as never,
+            );
         }
         const snapArr = this.snaps.get(table);
-        if (snapArr) this.snaps.set(table, snapArr.filter((r) => !(r.persistence_id === persistenceId && r.sequence_nr <= toSeq)));
+        if (snapArr)
+          this.snaps.set(
+            table,
+            snapArr.filter((r) => !(r.persistence_id === persistenceId && r.sequence_nr <= toSeq)),
+          );
         return { rows: [], rowCount: 0 };
       }
       // snapshot keepN prune: … WHERE persistence_id=$1 AND sequence_nr NOT IN (… LIMIT $2)
       if (/NOT IN/i.test(sql)) {
         const [persistenceId, keepN] = valuesArray as [string, number];
-        const arr = (this.snaps.get(table) ?? []).filter((r) => r.persistence_id === persistenceId).sort((a, b) => b.sequence_nr - a.sequence_nr);
+        const arr = (this.snaps.get(table) ?? [])
+          .filter((r) => r.persistence_id === persistenceId)
+          .sort((a, b) => b.sequence_nr - a.sequence_nr);
         const keep = new Set(arr.slice(0, keepN).map((r) => r.sequence_nr));
-        this.snaps.set(table, (this.snaps.get(table) ?? []).filter((r) => r.persistence_id !== persistenceId || keep.has(r.sequence_nr)));
+        this.snaps.set(
+          table,
+          (this.snaps.get(table) ?? []).filter((r) => r.persistence_id !== persistenceId || keep.has(r.sequence_nr)),
+        );
         return { rows: [], rowCount: 0 };
       }
       // durable_state delete: WHERE persistence_id=$1
-      const st = this.states.get(table); if (st) st.delete(valuesArray[0] as string);
+      const st = this.states.get(table);
+      if (st) st.delete(valuesArray[0] as string);
       return { rows: [], rowCount: 0 };
     }
 
@@ -163,7 +193,10 @@ export class FakePgPool implements PgPoolLike {
       const arr = this.snaps.get(table) ?? (this.snaps.set(table, []), this.snaps.get(table)!);
       const [persistence_id, sequence_nr, payload, timestamp] = valuesArray as [string, number, string, number];
       const existing = arr.find((r) => r.persistence_id === persistence_id && r.sequence_nr === sequence_nr);
-      if (existing) { existing.payload = payload; existing.timestamp = timestamp; }  // ON CONFLICT DO UPDATE
+      if (existing) {
+        existing.payload = payload;
+        existing.timestamp = timestamp;
+      } // ON CONFLICT DO UPDATE
       else arr.push({ persistence_id, sequence_nr, payload, timestamp });
       return { rows: [], rowCount: 1 };
     }
@@ -175,7 +208,10 @@ export class FakePgPool implements PgPoolLike {
         .filter((r) => r.persistence_id === persistenceId && (!before || r.sequence_nr < (seq as number)))
         .sort((a, b) => b.sequence_nr - a.sequence_nr);
       const row = rows[0];
-      return { rows: row ? [{ ...row, sequence_nr: String(row.sequence_nr), timestamp: String(row.timestamp) }] : [], rowCount: row ? 1 : 0 };
+      return {
+        rows: row ? [{ ...row, sequence_nr: String(row.sequence_nr), timestamp: String(row.timestamp) }] : [],
+        rowCount: row ? 1 : 0,
+      };
     }
 
     // ---- durable_state ----
@@ -183,7 +219,7 @@ export class FakePgPool implements PgPoolLike {
       const table = tableFrom(sql, 'INTO');
       const st = this.states.get(table) ?? (this.states.set(table, new Map()), this.states.get(table)!);
       const [persistence_id, revision, payload, timestamp] = valuesArray as [string, number, string, number];
-      if (st.has(persistence_id)) return { rows: [], rowCount: 0 };  // ON CONFLICT DO NOTHING
+      if (st.has(persistence_id)) return { rows: [], rowCount: 0 }; // ON CONFLICT DO NOTHING
       st.set(persistence_id, { persistence_id, revision, payload, timestamp });
       return { rows: [], rowCount: 1 };
     }
@@ -199,7 +235,10 @@ export class FakePgPool implements PgPoolLike {
     if (/^SELECT revision, payload, timestamp FROM/i.test(sql)) {
       const table = tableFrom(sql, 'FROM');
       const cur = this.states.get(table)?.get(valuesArray[0] as string);
-      return { rows: cur ? [{ revision: String(cur.revision), payload: cur.payload, timestamp: String(cur.timestamp) }] : [], rowCount: cur ? 1 : 0 };
+      return {
+        rows: cur ? [{ revision: String(cur.revision), payload: cur.payload, timestamp: String(cur.timestamp) }] : [],
+        rowCount: cur ? 1 : 0,
+      };
     }
     if (/^SELECT revision FROM/i.test(sql)) {
       const table = tableFrom(sql, 'FROM');
@@ -214,9 +253,13 @@ export class FakePgPool implements PgPoolLike {
     const self = this;
     return {
       query: (text: string, values?: ReadonlyArray<unknown>) => self.query(text, values),
-      release: () => { /* no-op */ },
+      release: () => {
+        /* no-op */
+      },
     };
   }
 
-  async end(): Promise<void> { this.ended = true; }
+  async end(): Promise<void> {
+    this.ended = true;
+  }
 }

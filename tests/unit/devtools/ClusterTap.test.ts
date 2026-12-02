@@ -48,11 +48,7 @@ import type { MemberData, MemberStatus } from '../../../src/cluster/Protocol.js'
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
 import { ClusterMembership } from '../../../src/devtools/internal/ClusterMembership.js';
 import { ClusterTap } from '../../../src/devtools/taps/ClusterTap.js';
-import type {
-  ClusterEventPayload,
-  ClusterSnapshotPayload,
-  DevToolsStreamPayload,
-} from '../../../src/devtools/protocol/index.js';
+import type { ClusterEventPayload, ClusterSnapshotPayload, DevToolsStreamPayload } from '../../../src/devtools/protocol/index.js';
 import { RecordingLogger, type RecordedLog } from '../../util/RecordingLogger.js';
 
 const SELF_HOST = '10.0.161.11';
@@ -84,8 +80,16 @@ const harnesses: Harness[] = [];
 afterEach(async () => {
   for (const harness of harnesses.splice(0)) {
     harness.tap.uninstall();
-    try { await harness.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await harness.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await harness.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await harness.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -93,9 +97,7 @@ afterEach(async () => {
 async function startTapped(systemName: string, port: number): Promise<Harness> {
   const address = new NodeAddress(systemName, SELF_HOST, port);
   const logger = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -116,8 +118,7 @@ async function startTapped(systemName: string, port: number): Promise<Harness> {
   return harness;
 }
 
-const peerAddress = (systemName: string, port: number): NodeAddress =>
-  new NodeAddress(systemName, PEER_HOST, port);
+const peerAddress = (systemName: string, port: number): NodeAddress => new NodeAddress(systemName, PEER_HOST, port);
 
 /**
  * Publish one event through the tap and return what was logged about it.
@@ -132,14 +133,15 @@ const peerAddress = (systemName: string, port: number): NodeAddress =>
 function publishAndCollectReports(harness: Harness, event: ClusterEvent): ReadonlyArray<RecordedLog> {
   const before = harness.logger.records.length;
   harness.cluster._publishClusterEvent(event);
-  return harness.logger.records
-    .slice(before)
-    .filter((record) => record.message.includes(event.constructor.name));
+  return harness.logger.records.slice(before).filter((record) => record.message.includes(event.constructor.name));
 }
 
 function gossipSelfRecord(cluster: Cluster, peer: NodeAddress, status: MemberStatus): void {
   internals(cluster).mergeMember(peer, 'up', {
-    address: peer.toJSON(), status, version: Date.now(), roles: [],
+    address: peer.toJSON(),
+    status,
+    version: Date.now(),
+    roles: [],
   });
 }
 
@@ -151,7 +153,9 @@ describe('ClusterTap — snapshot replay (#161)', () => {
     const harness = await startTapped('tap-install', 9_321);
     gossipSelfRecord(harness.cluster, peerAddress('tap-install', 9_391), 'up');
 
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
 
     // A client that attaches later is handed `snapshot()`, read from the
     // cluster at that moment — re-broadcasting the replay would tell every
@@ -161,13 +165,14 @@ describe('ClusterTap — snapshot replay (#161)', () => {
 
   test('a membership change after install still reaches the stream', async () => {
     const harness = await startTapped('tap-live', 9_322);
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
 
     const peer = peerAddress('tap-live', 9_392);
     gossipSelfRecord(harness.cluster, peer, 'up');
 
-    expect(eventsIn(harness.emitted).map((payload) => payload.event))
-      .toEqual(['member-joined', 'member-up']);
+    expect(eventsIn(harness.emitted).map((payload) => payload.event)).toEqual(['member-joined', 'member-up']);
     // Each member event re-states the list, because the events alone never say
     // that a departed node is still being remembered.
     expect(harness.emitted.filter((payload) => payload.kind === 'cluster-snapshot').length).toBe(2);
@@ -176,7 +181,9 @@ describe('ClusterTap — snapshot replay (#161)', () => {
   test('snapshot() reports the live membership', async () => {
     const harness = await startTapped('tap-snapshot', 9_323);
     gossipSelfRecord(harness.cluster, peerAddress('tap-snapshot', 9_393), 'up');
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
 
     const frames = harness.tap.snapshot();
 
@@ -184,8 +191,10 @@ describe('ClusterTap — snapshot replay (#161)', () => {
     const snapshot = frames[0] as ClusterSnapshotPayload;
     expect(snapshot.kind).toBe('cluster-snapshot');
     expect(snapshot.selfAddress).toBe(harness.address.toString());
-    expect(snapshot.members.map((member) => member.address).sort())
-      .toEqual([harness.address.toString(), 'tap-snapshot@10.0.161.12:9393']);
+    expect(snapshot.members.map((member) => member.address).sort()).toEqual([
+      harness.address.toString(),
+      'tap-snapshot@10.0.161.12:9393',
+    ]);
   });
 });
 
@@ -194,13 +203,14 @@ describe('ClusterTap — reachability (#161)', () => {
     const harness = await startTapped('tap-reachability', 9_324);
     const peer = peerAddress('tap-reachability', 9_394);
     gossipSelfRecord(harness.cluster, peer, 'up');
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
 
     internals(harness.cluster).failureDetector.heardFrom(peer, Date.now() - 3_000);
     internals(harness.cluster).failureDetectionTick();
 
-    const reachability = eventsIn(harness.emitted)
-      .filter((payload) => payload.event === 'reachability-changed');
+    const reachability = eventsIn(harness.emitted).filter((payload) => payload.event === 'reachability-changed');
     expect(reachability.length).toBe(1);
     expect(reachability[0]!.reachable).toBe(false);
     expect(reachability[0]!.member?.address).toBe(peer.toString());
@@ -210,7 +220,9 @@ describe('ClusterTap — reachability (#161)', () => {
     const harness = await startTapped('tap-recovery', 9_325);
     const peer = peerAddress('tap-recovery', 9_395);
     gossipSelfRecord(harness.cluster, peer, 'up');
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
 
     internals(harness.cluster).failureDetector.heardFrom(peer, Date.now() - 3_000);
     internals(harness.cluster).failureDetectionTick();
@@ -232,7 +244,9 @@ describe('ClusterTap — the periodic stats sample (#842)', () => {
     // forwarding them here would give one number two periodic sources.
     const harness = await startTapped('tap-stats', 9_326);
     gossipSelfRecord(harness.cluster, peerAddress('tap-stats', 9_396), 'up');
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
 
     const reports = publishAndCollectReports(
       harness,
@@ -251,7 +265,9 @@ describe('ClusterTap — the periodic stats sample (#842)', () => {
     // ignores, so the assertion above is about the event and not about the
     // door it came through.
     const harness = await startTapped('tap-stats-control', 9_327);
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
 
     gossipSelfRecord(harness.cluster, peerAddress('tap-stats-control', 9_397), 'up');
 
@@ -273,8 +289,7 @@ describe('ClusterTap — the periodic stats sample (#842)', () => {
     // `LeaderChanged`, and `Exclude` works by assignability — the union member
     // removes itself. This line stops compiling the day the shape changes,
     // which is the day the compiler starts guarding the arm again.
-    const asLeaderChanged: LeaderChanged =
-      new ClusterStatsPublished(3, 2, 1, none, new NodeAddress('probe', 'h', 1));
+    const asLeaderChanged: LeaderChanged = new ClusterStatsPublished(3, 2, 1, none, new NodeAddress('probe', 'h', 1));
 
     expect(asLeaderChanged.leader.isSome()).toBe(false);
   });
@@ -291,7 +306,9 @@ describe('ClusterTap — an event with no arm (#1502)', () => {
     // for the events that carry no `member` — the look-alikes further down.
     class UnmappedMemberEvent extends MemberUp {}
     const harness = await startTapped('tap-unknown', 9_328);
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
     const member = new Member(peerAddress('tap-unknown', 9_398), 'up', 1);
 
     const reports = publishAndCollectReports(harness, new UnmappedMemberEvent(member));
@@ -336,13 +353,13 @@ const EVENT_FACTORIES = new Map<EventClass, (fixture: InventoryFixture) => Clust
   [MemberDown, ({ member }) => new MemberDown(member)],
   [MemberLeft, ({ member }) => new MemberLeft(member)],
   [MemberRemoved, ({ member }) => new MemberRemoved(member)],
-  [ShardMapChanged, ({ member }) =>
-    new ShardMapChanged('inventory', new Map([[0, member.address.toString()]]), 1)],
+  [ShardMapChanged, ({ member }) => new ShardMapChanged('inventory', new Map([[0, member.address.toString()]]), 1)],
   [ShardRegionRegistered, () => new ShardRegionRegistered('inventory', false)],
-  [ShardRegionRegistrationRefused, () =>
-    new ShardRegionRegistrationRefused('inventory', 'num-shards-mismatch', 10, 20)],
-  [MemberConfigurationMismatch, ({ member }) =>
-    new MemberConfigurationMismatch(member, 'actor-ts.inventory', 'local', 'remote', false)],
+  [ShardRegionRegistrationRefused, () => new ShardRegionRegistrationRefused('inventory', 'num-shards-mismatch', 10, 20)],
+  [
+    MemberConfigurationMismatch,
+    ({ member }) => new MemberConfigurationMismatch(member, 'actor-ts.inventory', 'local', 'remote', false),
+  ],
   [ClusterFormed, ({ member }) => new ClusterFormed(1, member.address)],
 ]);
 
@@ -357,13 +374,10 @@ describe('ClusterTap — every exported cluster event has an arm (#1502)', () =>
   // inventory is taken at runtime instead: ask the module what it exports,
   // build one of each, and publish every one into an installed tap.
   const exportedValues: ReadonlyArray<unknown> = Object.values(ClusterEventsModule);
-  const exportedClasses = exportedValues
-    .filter((value): value is EventClass => typeof value === 'function');
+  const exportedClasses = exportedValues.filter((value): value is EventClass => typeof value === 'function');
 
   test('every class ClusterEvents.ts exports has a factory in the inventory', () => {
-    const missing = exportedClasses
-      .filter((eventClass) => !EVENT_FACTORIES.has(eventClass))
-      .map((eventClass) => eventClass.name);
+    const missing = exportedClasses.filter((eventClass) => !EVENT_FACTORIES.has(eventClass)).map((eventClass) => eventClass.name);
 
     expect(missing).toEqual([]);
   });
@@ -377,8 +391,7 @@ describe('ClusterTap — every exported cluster event has an arm (#1502)', () =>
       address: new NodeAddress('inventory', SELF_HOST, 9_400),
     };
     const misbuilt = [...EVENT_FACTORIES]
-      .filter(([eventClass, build]) =>
-        build(fixture).constructor !== eventClass || !exportedClasses.includes(eventClass))
+      .filter(([eventClass, build]) => build(fixture).constructor !== eventClass || !exportedClasses.includes(eventClass))
       .map(([eventClass]) => eventClass.name);
 
     expect(misbuilt).toEqual([]);
@@ -386,7 +399,9 @@ describe('ClusterTap — every exported cluster event has an arm (#1502)', () =>
 
   test('none of them reaches the unknown-event path', async () => {
     const harness = await startTapped('tap-inventory', 9_329);
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
     const fixture: InventoryFixture = {
       member: new Member(peerAddress('tap-inventory', 9_399), 'up', 1),
       address: harness.address,
@@ -403,9 +418,7 @@ describe('ClusterTap — every exported cluster event has an arm (#1502)', () =>
     // failure, which names no event — so it is checked for separately rather
     // than left to pass as "not unknown".
     expect(
-      harness.logger.records
-        .slice(sweepStart)
-        .filter((record) => record.level === 'warn' || record.level === 'error'),
+      harness.logger.records.slice(sweepStart).filter((record) => record.level === 'warn' || record.level === 'error'),
     ).toEqual([]);
   });
 
@@ -417,7 +430,9 @@ describe('ClusterTap — every exported cluster event has an arm (#1502)', () =>
     // it: an event with an arm of its own never does, and a member event does
     // exactly once and comes out as a payload.
     const harness = await startTapped('tap-fall-through', 9_331);
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
     const fixture: InventoryFixture = {
       member: new Member(peerAddress('tap-fall-through', 9_402), 'up', 1),
       address: harness.address,
@@ -440,7 +455,9 @@ describe('ClusterTap — every exported cluster event has an arm (#1502)', () =>
       const memberEvent = MEMBER_EVENT_CLASSES.has(eventClass);
       const forwarded = eventsIn(harness.emitted).length > forwardedBefore;
       if (reached.join() !== (memberEvent ? 'onMemberEvent' : '') || (memberEvent && !forwarded)) {
-        misrouted.push(`${eventClass.name}: ${reached.join(' > ') || 'its own arm'}${memberEvent && !forwarded ? ', nothing forwarded' : ''}`);
+        misrouted.push(
+          `${eventClass.name}: ${reached.join(' > ') || 'its own arm'}${memberEvent && !forwarded ? ', nothing forwarded' : ''}`,
+        );
       }
     }
 
@@ -489,7 +506,9 @@ describe('ClusterTap — an event with no arm is reported whatever it carries (#
   // and every one of them has to be reported.
   test('a look-alike of every exported event is reported at debug, and nothing is forwarded', async () => {
     const harness = await startTapped('tap-look-alikes', 9_330);
-    harness.tap.install((payload) => { harness.emitted.push(payload); });
+    harness.tap.install((payload) => {
+      harness.emitted.push(payload);
+    });
     const fixture: InventoryFixture = {
       member: new Member(peerAddress('tap-look-alikes', 9_401), 'up', 1),
       address: harness.address,
@@ -497,7 +516,12 @@ describe('ClusterTap — an event with no arm is reported whatever it carries (#
 
     const unreported = [...EVENT_FACTORIES]
       .map(([eventClass, build]) => lookAlikeOf(eventClass, build(fixture)))
-      .filter((event) => publishAndCollectReports(harness, event).map((record) => record.level).join() !== 'debug')
+      .filter(
+        (event) =>
+          publishAndCollectReports(harness, event)
+            .map((record) => record.level)
+            .join() !== 'debug',
+      )
       .map((event) => event.constructor.name);
 
     expect(unreported).toEqual([]);

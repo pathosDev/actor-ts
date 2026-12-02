@@ -105,7 +105,9 @@ class SingletonCensus {
   readonly startedOn: string[] = [];
   readonly received: string[] = [];
 
-  liveOn(where: string): number { return this.live.get(where) ?? 0; }
+  liveOn(where: string): number {
+    return this.live.get(where) ?? 0;
+  }
 
   total(): number {
     let sum = 0;
@@ -128,10 +130,16 @@ class CensusMarker extends Actor<string> {
   constructor(
     protected readonly census: SingletonCensus,
     protected readonly where: string,
-  ) { super(); }
+  ) {
+    super();
+  }
 
-  override preStart(): void { this.census._started(this.where); }
-  override postStop(): void { this.census._stopped(this.where); }
+  override preStart(): void {
+    this.census._started(this.where);
+  }
+  override postStop(): void {
+    this.census._stopped(this.where);
+  }
   override onReceive(message: string): void {
     this.census.received.push(`${this.where}:${message}`);
   }
@@ -149,7 +157,11 @@ class CensusMarker extends Actor<string> {
  * traffic aimed at it lands there by luck.
  */
 class SlowStoppingCensusMarker extends CensusMarker {
-  constructor(census: SingletonCensus, where: string, private readonly stopDelayMs = 0) {
+  constructor(
+    census: SingletonCensus,
+    where: string,
+    private readonly stopDelayMs = 0,
+  ) {
     super(census, where);
   }
 
@@ -169,23 +181,31 @@ class SlowStoppingCensusMarker extends CensusMarker {
  */
 class QuittingCensusMarker extends CensusMarker {
   override onReceive(message: string): void {
-    if (message === 'die') { this.context.stopSelf(); return; }
+    if (message === 'die') {
+      this.context.stopSelf();
+      return;
+    }
     super.onReceive(message);
   }
 }
 
 /** Collects the payloads that reach `system.deadLetters`. */
 class DeadLetterCollector extends Actor<DeadLetter> {
-  constructor(private readonly seen: unknown[]) { super(); }
+  constructor(private readonly seen: unknown[]) {
+    super();
+  }
 
-  override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
-  override onReceive(message: DeadLetter): void { this.seen.push(message.message); }
+  override preStart(): void {
+    this.system.eventStream.subscribe(this.self, DeadLetter);
+  }
+  override onReceive(message: DeadLetter): void {
+    this.seen.push(message.message);
+  }
 }
 
 /** Whether `node` currently considers the member at `port` unreachable. */
 function isUnreachableOn(node: Node, port: number): boolean {
-  return node.cluster.getMembers()
-    .some((member) => member.address.port === port && member.status === 'unreachable');
+  return node.cluster.getMembers().some((member) => member.address.port === port && member.status === 'unreachable');
 }
 
 /**
@@ -203,7 +223,12 @@ function recordLeaderChanges(node: Node): string[] {
   node.cluster.subscribe(
     (event) => {
       if (event instanceof LeaderChanged) {
-        seen.push(event.leader.fold(() => 'none', (member) => member.address.toString()));
+        seen.push(
+          event.leader.fold(
+            () => 'none',
+            (member) => member.address.toString(),
+          ),
+        );
       }
     },
     { replayMode: 'snapshot' },
@@ -247,7 +272,7 @@ describe('ClusterSingleton — the host moves without a leader change (#637)', (
 
     const nodeC = await startNode({ systemName, port: 52520, seeds, roles: ['worker'] });
     startOn(nodeC, 'c');
-    await waitFor(() => [nodeA, nodeB, nodeC].every(n => n.cluster.upMembers().length === 3));
+    await waitFor(() => [nodeA, nodeB, nodeC].every((n) => n.cluster.upMembers().length === 3));
 
     // C sorts below B among the role members, so C is the host now.  Before
     // the fix B kept its child and the census settled on two.
@@ -272,7 +297,9 @@ describe('ClusterSingleton — the host moves without a leader change (#637)', (
     await sleep(200);
     expect(census.received).toEqual(['c:after-handover']);
 
-    await stopNode(nodeC); await stopNode(nodeB); await stopNode(nodeA);
+    await stopNode(nodeC);
+    await stopNode(nodeB);
+    await stopNode(nodeA);
   }, 30_000);
 
   test('traffic sent across the take-over is delivered, exactly once, with nothing dropped', async () => {
@@ -407,7 +434,9 @@ describe('ClusterSingleton — the host moves without a leader change (#637)', (
     expect(census.total()).toBe(1);
     expect(nodeA.cluster.isLeader()).toBe(true);
 
-    await stopNode(nodeC); await stopNode(nodeB); await stopNode(nodeA);
+    await stopNode(nodeC);
+    await stopNode(nodeB);
+    await stopNode(nodeA);
   }, 60_000);
 
   test('the proxy buffer drains when the first role member joins', async () => {
@@ -474,7 +503,8 @@ describe('ClusterSingleton — the host moves without a leader change (#637)', (
     await waitFor(() => census.received.length > 0);
     expect(census.received).toEqual(['b:after-host-exists']);
 
-    await stopNode(nodeB); await stopNode(nodeA);
+    await stopNode(nodeB);
+    await stopNode(nodeA);
   }, 30_000);
 
   test('a role host that is only unreachable keeps its singleton, and no peer spawns a second', async () => {
@@ -499,10 +529,14 @@ describe('ClusterSingleton — the host moves without a leader change (#637)', (
     const nodeA = await startNode({ systemName, port: 52511, seeds: [], roles: [] });
     const nodeB = await startNode({ systemName, port: 52512, seeds, roles: ['worker'] });
     const nodeC = await startNode({ systemName, port: 52513, seeds, roles: ['worker'] });
-    await waitFor(() => [nodeA, nodeB, nodeC].every(n => n.cluster.upMembers().length === 3));
+    await waitFor(() => [nodeA, nodeB, nodeC].every((n) => n.cluster.upMembers().length === 3));
 
     const census = new SingletonCensus();
-    for (const [node, where] of [[nodeA, 'a'], [nodeB, 'b'], [nodeC, 'c']] as const) {
+    for (const [node, where] of [
+      [nodeA, 'a'],
+      [nodeB, 'b'],
+      [nodeC, 'c'],
+    ] as const) {
       const singletonOptions = StartSingletonOptions.create<string>()
         .withTypeName('unreachable-worker')
         .withRole('worker')
@@ -540,7 +574,9 @@ describe('ClusterSingleton — the host moves without a leader change (#637)', (
     expect(nodeC.cluster.getMembers().length).toBe(3);
     expect(leaderChangesOnC).toEqual([]);
 
-    await stopNode(nodeC); await stopNode(nodeB); await stopNode(nodeA);
+    await stopNode(nodeC);
+    await stopNode(nodeB);
+    await stopNode(nodeA);
   }, 30_000);
 
   test('a message routed to a node that is not hosting goes to dead letters', async () => {

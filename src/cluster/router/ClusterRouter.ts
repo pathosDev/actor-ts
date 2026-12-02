@@ -101,13 +101,10 @@ export type ClusterRouterType =
  * resolved shape.
  */
 export const ClusterRouter = {
-  factory<TMessage>(
-    options: ClusterRouterOptions<TMessage>,
-  ): ActorFactory<TMessage | Broadcast<TMessage>> {
+  factory<TMessage>(options: ClusterRouterOptions<TMessage>): ActorFactory<TMessage | Broadcast<TMessage>> {
     const resolvedOptions = options as ClusterRouterOptionsType<TMessage>;
     new ClusterRouterOptionsValidator<TMessage>().validate(resolvedOptions);
-    return () =>
-      new ClusterRouterActor<TMessage>(resolvedOptions) as unknown as Actor<TMessage | Broadcast<TMessage>>;
+    return () => new ClusterRouterActor<TMessage>(resolvedOptions) as unknown as Actor<TMessage | Broadcast<TMessage>>;
   },
 };
 
@@ -276,9 +273,12 @@ class ClusterRouterActor<TMessage> extends Actor<TMessage | Broadcast<TMessage>>
     // — round-robin across rebuilds depends on a stable order.
     const sorted = [...members].sort((a, b) => a.address.compareTo(b.address));
     this.routees = sorted.map(
-      (m) => new RemoteActorRef<TMessage>(
-        m.address, routeeFullPath(m.address.systemName, this.options.routeePath), this.options.cluster,
-      ),
+      (m) =>
+        new RemoteActorRef<TMessage>(
+          m.address,
+          routeeFullPath(m.address.systemName, this.options.routeePath),
+          this.options.cluster,
+        ),
     );
     // A node that just came up would otherwise wait a whole refresh interval
     // before it could be chosen on merit rather than on the rotation fallback.
@@ -302,8 +302,7 @@ class ClusterRouterActor<TMessage> extends Actor<TMessage | Broadcast<TMessage>>
         // `preStart` always builds the probe for this strategy; the fallback
         // keeps the router routing rather than throwing if it ever is absent.
         const index = this.counter++;
-        return this.depthProbe?.pickShallowest(this.routees, index)
-          ?? this.routees[index % this.routees.length]!;
+        return this.depthProbe?.pickShallowest(this.routees, index) ?? this.routees[index % this.routees.length]!;
       }
       case 'broadcast': {
         // Unreachable here — `onRoutedMessage` short-circuits broadcast.

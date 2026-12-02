@@ -37,10 +37,7 @@ import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { stageMember } from '../../../util/StagedMember.js';
 import { StartShardingOptions } from '../../../../src/cluster/sharding/StartShardingOptions.js';
 import { hashShardId } from '../../../../src/cluster/sharding/ShardAllocator.js';
-import {
-  AuthenticatedShardingMessage,
-  type ShardingMessage,
-} from '../../../../src/cluster/sharding/ShardingProtocol.js';
+import { AuthenticatedShardingMessage, type ShardingMessage } from '../../../../src/cluster/sharding/ShardingProtocol.js';
 import { SystemGroups, shardRegionName, systemActorPath } from '../../../../src/internal/SystemPaths.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import type { ActorRef } from '../../../../src/ActorRef.js';
@@ -64,7 +61,9 @@ let delivered = 0;
  * shard's stop open.  Opened and cleared after every case.
  */
 let entityStopGate: Promise<void> | null = null;
-let openEntityStops: () => void = () => { /* nothing is held */ };
+let openEntityStops: () => void = () => {
+  /* nothing is held */
+};
 
 class Entity extends Actor<Command> {
   override onReceive(message: Command): void {
@@ -77,7 +76,9 @@ class Entity extends Actor<Command> {
     if (entityStopGate !== null) await entityStopGate;
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type Victim = {
@@ -95,10 +96,20 @@ const transports: InMemoryTransport[] = [];
 afterEach(async () => {
   openEntityStops();
   entityStopGate = null;
-  await Promise.all(transports.splice(0).map((t) => t.shutdown().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    transports.splice(0).map((t) =>
+      t.shutdown().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -111,9 +122,7 @@ afterEach(async () => {
  * therefore a different one.
  */
 async function startVictim(systemName: string, port: number): Promise<Victim> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -124,7 +133,9 @@ async function startVictim(systemName: string, port: number): Promise<Victim> {
   const cluster = await Cluster.join(system, clusterOptions);
 
   const mapEvents: ShardMapChanged[] = [];
-  cluster.subscribe((event) => { if (event instanceof ShardMapChanged) mapEvents.push(event); });
+  cluster.subscribe((event) => {
+    if (event instanceof ShardMapChanged) mapEvents.push(event);
+  });
 
   const shardingOptions = StartShardingOptions.create<Command>()
     .withTypeName(TYPE_NAME)
@@ -156,7 +167,9 @@ async function startVictim(systemName: string, port: number): Promise<Victim> {
 /** A bare transport that speaks the wire under its own identity. */
 async function attacker(name: string, port: number): Promise<InMemoryTransport> {
   const transport = new InMemoryTransport(new NodeAddress(name, 'h', port));
-  transport.setHandler(() => { /* the attacker ignores replies */ });
+  transport.setHandler(() => {
+    /* the attacker ignores replies */
+  });
   await transport.start();
   transports.push(transport);
   return transport;
@@ -184,8 +197,9 @@ function forge(from: InMemoryTransport, victim: Victim, to: string, body: unknow
 function tellAsCoordinator(victim: Victim, message: ShardingMessage): void {
   const resolved = victim.system._resolvePath(regionSegments(victim.system.name, TYPE_NAME));
   if (resolved.isNone()) throw new Error('region actor not found');
-  (resolved.value as ActorRef<ShardingMessage | AuthenticatedShardingMessage>)
-    .tell(new AuthenticatedShardingMessage(victim.cluster.selfAddress, message));
+  (resolved.value as ActorRef<ShardingMessage | AuthenticatedShardingMessage>).tell(
+    new AuthenticatedShardingMessage(victim.cluster.selfAddress, message),
+  );
 }
 
 /**
@@ -213,10 +227,7 @@ function regionState(victim: Victim): RegionState {
 }
 
 function actorIsUp(victim: Victim, ...tail: string[]): boolean {
-  return victim.system._resolvePath([
-    ...regionSegments(victim.system.name, TYPE_NAME),
-    ...tail,
-  ]).isSome();
+  return victim.system._resolvePath([...regionSegments(victim.system.name, TYPE_NAME), ...tail]).isSome();
 }
 
 function entityIsUp(victim: Victim, entityId = ENTITY_ID): boolean {
@@ -320,13 +331,15 @@ describe('ShardRegion coordinator authority (#584)', () => {
       typeName: 'forged-type',
       version: 9_999,
       shards: [[0, 'evil-map@h:47351|/forged']],
-      regions: [{
-        key: 'evil-map@h:47351|/forged',
-        address: 'evil-map@h:47351',
-        path: '/forged',
-        proxy: false,
-        shardCount: 1,
-      }],
+      regions: [
+        {
+          key: 'evil-map@h:47351|/forged',
+          address: 'evil-map@h:47351',
+          path: '/forged',
+          proxy: false,
+          shardCount: 1,
+        },
+      ],
     });
     // The assertion is an absence: no `ShardMapChanged` for the forged type may
     // ever reach a local subscriber, so the forged frame only gets a turn.  A
@@ -387,8 +400,12 @@ describe('ShardRegion coordinator authority (#584)', () => {
       intervalMs: 10,
       label: 'a registration answering the forged request (not expected)',
     }).then(
-      () => { throw new Error('the region registered again on a forged request'); },
-      () => { /* the window ran out with nothing registered */ },
+      () => {
+        throw new Error('the region registered again on a forged request');
+      },
+      () => {
+        /* the window ran out with nothing registered */
+      },
     );
 
     // The positive control, so the stamp is known to move: the same request
@@ -434,10 +451,10 @@ describe('ShardRegion handoff ownership (#584)', () => {
       region: elsewhereRegion,
       node: elsewhere.toJSON(),
     });
-    await awaitCondition(
-      () => regionState(victim).shardHomes.get(remoteShardId) === elsewhereRegion,
-      { timeoutMs: 4_000, label: 'the region cached the remote home' },
-    );
+    await awaitCondition(() => regionState(victim).shardHomes.get(remoteShardId) === elsewhereRegion, {
+      timeoutMs: 4_000,
+      label: 'the region cached the remote home',
+    });
     expect(regionState(victim).localShards.has(remoteShardId)).toBe(false);
     const heardBefore = coordinatorEntry(victim)?.lastSeenAtMs;
 
@@ -469,7 +486,9 @@ describe('ShardRegion handoff ownership (#584)', () => {
     // went out — nothing else in this idle fixture touches it.
     const victim = await startVictim('authority-refused-hand-off', 62_162);
     const heardBefore = coordinatorEntry(victim)?.lastSeenAtMs;
-    entityStopGate = new Promise<void>((resolve) => { openEntityStops = resolve; });
+    entityStopGate = new Promise<void>((resolve) => {
+      openEntityStops = resolve;
+    });
 
     tellAsCoordinator(victim, {
       kind: 'sharding.RegisterRefused',
@@ -483,8 +502,12 @@ describe('ShardRegion handoff ownership (#584)', () => {
       intervalMs: 10,
       label: 'an answer while the shard was still stopping (not expected)',
     }).then(
-      () => { throw new Error('the refused region answered before its shard had stopped'); },
-      () => { /* the window ran out with no answer */ },
+      () => {
+        throw new Error('the refused region answered before its shard had stopped');
+      },
+      () => {
+        /* the window ran out with no answer */
+      },
     );
 
     openEntityStops();

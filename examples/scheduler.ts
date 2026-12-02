@@ -34,7 +34,7 @@ async function main(): Promise<void> {
   // Not a drain sleep: this waits for scheduler *ticks*.  terminate() drains
   // the mailboxes, but a scheduled message is not in one yet, so there is
   // nothing for the drain to wait on — the 500 ms is what produces the ticks.
-  await new Promise(resolve => setTimeout(resolve, 500));
+  await new Promise((resolve) => setTimeout(resolve, 500));
   periodic.cancel();
   await system.terminate();
 }

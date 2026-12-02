@@ -50,23 +50,34 @@ const newObservations = (): Observations => ({ persistFailures: [], recoveryFail
 class Account extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly observations: Observations) {
+  constructor(
+    persistenceId: string,
+    private readonly observations: Observations,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
 
-  initialState(): State { return { balance: 0 }; }
+  initialState(): State {
+    return { balance: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { balance: state.balance + event.amount }; }
+  onEvent(state: State, event: Event): State {
+    return { balance: state.balance + event.amount };
+  }
 
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
 
   /**
    * Records rather than rethrows.  Supervision would restart the actor and
    * the restart would fail the same way, which is correct behaviour and
    * useless to assert against — the failure is what these tests are reading.
    */
-  override onRecoveryFailure(reason: Error): void { this.observations.recoveryFailures.push(reason); }
+  override onRecoveryFailure(reason: Error): void {
+    this.observations.recoveryFailures.push(reason);
+  }
 
   async onCommand(_state: State, command: Command): Promise<void> {
     try {
@@ -78,9 +89,7 @@ class Account extends PersistentActor<Command, Event, State> {
 }
 
 function systemWith(name: string, config?: ConfigObject): ActorSystem {
-  let options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config) options = options.withConfig(config);
   return ActorSystem.create(name, options);
 }
@@ -158,7 +167,9 @@ describe('PersistentActor — recovery is bounded', () => {
 
   test('max-concurrent-recoveries caps the replays in flight', async () => {
     let openGate!: () => void;
-    const gate = new Promise<void>((resolve) => { openGate = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
     const system = systemWith('recovery-cap', {
       'actor-ts': { persistence: { 'max-concurrent-recoveries': 1 } },
     });

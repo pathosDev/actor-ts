@@ -13,12 +13,7 @@
  * removes the dead node.
  */
 import { match } from 'ts-pattern';
-import {
-  Actor,
-  CoordinatedShutdownId,
-  LogLevel,
-  Phases,
-} from '../../src/index.js';
+import { Actor, CoordinatedShutdownId, LogLevel, Phases } from '../../src/index.js';
 import {
   Cluster,
   ClusterBootstrapOptions,
@@ -71,7 +66,10 @@ function parseArgs(argv: string[]): { port: number; seeds: string[]; host: strin
     const arg = argv[i];
     if (arg === '--port') out.port = parseInt(argv[++i]!, 10);
     else if (arg === '--host') out.host = argv[++i]!;
-    else if (arg === '--seeds') out.seeds = argv[++i]!.split(',').map(s => s.trim()).filter(Boolean);
+    else if (arg === '--seeds')
+      out.seeds = argv[++i]!.split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
   }
   return out;
 }
@@ -109,7 +107,7 @@ async function main(): Promise<void> {
   // the two things worth watching in a sharding demo.
   await attachDevTools(system, { cluster });
 
-  cluster.subscribe(evt => {
+  cluster.subscribe((evt) => {
     if (evt instanceof MemberUp) system.log.info(`[+] ${evt.member.address} is UP`);
     if (evt instanceof MemberUnreachable) system.log.warn(`[?] ${evt.member.address} unreachable`);
     if (evt instanceof MemberDown) system.log.warn(`[x] ${evt.member.address} marked DOWN`);
@@ -124,17 +122,23 @@ async function main(): Promise<void> {
         const address = addressOf.get(key) ?? key;
         owners.set(address, (owners.get(address) ?? 0) + 1);
       }
-      const summary = owners.size > 0
-        ? Array.from(owners).map(([address, count]) => `${address}=${count}`).join(', ')
-        : 'no shards placed yet';
+      const summary =
+        owners.size > 0
+          ? Array.from(owners)
+              .map(([address, count]) => `${address}=${count}`)
+              .join(', ')
+          : 'no shards placed yet';
       system.log.info(`[~] shard map v${evt.version}: ${summary}`);
     }
   });
 
-  const region = cluster.sharding.start('counter', CounterEntity,
+  const region = cluster.sharding.start(
+    'counter',
+    CounterEntity,
     StartShardingOptions.create<Command>()
       .withExtractEntityId((message) => message.id)
-      .withNumShards(16));
+      .withNumShards(16),
+  );
 
   // Self-driven traffic so the demo shows movement without a second client.
   // Each node sends to its OWN local region ref — the region routes
@@ -150,11 +154,9 @@ async function main(): Promise<void> {
   // Stop generating traffic first — before the node leaves the cluster, so
   // the last messages still route to a member the peers agree exists.  That
   // ordering is what the phases are for; a signal handler cannot express it.
-  system.extension(CoordinatedShutdownId).addTask(
-    Phases.BeforeServiceUnbind,
-    'stop-self-traffic',
-    () => { clearInterval(interval); },
-  );
+  system.extension(CoordinatedShutdownId).addTask(Phases.BeforeServiceUnbind, 'stop-self-traffic', () => {
+    clearInterval(interval);
+  });
 
   system.log.info(`node listening on ${host}:${port}, seeds=[${seeds.join(', ')}]`);
 

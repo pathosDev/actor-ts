@@ -193,11 +193,13 @@ function disconnect(hub: HubRef, connection: FakeConnection): void {
 /** Send `count` request frames, numbered from `firstRequestId`. */
 function requestMany(hub: HubRef, connection: FakeConnection, firstRequestId: number, count: number): void {
   for (let offset = 0; offset < count; offset++) {
-    hub.tell(websocketDataSignal(connection, {
-      kind: 'request',
-      requestId: firstRequestId + offset,
-      method: 'journal.ids' satisfies DevToolsRequestMethod,
-    }));
+    hub.tell(
+      websocketDataSignal(connection, {
+        kind: 'request',
+        requestId: firstRequestId + offset,
+        method: 'journal.ids' satisfies DevToolsRequestMethod,
+      }),
+    );
   }
 }
 
@@ -216,11 +218,7 @@ async function answerTo(connection: FakeConnection, requestId: number): Promise<
  * second call on the same hub reaching the ceiling again is itself the
  * assertion that the first call's slots came back.
  */
-async function saturateHubCeiling(
-  hub: HubRef,
-  manual: ManualHub,
-  namePrefix: string,
-): Promise<FakeConnection[]> {
+async function saturateHubCeiling(hub: HubRef, manual: ManualHub, namePrefix: string): Promise<FakeConnection[]> {
   const connections: FakeConnection[] = [];
   const before = manual.dispatched.length;
   let dispatched = 0;
@@ -248,8 +246,7 @@ describe('DevTools hub in-flight request cap (#758)', () => {
     // fewer sessions than the route admits — otherwise saturating it is
     // impossible and the per-session cap is the only real bound.
     expect(MAXIMUM_IN_FLIGHT_REQUESTS).toBeGreaterThan(MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION);
-    expect(MAXIMUM_HUB_CONNECTIONS * MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION)
-      .toBeGreaterThan(MAXIMUM_IN_FLIGHT_REQUESTS);
+    expect(MAXIMUM_HUB_CONNECTIONS * MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION).toBeGreaterThan(MAXIMUM_IN_FLIGHT_REQUESTS);
   });
 
   test('one session may saturate its own cap and no more', async () => {
@@ -258,7 +255,7 @@ describe('DevTools hub in-flight request cap (#758)', () => {
 
     requestMany(hub, connection, 1, MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION);
     await awaitCondition(() => manual.dispatched.length === MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION, {
-      label: 'the hub dispatched a full session\'s worth of requests',
+      label: "the hub dispatched a full session's worth of requests",
     });
 
     const overflowId = MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION + 1;
@@ -280,7 +277,7 @@ describe('DevTools hub in-flight request cap (#758)', () => {
 
     requestMany(hub, connection, 1, MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION);
     await awaitCondition(() => manual.dispatched.length === MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION, {
-      label: 'the hub dispatched a full session\'s worth of requests',
+      label: "the hub dispatched a full session's worth of requests",
     });
 
     manual.dispatched.shift()!();
@@ -325,10 +322,9 @@ describe('DevTools hub in-flight request cap (#758)', () => {
     for (let batch = 0; batch < batches; batch++) {
       const sent = (batch + 1) * perBatch;
       requestMany(hub, connection, batch * perBatch + 1, perBatch);
-      await awaitCondition(
-        () => connection.received.filter((frame) => frame.kind === 'error').length === sent,
-        { label: `the hub answered all ${sent} requests` },
-      );
+      await awaitCondition(() => connection.received.filter((frame) => frame.kind === 'error').length === sent, {
+        label: `the hub answered all ${sent} requests`,
+      });
     }
 
     // Every answer is the method's own rejection...
@@ -394,10 +390,7 @@ describe('DevTools hub in-flight request cap (#758)', () => {
     // The socket half: the hub keeps a session per connection, and the
     // route default is `Infinity`.
     const system = newSystem('devtools-connection-cap');
-    const server = new DevToolsServer(
-      system,
-      { port: 0, host: '127.0.0.1' } as DevToolsOptionsType,
-    );
+    const server = new DevToolsServer(system, { port: 0, host: '127.0.0.1' } as DevToolsOptionsType);
     server.start();
     const endpoint = compile(server.routes()).find((route) => route.kind === 'websocket');
     if (!endpoint || endpoint.kind !== 'websocket') throw new Error('expected a websocket endpoint');

@@ -25,12 +25,7 @@ import {
 } from './Constants.js';
 import { countUnhandled } from '../internal/Unhandled.js';
 import { none, some, type Option } from '../util/Option.js';
-import {
-  ClusterDowningReason,
-  ClusterJoinUnsuccessfulReason,
-  CoordinatedShutdownId,
-  Phases,
-} from '../CoordinatedShutdown.js';
+import { ClusterDowningReason, ClusterJoinUnsuccessfulReason, CoordinatedShutdownId, Phases } from '../CoordinatedShutdown.js';
 import { ClusterExtensionId } from './ClusterExtension.js';
 import { EnvelopeTrust } from './EnvelopeTrust.js';
 import { readShardingHealthCheckNamesFromConfig, registerClusterHealthChecks } from './ClusterHealthChecks.js';
@@ -134,10 +129,7 @@ import { isSingletonManagerPath } from '../internal/SystemPaths.js';
 import { RemoteWatcher } from './RemoteWatcher.js';
 import { sanitizeNodeAddressForLog, sanitizeWireKindForLog, sanitizeWireLogContext } from './WireValidation.js';
 import { holdsConnectionTo, InMemoryTransport, TcpTransport, type Transport } from './Transport.js';
-import type {
-  ClusterPartitionView,
-  DowningProvider,
-} from './downing/DowningProvider.js';
+import type { ClusterPartitionView, DowningProvider } from './downing/DowningProvider.js';
 import {
   DEFAULT_DOWN_ALL_WHEN_UNSTABLE,
   DEFAULT_STABLE_AFTER_MS,
@@ -184,9 +176,7 @@ export type JoinGiveUpNotice = {
  * restart, where a `leaving` member either does or does not hold the gate
  * open for its replacement.  It does not here.
  */
-const UP_THRESHOLD_STATUSES: ReadonlySet<MemberStatus> = new Set<MemberStatus>([
-  'joining', 'weakly-up', 'up',
-]);
+const UP_THRESHOLD_STATUSES: ReadonlySet<MemberStatus> = new Set<MemberStatus>(['joining', 'weakly-up', 'up']);
 
 /**
  * Which merge-path guard refused a gossiped member record.  Closed, and
@@ -194,12 +184,18 @@ const UP_THRESHOLD_STATUSES: ReadonlySet<MemberStatus> = new Set<MemberStatus>([
  * series an operator carries forever.
  */
 const GOSSIP_REFUSAL_REASONS = [
-  'map-cap', 'version-skew', 'timestamp-skew', 'replayed-frame', 'self-claim', 'removed-run',
-  'foreign-cluster', 'rate-limit',
+  'map-cap',
+  'version-skew',
+  'timestamp-skew',
+  'replayed-frame',
+  'self-claim',
+  'removed-run',
+  'foreign-cluster',
+  'rate-limit',
 ] as const;
 
 /** One of {@link GOSSIP_REFUSAL_REASONS}. */
-type GossipRefusalReason = typeof GOSSIP_REFUSAL_REASONS[number];
+type GossipRefusalReason = (typeof GOSSIP_REFUSAL_REASONS)[number];
 
 /** Refusals since startup, one running total per reason. */
 type GossipRefusalCounts = Record<GossipRefusalReason, number>;
@@ -372,7 +368,9 @@ export class Cluster {
    * registration window by, since that is how fast a leader change reaches
    * the other members' regions (#1272).  Internal, like the field above.
    */
-  get _gossipIntervalMs(): number { return this.gossipIntervalMs; }
+  get _gossipIntervalMs(): number {
+    return this.gossipIntervalMs;
+  }
 
   private readonly members = new Map<string, Member>();
   /**
@@ -741,7 +739,8 @@ export class Cluster {
     // transport here rather than being re-read from config inside it — the
     // transport is constructible without a `Config` at all, and a second read
     // site would be a second precedence order.
-    this.transport = options.transport
+    this.transport =
+      options.transport
       ?? new TcpTransport(this.selfAddress, this.log, {
         // Declarative TLS (#1854): the option, else `actor-ts.remote.tls.*`,
         // merged by `join`.  Unset or null is the plaintext wire.
@@ -768,8 +767,8 @@ export class Cluster {
     if (options.transport != null && options.transport.self.toString() !== this.selfAddress.toString()) {
       throw new OptionsError(
         `ClusterOptions: the injected transport was built for ${options.transport.self} but this node's address is `
-        + `${this.selfAddress} — build the transport for the advertised host and port the cluster resolves, or set `
-        + 'advertisedHost / advertisedPort to the address the transport announces',
+          + `${this.selfAddress} — build the transport for the advertised host and port the cluster resolves, or set `
+          + 'advertisedHost / advertisedPort to the address the transport announces',
         'ClusterOptions',
         'transport',
         options.transport.self.toString(),
@@ -815,20 +814,17 @@ export class Cluster {
     // parks a peer and the provider decides (#929; `failureDetectionTick`).
     this.failureDetectorAutoDown = options.failureDetectorAutoDown ?? DEFAULT_FAILURE_DETECTOR_AUTO_DOWN;
     this.downSmallerIsland = options.downSmallerIsland ?? DEFAULT_DOWN_SMALLER_ISLAND;
-    this.runCoordinatedShutdownWhenDown =
-      options.runCoordinatedShutdownWhenDown ?? DEFAULT_RUN_COORDINATED_SHUTDOWN_WHEN_DOWN;
+    this.runCoordinatedShutdownWhenDown = options.runCoordinatedShutdownWhenDown ?? DEFAULT_RUN_COORDINATED_SHUTDOWN_WHEN_DOWN;
     // Validated here rather than in `ClusterOptionsValidator`, which is the
     // shape the rest of `src/` uses for a nested options block: the detector
     // and the φ block are each checked by their own validator in their own
     // consumer's constructor (`FailureDetector`, `PhiAccrualFailureDetector`),
     // and this block's consumer is `Cluster` itself (#839).
-    const splitBrainResolver: Partial<SplitBrainResolverOptionsType> =
-      options.splitBrainResolver ?? {};
+    const splitBrainResolver: Partial<SplitBrainResolverOptionsType> = options.splitBrainResolver ?? {};
     new SplitBrainResolverOptionsValidator().validate(splitBrainResolver);
     this.stableAfterMs = splitBrainResolver.stableAfterMs ?? DEFAULT_STABLE_AFTER_MS;
-    this._membershipSettleWindowMs = this.downing === null
-      ? fdOptions.downAfterMs
-      : Math.max(fdOptions.downAfterMs, this.stableAfterMs);
+    this._membershipSettleWindowMs =
+      this.downing === null ? fdOptions.downAfterMs : Math.max(fdOptions.downAfterMs, this.stableAfterMs);
     this.stabilityWindow = new StabilityWindow(
       this.stableAfterMs,
       splitBrainResolver.downAllWhenUnstable ?? DEFAULT_DOWN_ALL_WHEN_UNSTABLE,
@@ -840,14 +836,11 @@ export class Cluster {
     // default, and a config file that spells a default out must behave like
     // one that omits it (#841).
     const minRetention = options.tombstoneMinRetentionMs;
-    this.tombstoneMinRetentionMs = minRetention === undefined || minRetention === 0
-      ? 6 * fdOptions.downAfterMs
-      : minRetention;
+    this.tombstoneMinRetentionMs = minRetention === undefined || minRetention === 0 ? 6 * fdOptions.downAfterMs : minRetention;
     this.maxVersionSkewMs = options.maxVersionSkewMs ?? DEFAULT_MAX_VERSION_SKEW_MS;
     this.maxMembers = options.maxMembers ?? DEFAULT_MAX_MEMBERS;
     this.maxTombstones = options.maxTombstones ?? DEFAULT_MAX_TOMBSTONES;
-    this.gossipFramesPerSecondPerSender = options.gossipFramesPerSecondPerSender
-      ?? DEFAULT_GOSSIP_FRAMES_PER_SECOND_PER_SENDER;
+    this.gossipFramesPerSecondPerSender = options.gossipFramesPerSecondPerSender ?? DEFAULT_GOSSIP_FRAMES_PER_SECOND_PER_SENDER;
     this._envelopeTrust = new EnvelopeTrust(
       system,
       this.log,
@@ -858,8 +851,7 @@ export class Cluster {
     this.configurationCompatibilityEnforce =
       options.configurationCompatibilityEnforce ?? DEFAULT_CONFIGURATION_COMPATIBILITY_ENFORCE;
     this.configurationCheckedPaths = new Set(
-      options.configurationCompatibilityCheckedPaths
-      ?? DEFAULT_CONFIGURATION_COMPATIBILITY_CHECKED_PATHS,
+      options.configurationCompatibilityCheckedPaths ?? DEFAULT_CONFIGURATION_COMPATIBILITY_CHECKED_PATHS,
     );
     // Published here, from the resolved options, rather than read back out of
     // `system.config` anywhere later: the whole point is the EFFECTIVE value,
@@ -867,24 +859,17 @@ export class Cluster {
     // over HOCON over the built-in defaults (#844).  The three the framework
     // can answer for itself; anything else arrives through
     // `publishConfigurationFact`.
-    this.publishConfigurationFact(
-      ConfigKeys.remote.maxFrameBytes,
-      String(options.maxFrameBytes ?? DEFAULT_MAX_FRAME_BYTES),
-    );
-    this.publishConfigurationFact(
-      ConfigKeys.cluster.failureDetector.heartbeatInterval,
-      String(fdOptions.heartbeatIntervalMs),
-    );
-    this.publishConfigurationFact(
-      ConfigKeys.cluster.tombstone.timeToLive,
-      String(this.tombstoneTtlMs),
-    );
+    this.publishConfigurationFact(ConfigKeys.remote.maxFrameBytes, String(options.maxFrameBytes ?? DEFAULT_MAX_FRAME_BYTES));
+    this.publishConfigurationFact(ConfigKeys.cluster.failureDetector.heartbeatInterval, String(fdOptions.heartbeatIntervalMs));
+    this.publishConfigurationFact(ConfigKeys.cluster.tombstone.timeToLive, String(this.tombstoneTtlMs));
     // The serialization facts (#450) are restated on every registry change:
     // an application registers its serializers and classes whenever it
     // likes, usually after the cluster has started.  Only when one of them is
     // checked — the registry is then built here rather than on first send.
-    if (this.configurationCheckedPaths.has(SERIALIZATION_BINDINGS_DIGEST_FACT)
-      || this.configurationCheckedPaths.has(SERIALIZATION_DECODABLE_IDS_FACT)) {
+    if (
+      this.configurationCheckedPaths.has(SERIALIZATION_BINDINGS_DIGEST_FACT)
+      || this.configurationCheckedPaths.has(SERIALIZATION_DECODABLE_IDS_FACT)
+    ) {
       this.publishSerializationFacts();
       this.serialization().onBindingsChanged(() => this.publishSerializationFacts());
     }
@@ -935,10 +920,7 @@ export class Cluster {
    * that `minimumMembersBeforeUp` holds with peers present keeps waiting,
    * since the members it lacks can still arrive.
    */
-  static async join(
-    system: ActorSystem,
-    options: ClusterOptions,
-  ): Promise<Cluster> {
+  static async join(system: ActorSystem, options: ClusterOptions): Promise<Cluster> {
     const merged = withClusterConfigDefaults(system.config, options as ClusterOptionsType);
     // Resolved here rather than in the constructor, for two reasons: the
     // validator has to see the address the node will actually advertise (a
@@ -958,7 +940,7 @@ export class Cluster {
       // the switch off.  Plaintext was asked for — say what is being ignored.
       system.log.warn(
         `${ConfigKeys.remote.tls.enabled} is off, so the certificate files under actor-ts.remote.tls are ignored and `
-        + 'the cluster wire is plaintext.  Turn it on to encrypt the wire, or remove the files (#1854).',
+          + 'the cluster wire is plaintext.  Turn it on to encrypt the wire, or remove the files (#1854).',
       );
     }
     if (advertisedHostWasDerived(merged)) reportDerivedAdvertisedHost(system, resolvedOptions);
@@ -985,16 +967,10 @@ export class Cluster {
     // The phase before it hands this node's shards off, which `leave()` would
     // do anyway; as a task of its own it runs under its own phase timeout, and
     // the shards are gone before the leave is even begun (#1465).
-    coordinatedShutdown.addFrameworkTask(
-      Phases.ClusterShardingShutdownRegion,
-      SHARDING_SHUTDOWN_TASK_NAME,
-      () => cluster.shutdownSharding(),
+    coordinatedShutdown.addFrameworkTask(Phases.ClusterShardingShutdownRegion, SHARDING_SHUTDOWN_TASK_NAME, () =>
+      cluster.shutdownSharding(),
     );
-    coordinatedShutdown.addFrameworkTask(
-      Phases.ClusterLeave,
-      CLUSTER_LEAVE_TASK_NAME,
-      () => cluster.leave(),
-    );
+    coordinatedShutdown.addFrameworkTask(Phases.ClusterLeave, CLUSTER_LEAVE_TASK_NAME, () => cluster.leave());
     // A bare `terminate()` does not leave — with the shipped
     // `run-by-actor-system-terminate = false` it runs no pipeline — so the
     // downing provider was never shut down: a lease-majority winner went on
@@ -1170,7 +1146,11 @@ export class Cluster {
    * cut the replay short.
    */
   private replay(listener: (event: ClusterEvent) => void, event: ClusterEvent): void {
-    try { listener(event); } catch (e) { this.log.warn('listener threw during replay', e); }
+    try {
+      listener(event);
+    } catch (e) {
+      this.log.warn('listener threw during replay', e);
+    }
   }
 
   private _listeners: ClusterListenerRegistration[] = [];
@@ -1279,9 +1259,7 @@ export class Cluster {
     const identities = this.selfStorageIdentitiesSnapshot();
     const facts = this.selfConfigurationFactsSnapshot();
     const data = member.toData();
-    const withIdentities = identities === undefined
-      ? data
-      : { ...data, storageIdentities: identities };
+    const withIdentities = identities === undefined ? data : { ...data, storageIdentities: identities };
     const withFacts = facts === undefined ? withIdentities : { ...withIdentities, configurationFacts: facts };
     return this.selfAppVersion === undefined ? withFacts : { ...withFacts, appVersion: this.selfAppVersion };
   }
@@ -1337,11 +1315,11 @@ export class Cluster {
       this.storageIdentityMismatchReported.add(field);
       this.log.warn(
         `persistence: ${STORAGE_IDENTITY_FIELD_LABELS[field]} storage identity differs between this node `
-        + `and ${member.address} — the two are not reading the same database, so an entity that moves `
-        + 'between them recovers a different history: two nodes, two histories, no error on either '
-        + '(#1358). Point every node at the SAME database instance (matching connection strings, one '
-        + 'bucket, one keyspace), or use replicated event sourcing where per-node journals are the '
-        + 'intended design.',
+          + `and ${member.address} — the two are not reading the same database, so an entity that moves `
+          + 'between them recovers a different history: two nodes, two histories, no error on either '
+          + '(#1358). Point every node at the SAME database instance (matching connection strings, one '
+          + 'bucket, one keyspace), or use replicated event sourcing where per-node journals are the '
+          + 'intended design.',
       );
     }
   }
@@ -1407,8 +1385,7 @@ export class Cluster {
     if (name.length > MAX_CONFIGURATION_FACT_NAME_LENGTH) return;
     if (!CONFIGURATION_FACT_NAME_PATTERN.test(name)) return;
     if (value.length === 0 || value.length > MAX_CONFIGURATION_FACT_VALUE_LENGTH) return;
-    if (this.selfConfigurationFacts.size >= MAX_CONFIGURATION_FACTS
-      && !this.selfConfigurationFacts.has(name)) {
+    if (this.selfConfigurationFacts.size >= MAX_CONFIGURATION_FACTS && !this.selfConfigurationFacts.has(name)) {
       return;
     }
     this.selfConfigurationFacts.set(name, value);
@@ -1590,7 +1567,10 @@ export class Cluster {
       // gives: the names are caller-supplied, and `[[Set]]` walks the
       // prototype chain.
       Object.defineProperty(snapshot, name, {
-        value, enumerable: true, writable: true, configurable: true,
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
       });
     }
     return snapshot;
@@ -1644,35 +1624,29 @@ export class Cluster {
    * peer, which is a capacity change somebody has to know about, while warning
    * means nothing has changed yet.
    */
-  private reportConfigurationMismatch(
-    member: Member,
-    fact: string,
-    ours: string,
-    theirs: string,
-  ): void {
+  private reportConfigurationMismatch(member: Member, fact: string, ours: string, theirs: string): void {
     const keys = ConfigKeys.cluster.configurationCompatibilityCheck;
     const enforcing = this.configurationCompatibilityEnforce;
     const consequence = enforcing
-      ? 'Enforcement is on, so this node has stopped placing work on that peer until the '
-        + 'values agree.'
+      ? 'Enforcement is on, so this node has stopped placing work on that peer until the ' + 'values agree.'
       : `Nothing has changed as a result: set ${keys.enforce} = on to bar a diverging peer `
         + "from this node's placement candidates.";
-    const message = fact === SERIALIZATION_DECODABLE_IDS_FACT
-      ? `configuration: ${member.address} cannot decode serializer id(s) `
-        + `${this.serializerIdsMissingAt(theirs).join(', ')}, which this node encodes bound message classes with — `
-        + `it decodes ${theirs}, so a message of such a class sent to it is dropped on arrival (#450). `
-        + 'Register the same serializers on every node that receives those classes. '
-        + `${consequence}`
-      : `configuration: ${fact} differs between this node (${ours}) and `
-        + `${member.address} (${theirs}) — ${keys.checkedPaths} asks for the two to agree (#844). `
-        + 'What is compared is the EFFECTIVE value, so check the code that builds the options as '
-        + `well as the config file. ${consequence}`;
-    if (enforcing) this.log.error(message); else this.log.warn(message);
+    const message =
+      fact === SERIALIZATION_DECODABLE_IDS_FACT
+        ? `configuration: ${member.address} cannot decode serializer id(s) `
+          + `${this.serializerIdsMissingAt(theirs).join(', ')}, which this node encodes bound message classes with — `
+          + `it decodes ${theirs}, so a message of such a class sent to it is dropped on arrival (#450). `
+          + 'Register the same serializers on every node that receives those classes. '
+          + `${consequence}`
+        : `configuration: ${fact} differs between this node (${ours}) and `
+          + `${member.address} (${theirs}) — ${keys.checkedPaths} asks for the two to agree (#844). `
+          + 'What is compared is the EFFECTIVE value, so check the code that builds the options as '
+          + `well as the config file. ${consequence}`;
+    if (enforcing) this.log.error(message);
+    else this.log.warn(message);
     // For the decodable ids, what was compared on this side is the ids this
     // node encodes with, so that is the value the event carries as ours.
-    const compared = fact === SERIALIZATION_DECODABLE_IDS_FACT
-      ? this.serialization().encodingSerializerIds().join(',')
-      : ours;
+    const compared = fact === SERIALIZATION_DECODABLE_IDS_FACT ? this.serialization().encodingSerializerIds().join(',') : ours;
     this.emit(new MemberConfigurationMismatch(member, fact, compared, theirs, enforcing));
   }
 
@@ -1756,9 +1730,7 @@ export class Cluster {
    */
   placementCandidates(): Member[] {
     if (!this.configurationCompatibilityEnforce) return this.upMembers();
-    return this.upMembers().filter(
-      (member) => member.address.equals(this.selfAddress) || !this.divergesInConfiguration(member),
-    );
+    return this.upMembers().filter((member) => member.address.equals(this.selfAddress) || !this.divergesInConfiguration(member));
   }
 
   /** {@link placementCandidates}, narrowed to members carrying `role`. */
@@ -1769,18 +1741,18 @@ export class Cluster {
   /** Members in the `up` state, ordered by address — the "active set". */
   upMembers(): Member[] {
     return Array.from(this.members.values())
-      .filter(member => member.status === 'up')
+      .filter((member) => member.status === 'up')
       .sort((a, b) => a.address.compareTo(b.address));
   }
 
   /** Reachable members (up + weakly-up + joining + leaving), as {@link Member.isReachable} counts them. */
   reachableMembers(): Member[] {
-    return Array.from(this.members.values()).filter(member => member.isReachable());
+    return Array.from(this.members.values()).filter((member) => member.isReachable());
   }
 
   /** Up members that carry the given role tag. */
   upMembersWithRole(role: string): Member[] {
-    return this.upMembers().filter(member => member.hasRole(role));
+    return this.upMembers().filter((member) => member.hasRole(role));
   }
 
   /**
@@ -1838,7 +1810,9 @@ export class Cluster {
       return () => {};
     }
     this.joinGiveUpListeners.add(listener);
-    return () => { this.joinGiveUpListeners.delete(listener); };
+    return () => {
+      this.joinGiveUpListeners.delete(listener);
+    };
   }
 
   /**
@@ -1896,7 +1870,9 @@ export class Cluster {
    */
   _registerOutboundAskRef(path: string, ref: ActorRef): () => void {
     this.outboundAskRefs.set(path, ref);
-    return () => { this.outboundAskRefs.delete(path); };
+    return () => {
+      this.outboundAskRefs.delete(path);
+    };
   }
 
   /** @internal The outstanding ask ref encoded at `path`, if there is one (#1582). */
@@ -1972,13 +1948,15 @@ export class Cluster {
     const decodable = claims[SERIALIZATION_DECODABLE_IDS_FACT];
     if (decodable === undefined || decodable.split(',').includes(String(serializerId))) return true;
     const latch = `${serializerId}@${to}`;
-    if (!this.undecodableRefusalsReported.has(latch)
-      && this.undecodableRefusalsReported.size < MAX_REPORTED_CONFIGURATION_MISMATCHES) {
+    if (
+      !this.undecodableRefusalsReported.has(latch)
+      && this.undecodableRefusalsReported.size < MAX_REPORTED_CONFIGURATION_MISMATCHES
+    ) {
       this.undecodableRefusalsReported.add(latch);
       this.log.error(
         `refusing to send a message bound to serializer id ${serializerId} to ${to}: that node decodes only `
-        + `${decodable}, and ${ConfigKeys.cluster.configurationCompatibilityCheck.enforce} is on (#450). `
-        + 'Register the serializer on that node; this is logged once per node and id.',
+          + `${decodable}, and ${ConfigKeys.cluster.configurationCompatibilityCheck.enforce} is on (#450). `
+          + 'Register the serializer on that node; this is logged once per node and id.',
       );
     }
     return false;
@@ -1990,12 +1968,15 @@ export class Cluster {
    * when there is none, or it refused the bytes, which is logged: the frame was
    * well-formed, so the connection stays and only this message is lost.
    */
-  private deserializedBody(from: NodeAddress, message: EnvelopeMessage & { serializerId: number }): { value: unknown } | undefined {
+  private deserializedBody(
+    from: NodeAddress,
+    message: EnvelopeMessage & { serializerId: number },
+  ): { value: unknown } | undefined {
     const serializer = this.serialization().findById(message.serializerId);
     if (serializer === undefined) {
       this.log.warn(
         `dropping an envelope from ${from} to ${message.to}: it names serializer id ${message.serializerId}, `
-        + 'which is not registered on this node',
+          + 'which is not registered on this node',
       );
       return undefined;
     }
@@ -2004,7 +1985,7 @@ export class Cluster {
     } catch (e) {
       this.log.warn(
         `dropping an envelope from ${from} to ${message.to}: serializer '${serializer.name}' (id ${serializer.id}) `
-        + 'could not read its body',
+          + 'could not read its body',
         e,
       );
       return undefined;
@@ -2098,13 +2079,17 @@ export class Cluster {
    */
   private reportOutboundRefusal(to: NodeAddress, kind: string): void {
     const frame = kind === 'envelope' ? 'envelope' : 'wire';
-    metricsOf(this.system).counter(
-      'cluster_outbound_refusals_total', { frame },
-      {
-        help: 'Cumulative count of frames this node refused to send because the destination '
-          + 'was neither a cluster member nor a node this one already holds a connection to.',
-      },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'cluster_outbound_refusals_total',
+        { frame },
+        {
+          help:
+            'Cumulative count of frames this node refused to send because the destination '
+            + 'was neither a cluster member nor a node this one already holds a connection to.',
+        },
+      )
+      .inc();
     this.outboundRefusalsSuppressed += 1;
     const now = this.system.clock.now();
     if (now - this.lastOutboundRefusalReportAt < OUTBOUND_REFUSAL_REPORT_INTERVAL_MS) return;
@@ -2113,7 +2098,7 @@ export class Cluster {
     this.outboundRefusalsSuppressed = 0;
     this.log.warn(
       `refused to send ${count} frame(s) to an address that is neither a member nor held by an open connection `
-      + `— most recently ${sanitizeWireKindForLog(kind)} to ${sanitizeNodeAddressForLog(to)}`,
+        + `— most recently ${sanitizeWireKindForLog(kind)} to ${sanitizeNodeAddressForLog(to)}`,
     );
   }
 
@@ -2375,14 +2360,19 @@ export class Cluster {
     // the epoch only ensures a fresh process starts above any
     // version that previous incarnation could have reached.
     const me = new Member(
-      this.selfAddress, 'joining', Date.now(), this.selfRoles,
+      this.selfAddress,
+      'joining',
+      Date.now(),
+      this.selfRoles,
       // Store identities that resolved before the join seed the member here;
       // later ones arrive through `publishStorageIdentity` (#1358).
-      undefined, this.selfStorageIdentitiesSnapshot(),
+      undefined,
+      this.selfStorageIdentitiesSnapshot(),
       // The configuration facts are not stored here — they ride the stamp in
       // `memberDataForGossip`.  The app version is known from the options and
       // fixed for this incarnation, so it seeds the record (#843).
-      undefined, this.selfAppVersion,
+      undefined,
+      this.selfAppVersion,
     );
     // Same seed, same argument: peers hold a high-water mark per sender, so a
     // fresh process has to start above every frame the previous incarnation of
@@ -2390,9 +2380,7 @@ export class Cluster {
     this.gossipSequence = Date.now();
     this.setMember(me);
     this.emit(new MemberJoined(me));
-    this.log.debug(
-      `self joining: epoch=v${me.version} roles=[${[...this.selfRoles].join(',')}]`,
-    );
+    this.log.debug(`self joining: epoch=v${me.version} roles=[${[...this.selfRoles].join(',')}]`);
 
     for (const seed of seeds) {
       const address = NodeAddress.parse(seed.includes('@') ? seed : `${this.system.name}@${seed}`);
@@ -2400,9 +2388,7 @@ export class Cluster {
     }
 
     if (this.seedAddrs.length > 0) {
-      this.log.debug(
-        `contacting ${this.seedAddrs.length} seed(s): [${this.seedAddrs.map((a) => a.toString()).join(',')}]`,
-      );
+      this.log.debug(`contacting ${this.seedAddrs.length} seed(s): [${this.seedAddrs.map((a) => a.toString()).join(',')}]`);
       this.contactSeeds();
       // Keep dialling the seeds until self is `up` — not until one of them
       // answers, and not merely until self leaves `joining`.  This loop is the
@@ -2416,7 +2402,9 @@ export class Cluster {
       // exactly while the node is stuck, it carries the diagnosis for the case
       // where nothing will ever promote it (#1351).
       this.seedTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-        this.seedRetryIntervalMs, this.seedRetryIntervalMs, () => {
+        this.seedRetryIntervalMs,
+        this.seedRetryIntervalMs,
+        () => {
           const self = this.members.get(this.selfAddress.toString());
           if (!self || (self.status !== 'joining' && self.status !== 'weakly-up')) {
             this.seedTimer?.cancel();
@@ -2437,15 +2425,13 @@ export class Cluster {
 
     // Schedule automatic joining→weakly-up promotion if configured.
     if (this.weaklyUpAfterMs > 0) {
-      this.weaklyUpTimer = this.system.scheduler.scheduleOnceFunction(
-        this.weaklyUpAfterMs, () => {
-          const me = this.members.get(this.selfAddress.toString());
-          if (me?.status === 'joining') {
-            this.updateMember(me.withStatus('weakly-up'));
-          }
-          this.weaklyUpTimer = null;
-        },
-      );
+      this.weaklyUpTimer = this.system.scheduler.scheduleOnceFunction(this.weaklyUpAfterMs, () => {
+        const me = this.members.get(this.selfAddress.toString());
+        if (me?.status === 'joining') {
+          this.updateMember(me.withStatus('weakly-up'));
+        }
+        this.weaklyUpTimer = null;
+      });
     }
 
     // Counted from here, the join, and not from anything before it: a
@@ -2453,18 +2439,23 @@ export class Cluster {
     // question the deadline asks is how long joining takes (#1500).
     this.armJoinGiveUp();
 
-    this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.gossipIntervalMs, this.gossipIntervalMs, () => this.gossipTick(),
+    this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(this.gossipIntervalMs, this.gossipIntervalMs, () =>
+      this.gossipTick(),
     );
     if (this.seedAddrs.length > 0 || this.rediscovery !== null) this.armSeedRedial();
     this.heartbeatTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.failureDetector.interval, this.failureDetector.interval, () => this.heartbeatTick(),
+      this.failureDetector.interval,
+      this.failureDetector.interval,
+      () => this.heartbeatTick(),
     );
     this.fdTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.failureDetector.interval, this.failureDetector.interval, () => this.failureDetectionTick(),
+      this.failureDetector.interval,
+      this.failureDetector.interval,
+      () => this.failureDetectionTick(),
     );
     this.tombstonePruneTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.tombstonePruneIntervalMs, this.tombstonePruneIntervalMs,
+      this.tombstonePruneIntervalMs,
+      this.tombstonePruneIntervalMs,
       () => this.tombstonePruneTick(),
     );
     // Armed only when asked for.  The other four timers are how the cluster
@@ -2473,7 +2464,8 @@ export class Cluster {
     // (#842).
     if (this.publishStatsIntervalMs > 0) {
       this.statsTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-        this.publishStatsIntervalMs, this.publishStatsIntervalMs,
+        this.publishStatsIntervalMs,
+        this.publishStatsIntervalMs,
         () => this.publishStatsTick(),
       );
     }
@@ -2558,9 +2550,7 @@ export class Cluster {
   }
 
   private onNeverSelfElection(): void {
-    this.log.debug(
-      "self-election disabled — staying 'joining' until a peer's leader promotes this node",
-    );
+    this.log.debug("self-election disabled — staying 'joining' until a peer's leader promotes this node");
   }
 
   /**
@@ -2572,8 +2562,7 @@ export class Cluster {
    */
   private onDeferredSelfElection(afterMs: number): void {
     this.log.debug(
-      `self-election deferred: this node forms a new cluster only if no peer has `
-      + `promoted it within ${afterMs} ms`,
+      `self-election deferred: this node forms a new cluster only if no peer has ` + `promoted it within ${afterMs} ms`,
     );
     this.selfElectionTimer = this.system.scheduler.scheduleOnceFunction(afterMs, () => {
       this.selfElectionTimer = null;
@@ -2603,7 +2592,8 @@ export class Cluster {
     if (!this.upThresholdSatisfied()) return this.holdSelfElection(reason, level);
     this.heldSelfElection = null;
     const message = `self-electing as first cluster member — ${reason}`;
-    if (level === 'info') this.log.info(message); else this.log.debug(message);
+    if (level === 'info') this.log.info(message);
+    else this.log.debug(message);
     this._selfElected = true;
     this.updateMember(me.withStatus('up'));
   }
@@ -2627,14 +2617,13 @@ export class Cluster {
     this.heldSelfElection = { reason, level };
     this.log.info(
       `holding self-election — ${reason}, but ${ConfigKeys.cluster.minimumMembersBeforeUp} is not `
-      + `met yet (${this.upThresholdShortfall()}). No node moves to "up" until it is.`,
+        + `met yet (${this.upThresholdShortfall()}). No node moves to "up" until it is.`,
     );
   }
 
   /** Members that count toward the Up threshold — see {@link UP_THRESHOLD_STATUSES}. */
   private membersCountingTowardUpThreshold(): Member[] {
-    return Array.from(this.members.values())
-      .filter((member) => UP_THRESHOLD_STATUSES.has(member.status));
+    return Array.from(this.members.values()).filter((member) => UP_THRESHOLD_STATUSES.has(member.status));
   }
 
   /**
@@ -2824,8 +2813,8 @@ export class Cluster {
     this.coldStartStallReported = true;
     this.log.warn(
       `still "${status}" after ${this.seedRounds} seed-contact round(s), and nothing can promote `
-      + `this node: no member is "up", so there is no leader, and only a leader moves a node `
-      + `from "${status}" to "up" — ${this.coldStartStallRemedy(this.livePeerCount())}`,
+        + `this node: no member is "up", so there is no leader, and only a leader moves a node `
+        + `from "${status}" to "up" — ${this.coldStartStallRemedy(this.livePeerCount())}`,
     );
   }
 
@@ -2911,8 +2900,8 @@ export class Cluster {
   /** Arm the join deadline, when one is configured (#1500) — see {@link onJoinDeadline}. */
   private armJoinGiveUp(): void {
     if (this.shutdownAfterUnsuccessfulJoinMs <= 0) return;
-    this.joinGiveUpTimer = this.system.scheduler.scheduleOnceFunction(
-      this.shutdownAfterUnsuccessfulJoinMs, () => this.onJoinDeadline(),
+    this.joinGiveUpTimer = this.system.scheduler.scheduleOnceFunction(this.shutdownAfterUnsuccessfulJoinMs, () =>
+      this.onJoinDeadline(),
     );
   }
 
@@ -2938,9 +2927,7 @@ export class Cluster {
     const self = this.members.get(this.selfAddress.toString());
     if (!self || (self.status !== 'joining' && self.status !== 'weakly-up')) return;
     if (this.nothingCanPromoteThisNode()) return this.giveUpJoin(self.status);
-    this.joinGiveUpTimer = this.system.scheduler.scheduleOnceFunction(
-      this.seedRetryIntervalMs, () => this.onJoinDeadline(),
-    );
+    this.joinGiveUpTimer = this.system.scheduler.scheduleOnceFunction(this.seedRetryIntervalMs, () => this.onJoinDeadline());
   }
 
   /**
@@ -2964,10 +2951,10 @@ export class Cluster {
     // node gone has to be able to find the line that says why it went.
     this.log.warn(
       `giving up the join: ${ConfigKeys.cluster.shutdownAfterUnsuccessfulJoin} = `
-      + `${this.shutdownAfterUnsuccessfulJoinMs} ms has passed with this node still "${status}", and `
-      + 'nothing can promote it — no member is "up", so there is no leader, and no self-election of '
-      + `its own is pending — ${this.coldStartStallRemedy(this.livePeerCount())}. Leaving the cluster `
-      + 'and running the coordinated-shutdown pipeline with ClusterJoinUnsuccessfulReason.',
+        + `${this.shutdownAfterUnsuccessfulJoinMs} ms has passed with this node still "${status}", and `
+        + 'nothing can promote it — no member is "up", so there is no leader, and no self-election of '
+        + `its own is pending — ${this.coldStartStallRemedy(this.livePeerCount())}. Leaving the cluster `
+        + 'and running the coordinated-shutdown pipeline with ClusterJoinUnsuccessfulReason.',
     );
     // Before the leave, so the notice carries the status the node gave up in
     // rather than the `leaving` it is about to be.  A readiness wait settling
@@ -2975,9 +2962,12 @@ export class Cluster {
     // a caller that runs the pipeline in response joins this run.
     this.announceJoinGivenUp({ deadlineMs: this.shutdownAfterUnsuccessfulJoinMs, selfStatus: status });
     void this.leaveAtOnce().catch((e) => this.log.warn('leaving after the join was given up failed', e));
-    void this.system.extension(CoordinatedShutdownId).run(ClusterJoinUnsuccessfulReason.instance)
-      .catch((e: unknown) => this.log.error(
-        'the coordinated-shutdown pipeline this node started after giving up its join halted', e));
+    void this.system
+      .extension(CoordinatedShutdownId)
+      .run(ClusterJoinUnsuccessfulReason.instance)
+      .catch((e: unknown) =>
+        this.log.error('the coordinated-shutdown pipeline this node started after giving up its join halted', e),
+      );
   }
 
   /** Tell every {@link _onJoinGivenUp} listener, once, and keep the notice for late ones. */
@@ -2987,7 +2977,11 @@ export class Cluster {
     this.joinGiveUpListeners.clear();
     for (const listener of listeners) {
       // One listener's failure must not keep the node from leaving.
-      try { listener(notice); } catch (e) { this.log.warn('a join give-up listener threw', e); }
+      try {
+        listener(notice);
+      } catch (e) {
+        this.log.warn('a join give-up listener threw', e);
+      }
     }
   }
 
@@ -3015,10 +3009,10 @@ export class Cluster {
     this.upThresholdWaitReported = true;
     this.log.warn(
       `still "${status}" after ${this.seedRounds} seed-contact round(s): `
-      + `${ConfigKeys.cluster.minimumMembersBeforeUp} holds every promotion to "up" until enough `
-      + `members are present, and ${this.upThresholdShortfall()}. This clears itself as soon as `
-      + 'the missing member(s) join; if the deployment has no more nodes to give, the threshold '
-      + 'is set above its size.',
+        + `${ConfigKeys.cluster.minimumMembersBeforeUp} holds every promotion to "up" until enough `
+        + `members are present, and ${this.upThresholdShortfall()}. This clears itself as soon as `
+        + 'the missing member(s) join; if the deployment has no more nodes to give, the threshold '
+        + 'is set above its size.',
     );
   }
 
@@ -3036,31 +3030,45 @@ export class Cluster {
       // Records with no live peer behind them — a tombstone, a `down` record —
       // mean something did answer and has gone again, and "nobody answered"
       // would send the operator to check an address that demonstrably worked.
-      const opening = this.members.size > 1
-        ? 'no live peer is left: every peer that answered has left since, or was downed'
-        : 'no seed has answered at all';
-      return `${opening}. Seeds: `
+      const opening =
+        this.members.size > 1
+          ? 'no live peer is left: every peer that answered has left since, or was downed'
+          : 'no seed has answered at all';
+      return (
+        `${opening}. Seeds: `
         + `[${this.seedAddrs.map((a) => a.toString()).join(', ')}]. Check that these are the `
         + 'addresses those nodes advertise (not their bind addresses), that their processes are '
-        + 'running, and that the port is reachable from here';
+        + 'running, and that the port is reachable from here'
+      );
     }
-    return match(this.selfElection)
-      .with('immediate', () =>
-        `${peers} peer(s) are known and every one of them is stuck the same way. Each node was `
-        + "started with a non-empty seed list and selfElection: 'immediate', which self-elects "
-        + 'only on an *empty* one — so no node will ever form the cluster. Give exactly one node '
-        + 'seeds: [], or pass stableObservation: true to Cluster.bootstrap, which elects an '
-        + 'initial seed and derives the selfElection pairing itself')
-      .with('never', () =>
-        `${peers} peer(s) are known but none is "up". This node has selfElection: 'never', so it `
-        + 'waits to be promoted — the node elected to form the cluster has not reached "up"')
-      // Unreachable in practice, and kept for exhaustiveness rather than for
-      // the message: a deferred election that has already fired left this node
-      // `up`, which cancels the loop that calls this.
-      .with(P.number, (afterMs) =>
-        `${peers} peer(s) are known but none is "up", and this node's ${afterMs} ms `
-        + 'self-election grace elapsed without forming one')
-      .exhaustive();
+    return (
+      match(this.selfElection)
+        .with(
+          'immediate',
+          () =>
+            `${peers} peer(s) are known and every one of them is stuck the same way. Each node was `
+            + "started with a non-empty seed list and selfElection: 'immediate', which self-elects "
+            + 'only on an *empty* one — so no node will ever form the cluster. Give exactly one node '
+            + 'seeds: [], or pass stableObservation: true to Cluster.bootstrap, which elects an '
+            + 'initial seed and derives the selfElection pairing itself',
+        )
+        .with(
+          'never',
+          () =>
+            `${peers} peer(s) are known but none is "up". This node has selfElection: 'never', so it `
+            + 'waits to be promoted — the node elected to form the cluster has not reached "up"',
+        )
+        // Unreachable in practice, and kept for exhaustiveness rather than for
+        // the message: a deferred election that has already fired left this node
+        // `up`, which cancels the loop that calls this.
+        .with(
+          P.number,
+          (afterMs) =>
+            `${peers} peer(s) are known but none is "up", and this node's ${afterMs} ms `
+            + 'self-election grace elapsed without forming one',
+        )
+        .exhaustive()
+    );
   }
 
   /**
@@ -3080,13 +3088,17 @@ export class Cluster {
   private noSeedRemedy(): string {
     const opening = 'this node has no seed to contact — its seed list is empty, or names only itself';
     if (this.selfElection === 'never') {
-      return `${opening} — and selfElection: 'never' keeps it from forming a cluster of its own, so only a `
+      return (
+        `${opening} — and selfElection: 'never' keeps it from forming a cluster of its own, so only a `
         + 'peer that lists it as a seed can bring it in, and none has. Give it the seeds of the cluster it '
-        + "belongs to, or let it found one with a selfElection other than 'never'";
+        + "belongs to, or let it found one with a selfElection other than 'never'"
+      );
     }
-    return `${opening}, so it founded the cluster itself — and ${ConfigKeys.cluster.minimumMembersBeforeUp} `
+    return (
+      `${opening}, so it founded the cluster itself — and ${ConfigKeys.cluster.minimumMembersBeforeUp} `
       + `has held that self-election since, until enough members are present (${this.upThresholdShortfall()}); `
-      + 'no member has joined it. Give the other nodes this address as a seed, or lower the threshold';
+      + 'no member has joined it. Give the other nodes this address as a seed, or lower the threshold'
+    );
   }
 
   private handleWire(from: NodeAddress, message: WireMessage): void {
@@ -3196,7 +3208,10 @@ export class Cluster {
    */
   private onUnhandledWire(message: WireMessage, from: NodeAddress): void {
     const custom = this.wireHandlers.get(message.kind);
-    if (custom) { custom(message, from); return; }
+    if (custom) {
+      custom(message, from);
+      return;
+    }
     this.onUnclaimedWire(message.kind, from);
   }
 
@@ -3232,14 +3247,14 @@ export class Cluster {
     const named = sanitizeWireKindForLog(kind);
     if (this.reportedUnclaimedWireKinds.has(named)) return;
     this.reportedUnclaimedWireKinds.add(named);
-    const capped = this.reportedUnclaimedWireKinds.size >= MAX_REPORTED_UNCLAIMED_WIRE_KINDS
-      ? ` — that is ${MAX_REPORTED_UNCLAIMED_WIRE_KINDS} distinct unclaimed kinds, `
-        + 'further ones are counted but not named'
-      : '';
+    const capped =
+      this.reportedUnclaimedWireKinds.size >= MAX_REPORTED_UNCLAIMED_WIRE_KINDS
+        ? ` — that is ${MAX_REPORTED_UNCLAIMED_WIRE_KINDS} distinct unclaimed kinds, ` + 'further ones are counted but not named'
+        : '';
     this.log.warn(
       `no handler for wire frame '${named}' from ${from.toString()}; dropping it — `
-      + 'either an extension this node did not start, or a peer speaking a '
-      + `protocol this build does not know${capped}`,
+        + 'either an extension this node did not start, or a peer speaking a '
+        + `protocol this build does not know${capped}`,
     );
   }
 
@@ -3262,12 +3277,11 @@ export class Cluster {
    */
   private isPlausibleHeartbeat(from: NodeAddress, message: HeartbeatMessage): boolean {
     const sequenceOk = Number.isSafeInteger(message.seq) && message.seq >= 0;
-    const timestampOk = Number.isFinite(message.ts)
-      && message.ts <= Date.now() + MAX_WALL_CLOCK_SKEW_MS;
+    const timestampOk = Number.isFinite(message.ts) && message.ts <= Date.now() + MAX_WALL_CLOCK_SKEW_MS;
     if (sequenceOk && timestampOk) return true;
     this.log.warn(
-      `heartbeat: rejecting implausible frame from ${from} ` +
-      `(seq=${message.seq}, ts=${message.ts}) — possible corruption or forgery`,
+      `heartbeat: rejecting implausible frame from ${from} `
+        + `(seq=${message.seq}, ts=${message.ts}) — possible corruption or forgery`,
     );
     return false;
   }
@@ -3303,8 +3317,12 @@ export class Cluster {
     // If the peer was unreachable and we see traffic again, flip it back —
     // unless it has told this node it no longer has it (#940), or the mark is
     // another node's that this node may not clear yet (#1828).
-    if (existing && existing.status === 'unreachable' && !this.refusedBy.has(peer.toString())
-      && this.clearsUnreachableMark(existing)) {
+    if (
+      existing
+      && existing.status === 'unreachable'
+      && !this.refusedBy.has(peer.toString())
+      && this.clearsUnreachableMark(existing)
+    ) {
       this.updateMember(existing.withStatus('up'));
       // `updateMember` has announced `MemberUp`, and a listener may have acted
       // on it — downed the peer, say.  A member that is no longer `up` is not
@@ -3440,9 +3458,9 @@ export class Cluster {
       this.refusedBy.add(key);
       this.log.warn(
         `${from} holds this node as removed and no longer accepts it; treating it as unreachable — `
-        + (this.downing === null
-          ? 'no downing provider is configured, so nothing here will take this node out'
-          : 'this node\'s downing provider decides whether it goes'),
+          + (this.downing === null
+            ? 'no downing provider is configured, so nothing here will take this node out'
+            : "this node's downing provider decides whether it goes"),
       );
     }
     if (member.status === 'up') this.updateMember(member.withStatus('unreachable'));
@@ -3527,9 +3545,7 @@ export class Cluster {
   private armSeedRedial(): void {
     if (this.seedRedialTimer !== null) return;
     const redialMs = this.seedRetryIntervalMs * SEED_REDIAL_AFTER_UP_FACTOR;
-    this.seedRedialTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      redialMs, redialMs, () => this.redialUnmetSeeds(),
-    );
+    this.seedRedialTimer = this.system.scheduler.scheduleAtFixedRateFunction(redialMs, redialMs, () => this.redialUnmetSeeds());
   }
 
   /**
@@ -3609,10 +3625,15 @@ export class Cluster {
     if (this.hasLivePeer()) return;
     this.rediscoveryInFlight = true;
     void lookup()
-      .then((found) => this.probeDiscovered(found), (error: unknown) => {
-        this.log.debug(`rediscovery: the lookup failed, trying again on the next redial (${String(error)})`);
-      })
-      .finally(() => { this.rediscoveryInFlight = false; });
+      .then(
+        (found) => this.probeDiscovered(found),
+        (error: unknown) => {
+          this.log.debug(`rediscovery: the lookup failed, trying again on the next redial (${String(error)})`);
+        },
+      )
+      .finally(() => {
+        this.rediscoveryInFlight = false;
+      });
   }
 
   /** Whether any member other than this node is neither down nor removed. */
@@ -3627,14 +3648,16 @@ export class Cluster {
   private probeDiscovered(found: readonly NodeAddress[]): void {
     if (!this.started) return;
     if (this.members.get(this.selfAddress.toString())?.status !== 'up') return;
-    const targets = found.filter((address) =>
-      !address.equals(this.selfAddress)
-      && this.members.get(address.toString()) === undefined
-      && !this.seedAddrs.some((seed) => seed.equals(address)));
+    const targets = found.filter(
+      (address) =>
+        !address.equals(this.selfAddress)
+        && this.members.get(address.toString()) === undefined
+        && !this.seedAddrs.some((seed) => seed.equals(address)),
+    );
     if (targets.length === 0) return;
     this.log.info(
       `alone in the cluster; discovery found ${targets.length} address(es) this node has no record of — `
-      + 'probing them for the cluster it lost',
+        + 'probing them for the cluster it lost',
     );
     this.sendIslandProbe(targets);
   }
@@ -3689,12 +3712,18 @@ export class Cluster {
       }
       return out.sort();
     };
-    const theirs = live(message.members.map((data) => ({
-      status: data.status, key: NodeAddress.fromJSON(data.address).toString(),
-    })));
-    const ours = live(Array.from(this.members.values(), (member) => ({
-      status: member.status, key: member.address.toString(),
-    })));
+    const theirs = live(
+      message.members.map((data) => ({
+        status: data.status,
+        key: NodeAddress.fromJSON(data.address).toString(),
+      })),
+    );
+    const ours = live(
+      Array.from(this.members.values(), (member) => ({
+        status: member.status,
+        key: member.address.toString(),
+      })),
+    );
     const theirLowest = theirs[0] ?? from.toString();
     const ourLowest = ours[0] ?? this.selfAddress.toString();
     const weLose = ours.length < theirs.length || (ours.length === theirs.length && ourLowest > theirLowest);
@@ -3713,12 +3742,13 @@ export class Cluster {
       });
       this.log.error(
         `a second cluster named "${this.system.name}" is reachable at ${from}: ${theirs.length} member(s) led from `
-        + `${theirLowest}, against ${ours.length} here.  The two formed apart — a startup partition — and are not `
-        + 'merged; their frames are refused.  '
-        + (this.downSmallerIsland
-          ? (weLose ? 'This is the smaller island, so it downs itself (down-smaller-island = on).'
-            : 'This is the larger island; the other one downs itself (down-smaller-island = on).')
-          : 'Restart the nodes of one side to join the other, or set actor-ts.cluster.down-smaller-island = on.'),
+          + `${theirLowest}, against ${ours.length} here.  The two formed apart — a startup partition — and are not `
+          + 'merged; their frames are refused.  '
+          + (this.downSmallerIsland
+            ? weLose
+              ? 'This is the smaller island, so it downs itself (down-smaller-island = on).'
+              : 'This is the larger island; the other one downs itself (down-smaller-island = on).'
+            : 'Restart the nodes of one side to join the other, or set actor-ts.cluster.down-smaller-island = on.'),
       );
     }
     if (!this.downSmallerIsland || !weLose) return;
@@ -3744,10 +3774,13 @@ export class Cluster {
     if (!this.refusedBy.has(key)) return;
     const ownRun = this.selfAddress.incarnation;
     const selfKey = this.selfAddress.toString();
-    const listsThisRun = message.members.some((data) =>
-      data.address.incarnation === ownRun
-      && NodeAddress.fromJSON(data.address).toString() === selfKey
-      && data.status !== 'down' && data.status !== 'removed');
+    const listsThisRun = message.members.some(
+      (data) =>
+        data.address.incarnation === ownRun
+        && NodeAddress.fromJSON(data.address).toString() === selfKey
+        && data.status !== 'down'
+        && data.status !== 'removed',
+    );
     if (!listsThisRun) return;
     this.refusedBy.delete(key);
     this.log.info(`${from} gossips this node as a member again; withdrawing its earlier refusal`);
@@ -3768,11 +3801,13 @@ export class Cluster {
    * every peer refuses is a minority of one.
    */
   private everyPeerRefuses(allMembers: readonly Member[]): boolean {
-    const peers = allMembers.filter((member) =>
-      !member.address.equals(this.selfAddress)
-      && member.status !== 'down' && member.status !== 'removed');
-    return peers.length > 0 && peers.every((member) =>
-      member.status === 'unreachable' && this.refusedBy.has(member.address.toString()));
+    const peers = allMembers.filter(
+      (member) => !member.address.equals(this.selfAddress) && member.status !== 'down' && member.status !== 'removed',
+    );
+    return (
+      peers.length > 0
+      && peers.every((member) => member.status === 'unreachable' && this.refusedBy.has(member.address.toString()))
+    );
   }
 
   /**
@@ -3951,8 +3986,8 @@ export class Cluster {
   private forgetsGossipSenderClock(key: string, clock: GossipSenderClock, now: number): boolean {
     const aheadSince = clock.aheadSince ?? now;
     const aheadFrames = clock.aheadFrames + 1;
-    if (now - aheadSince >= GOSSIP_SEQUENCE_AHEAD_RESET_AFTER_MS
-      && aheadFrames >= GOSSIP_SEQUENCE_AHEAD_RESET_MIN_FRAMES) return true;
+    if (now - aheadSince >= GOSSIP_SEQUENCE_AHEAD_RESET_AFTER_MS && aheadFrames >= GOSSIP_SEQUENCE_AHEAD_RESET_MIN_FRAMES)
+      return true;
     this.gossipSenderClocks.set(key, { ...clock, aheadSince, aheadFrames });
     return false;
   }
@@ -4010,15 +4045,23 @@ export class Cluster {
     const previous = this.gossipSenderClocks.get(from.toString());
     if (previous === undefined || previous.incarnation !== incarnation) {
       return {
-        incarnation, offset: observed, allowanceBase: observed, allowanceBaseAt: now,
-        aheadSince: undefined, aheadFrames: 0,
+        incarnation,
+        offset: observed,
+        allowanceBase: observed,
+        allowanceBaseAt: now,
+        aheadSince: undefined,
+        aheadFrames: 0,
       };
     }
     const allowed = this.allowedGossipOffset(previous, now);
     if (observed > allowed) {
       return {
-        incarnation, offset: allowed, allowanceBase: allowed, allowanceBaseAt: now,
-        aheadSince: undefined, aheadFrames: 0,
+        incarnation,
+        offset: allowed,
+        allowanceBase: allowed,
+        allowanceBaseAt: now,
+        aheadSince: undefined,
+        aheadFrames: 0,
       };
     }
     return { ...previous, offset: Math.max(previous.offset, observed), aheadSince: undefined, aheadFrames: 0 };
@@ -4034,41 +4077,54 @@ export class Cluster {
    */
   private reportRefusals(from: NodeAddress, reason: GossipRefusalReason, count: number): void {
     if (count <= 0) return;
-    this.log.warn(
-      `gossip: dropped ${count} member record(s) from ${from} — ${this.refusalDetail(reason)}`,
-    );
-    metricsOf(this.system).counter(
-      'cluster_gossip_records_refused_total', { reason },
-      { help: 'Cumulative count of gossiped member records refused by a merge-path guard.' },
-    ).inc(count);
+    this.log.warn(`gossip: dropped ${count} member record(s) from ${from} — ${this.refusalDetail(reason)}`);
+    metricsOf(this.system)
+      .counter(
+        'cluster_gossip_records_refused_total',
+        { reason },
+        { help: 'Cumulative count of gossiped member records refused by a merge-path guard.' },
+      )
+      .inc(count);
   }
 
   /** The operator-facing half of one {@link GossipRefusalReason}. */
   private refusalDetail(reason: GossipRefusalReason): string {
     return match(reason)
-      .with('map-cap', () =>
-        `maxMembers (${this.maxMembers}) / maxTombstones (${this.maxTombstones}) is full`)
-      .with('version-skew', () =>
-        `version skew above maxVersionSkewMs (${this.maxVersionSkewMs}ms)`)
-      .with('timestamp-skew', () =>
-        `implausible removedAt — more than ${MAX_WALL_CLOCK_SKEW_MS}ms ahead, or not a number`)
-      .with('replayed-frame', () =>
-        'the frame does not out-number the last one accepted from that peer, or its sequence is not '
-        + `a finite number within maxVersionSkewMs (${this.maxVersionSkewMs}ms) of this clock, or it runs `
-        + `more than ${GOSSIP_SEQUENCE_LEAD_MS}ms past the clock that peer has shown — `
-        + 'a replay, a duplicate, or a capture with its sequence rewritten')
-      .with('self-claim', () =>
-        'a status for this node itself that is neither the one it already holds nor the leader '
-        + 'promoting it to up — this node is the author of its own status (#562)')
-      .with('foreign-cluster', () =>
-        'a node of a second cluster with this name — one that formed apart from this one, during a '
-        + 'startup partition — which neither side ever admitted; the two are not merged (#1176)')
-      .with('removed-run', () =>
-        'a run this node removed — the same address and incarnation as a tombstone it holds; only a '
-        + 'restart, with a new incarnation, can join again (#940, #823)')
-      .with('rate-limit', () =>
-        `the sender is over gossipFramesPerSecondPerSender (${this.gossipFramesPerSecondPerSender}); `
-        + 'its frames are discarded whole until the budget refills (#1105)')
+      .with('map-cap', () => `maxMembers (${this.maxMembers}) / maxTombstones (${this.maxTombstones}) is full`)
+      .with('version-skew', () => `version skew above maxVersionSkewMs (${this.maxVersionSkewMs}ms)`)
+      .with('timestamp-skew', () => `implausible removedAt — more than ${MAX_WALL_CLOCK_SKEW_MS}ms ahead, or not a number`)
+      .with(
+        'replayed-frame',
+        () =>
+          'the frame does not out-number the last one accepted from that peer, or its sequence is not '
+          + `a finite number within maxVersionSkewMs (${this.maxVersionSkewMs}ms) of this clock, or it runs `
+          + `more than ${GOSSIP_SEQUENCE_LEAD_MS}ms past the clock that peer has shown — `
+          + 'a replay, a duplicate, or a capture with its sequence rewritten',
+      )
+      .with(
+        'self-claim',
+        () =>
+          'a status for this node itself that is neither the one it already holds nor the leader '
+          + 'promoting it to up — this node is the author of its own status (#562)',
+      )
+      .with(
+        'foreign-cluster',
+        () =>
+          'a node of a second cluster with this name — one that formed apart from this one, during a '
+          + 'startup partition — which neither side ever admitted; the two are not merged (#1176)',
+      )
+      .with(
+        'removed-run',
+        () =>
+          'a run this node removed — the same address and incarnation as a tombstone it holds; only a '
+          + 'restart, with a new incarnation, can join again (#940, #823)',
+      )
+      .with(
+        'rate-limit',
+        () =>
+          `the sender is over gossipFramesPerSecondPerSender (${this.gossipFramesPerSecondPerSender}); `
+          + 'its frames are discarded whole until the budget refills (#1105)',
+      )
       .exhaustive();
   }
 
@@ -4121,7 +4177,7 @@ export class Cluster {
       if (budget.refusedFrames > 0) {
         this.log.warn(
           `gossip: ${from} is back under gossipFramesPerSecondPerSender (${rate}); `
-          + `${budget.refusedFrames} frame(s) carrying ${budget.refusedRecords} member record(s) were discarded`,
+            + `${budget.refusedFrames} frame(s) carrying ${budget.refusedRecords} member record(s) were discarded`,
         );
         budget.refusedFrames = 0;
         budget.refusedRecords = 0;
@@ -4134,10 +4190,13 @@ export class Cluster {
     budget.refusedFrames += 1;
     budget.refusedRecords += records;
     this.refusalCounts['rate-limit'] += records;
-    metricsOf(this.system).counter(
-      'cluster_gossip_records_refused_total', { reason: 'rate-limit' },
-      { help: 'Cumulative count of gossiped member records refused by a merge-path guard.' },
-    ).inc(records);
+    metricsOf(this.system)
+      .counter(
+        'cluster_gossip_records_refused_total',
+        { reason: 'rate-limit' },
+        { help: 'Cumulative count of gossiped member records refused by a merge-path guard.' },
+      )
+      .inc(records);
     return false;
   }
 
@@ -4236,7 +4295,10 @@ export class Cluster {
     // 1. Explicit per-path handler (pub-sub mediator, singleton manager,
     //    sharding coordinator, …).
     const perPath = this._envelopeHandlersByPath.get(message.to);
-    if (perPath) { perPath(decoded, from); return; }
+    if (perPath) {
+      perPath(decoded, from);
+      return;
+    }
 
     // 2. Resolve the target path locally and deliver directly — covers the
     //    case where a RemoteActorRef rebuilt from a WireActorRef targets an
@@ -4306,8 +4368,8 @@ export class Cluster {
       this.warnedUnclaimedSingleton = true;
       this.log.warn(
         `${from} routed a singleton message here, but this node never started the cluster `
-        + 'singleton extension — the message is going to dead letters.  Call '
-        + '`cluster.singleton.start(...)` on every node that may become the elected host.',
+          + 'singleton extension — the message is going to dead letters.  Call '
+          + '`cluster.singleton.start(...)` on every node that may become the elected host.',
       );
     }
     const sender = envelope.from === null ? null : new RemoteActorRef(from, envelope.from, this);
@@ -4330,9 +4392,7 @@ export class Cluster {
   private onLeave(from: NodeAddress, message: LeaveMessage): void {
     const peer = NodeAddress.fromJSON(message.node);
     if (!peer.equals(from)) {
-      this.log.warn(
-        `leave: refusing ${from}'s attempt to retire ${peer} — a node may only announce its own leave`,
-      );
+      this.log.warn(`leave: refusing ${from}'s attempt to retire ${peer} — a node may only announce its own leave`);
       return;
     }
     const existing = this.members.get(peer.toString());
@@ -4361,14 +4421,14 @@ export class Cluster {
     // that ever looks again (#837).
     this.leaderActionsTick();
     this.gossipRounds += 1;
-    const targets = this.reachableMembers().filter(member => !member.address.equals(this.selfAddress));
+    const targets = this.reachableMembers().filter((member) => !member.address.equals(this.selfAddress));
     const unreachable = this.unreachableGossipTarget();
     if (targets.length === 0 && unreachable === undefined) return;
     const gossip: GossipMessage = {
       kind: 'gossip',
       from: this.selfAddress.toJSON(),
       sequence: this.nextGossipSequence(),
-      members: Array.from(this.members.values()).map(member => this.memberDataForGossip(member)),
+      members: Array.from(this.members.values()).map((member) => this.memberDataForGossip(member)),
     };
     // Push to one random reachable peer each tick — epidemic style.
     if (targets.length > 0) this.transport.send(targets[Math.floor(Math.random() * targets.length)]!.address, gossip);
@@ -4377,10 +4437,9 @@ export class Cluster {
     // shares one.
     if (unreachable !== undefined) this.transport.send(unreachable.address, gossip);
     // Stock metric: gossip rounds count.
-    metricsOf(this.system).counter(
-      'cluster_gossip_rounds_total', {},
-      { help: 'Cumulative count of gossip-push rounds initiated by this node.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter('cluster_gossip_rounds_total', {}, { help: 'Cumulative count of gossip-push rounds initiated by this node.' })
+      .inc();
   }
 
   /**
@@ -4398,8 +4457,9 @@ export class Cluster {
    */
   private unreachableGossipTarget(): Member | undefined {
     if (this.unreachableGossipRounds === 0 || this.gossipRounds % this.unreachableGossipRounds !== 0) return undefined;
-    const unreachable = Array.from(this.members.values()).filter((member) =>
-      member.status === 'unreachable' && !member.address.equals(this.selfAddress));
+    const unreachable = Array.from(this.members.values()).filter(
+      (member) => member.status === 'unreachable' && !member.address.equals(this.selfAddress),
+    );
     if (unreachable.length === 0) return undefined;
     return unreachable[Math.floor(Math.random() * unreachable.length)];
   }
@@ -4573,7 +4633,7 @@ export class Cluster {
     this.parkedForProvider.add(key);
     this.log.info(
       `${member.address} parked at unreachable (failure detector: silent past down-after; was ${member.status}) — `
-      + 'the downing provider decides whether it is removed',
+        + 'the downing provider decides whether it is removed',
     );
   }
 
@@ -4593,11 +4653,11 @@ export class Cluster {
     const { cluster: clusterKeys, management: managementKeys } = ConfigKeys;
     this.log.warn(
       `FD: ${member.address} was declared down by the failure detector and is parked at unreachable; `
-      + 'nothing will remove it — no split-brain strategy is configured '
-      + `(${clusterKeys.splitBrainResolver.activeStrategy} = off) and `
-      + `${clusterKeys.failureDetector.autoDown} is off.  If the node is gone, remove it with `
-      + `Cluster.down(address) or POST /cluster/down (${managementKeys.enableDownEndpoint} = on), `
-      + 'or configure a strategy.',
+        + 'nothing will remove it — no split-brain strategy is configured '
+        + `(${clusterKeys.splitBrainResolver.activeStrategy} = off) and `
+        + `${clusterKeys.failureDetector.autoDown} is off.  If the node is gone, remove it with `
+        + `Cluster.down(address) or POST /cluster/down (${managementKeys.enableDownEndpoint} = on), `
+        + 'or configure a strategy.',
     );
   }
 
@@ -4688,9 +4748,7 @@ export class Cluster {
     if (!this.downing) return;
     const allMembers = Array.from(this.members.values());
     const unreachable = new Set<string>(
-      allMembers
-        .filter((member) => member.status === 'unreachable')
-        .map((member) => member.address.toString()),
+      allMembers.filter((member) => member.status === 'unreachable').map((member) => member.address.toString()),
     );
     // Cheap fingerprint — re-evaluate only when membership or
     // reachability shifts.  The fingerprint includes statuses so a
@@ -4701,7 +4759,8 @@ export class Cluster {
       .join('|');
     this.appliedDecision.observe(fingerprint);
     const now = this.system.clock.now();
-    const settled = this.stabilityWindow.observe(fingerprint, unreachable, now);    if (!settled && !this.everyPeerRefuses(allMembers)) {
+    const settled = this.stabilityWindow.observe(fingerprint, unreachable, now);
+    if (!settled && !this.everyPeerRefuses(allMembers)) {
       // Escalation is asked first: stopping a cluster that cannot converge at
       // all outranks arbitrating one peer inside it, and the ceiling below
       // would otherwise put the provider in front of a switch an operator
@@ -4763,15 +4822,12 @@ export class Cluster {
   ): void {
     this.log.warn(
       `${ConfigKeys.cluster.splitBrainResolver.downAllWhenUnstable} is on and the membership `
-      + `view has not held still for ${this.stableAfterMs} ms at any point in the last `
-      + `${unstableForMs} ms, with ${unreachable.size} member(s) still unreachable — downing `
-      + `all ${allMembers.length} member(s), this node included. No strategy was consulted: `
-      + 'a view this unsettled is not evidence any of them could decide on.',
+        + `view has not held still for ${this.stableAfterMs} ms at any point in the last `
+        + `${unstableForMs} ms, with ${unreachable.size} member(s) still unreachable — downing `
+        + `all ${allMembers.length} member(s), this node included. No strategy was consulted: `
+        + 'a view this unsettled is not evidence any of them could decide on.',
     );
-    this.applyDowningDecision(
-      new Set(allMembers.map((member) => member.address.toString())),
-      fingerprint,
-    );
+    this.applyDowningDecision(new Set(allMembers.map((member) => member.address.toString())), fingerprint);
   }
 
   /**
@@ -4850,8 +4906,7 @@ export class Cluster {
    */
   private leaveAfterDowningSelf(): void {
     const firstLeave = this.started;
-    void this.leaveAtOnce().catch((e) =>
-      this.log.warn(`self-leave after downing decision failed`, e));
+    void this.leaveAtOnce().catch((e) => this.log.warn(`self-leave after downing decision failed`, e));
     // The departure ran synchronously, so self is `leaving` and nothing here
     // speaks for this node any more.  The peers that decided the same thing
     // have tombstoned it; this node's own record follows, which is what
@@ -4863,10 +4918,14 @@ export class Cluster {
     // verdict, and not a signal, stopped it.
     this.log.warn(
       `${ConfigKeys.cluster.runCoordinatedShutdownWhenDown} is on and this node's own downing decision `
-      + 'removed it — running the coordinated-shutdown pipeline with ClusterDowningReason',
+        + 'removed it — running the coordinated-shutdown pipeline with ClusterDowningReason',
     );
-    void this.system.extension(CoordinatedShutdownId).run(ClusterDowningReason.instance).catch((e: unknown) =>
-      this.log.error('the coordinated-shutdown pipeline this node started after downing itself halted', e));
+    void this.system
+      .extension(CoordinatedShutdownId)
+      .run(ClusterDowningReason.instance)
+      .catch((e: unknown) =>
+        this.log.error('the coordinated-shutdown pipeline this node started after downing itself halted', e),
+      );
   }
 
   /**
@@ -4955,11 +5014,10 @@ export class Cluster {
       }
       return false;
     }
-    if (subject.equals(from)) return true;      // a node announcing itself
+    if (subject.equals(from)) return true; // a node announcing itself
     if (senderStatus === 'up' || senderStatus === 'weakly-up' || senderStatus === 'leaving') return true;
     this.log.debug(
-      `merge: ignoring ${from}'s claim about ${subject} — sender is `
-      + `${senderStatus ?? 'not a member'}, not an active one`,
+      `merge: ignoring ${from}'s claim about ${subject} — sender is ` + `${senderStatus ?? 'not a member'}, not an active one`,
     );
     return false;
   }
@@ -5155,8 +5213,7 @@ export class Cluster {
       const age = Date.now() - incoming.removedAt;
       if (age >= this.tombstoneTtlMs) {
         this.log.debug(
-          `merge: dropping expired tombstone for ${incoming.address} ` +
-          `(age ${age}ms ≥ ttl ${this.tombstoneTtlMs}ms)`,
+          `merge: dropping expired tombstone for ${incoming.address} ` + `(age ${age}ms ≥ ttl ${this.tombstoneTtlMs}ms)`,
         );
         return;
       }
@@ -5206,8 +5263,10 @@ export class Cluster {
       return;
     }
 
-    if (incoming.version < existing.version
-      || (incoming.version === existing.version && !this.winsEqualVersionTie(existing, incoming))) {
+    if (
+      incoming.version < existing.version
+      || (incoming.version === existing.version && !this.winsEqualVersionTie(existing, incoming))
+    ) {
       // Ignored for membership — but the overlays still land, or a claim
       // published after a member's last status change would never spread
       // (#1358, #844), and a label a previous-release relay stripped would
@@ -5383,7 +5442,7 @@ export class Cluster {
   private replaceIncarnation(existing: Member, incoming: Member): void {
     this.log.info(
       `merge: ${incoming.address} restarted (incarnation ${existing.address.incarnation} → `
-      + `${incoming.address.incarnation}); the previous one is removed before the new one joins`,
+        + `${incoming.address.incarnation}); the previous one is removed before the new one joins`,
     );
     const downed = existing.withStatus('down');
     // Announces `MemberDown` itself, and nothing when the old run was already
@@ -5483,18 +5542,26 @@ export class Cluster {
     const local = this.members.get(this.selfAddress.toString());
     const ownRemovedAt = local?.removedAt;
     const version = local === undefined ? member.version : Math.min(member.version, local.version + 1);
-    if (member.address.incarnation === this.selfAddress.incarnation
+    if (
+      member.address.incarnation === this.selfAddress.incarnation
       && version === member.version
       && ownIdentities === member.storageIdentities
       && ownFacts === member.configurationFacts
       && ownAppVersion === member.appVersion
       && ownRemovedAt === member.removedAt
-      && sameRoles(this.selfRoles, member.roles)) {
+      && sameRoles(this.selfRoles, member.roles)
+    ) {
       return member;
     }
     return new Member(
-      this.selfAddress, member.status, version, this.selfRoles, ownRemovedAt,
-      ownIdentities, ownFacts, ownAppVersion,
+      this.selfAddress,
+      member.status,
+      version,
+      this.selfRoles,
+      ownRemovedAt,
+      ownIdentities,
+      ownFacts,
+      ownAppVersion,
     );
   }
 
@@ -5603,19 +5670,15 @@ export class Cluster {
    */
   private publishMembersUp(): void {
     const metrics = metricsOf(this.system);
-    metrics.gauge(
-      'cluster_members_up', {},
-      { help: 'Number of cluster members currently in `up` state.' },
-    ).set(this.upCount);
+    metrics.gauge('cluster_members_up', {}, { help: 'Number of cluster members currently in `up` state.' }).set(this.upCount);
     // One series per status, every status always present, so a member that
     // moved from `up` to `unreachable` shows as one down here and one up
     // there — which a partition does and a rolling restart does not (#1855).
     // No address label: that is unbounded over a cluster's life (#658).
     for (const status of MEMBER_STATUSES) {
-      metrics.gauge(
-        'cluster_members', { status },
-        { help: 'Number of cluster members in each status, as this node sees them.' },
-      ).set(this.statusCounts.get(status) ?? 0);
+      metrics
+        .gauge('cluster_members', { status }, { help: 'Number of cluster members in each status, as this node sees them.' })
+        .set(this.statusCounts.get(status) ?? 0);
     }
   }
 
@@ -5676,9 +5739,7 @@ export class Cluster {
       .with('unreachable', () => [new MemberUnreachable(member)])
       .with('down', () => [new MemberDown(member)])
       .with('leaving', () => [new MemberLeft(member)])
-      .with('removed', () => (
-        isSelf ? [new MemberRemoved(member), new SelfRemoved(member)] : [new MemberRemoved(member)]
-      ))
+      .with('removed', () => (isSelf ? [new MemberRemoved(member), new SelfRemoved(member)] : [new MemberRemoved(member)]))
       .with('joining', () => [])
       .exhaustive();
   }
@@ -5686,12 +5747,19 @@ export class Cluster {
   private maybeEmitLeaderChange(): void {
     const newLeader = this.leader();
     const prev = this.currentLeader;
-    const changed = prev.isSome() !== newLeader.isSome()
+    const changed =
+      prev.isSome() !== newLeader.isSome()
       || (prev.isSome() && newLeader.isSome() && !prev.value.address.equals(newLeader.value.address));
     if (changed) {
       this.currentLeader = newLeader;
-      const prevStr = prev.fold(() => 'none', (member) => member.address.toString());
-      const nextStr = newLeader.fold(() => 'none', (member) => member.address.toString());
+      const prevStr = prev.fold(
+        () => 'none',
+        (member) => member.address.toString(),
+      );
+      const nextStr = newLeader.fold(
+        () => 'none',
+        (member) => member.address.toString(),
+      );
       this.log.info(`leader changed: ${prevStr} → ${nextStr}`);
       this.emit(new LeaderChanged(newLeader));
     }
@@ -5712,13 +5780,15 @@ export class Cluster {
    */
   private publishStatsTick(): void {
     const members = this.getMembers();
-    this.emit(new ClusterStatsPublished(
-      members.length,
-      this.upMembers().length,
-      members.filter((member) => member.status === 'unreachable').length,
-      this.leader(),
-      this.selfAddress,
-    ));
+    this.emit(
+      new ClusterStatsPublished(
+        members.length,
+        this.upMembers().length,
+        members.filter((member) => member.status === 'unreachable').length,
+        this.leader(),
+        this.selfAddress,
+      ),
+    );
   }
 
   /**
@@ -5737,7 +5807,11 @@ export class Cluster {
     this.system.eventStream.publish(event as object);
     for (const registration of [...this._listeners]) {
       if (!registration.subscribed) continue;
-      try { registration.listener(event); } catch (e) { this.log.warn('listener threw', e); }
+      try {
+        registration.listener(event);
+      } catch (e) {
+        this.log.warn('listener threw', e);
+      }
     }
   }
 
@@ -5766,8 +5840,8 @@ export class Cluster {
     }
     if (pruned > 0) {
       this.log.debug(
-        `tombstone prune: dropped ${pruned} expired entr${pruned === 1 ? 'y' : 'ies'} ` +
-        `(ttl=${this.tombstoneTtlMs}ms, minRetention=${this.tombstoneMinRetentionMs}ms)`,
+        `tombstone prune: dropped ${pruned} expired entr${pruned === 1 ? 'y' : 'ies'} `
+          + `(ttl=${this.tombstoneTtlMs}ms, minRetention=${this.tombstoneMinRetentionMs}ms)`,
       );
     }
   }
@@ -5821,15 +5895,15 @@ function reportDerivedAdvertisedHost(system: ActorSystem, options: ClusterOption
   if (options.advertisedHost === DEFAULT_ADVERTISED_HOST) {
     system.log.warn(
       `cluster: nothing named this node's advertised address (no routable host, no `
-      + `advertisedHost, none of ${looked}), so it will tell peers to dial ${advertised} — reachable from this `
-      + `machine only. Set ClusterOptions.withAdvertisedHost(...), ${ConfigKeys.remote.tcp.advertisedHost}, `
-      + 'or the CLUSTER_HOST / POD_IP env var before running more than one node.',
+        + `advertisedHost, none of ${looked}), so it will tell peers to dial ${advertised} — reachable from this `
+        + `machine only. Set ClusterOptions.withAdvertisedHost(...), ${ConfigKeys.remote.tcp.advertisedHost}, `
+        + 'or the CLUSTER_HOST / POD_IP env var before running more than one node.',
     );
     return;
   }
   system.log.info(
     `cluster: binding ${options.host}:${options.port} and advertising ${advertised}, `
-    + `taken from the environment (${looked}) because the bind host is a wildcard.`,
+      + `taken from the environment (${looked}) because the bind host is a wildcard.`,
   );
 }
 
@@ -5853,9 +5927,7 @@ function reportDerivedAdvertisedHost(system: ActorSystem, options: ClusterOption
  * staying `string`, exactly as `Member.ts`'s `defineProperty` write does on
  * the other side.
  */
-function sameConfigurationFacts(
-  held: ConfigurationFactsData, incoming: ConfigurationFactsData,
-): boolean {
+function sameConfigurationFacts(held: ConfigurationFactsData, incoming: ConfigurationFactsData): boolean {
   const names = Object.keys(held);
   if (names.length !== Object.keys(incoming).length) return false;
   for (const name of names) {

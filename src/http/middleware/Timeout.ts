@@ -24,8 +24,7 @@ type ResolvedRequestTimeout = {
   readonly onTimeout: (request: HttpRequest) => HttpResponse;
 };
 
-const serviceUnavailable = (): HttpResponse =>
-  ({ status: Status.ServiceUnavailable, body: { error: 'request timed out' } });
+const serviceUnavailable = (): HttpResponse => ({ status: Status.ServiceUnavailable, body: { error: 'request timed out' } });
 
 /**
  * Merge request-timeout options over `actor-ts.http.request-timeout` and the
@@ -89,11 +88,11 @@ export function configuredRequestDeadlineMs(config: Config): number {
 export function requestTimeout(options: number | TimeoutOptions = {}): Middleware {
   // A snapshot: a builder is its settings and stays mutable, and a later
   // `withX` on it must not reach a middleware it was already handed to.
-  const routeOptions: Partial<TimeoutOptionsType> = typeof options === 'number'
-    ? { deadlineMs: options }
-    : { ...(options as Partial<TimeoutOptionsType>) };
+  const routeOptions: Partial<TimeoutOptionsType> =
+    typeof options === 'number' ? { deadlineMs: options } : { ...(options as Partial<TimeoutOptionsType>) };
   return configAwareMiddleware(ConfigKeys.http.requestTimeout.root, (config) =>
-    raceAgainstDeadline(resolveRequestTimeout(routeOptions, config)));
+    raceAgainstDeadline(resolveRequestTimeout(routeOptions, config)),
+  );
 }
 
 /**
@@ -133,7 +132,9 @@ function raceAgainstDeadline({ deadlineMs, onTimeout }: ResolvedRequestTimeout):
     const work = Promise.resolve(next());
     // If the timeout wins, the handler may still reject later — swallow it
     // here so it doesn't surface as an unhandled rejection.
-    work.catch(() => { /* discarded — timeout already answered */ });
+    work.catch(() => {
+      /* discarded — timeout already answered */
+    });
     const timeout = new Promise<HttpResponse>((resolve) => {
       timer = setTimeout(() => resolve(onTimeout(request)), deadlineMs);
       (timer as { unref?: () => void }).unref?.();

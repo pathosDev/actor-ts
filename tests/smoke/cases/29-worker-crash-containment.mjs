@@ -53,9 +53,7 @@ export async function run({ loadEntry }) {
   }
   const elapsed = Date.now() - startedAt;
   if (elapsed >= 4_000) {
-    throw new Error(
-      `spawn() waited out readyTimeoutMs (${elapsed}ms) instead of failing on the worker's error`,
-    );
+    throw new Error(`spawn() waited out readyTimeoutMs (${elapsed}ms) instead of failing on the worker's error`);
   }
   if (!/failed during startup/.test(rejection.message)) {
     throw new Error(`unexpected rejection: ${rejection.message}`);

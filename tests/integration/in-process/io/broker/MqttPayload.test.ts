@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { MqttPayload } from '../../../../../src/io/broker/MqttMessages.js';
-import {
-  mqttJsonCodec,
-  MqttDecodeError,
-  MqttEncodeError,
-  type MqttCodec,
-} from '../../../../../src/io/broker/MqttCodec.js';
+import { mqttJsonCodec, MqttDecodeError, MqttEncodeError, type MqttCodec } from '../../../../../src/io/broker/MqttCodec.js';
 
 const enc = new TextEncoder();
 

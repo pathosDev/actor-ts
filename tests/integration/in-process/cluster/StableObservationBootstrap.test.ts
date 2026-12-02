@@ -29,21 +29,18 @@ import { awaitCondition } from '../../../util/AwaitCondition.js';
  * form one when a cluster already exists.
  */
 
-const quietSystem = (name: string): ActorSystem => ActorSystem.create(
-  name,
-  ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
-);
+const quietSystem = (name: string): ActorSystem =>
+  ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
 
 /** Tight timings so a cold start converges inside a test's budget. */
-const fastCluster = (options: ReturnType<typeof ClusterOptions.create>): typeof options => options
-  .withGossipIntervalMs(50)
-  .withSeedRetryIntervalMs(80)
-  .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 1_000, downAfterMs: 2_000 });
+const fastCluster = (options: ReturnType<typeof ClusterOptions.create>): typeof options =>
+  options
+    .withGossipIntervalMs(50)
+    .withSeedRetryIntervalMs(80)
+    .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 1_000, downAfterMs: 2_000 });
 
 function seedProviderOf(systemName: string, seeds: string[]): ConfigSeedProvider {
-  const seedOptions = ConfigSeedProviderOptions.create()
-    .withSeeds(seeds)
-    .withSystemName(systemName);
+  const seedOptions = ConfigSeedProviderOptions.create().withSeeds(seeds).withSystemName(systemName);
   return new ConfigSeedProvider(seedOptions);
 }
 
@@ -135,25 +132,30 @@ describe('Cluster bootstrap — stable observation', () => {
       expect(targets.isInitialSeed).toBe(port === ports[0]);
       expect(targets.seeds).toHaveLength(2);
 
-      const clusterOptions = fastCluster(ClusterOptions.create()
-        .withHost('h')
-        .withPort(port)
-        .withSeeds(targets.seeds.map((address) => address.toString()))
-        .withSelfElection(targets.selfElection)
-        .withTransport(new InMemoryTransport(selfAddress)));
+      const clusterOptions = fastCluster(
+        ClusterOptions.create()
+          .withHost('h')
+          .withPort(port)
+          .withSeeds(targets.seeds.map((address) => address.toString()))
+          .withSelfElection(targets.selfElection)
+          .withTransport(new InMemoryTransport(selfAddress)),
+      );
       clusters.push(await Cluster.join(systems[index]!, clusterOptions));
     }
 
-    await awaitCondition(
-      () => clusters.every((cluster) => cluster.upMembers().length === 3),
-      { timeoutMs: 4_000, intervalMs: 20, label: 'all three nodes see the same 3-member cluster' },
-    );
+    await awaitCondition(() => clusters.every((cluster) => cluster.upMembers().length === 3), {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'all three nodes see the same 3-member cluster',
+    });
 
     // One cluster, and every node agrees on which node leads it.
-    const leaders = clusters.map((cluster) => cluster.leader().fold(
-      () => 'none',
-      (member) => member.address.toString(),
-    ));
+    const leaders = clusters.map((cluster) =>
+      cluster.leader().fold(
+        () => 'none',
+        (member) => member.address.toString(),
+      ),
+    );
     expect(new Set(leaders)).toEqual(new Set([`${name}@h:${ports[0]}`]));
 
     for (const cluster of clusters) await cluster.leave();
@@ -173,21 +175,27 @@ describe('Cluster bootstrap — stable observation', () => {
     const existingSystems = existingPorts.map(() => quietSystem(name));
     const existing: Cluster[] = [];
     for (const [index, port] of existingPorts.entries()) {
-      const clusterOptions = fastCluster(ClusterOptions.create()
-        .withHost('h')
-        .withPort(port)
-        .withSeeds(index === 0 ? [] : [`${name}@h:${existingPorts[0]}`])
-        .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', port))));
+      const clusterOptions = fastCluster(
+        ClusterOptions.create()
+          .withHost('h')
+          .withPort(port)
+          .withSeeds(index === 0 ? [] : [`${name}@h:${existingPorts[0]}`])
+          .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', port))),
+      );
       existing.push(await Cluster.join(existingSystems[index]!, clusterOptions));
     }
-    await awaitCondition(
-      () => existing.every((cluster) => cluster.upMembers().length === 2),
-      { timeoutMs: 4_000, intervalMs: 20, label: 'the two-node cluster is up' },
-    );
+    await awaitCondition(() => existing.every((cluster) => cluster.upMembers().length === 2), {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the two-node cluster is up',
+    });
 
     const newcomerAddress = new NodeAddress(name, 'h', newcomerPort);
     const observation = new StableObservation({
-      seedProvider: seedProviderOf(name, [...existingPorts, newcomerPort].map((p) => `${name}@h:${p}`)),
+      seedProvider: seedProviderOf(
+        name,
+        [...existingPorts, newcomerPort].map((p) => `${name}@h:${p}`),
+      ),
       selfAddress: newcomerAddress,
       pollIntervalMs: 5,
       stableMarginMs: 0,
@@ -204,22 +212,26 @@ describe('Cluster bootstrap — stable observation', () => {
     expect(targets.selfElection).toBe(10_000);
 
     const newcomerSystem = quietSystem(name);
-    const newcomerOptions = fastCluster(ClusterOptions.create()
-      .withHost('h')
-      .withPort(newcomerPort)
-      .withSeeds(targets.seeds.map((address) => address.toString()))
-      .withSelfElection(targets.selfElection)
-      .withTransport(new InMemoryTransport(newcomerAddress)));
+    const newcomerOptions = fastCluster(
+      ClusterOptions.create()
+        .withHost('h')
+        .withPort(newcomerPort)
+        .withSeeds(targets.seeds.map((address) => address.toString()))
+        .withSelfElection(targets.selfElection)
+        .withTransport(new InMemoryTransport(newcomerAddress)),
+    );
     const newcomer = await Cluster.join(newcomerSystem, newcomerOptions);
 
-    await awaitCondition(
-      () => newcomer.upMembers().length === 3,
-      { timeoutMs: 3_000, intervalMs: 20, label: 'the newcomer was promoted by the existing cluster' },
-    );
-    await awaitCondition(
-      () => existing.every((cluster) => cluster.upMembers().length === 3),
-      { timeoutMs: 3_000, intervalMs: 20, label: 'the existing cluster absorbed the newcomer' },
-    );
+    await awaitCondition(() => newcomer.upMembers().length === 3, {
+      timeoutMs: 3_000,
+      intervalMs: 20,
+      label: 'the newcomer was promoted by the existing cluster',
+    });
+    await awaitCondition(() => existing.every((cluster) => cluster.upMembers().length === 3), {
+      timeoutMs: 3_000,
+      intervalMs: 20,
+      label: 'the existing cluster absorbed the newcomer',
+    });
     // The mechanism, not the merge: selfElect() provably never fired — the
     // newcomer reached `up` through the running cluster's leader.  A rival
     // cluster that gossip later merged would reach the same counts with
@@ -239,27 +251,32 @@ describe('Cluster bootstrap — stable observation', () => {
     // would have self-elected too, had it been allowed to.
     const name = 'stable-never';
     const loserSystem = quietSystem(name);
-    const loserOptions = fastCluster(ClusterOptions.create()
-      .withHost('h')
-      .withPort(56201)
-      .withSeeds([`${name}@h:56299`])
-      .withSelfElection('never')
-      .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 56201))));
+    const loserOptions = fastCluster(
+      ClusterOptions.create()
+        .withHost('h')
+        .withPort(56201)
+        .withSeeds([`${name}@h:56299`])
+        .withSelfElection('never')
+        .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 56201))),
+    );
     const loser = await Cluster.join(loserSystem, loserOptions);
 
     const winnerSystem = quietSystem(name);
-    const winnerOptions = fastCluster(ClusterOptions.create()
-      .withHost('h')
-      .withPort(56202)
-      .withSeeds([`${name}@h:56298`])
-      .withSelfElection(120)
-      .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 56202))));
+    const winnerOptions = fastCluster(
+      ClusterOptions.create()
+        .withHost('h')
+        .withPort(56202)
+        .withSeeds([`${name}@h:56298`])
+        .withSelfElection(120)
+        .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 56202))),
+    );
     const winner = await Cluster.join(winnerSystem, winnerOptions);
 
-    await awaitCondition(
-      () => winner.upMembers().length === 1,
-      { timeoutMs: 4_000, intervalMs: 20, label: 'the deferred node self-elected once its grace expired' },
-    );
+    await awaitCondition(() => winner.upMembers().length === 1, {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the deferred node self-elected once its grace expired',
+    });
 
     const self = loser.getMembers().find((member) => member.address.equals(loser.selfAddress));
     expect(self?.status).toBe('joining');
@@ -280,30 +297,36 @@ describe('Cluster bootstrap — stable observation', () => {
     // a non-empty one means "wait to be let in".
     const name = 'stable-immediate';
     const firstSystem = quietSystem(name);
-    const firstOptions = fastCluster(ClusterOptions.create()
-      .withHost('h')
-      .withPort(56301)
-      .withSeeds([])
-      .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 56301))));
+    const firstOptions = fastCluster(
+      ClusterOptions.create()
+        .withHost('h')
+        .withPort(56301)
+        .withSeeds([])
+        .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 56301))),
+    );
     const first = await Cluster.join(firstSystem, firstOptions);
 
-    await awaitCondition(
-      () => first.upMembers().length === 1,
-      { timeoutMs: 2_000, intervalMs: 10, label: 'the seedless node self-elected' },
-    );
+    await awaitCondition(() => first.upMembers().length === 1, {
+      timeoutMs: 2_000,
+      intervalMs: 10,
+      label: 'the seedless node self-elected',
+    });
 
     const secondSystem = quietSystem(name);
-    const secondOptions = fastCluster(ClusterOptions.create()
-      .withHost('h')
-      .withPort(56302)
-      .withSeeds([`${name}@h:56301`])
-      .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 56302))));
+    const secondOptions = fastCluster(
+      ClusterOptions.create()
+        .withHost('h')
+        .withPort(56302)
+        .withSeeds([`${name}@h:56301`])
+        .withTransport(new InMemoryTransport(new NodeAddress(name, 'h', 56302))),
+    );
     const second = await Cluster.join(secondSystem, secondOptions);
 
-    await awaitCondition(
-      () => second.upMembers().length === 2,
-      { timeoutMs: 4_000, intervalMs: 20, label: 'the seeded node joined through the first' },
-    );
+    await awaitCondition(() => second.upMembers().length === 2, {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the seeded node joined through the first',
+    });
 
     await second.leave();
     await first.leave();
@@ -345,10 +368,11 @@ describe('bootstrapCluster — stableObservation', () => {
     // `joining` and called it ready.  It resolves only after the election.
     expect(started[0]!.cluster.upMembers().length).toBeGreaterThan(0);
 
-    await awaitCondition(
-      () => started.every(({ cluster }) => cluster.upMembers().length === 3),
-      { timeoutMs: 6_000, intervalMs: 20, label: 'all three bootstrapped nodes joined one cluster' },
-    );
+    await awaitCondition(() => started.every(({ cluster }) => cluster.upMembers().length === 3), {
+      timeoutMs: 6_000,
+      intervalMs: 20,
+      label: 'all three bootstrapped nodes joined one cluster',
+    });
 
     // Exactly one founder — the elected lowest address; the other two were
     // promoted into its cluster.  Everyone reports ready (#1087, end to end).
@@ -465,7 +489,9 @@ describe('bootstrapCluster — stableObservation', () => {
         asked.push(options?.timeoutMs);
       });
       try {
-        await observingSystems(async () => { await bootstrapCluster(bootstrapOptions); });
+        await observingSystems(async () => {
+          await bootstrapCluster(bootstrapOptions);
+        });
       } finally {
         spy.mockRestore();
       }
@@ -515,30 +541,42 @@ describe('bootstrapCluster — stableObservation', () => {
     };
 
     await observingSystems(async (created) => {
-      const clusterOn = (port: number): Cluster | undefined => created
-        .map((system) => clusterOf(system).getOrElse(undefined))
-        .find((cluster) => cluster?.selfAddress.port === port);
+      const clusterOn = (port: number): Cluster | undefined =>
+        created.map((system) => clusterOf(system).getOrElse(undefined)).find((cluster) => cluster?.selfAddress.port === port);
       const bootstraps = ports.map((port) => bootstrapCluster(bootstrapOptionsFor(port)));
 
       // Mid-grace: the founder's election still pending, and both non-winners
       // joining with their deadline armed and nothing able to promote them.
-      await awaitCondition(() => {
-        const founder = clusterOn(founderPort);
-        const nonWinners = nonWinnerPorts.map(clusterOn);
-        return founder !== undefined && selfElectionTimerOf(founder) !== null
-          && nonWinners.every((cluster) => cluster !== undefined
-            && cluster.selfMember()?.status === 'joining'
-            && giveUpTimerOf(cluster) !== null
-            && nothingCanPromote(cluster));
-      }, { timeoutMs: 3_000, intervalMs: 2, label: 'both non-winners waiting out the founder\'s grace, the give-up verdict holding' });
+      await awaitCondition(
+        () => {
+          const founder = clusterOn(founderPort);
+          const nonWinners = nonWinnerPorts.map(clusterOn);
+          return (
+            founder !== undefined
+            && selfElectionTimerOf(founder) !== null
+            && nonWinners.every(
+              (cluster) =>
+                cluster !== undefined
+                && cluster.selfMember()?.status === 'joining'
+                && giveUpTimerOf(cluster) !== null
+                && nothingCanPromote(cluster),
+            )
+          );
+        },
+        {
+          timeoutMs: 3_000,
+          intervalMs: 2,
+          label: "both non-winners waiting out the founder's grace, the give-up verdict holding",
+        },
+      );
 
       const started = await Promise.all(bootstraps);
-      const byPort = (port: number): BootstrappedCluster =>
-        started.find(({ cluster }) => cluster.selfAddress.port === port)!;
-      await awaitCondition(
-        () => started.every(({ cluster }) => cluster.upMembers().length === 3),
-        { timeoutMs: 4_000, intervalMs: 20, label: 'all three bootstrapped nodes joined one cluster' },
-      );
+      const byPort = (port: number): BootstrappedCluster => started.find(({ cluster }) => cluster.selfAddress.port === port)!;
+      await awaitCondition(() => started.every(({ cluster }) => cluster.upMembers().length === 3), {
+        timeoutMs: 4_000,
+        intervalMs: 20,
+        label: 'all three bootstrapped nodes joined one cluster',
+      });
       expect(ports.map((port) => byPort(port).cluster.selfElected)).toEqual([true, false, false]);
       // Accepted, and armed by the join — or every check below would hold of
       // a node that never had a deadline at all.
@@ -546,12 +584,12 @@ describe('bootstrapCluster — stableObservation', () => {
 
       // Past every node's deadline: each found itself up and stood down, and no
       // node ran the pipeline.
-      await awaitCondition(
-        () => started.every(({ cluster }) => giveUpTimerOf(cluster) === null),
-        { timeoutMs: 12_000, intervalMs: 50, label: 'every node\'s join deadline to pass' },
-      );
-      expect(started.map(({ system }) => system.extension(CoordinatedShutdownId).isRunning))
-        .toEqual([false, false, false]);
+      await awaitCondition(() => started.every(({ cluster }) => giveUpTimerOf(cluster) === null), {
+        timeoutMs: 12_000,
+        intervalMs: 50,
+        label: "every node's join deadline to pass",
+      });
+      expect(started.map(({ system }) => system.extension(CoordinatedShutdownId).isRunning)).toEqual([false, false, false]);
       expect(started.every(({ cluster }) => cluster.isReady())).toBe(true);
 
       for (const { shutdown } of started) await shutdown();

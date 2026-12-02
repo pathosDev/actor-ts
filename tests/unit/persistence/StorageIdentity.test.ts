@@ -49,12 +49,11 @@ describe('in-memory stores', () => {
   });
 
   test('two instances are two databases and say so', async () => {
-    expect(await new InMemoryJournal().storageIdentity())
-      .not.toBe(await new InMemoryJournal().storageIdentity());
-    expect(await new InMemorySnapshotStore().storageIdentity())
-      .not.toBe(await new InMemorySnapshotStore().storageIdentity());
-    expect(await new InMemoryDurableStateStore().storageIdentity())
-      .not.toBe(await new InMemoryDurableStateStore().storageIdentity());
+    expect(await new InMemoryJournal().storageIdentity()).not.toBe(await new InMemoryJournal().storageIdentity());
+    expect(await new InMemorySnapshotStore().storageIdentity()).not.toBe(await new InMemorySnapshotStore().storageIdentity());
+    expect(await new InMemoryDurableStateStore().storageIdentity()).not.toBe(
+      await new InMemoryDurableStateStore().storageIdentity(),
+    );
   });
 });
 
@@ -64,7 +63,11 @@ describe('SQLite stores', () => {
   // hold a closed SQLite handle past `close()`, and a cleanup EBUSY says
   // nothing about the identity semantics under test.
   afterAll(() => {
-    try { rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* ignore */ }
+    try {
+      rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    } catch {
+      /* ignore */
+    }
   });
 
   test('an in-memory database mints once per open store', async () => {
@@ -122,7 +125,9 @@ class RecordingPool implements SqlPool {
     return { rows: [], affectedRows: 1 };
   }
 
-  async withTransaction<T>(body: (transaction: SqlExecutor) => Promise<T>): Promise<T> { return body(this); }
+  async withTransaction<T>(body: (transaction: SqlExecutor) => Promise<T>): Promise<T> {
+    return body(this);
+  }
   async end(): Promise<void> {}
 }
 
@@ -152,7 +157,9 @@ describe('relational family', () => {
     expect(insert?.sql).toBe(`INSERT INTO ${STORAGE_IDENTITY_TABLE} (singleton, identity) VALUES ($1, $2)`);
     expect(insert?.params?.[0]).toBe(1);
     expect(insert?.params?.[1]).toMatch(UUID_PATTERN);
-    const select = pool.statements.find((statement) => statement.sql.startsWith(`SELECT identity FROM ${STORAGE_IDENTITY_TABLE}`));
+    const select = pool.statements.find((statement) =>
+      statement.sql.startsWith(`SELECT identity FROM ${STORAGE_IDENTITY_TABLE}`),
+    );
     expect(select?.sql).toBe(`SELECT identity FROM ${STORAGE_IDENTITY_TABLE} WHERE singleton = $1`);
 
     // Cached: a second call issues nothing new.
@@ -173,7 +180,9 @@ describe('relational family', () => {
 
     await relationalStoreOver(pool, false).storageIdentity();
 
-    expect(pool.statements.some((statement) => statement.sql.includes(`CREATE TABLE IF NOT EXISTS ${STORAGE_IDENTITY_TABLE}`))).toBe(false);
+    expect(
+      pool.statements.some((statement) => statement.sql.includes(`CREATE TABLE IF NOT EXISTS ${STORAGE_IDENTITY_TABLE}`)),
+    ).toBe(false);
   });
 
   test('a dialect without an identity table rejects, which callers treat as unknown', async () => {
@@ -210,7 +219,9 @@ class FakeObjectStorageBackend implements ObjectStorageBackend {
   }
 
   async delete(): Promise<void> {}
-  async list() { return []; }
+  async list() {
+    return [];
+  }
 }
 
 describe('object storage', () => {
@@ -242,7 +253,7 @@ describe('object storage', () => {
 describe('wrappers', () => {
   const fakeCache = { get: async () => null, set: async () => {}, delete: async () => {} } as unknown as Cache;
 
-  test('the cached snapshot store reports the wrapped store\'s identity', async () => {
+  test("the cached snapshot store reports the wrapped store's identity", async () => {
     const inner = new InMemorySnapshotStore();
     const cached = new CachedSnapshotStore(inner, CachedSnapshotStoreOptions.create().withCache(fakeCache));
 
@@ -251,7 +262,9 @@ describe('wrappers', () => {
 
   test('a wrapped store without an identity is a rejection, not an invention', async () => {
     const bare: SnapshotStore = {
-      save: async () => { throw new Error('unused'); },
+      save: async () => {
+        throw new Error('unused');
+      },
       loadLatest: async () => none,
       loadBefore: async () => none,
       delete: async () => {},

@@ -20,10 +20,7 @@ import type { WebsocketServerRef } from '../../../src/http/websocket/WebsocketMe
 import { websocket } from '../../../src/http/websocket/WebsocketRoute.js';
 import { WebsocketServerActor } from '../../../src/http/websocket/WebsocketServerActor.js';
 import { readDeploymentFromConfig } from '../../../src/internal/Deployment.js';
-import {
-  RETIRED_BROKER_CIRCUIT_BREAKER_LEAVES,
-  RETIRED_BROKER_COMMON_LEAVES,
-} from '../../../src/io/broker/BrokerOptions.js';
+import { RETIRED_BROKER_CIRCUIT_BREAKER_LEAVES, RETIRED_BROKER_COMMON_LEAVES } from '../../../src/io/broker/BrokerOptions.js';
 import { GrpcServerActor } from '../../../src/io/broker/GrpcServerActor.js';
 import { MqttActor } from '../../../src/io/broker/MqttActor.js';
 import { readFramingFromConfig, RETIRED_TCP_FRAMING_LEAVES } from '../../../src/io/broker/TcpFraming.js';
@@ -128,7 +125,8 @@ describe('no HOCON leaf is spelled the other way', () => {
     // Not vacuous: the walk reaches the io.broker groups #1443 added.
     expect(declared.filter((key) => key.value.startsWith('actor-ts.io.broker.')).length).toBeGreaterThan(100);
     const problems = declared.flatMap((key) =>
-      misspelledSegments(key.value).map((reason) => `${key.trail} = ${key.value}: ${reason}`));
+      misspelledSegments(key.value).map((reason) => `${key.trail} = ${key.value}: ${reason}`),
+    );
     expect(problems).toEqual([]);
   });
 
@@ -147,13 +145,14 @@ describe('no HOCON leaf is spelled the other way', () => {
    */
   test('every leaf an exported …KeysUnder composer builds is kebab-case with no unit suffix', async () => {
     const composers = sourceFiles(SOURCE_ROOT).flatMap((file) =>
-      [...readFileSync(file, 'utf8').matchAll(/export function (\w+KeysUnder)\(/g)].map((match) => ({ file, name: match[1] })));
+      [...readFileSync(file, 'utf8').matchAll(/export function (\w+KeysUnder)\(/g)].map((match) => ({ file, name: match[1] })),
+    );
     expect(composers.map((composer) => composer.name)).toEqual(
       expect.arrayContaining(['brokerCommonKeysUnder', 'inMemoryCacheKeysUnder', 'redisCacheKeysUnder']),
     );
     const problems: string[] = [];
     for (const { file, name } of composers) {
-      const module = await import(pathToFileURL(file).href) as Record<string, unknown>;
+      const module = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
       const compose = module[name] as (root: string) => unknown;
       for (const key of stringsUnder(compose('actor-ts.probe'), name)) {
         problems.push(...misspelledSegments(key.value).map((reason) => `${key.trail} = ${key.value}: ${reason}`));
@@ -166,13 +165,14 @@ describe('no HOCON leaf is spelled the other way', () => {
     // Guards the scan below: a matcher that never matched would pass it.
     expect(misspelledLiteralReads("if (config.hasPath('maxFrameBytes')) out.x = 1;")).toHaveLength(1);
     expect(misspelledLiteralReads('config.getDuration(`${root}.idleTimeoutMs`)')).toHaveLength(1);
-    expect(misspelledLiteralReads("config.getDuration(\"actor-ts.x.accept-timeout-ms\")")).toHaveLength(1);
+    expect(misspelledLiteralReads('config.getDuration("actor-ts.x.accept-timeout-ms")')).toHaveLength(1);
     expect(misspelledLiteralReads("config.getBytes('max-frame-bytes'); config.hasPath(`${root}.ping-interval`)")).toEqual([]);
   });
 
   test('no Config accessor in src/ is handed a path that spells a segment the old way', () => {
     const problems = sourceFiles(SOURCE_ROOT).flatMap((file) =>
-      misspelledLiteralReads(readFileSync(file, 'utf8')).map((read) => `${relative(REPOSITORY_ROOT, file)}: ${read}`));
+      misspelledLiteralReads(readFileSync(file, 'utf8')).map((read) => `${relative(REPOSITORY_ROOT, file)}: ${read}`),
+    );
     expect(problems).toEqual([]);
   });
 });
@@ -182,21 +182,39 @@ type PreStartReport = { settled: boolean; failure: unknown };
 
 /** An MQTT broker that records its `preStart` failure instead of being supervised for it. */
 class PreStartReportingMqttActor extends MqttActor<never> {
-  constructor(private readonly report: PreStartReport) { super(); }
+  constructor(private readonly report: PreStartReport) {
+    super();
+  }
 
-  onMessage(): void { /* never reached: option resolution refuses before anything connects */ }
+  onMessage(): void {
+    /* never reached: option resolution refuses before anything connects */
+  }
 
   override async preStart(): Promise<void> {
-    try { await super.preStart(); } catch (e) { this.report.failure = e; } finally { this.report.settled = true; }
+    try {
+      await super.preStart();
+    } catch (e) {
+      this.report.failure = e;
+    } finally {
+      this.report.settled = true;
+    }
   }
 }
 
 /** The gRPC server, which is no `BrokerActor` and refuses in its own `preStart`. */
 class PreStartReportingGrpcServerActor extends GrpcServerActor {
-  constructor(private readonly report: PreStartReport) { super(); }
+  constructor(private readonly report: PreStartReport) {
+    super();
+  }
 
   override async preStart(): Promise<void> {
-    try { await super.preStart(); } catch (e) { this.report.failure = e; } finally { this.report.settled = true; }
+    try {
+      await super.preStart();
+    } catch (e) {
+      this.report.failure = e;
+    } finally {
+      this.report.settled = true;
+    }
   }
 }
 
@@ -209,14 +227,20 @@ async function preStartOf(spawn: (report: PreStartReport) => void): Promise<void
 }
 
 class SilentWebsocketServer extends WebsocketServerActor<never, never> {
-  onMessage(): void { /* nothing connects: bind() is as far as the probe goes */ }
+  onMessage(): void {
+    /* nothing connects: bind() is as far as the probe goes */
+  }
 }
 
 /** A backend that opens no socket, so `bind()` costs nothing beyond the route wiring. */
 class InertBackend implements HttpServerBackend {
   readonly name = 'inert';
-  registerRoute(_route: RouteRegistration): void { /* no request reaches it */ }
-  registerWebSocket(_registration: WebsocketRouteRegistration): void { /* no upgrade reaches it */ }
+  registerRoute(_route: RouteRegistration): void {
+    /* no request reaches it */
+  }
+  registerWebSocket(_registration: WebsocketRouteRegistration): void {
+    /* no upgrade reaches it */
+  }
   async listen(host: string, port: number): Promise<ServerBinding> {
     return { host, port, unbind: async () => {} };
   }
@@ -240,18 +264,20 @@ const REFUSAL_SITES: ReadonlyArray<RefusalSite> = [
     hocon: 'actor-ts.io.broker.mqtt.brokerUrl = "mqtt://127.0.0.1:1"',
     retired: 'actor-ts.io.broker.mqtt.brokerUrl',
     current: 'actor-ts.io.broker.mqtt.broker-url',
-    firstRead: (system) => preStartOf((report) => {
-      system.spawnAnonymous(() => new PreStartReportingMqttActor(report));
-    }),
+    firstRead: (system) =>
+      preStartOf((report) => {
+        system.spawnAnonymous(() => new PreStartReportingMqttActor(report));
+      }),
   },
   {
     named: "a gRPC server's start",
     hocon: 'actor-ts.io.broker.grpc.server.protoPath = "service.proto"',
     retired: 'actor-ts.io.broker.grpc.server.protoPath',
     current: 'actor-ts.io.broker.grpc.server.proto-path',
-    firstRead: (system) => preStartOf((report) => {
-      system.spawnAnonymous(() => new PreStartReportingGrpcServerActor(report));
-    }),
+    firstRead: (system) =>
+      preStartOf((report) => {
+        system.spawnAnonymous(() => new PreStartReportingGrpcServerActor(report));
+      }),
   },
   {
     named: 'the first `HttpExtension` access',
@@ -268,7 +294,8 @@ const REFUSAL_SITES: ReadonlyArray<RefusalSite> = [
     beforeFirstRead: (system) => system.extension(HttpExtensionId),
     firstRead: async (system) => {
       const server = system.spawn(SilentWebsocketServer, 'silent') as unknown as WebsocketServerRef<never, never, never>;
-      const binding = await system.extension(HttpExtensionId)
+      const binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .useBackend(new InertBackend())
         .bind(websocket('/ws', server));
@@ -309,7 +336,10 @@ function retiredTables(): RetiredTable[] {
     const text = readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
     return [...text.matchAll(RETIRED_TABLE_DECLARATION)].map((declaration) => {
       const entries: Record<string, string> = {};
-      const lines = declaration[2]!.split('\n').map((line) => line.trim()).filter((line) => line !== '' && !line.startsWith('//'));
+      const lines = declaration[2]!
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== '' && !line.startsWith('//'));
       for (const line of lines) {
         const entry = line.match(RETIRED_TABLE_ENTRY);
         if (entry === null) {
@@ -334,11 +364,13 @@ type BrokerPrototype = {
  * constructed actor would — no options, no transport.  A class counts when it
  * has both, which `BrokerActor` itself does not: its `configKey` is abstract.
  */
-async function brokerBlocks(): Promise<Array<{ readonly name: string; readonly root: string; readonly own: Readonly<Record<string, string>> }>> {
+async function brokerBlocks(): Promise<
+  Array<{ readonly name: string; readonly root: string; readonly own: Readonly<Record<string, string>> }>
+> {
   const blocks: Array<{ readonly name: string; readonly root: string; readonly own: Readonly<Record<string, string>> }> = [];
   for (const file of sourceFiles(SOURCE_ROOT)) {
     if (!/\bextends BrokerActor\b/.test(readFileSync(file, 'utf8'))) continue;
-    const module = await import(pathToFileURL(file).href) as Record<string, unknown>;
+    const module = (await import(pathToFileURL(file).href)) as Record<string, unknown>;
     for (const [name, value] of Object.entries(module)) {
       if (typeof value !== 'function') continue;
       const prototype = (value as { readonly prototype?: Partial<BrokerPrototype> }).prototype;
@@ -431,7 +463,7 @@ function argumentsAt(text: string, open: number): string[] {
       else if (character === quote) quote = null;
       continue;
     }
-    if (character === '\'' || character === '"' || character === '`') quote = character;
+    if (character === "'" || character === '"' || character === '`') quote = character;
     else if ('([{<'.includes(character)) depth++;
     else if (')]}'.includes(character) || (character === '>' && text[index - 1] !== '=')) {
       depth--;
@@ -483,7 +515,8 @@ function codeRenames(): CodeRename[] {
         text = stringLiteralsIn(note);
       } else {
         const declaration = code.match(new RegExp(`\\bconst ${note}\\s*(?::[^=]+)?=([\\s\\S]*?);\\n`));
-        if (declaration === null) throw new Error(`${relative(SOURCE_ROOT, file)}: the note ${note} is no const this test can read`);
+        if (declaration === null)
+          throw new Error(`${relative(SOURCE_ROOT, file)}: the note ${note} is no const this test can read`);
         text = stringLiteralsIn(declaration[1]!);
       }
       return [{ file, table: parts[2]!, identifiers: [...new Set(text.match(TYPESCRIPT_IDENTIFIER) ?? [])] }];
@@ -495,8 +528,10 @@ function codeRenames(): CodeRename[] {
 function unnamedRenames(text: string, renames: readonly CodeRename[]): string[] {
   const spans = [...text.matchAll(/`([^`]+)`/g)].map((span) => span[1]!);
   return renames
-    .filter((rename) => !rename.identifiers.some((identifier) =>
-      spans.some((span) => span === identifier || span.startsWith(`${identifier}(`))))
+    .filter(
+      (rename) =>
+        !rename.identifiers.some((identifier) => spans.some((span) => span === identifier || span.startsWith(`${identifier}(`))),
+    )
     .map((rename) => rename.table);
 }
 
@@ -546,8 +581,7 @@ function expectOnePatternEach(
     expect(refusals[index]!.map(String), `"${passage}" is to be refused by one pattern alone`).toHaveLength(1);
   });
   for (const pattern of patterns) {
-    expect(refusals.filter((refused) => refused.includes(pattern)).length, `${pattern} refuses no passage of its own`)
-      .toBe(1);
+    expect(refusals.filter((refused) => refused.includes(pattern)).length, `${pattern} refuses no passage of its own`).toBe(1);
   }
 }
 
@@ -575,7 +609,10 @@ function defaultNoteComment(): string {
   const text = readFileSync(join(SOURCE_ROOT, 'config', 'RetiredKeys.ts'), 'utf8').replace(/\r\n/g, '\n');
   const comment = text.match(/\/\*\*((?:(?!\*\/)[\s\S])*)\*\/\s*const HOCON_ONLY_RENAME_NOTE\b/);
   expect(comment, 'RetiredKeys.ts lost the comment on HOCON_ONLY_RENAME_NOTE').not.toBeNull();
-  return comment![1]!.replace(/^\s*\* ?/gm, '').replace(/\s+/g, ' ').trim();
+  return comment![1]!
+    .replace(/^\s*\* ?/gm, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 async function errorOf(run: () => Promise<unknown>): Promise<unknown> {
@@ -677,10 +714,9 @@ describe('the AGENTS.md naming-lockstep paragraph says so', () => {
   test('every rename whose refusal says what changed in code is found, with what its note names', () => {
     // Guards the guard: the two tables that pass a note of their own today.
     const renames = codeRenames();
-    expect(renames.map((rename) => rename.table)).toEqual(expect.arrayContaining([
-      'RETIRED_BROKER_CIRCUIT_BREAKER_LEAVES',
-      'RETIRED_TCP_FRAMING_LEAVES',
-    ]));
+    expect(renames.map((rename) => rename.table)).toEqual(
+      expect.arrayContaining(['RETIRED_BROKER_CIRCUIT_BREAKER_LEAVES', 'RETIRED_TCP_FRAMING_LEAVES']),
+    );
     for (const rename of renames) {
       expect(rename.identifiers.length, `${rename.table}'s note names no TypeScript field or method`).toBeGreaterThan(0);
     }
@@ -694,8 +730,10 @@ describe('the AGENTS.md naming-lockstep paragraph says so', () => {
     const paragraph = lockstepParagraph();
     const sentence = sentencesOf(paragraph).find((candidate) => candidate.includes('`rejectRetiredLeaves`'));
     expect(sentence, 'the paragraph no longer says which tables pass rejectRetiredLeaves a note').toBeDefined();
-    expect(unnamedRenames(sentence!, codeRenames()), 'renames whose refusal says code moved, which the sentence leaves out')
-      .toEqual([]);
+    expect(
+      unnamedRenames(sentence!, codeRenames()),
+      'renames whose refusal says code moved, which the sentence leaves out',
+    ).toEqual([]);
     expect(singleExceptionClaimsIn(paragraph).map(String), 'the paragraph calls one table the exception').toEqual([]);
   });
 
@@ -707,15 +745,18 @@ describe('the AGENTS.md naming-lockstep paragraph says so', () => {
     const arities = builderArities();
     for (const [, name, parameters] of calls) {
       const arity = parameters!.trim() === '' ? 0 : parameters!.split(',').length;
-      expect([...(arities.get(name!) ?? [])], `\`${name}(${parameters})\`: no builder in src/ declares ${name} with ${arity}`)
-        .toContain(arity);
+      expect(
+        [...(arities.get(name!) ?? [])],
+        `\`${name}(${parameters})\`: no builder in src/ declares ${name} with ${arity}`,
+      ).toContain(arity);
     }
   });
 
   test("RetiredKeys.ts's comment on the default note names every rename that moved code, and none as the only one", () => {
     const comment = defaultNoteComment();
-    expect(unnamedRenames(comment, codeRenames()), 'renames whose refusal says code moved, which the comment leaves out')
-      .toEqual([]);
+    expect(unnamedRenames(comment, codeRenames()), 'renames whose refusal says code moved, which the comment leaves out').toEqual(
+      [],
+    );
     expect(singleExceptionClaimsIn(comment).map(String), 'the comment calls one table the exception').toEqual([]);
   });
 
@@ -736,23 +777,26 @@ describe('no comment says the framework detects no unknown key', () => {
   const ALLOW_LIST_BLOCKS: ReadonlyArray<{ readonly block: string; readonly read: () => unknown }> = [
     {
       block: 'a TCP framing block',
-      read: () => readFramingFromConfig(
-        Config.parseString(`${ConfigKeys.io.broker.tcp.framing.root} { kind = lines, no-such-leaf = 1 }`),
-        ConfigKeys.io.broker.tcp.framing,
-      ),
+      read: () =>
+        readFramingFromConfig(
+          Config.parseString(`${ConfigKeys.io.broker.tcp.framing.root} { kind = lines, no-such-leaf = 1 }`),
+          ConfigKeys.io.broker.tcp.framing,
+        ),
     },
     {
       block: 'an actor-ts.deployment entry',
-      read: () => readDeploymentFromConfig(
-        Config.parseString(`${ConfigKeys.deployment.root} { "/user/orders" { throughput = 5, no-such-leaf = 1 } }`),
-      ),
+      read: () =>
+        readDeploymentFromConfig(
+          Config.parseString(`${ConfigKeys.deployment.root} { "/user/orders" { throughput = 5, no-such-leaf = 1 } }`),
+        ),
     },
     {
       block: 'a coordinated-shutdown phase',
-      read: () => readPhaseOverrides(
-        Config.parseString(`${ConfigKeys.coordinatedShutdown.phases} { custom { timeout = 1s, no-such-leaf = 1 } }`),
-        ConfigKeys.coordinatedShutdown.phases,
-      ),
+      read: () =>
+        readPhaseOverrides(
+          Config.parseString(`${ConfigKeys.coordinatedShutdown.phases} { custom { timeout = 1s, no-such-leaf = 1 } }`),
+          ConfigKeys.coordinatedShutdown.phases,
+        ),
     },
     {
       block: 'the actor-ts.persistence block',
@@ -760,9 +804,8 @@ describe('no comment says the framework detects no unknown key', () => {
     },
     {
       block: 'a persistence axis block',
-      read: () => refuseUnknownPersistenceKeys(
-        Config.parseString('actor-ts.persistence.durable-state { plugin = "x", no-such-leaf = 1 }'),
-      ),
+      read: () =>
+        refuseUnknownPersistenceKeys(Config.parseString('actor-ts.persistence.durable-state { plugin = "x", no-such-leaf = 1 }')),
     },
   ];
 
@@ -829,8 +872,10 @@ describe('no comment says the framework detects no unknown key', () => {
     const claiming = files
       .map((file) => relative(REPOSITORY_ROOT, file).replace(/\\/g, '/'))
       .filter((file) => file !== self && ABSENCE_CLAIM.test(proseOf(join(REPOSITORY_ROOT, file))));
-    expect(claiming.filter((file) => !(file in KNOWN_ABSENCE_CLAIMS)), 'these say no block detects an unknown key')
-      .toEqual([]);
+    expect(
+      claiming.filter((file) => !(file in KNOWN_ABSENCE_CLAIMS)),
+      'these say no block detects an unknown key',
+    ).toEqual([]);
     for (const file of Object.keys(KNOWN_ABSENCE_CLAIMS)) {
       expect(claiming, `${file} no longer makes the claim: drop it from KNOWN_ABSENCE_CLAIMS`).toContain(file);
     }

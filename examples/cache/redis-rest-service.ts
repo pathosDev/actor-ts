@@ -21,23 +21,9 @@
  *        -d '{"id":"alice","name":"Should not win"}' # replays first response
  */
 import { match } from 'ts-pattern';
-import {
-  Actor,
-  ActorSystem,
-  CoordinatedShutdownId,
-  Phases,
-} from '../../src/index.js';
-import {
-  CacheExtensionId,
-  InMemoryCache,
-  RedisCache,
-  RedisCacheOptions,
-} from '../../src/cache/index.js';
-import {
-  Cluster,
-  ClusterOptions,
-  StartShardingOptions,
-} from '../../src/cluster/index.js';
+import { Actor, ActorSystem, CoordinatedShutdownId, Phases } from '../../src/index.js';
+import { CacheExtensionId, InMemoryCache, RedisCache, RedisCacheOptions } from '../../src/cache/index.js';
+import { Cluster, ClusterOptions, StartShardingOptions } from '../../src/cluster/index.js';
 import {
   HttpError,
   Status,
@@ -58,7 +44,7 @@ import {
 import type { Cache } from '../../src/cache/index.js';
 import { attachDevTools } from '../devtools.js';
 
-type User = { readonly id: string; readonly name: string; };
+type User = { readonly id: string; readonly name: string };
 
 type SetCommand = { kind: 'set'; user: User };
 type GetCommand = { kind: 'get'; id: string };
@@ -109,9 +95,7 @@ function pickCache(name: string): Cache {
 async function main(): Promise<void> {
   const system = ActorSystem.create('rest-cache');
   const devtools = await attachDevTools(system);
-  const clusterOptions = ClusterOptions.create()
-    .withHost('127.0.0.1')
-    .withPort(2552);
+  const clusterOptions = ClusterOptions.create().withHost('127.0.0.1').withPort(2552);
   const cluster = await Cluster.join(system, clusterOptions);
   // ONE CACHE PER MIDDLEWARE — never a single shared instance.
   // `InMemoryCache` evicts entries that carry no guarantee before it
@@ -143,45 +127,66 @@ async function main(): Promise<void> {
   // e.g. clientIpResolver(['10.0.0.0/8']).
   const clientIp = clientIpResolver();
   const limit = rateLimit({
-    cache: limiterCache, windowMs: 60_000, max: 60,
+    cache: limiterCache,
+    windowMs: 60_000,
+    max: 60,
     key: (request) => clientIp(request) ?? '<unresolved>',
   });
 
   // Response cache: GET /users/:id is cacheable for 30s.
   const responseCache = cached({
-    cache: responseStore, ttlMs: 30_000,
+    cache: responseStore,
+    ttlMs: 30_000,
     key: (request) => `users:${request.params.id}`,
   });
 
   // Idempotency-key: required on POST /users; 24h replay window.
   const deduplication = idempotent({ cache: idempotencyStore, ttlMs: 24 * 60 * 60_000 });
 
-  const routes = path('users', concat(
-    path(':id', concat(
-      get(limit(responseCache(async request => {
-        const user = await askUser({ kind: 'get', id: request.params.id! });
-        if (!user) throw new HttpError(Status.NotFound, `user ${request.params.id} not found`);
-        return completeJson(Status.OK, user);
-      }))),
-      del(limit(async request => {
-        await askUser({ kind: 'delete', id: request.params.id! });
-        // Invalidate the response cache for this user.
-        await responseStore.delete(`rsp:users:${request.params.id}`);
-        return complete(Status.NoContent);
-      })),
-      put(limit(async request => {
-        const body = entity<Omit<User, 'id'>>(request);
-        const saved = await askUser({ kind: 'set', user: { id: request.params.id!, ...body } });
-        await responseStore.delete(`rsp:users:${request.params.id}`);
-        return completeJson(Status.OK, saved as User);
-      })),
-    )),
-    post(limit(deduplication(async request => {
-      const user = entity<User>(request);
-      const saved = await askUser({ kind: 'set', user });
-      return completeJson(Status.Created, saved as User);
-    }))),
-  ));
+  const routes = path(
+    'users',
+    concat(
+      path(
+        ':id',
+        concat(
+          get(
+            limit(
+              responseCache(async (request) => {
+                const user = await askUser({ kind: 'get', id: request.params.id! });
+                if (!user) throw new HttpError(Status.NotFound, `user ${request.params.id} not found`);
+                return completeJson(Status.OK, user);
+              }),
+            ),
+          ),
+          del(
+            limit(async (request) => {
+              await askUser({ kind: 'delete', id: request.params.id! });
+              // Invalidate the response cache for this user.
+              await responseStore.delete(`rsp:users:${request.params.id}`);
+              return complete(Status.NoContent);
+            }),
+          ),
+          put(
+            limit(async (request) => {
+              const body = entity<Omit<User, 'id'>>(request);
+              const saved = await askUser({ kind: 'set', user: { id: request.params.id!, ...body } });
+              await responseStore.delete(`rsp:users:${request.params.id}`);
+              return completeJson(Status.OK, saved as User);
+            }),
+          ),
+        ),
+      ),
+      post(
+        limit(
+          deduplication(async (request) => {
+            const user = entity<User>(request);
+            const saved = await askUser({ kind: 'set', user });
+            return completeJson(Status.Created, saved as User);
+          }),
+        ),
+      ),
+    ),
+  );
 
   const binding = await system.http(8080, { host: '127.0.0.1' }).bind(routes);
   system.log.info(`REST+cache service listening on http://${binding.host}:${binding.port}`);
@@ -191,13 +196,9 @@ async function main(): Promise<void> {
   // about, so they are the only thing left to register — in `service-stop`,
   // with the other outbound connections, after the HTTP server has stopped
   // accepting requests that would use them.
-  system.extension(CoordinatedShutdownId).addTask(
-    Phases.ServiceStop,
-    'close-caches',
-    async () => {
-      await Promise.all([limiterCache, responseStore, idempotencyStore].map((c) => c.close?.()));
-    },
-  );
+  system.extension(CoordinatedShutdownId).addTask(Phases.ServiceStop, 'close-caches', async () => {
+    await Promise.all([limiterCache, responseStore, idempotencyStore].map((c) => c.close?.()));
+  });
 
   await system.runUntilTerminated();
 }

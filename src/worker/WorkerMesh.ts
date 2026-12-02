@@ -4,10 +4,7 @@ import { Cluster } from '../cluster/Cluster.js';
 import { ClusterOptions } from '../cluster/ClusterOptions.js';
 import { NodeAddress } from '../cluster/NodeAddress.js';
 import { RemoteActorRef } from '../cluster/RemoteActorRef.js';
-import {
-  MessageChannelTransport,
-  type PortLike,
-} from '../cluster/transports/MessageChannelTransport.js';
+import { MessageChannelTransport, type PortLike } from '../cluster/transports/MessageChannelTransport.js';
 import { CoordinatedShutdownId, Phases } from '../CoordinatedShutdown.js';
 import { leafVariables, secretLayerPaths } from '../diagnostics/ConfigDump.js';
 import { availableParallelism } from '../runtime/Parallelism.js';
@@ -96,9 +93,10 @@ export class WorkerMesh {
     this.selfAddress = cluster.selfAddress;
     this.broker = broker;
     this.workerCluster = workerCluster;
-    this.metricsRelay = metricsRelayIntervalMs > 0
-      ? new MetricsRelay({ system, cluster, workers: () => this.workers, intervalMs: metricsRelayIntervalMs })
-      : null;
+    this.metricsRelay =
+      metricsRelayIntervalMs > 0
+        ? new MetricsRelay({ system, cluster, workers: () => this.workers, intervalMs: metricsRelayIntervalMs })
+        : null;
   }
 
   /**
@@ -112,7 +110,7 @@ export class WorkerMesh {
     if (system.cluster.isSome()) {
       throw new OptionsError(
         `WorkerMeshOptions: system '${system.name}' has already joined a cluster — a system is a member `
-        + 'of one cluster, so start the mesh before joining anything else, or run the mesh as that cluster',
+          + 'of one cluster, so start the mesh before joining anything else, or run the mesh as that cluster',
         'WorkerMeshOptions',
         'system',
         system.name,
@@ -141,9 +139,7 @@ export class WorkerMesh {
     // is the other half of the same channel and was the last silent edge on
     // this path.  Without it a worker running a skewed version has its frames
     // dropped here with nothing in the main system's log to say so.
-    const transport = new MessageChannelTransport(
-      mainAddress, channel.port2 as unknown as PortLike, system.log,
-    );
+    const transport = new MessageChannelTransport(mainAddress, channel.port2 as unknown as PortLike, system.log);
     const clusterOptions = ClusterOptions.create()
       .withHost(mainAddress.host)
       .withPort(mainAddress.port)
@@ -170,12 +166,14 @@ export class WorkerMesh {
       // those rather than whichever the environment names (#1546, #1785) —
       // `false` where it looked nowhere, so that a `withConfigFile(false)` is
       // not undone by a file the worker finds on its own.
-      ...(layers === null ? {} : {
-        configFile: layers.applicationPath ?? false,
-        referenceConfigFile: layers.projectReferencePath ?? false,
-        secretsFile: layers.secretsPath ?? false,
-        environmentFile: layers.environmentFilePath ?? false,
-      }),
+      ...(layers === null
+        ? {}
+        : {
+            configFile: layers.applicationPath ?? false,
+            referenceConfigFile: layers.projectReferencePath ?? false,
+            secretsFile: layers.secretsPath ?? false,
+            environmentFile: layers.environmentFilePath ?? false,
+          }),
       seeds: [mainAddress.toString()],
       roles: [...(resolved.workerRoles ?? DEFAULT_MESH_WORKER_ROLES)],
       modules: modules.map((module) => (module instanceof URL ? module.href : module)),
@@ -196,7 +194,8 @@ export class WorkerMesh {
     if (resolved.restartRandomFactor !== undefined) workerClusterOptions.withRestartRandomFactor(resolved.restartRandomFactor);
     if (resolved.maxRestarts !== undefined) workerClusterOptions.withMaxRestarts(resolved.maxRestarts);
     if (resolved.restartWindowMs !== undefined) workerClusterOptions.withRestartWindowMs(resolved.restartWindowMs);
-    if (resolved.onWorkerPermanentlyDown !== undefined) workerClusterOptions.withOnWorkerPermanentlyDown(resolved.onWorkerPermanentlyDown);
+    if (resolved.onWorkerPermanentlyDown !== undefined)
+      workerClusterOptions.withOnWorkerPermanentlyDown(resolved.onWorkerPermanentlyDown);
     if (resolved.backend !== undefined) workerClusterOptions.withBackend(resolved.backend);
 
     let workerCluster: WorkerCluster;
@@ -214,7 +213,10 @@ export class WorkerMesh {
     }
 
     const mesh = new WorkerMesh(
-      system, cluster, broker, workerCluster,
+      system,
+      cluster,
+      broker,
+      workerCluster,
       resolved.metricsRelayIntervalMs ?? DEFAULT_MESH_METRICS_RELAY_INTERVAL_MS,
     );
     // Once every member is up and before the mesh is handed out: the relay's
@@ -233,18 +235,20 @@ export class WorkerMesh {
     // a phase earlier — and this task finds the mesh closed and does nothing
     // (#1754).  If a budget abandoned that shutdown while it still runs, this
     // task waits for it first (`_awaitOrderlyShutdown`, #1826).
-    system.extension(CoordinatedShutdownId).addFrameworkTask(
-      Phases.ClusterLeave,
-      MESH_SHUTDOWN_TASK_NAME,
-      () => mesh.terminateWorkers(),
-    );
+    system
+      .extension(CoordinatedShutdownId)
+      .addFrameworkTask(Phases.ClusterLeave, MESH_SHUTDOWN_TASK_NAME, () => mesh.terminateWorkers());
     return mesh;
   }
 
   /** The workers' addresses, in slot order. */
-  get addresses(): NodeAddress[] { return this.workerCluster.addresses; }
+  get addresses(): NodeAddress[] {
+    return this.workerCluster.addresses;
+  }
 
-  get size(): number { return this.workerCluster.size; }
+  get size(): number {
+    return this.workerCluster.size;
+  }
 
   /** Every live worker with the actor classes it reported on `ready()`. */
   get workers(): ReadonlyArray<WorkerMeshWorker> {
@@ -301,7 +305,11 @@ export class WorkerMesh {
   private async terminateWorkers(): Promise<void> {
     if (this.orderlyShutdown !== null) {
       // Its failure is its owner's to report; the threads still have to go.
-      try { await this.orderlyShutdown; } catch { /* reported by the owner */ }
+      try {
+        await this.orderlyShutdown;
+      } catch {
+        /* reported by the owner */
+      }
     }
     if (this.closed) return;
     this.closed = true;

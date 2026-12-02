@@ -47,7 +47,10 @@ type State = { seats: BidirectionalMap<string, number> };
 class SeatingPlan extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly replyTo?: (state: State) => void) {
+  constructor(
+    persistenceId: string,
+    private readonly replyTo?: (state: State) => void,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
@@ -87,9 +90,7 @@ class SeatingPlan extends PersistentActor<Command, Event, State> {
 
 describe('PersistentActor — a BidirectionalMap in state, with no adapter (#1035)', () => {
   test('recovers as a real instance with the reverse direction intact', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('bidirectional-map-recovery', systemOptions);
     const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
@@ -124,7 +125,13 @@ describe('PersistentActor — a BidirectionalMap in state, with no adapter (#103
     expect(await gracefulStop(writer, 4_000)).toBe(true);
 
     let recovered: State | undefined;
-    system.spawn(() => new SeatingPlan('seating-1', (s) => { recovered = s; }), 'reader');
+    system.spawn(
+      () =>
+        new SeatingPlan('seating-1', (s) => {
+          recovered = s;
+        }),
+      'reader',
+    );
     await awaitCondition(() => recovered !== undefined, {
       timeoutMs: 4_000,
       label: 'the reader finished recovering from snapshot + journal',
@@ -132,7 +139,11 @@ describe('PersistentActor — a BidirectionalMap in state, with no adapter (#103
 
     const state = recovered!;
     expect(state.seats).toBeInstanceOf(BidirectionalMap);
-    expect([...state.seats].sort()).toEqual([['ada', 1], ['grace', 2], ['linus', 3]]);
+    expect([...state.seats].sort()).toEqual([
+      ['ada', 1],
+      ['grace', 2],
+      ['linus', 3],
+    ]);
 
     // The half that is never written: reconstructed on decode, or this is a
     // plain object wearing the right data.

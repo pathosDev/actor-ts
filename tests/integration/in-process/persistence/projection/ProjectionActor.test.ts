@@ -20,19 +20,13 @@ import {
   ByPersistenceIdProjectionOptions,
   ByTagProjectionOptions,
 } from '../../../../../src/persistence/projection/ProjectionOptions.js';
-import {
-  DurableStateOffsetStore,
-  InMemoryOffsetStore,
-} from '../../../../../src/persistence/projection/OffsetStore.js';
+import { DurableStateOffsetStore, InMemoryOffsetStore } from '../../../../../src/persistence/projection/OffsetStore.js';
 import { InMemoryQuery } from '../../../../../src/persistence/query/InMemoryQuery.js';
 import { tagFilterCursorKey } from '../../../../../src/persistence/query/PersistenceQuery.js';
 import { offsetGreater, offsetStart } from '../../../../../src/persistence/query/PersistenceQuery.js';
 import { InMemoryDurableStateStore } from '../../../../../src/persistence/durable-state-stores/InMemoryDurableStateStore.js';
 import { MAX_PERSISTENCE_ID_LENGTH } from '../../../../../src/persistence/Constants.js';
-import type {
-  DurableStateRecord,
-  DurableStateStore,
-} from '../../../../../src/persistence/DurableStateStore.js';
+import type { DurableStateRecord, DurableStateStore } from '../../../../../src/persistence/DurableStateStore.js';
 import type { PersistenceOptions } from '../../../../../src/persistence/PersistenceOptions.js';
 import type { Option } from '../../../../../src/util/Option.js';
 import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
@@ -50,9 +44,7 @@ import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
 const separateOffsetTimestamps = (): Promise<void> => sleep(2);
 
 function newSystem(name: string): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 }
 
@@ -67,7 +59,9 @@ describe('ProjectionActor — by persistence id', () => {
       .withName('sum')
       .withQuery(new InMemoryQuery(journal))
       .withPersistenceId('alice')
-      .withHandle((ev) => { seen.push(ev.event.n); })
+      .withHandle((ev) => {
+        seen.push(ev.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref = ProjectionActor.byPersistenceId<{ n: number }>(sys, projectionOptions);
 
@@ -105,7 +99,9 @@ describe('ProjectionActor — by persistence id', () => {
       .withQuery(query)
       .withOffsetStore(offsetStore)
       .withPersistenceId('counter')
-      .withHandle((ev) => { seen1.push(ev.event.n); })
+      .withHandle((ev) => {
+        seen1.push(ev.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref1 = ProjectionActor.byPersistenceId<{ n: number }>(sys1, projectionOptions);
     await awaitCondition(() => seen1.length >= 3, {
@@ -115,10 +111,10 @@ describe('ProjectionActor — by persistence id', () => {
     ref1.stop();
     // The resumption below is only meaningful once the cursor is durable —
     // that, not a wall-clock margin, is what the 80 ms stood for (#418).
-    await awaitCondition(
-      async () => (await offsetStore.loadSequence('counter-proj', 'counter')) === 3,
-      { timeoutMs: 4_000, label: 'the by-pid cursor was persisted at sequence 3' },
-    );
+    await awaitCondition(async () => (await offsetStore.loadSequence('counter-proj', 'counter')) === 3, {
+      timeoutMs: 4_000,
+      label: 'the by-pid cursor was persisted at sequence 3',
+    });
 
     // Append fresh events while no projection is running.
     await journal.append('counter', [{ event: { n: 4 } }, { event: { n: 5 } }], 3);
@@ -131,7 +127,9 @@ describe('ProjectionActor — by persistence id', () => {
       .withQuery(query)
       .withOffsetStore(offsetStore)
       .withPersistenceId('counter')
-      .withHandle((ev) => { seen2.push(ev.event.n); })
+      .withHandle((ev) => {
+        seen2.push(ev.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref2 = ProjectionActor.byPersistenceId<{ n: number }>(sys2, projection2Options);
     await awaitCondition(() => seen2.length >= 2, {
@@ -139,7 +137,7 @@ describe('ProjectionActor — by persistence id', () => {
       label: 'the second instance projected the two events appended while it was down',
     });
 
-    expect(seen2).toEqual([4, 5]);   // NOT [1, 2, 3, 4, 5]
+    expect(seen2).toEqual([4, 5]); // NOT [1, 2, 3, 4, 5]
 
     ref2.stop();
     await sys1.terminate();
@@ -211,7 +209,9 @@ describe('ProjectionActor — by tag', () => {
       .withName('orders-proj')
       .withQuery(new InMemoryQuery(journal))
       .withTag('orders')
-      .withHandle((ev) => { seen.push(ev.event.s); })
+      .withHandle((ev) => {
+        seen.push(ev.event.s);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref = ProjectionActor.byTag<{ s: string }>(sys, projectionOptions);
 
@@ -240,7 +240,9 @@ describe('ProjectionActor — by tag', () => {
       .withQuery(new InMemoryQuery(journal))
       .withOffsetStore(offsetStore)
       .withTag('t')
-      .withHandle((ev) => { seen1.push(ev.event.s); })
+      .withHandle((ev) => {
+        seen1.push(ev.event.s);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref1 = ProjectionActor.byTag<{ s: string }>(sys1, projectionOptions);
     await awaitCondition(() => seen1.length >= 2, {
@@ -248,10 +250,10 @@ describe('ProjectionActor — by tag', () => {
       label: 'the first instance projected both tagged events',
     });
     ref1.stop();
-    await awaitCondition(
-      async () => offsetGreater(await offsetStore.loadOffset('tag-resume', 't'), offsetStart),
-      { timeoutMs: 4_000, label: 'the by-tag cursor advanced past the start sentinel' },
-    );
+    await awaitCondition(async () => offsetGreater(await offsetStore.loadOffset('tag-resume', 't'), offsetStart), {
+      timeoutMs: 4_000,
+      label: 'the by-tag cursor advanced past the start sentinel',
+    });
     await sys1.terminate();
 
     // While the projection is down, append more.
@@ -266,7 +268,9 @@ describe('ProjectionActor — by tag', () => {
       .withQuery(new InMemoryQuery(journal))
       .withOffsetStore(offsetStore)
       .withTag('t')
-      .withHandle((ev) => { seen2.push(ev.event.s); })
+      .withHandle((ev) => {
+        seen2.push(ev.event.s);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref2 = ProjectionActor.byTag<{ s: string }>(sys2, projection2Options);
     await awaitCondition(() => seen2.length >= 1, {
@@ -281,7 +285,14 @@ describe('ProjectionActor — by tag', () => {
 
   test('explicit offsetStart cursor replays from the beginning', async () => {
     const journal = new InMemoryJournal();
-    await journal.append('a', [{ event: { s: 'a1' }, tags: ['t'] }, { event: { s: 'a2' }, tags: ['t'] }], 0);
+    await journal.append(
+      'a',
+      [
+        { event: { s: 'a1' }, tags: ['t'] },
+        { event: { s: 'a2' }, tags: ['t'] },
+      ],
+      0,
+    );
 
     const offsetStore = new InMemoryOffsetStore();
     // Pre-seed the cursor so the projection thinks it's already past a1.
@@ -295,7 +306,9 @@ describe('ProjectionActor — by tag', () => {
       .withQuery(new InMemoryQuery(journal))
       .withOffsetStore(offsetStore)
       .withTag('t')
-      .withHandle((ev) => { seen.push(ev.event.s); })
+      .withHandle((ev) => {
+        seen.push(ev.event.s);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref = ProjectionActor.byTag<{ s: string }>(sys, projectionOptions);
     await awaitCondition(() => seen.length >= 2, {
@@ -314,11 +327,15 @@ describe('ProjectionActor — grouped by-tag delivery (#1448)', () => {
     const journal = new InMemoryJournal();
     // One append, one stream: the three share a timestamp and order by
     // sequenceNr, so nothing here has to wait on the wall clock.
-    await journal.append('a', [
-      { event: { n: 1 }, tags: ['t'] },
-      { event: { n: 2 }, tags: ['t'] },
-      { event: { n: 3 }, tags: ['t'] },
-    ], 0);
+    await journal.append(
+      'a',
+      [
+        { event: { n: 1 }, tags: ['t'] },
+        { event: { n: 2 }, tags: ['t'] },
+        { event: { n: 3 }, tags: ['t'] },
+      ],
+      0,
+    );
 
     const sys = newSystem('proj-tag-group-boundary');
     const groups: number[][] = [];
@@ -327,7 +344,9 @@ describe('ProjectionActor — grouped by-tag delivery (#1448)', () => {
       .withQuery(new InMemoryQuery(journal))
       .withTag('t')
       .withGroupAfterEnvelopes(2)
-      .withHandleGroup((events) => { groups.push(events.map((event) => event.event.n)); })
+      .withHandleGroup((events) => {
+        groups.push(events.map((event) => event.event.n));
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref = ProjectionActor.byTag<{ n: number }>(sys, projectionOptions);
 
@@ -341,10 +360,14 @@ describe('ProjectionActor — grouped by-tag delivery (#1448)', () => {
     // into groups, it is neither delivered twice nor counted into the next
     // group's size — which would have made that group [3, 4] and pushed n=5
     // into a group of its own.
-    await journal.append('a', [
-      { event: { n: 4 }, tags: ['t'] },
-      { event: { n: 5 }, tags: ['t'] },
-    ], 3);
+    await journal.append(
+      'a',
+      [
+        { event: { n: 4 }, tags: ['t'] },
+        { event: { n: 5 }, tags: ['t'] },
+      ],
+      3,
+    );
     await awaitCondition(() => groups.length >= 3, {
       timeoutMs: 4_000,
       label: 'the live append arrived as a third group',
@@ -368,7 +391,9 @@ describe('ProjectionActor — concurrent writers', () => {
       .withName('concurrent-proj')
       .withQuery(new InMemoryQuery(journal))
       .withTag('shared')
-      .withHandle((ev) => { seen.push(`${ev.persistenceId}:${ev.event.n}`); })
+      .withHandle((ev) => {
+        seen.push(`${ev.persistenceId}:${ev.event.n}`);
+      })
       .withLiveOptions({ pollIntervalMs: 20 });
     const ref = ProjectionActor.byTag<{ persistenceId: string; n: number }>(sys, projectionOptions);
 
@@ -459,7 +484,9 @@ describe('byTag projection — TagFilter support (#393)', () => {
       .withName('tag-filter')
       .withQuery(new InMemoryQuery(journal))
       .withTag({ all: ['orders'], not: ['cancelled'] })
-      .withHandle((ev) => { seen.push(ev.event.s); })
+      .withHandle((ev) => {
+        seen.push(ev.event.s);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const ref = ProjectionActor.byTag<{ s: string }>(sys, projectionOptions);
 
@@ -510,10 +537,7 @@ describe('ProjectionActor — the durable-state cursor key stays inside the colu
       return this.inner.upsert<S>(persistenceId, expectedRevision, state, options);
     }
 
-    async load<S>(
-      persistenceId: string,
-      options?: PersistenceOptions,
-    ): Promise<Option<DurableStateRecord<S>>> {
+    async load<S>(persistenceId: string, options?: PersistenceOptions): Promise<Option<DurableStateRecord<S>>> {
       this.keys.push(persistenceId);
       return this.inner.load<S>(persistenceId, options);
     }
@@ -544,7 +568,9 @@ describe('ProjectionActor — the durable-state cursor key stays inside the colu
       .withQuery(query)
       .withOffsetStore(offsetStore)
       .withPersistenceId('alice')
-      .withHandle((ev) => { controlSeen.push(ev.event.n); })
+      .withHandle((ev) => {
+        controlSeen.push(ev.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const controlRef = ProjectionActor.byPersistenceId<{ n: number }>(sys, controlOptions);
 
@@ -554,7 +580,9 @@ describe('ProjectionActor — the durable-state cursor key stays inside the colu
       .withQuery(query)
       .withOffsetStore(offsetStore)
       .withPersistenceId(LONG_PERSISTENCE_ID)
-      .withHandle((ev) => { subjectSeen.push(ev.event.n); })
+      .withHandle((ev) => {
+        subjectSeen.push(ev.event.n);
+      })
       .withLiveOptions({ pollIntervalMs: 30 });
     const subjectRef = ProjectionActor.byPersistenceId<{ n: number }>(sys, subjectOptions);
 
@@ -566,7 +594,7 @@ describe('ProjectionActor — the durable-state cursor key stays inside the colu
     // The whole defect in one assertion: `durable_state.persistence_id` is
     // VARCHAR(255)/NVARCHAR(255), and the framework must not hand it more.
     expect(backend.longestKeyLength()).toBeLessThanOrEqual(MAX_PERSISTENCE_ID_LENGTH);
-    expect(backend.keys.some(key => key.includes(LONG_PERSISTENCE_ID))).toBe(false);
+    expect(backend.keys.some((key) => key.includes(LONG_PERSISTENCE_ID))).toBe(false);
     // A projection that cannot commit its cursor must not run its handler
     // either: delivering while writing nothing is the at-least-once contract
     // degraded to at-least-once-forever.

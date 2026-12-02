@@ -25,14 +25,14 @@ async function main(): Promise<void> {
   // one does so the same file can be run both ways.
   const raw = process.env.ACTOR_TS_WORKERS ?? '0';
   const workers = raw === 'auto' ? 'auto' : Number.parseInt(raw, 10);
-  const systemOptions = ActorSystemOptions.create()
-    .withConfig({ 'actor-ts': { parallelism: { workers }, cluster: { 'gossip-interval': '40ms' } } });
+  const systemOptions = ActorSystemOptions.create().withConfig({
+    'actor-ts': { parallelism: { workers }, cluster: { 'gossip-interval': '40ms' } },
+  });
   const system = ActorSystem.create('parallelism-example', systemOptions);
 
   const hashers = Array.from({ length: ACTORS }, (_, i) => system.spawn(Hasher, `hasher-${i}`));
-  const round = (rounds: number): Promise<HashResult[]> => Promise.all(
-    hashers.map((ref, i) => ref.ask<HashResult>({ kind: 'hash', seed: i + 1, rounds }, 60_000)),
-  );
+  const round = (rounds: number): Promise<HashResult[]> =>
+    Promise.all(hashers.map((ref, i) => ref.ask<HashResult>({ kind: 'hash', seed: i + 1, rounds }, 60_000)));
   // One untimed round first: with threads it absorbs the mesh coming up and
   // the module loading on every worker, so the timed one measures the work.
   await round(1);

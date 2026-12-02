@@ -6,8 +6,14 @@ import { RedisStreamsOptionsValidator, type RedisStreamsOptionsType } from '../.
 import { MqttOptionsValidator, type MqttOptionsType } from '../../../../src/io/broker/MqttOptions.js';
 import { NatsOptionsValidator, type NatsOptionsType } from '../../../../src/io/broker/NatsOptions.js';
 import { JetStreamOptionsValidator, type JetStreamOptionsType } from '../../../../src/io/broker/JetStreamOptions.js';
-import { JetStreamKeyValueOptionsValidator, type JetStreamKeyValueOptionsType } from '../../../../src/io/broker/JetStreamKeyValueOptions.js';
-import { JetStreamObjectStoreOptionsValidator, type JetStreamObjectStoreOptionsType } from '../../../../src/io/broker/JetStreamObjectStoreOptions.js';
+import {
+  JetStreamKeyValueOptionsValidator,
+  type JetStreamKeyValueOptionsType,
+} from '../../../../src/io/broker/JetStreamKeyValueOptions.js';
+import {
+  JetStreamObjectStoreOptionsValidator,
+  type JetStreamObjectStoreOptionsType,
+} from '../../../../src/io/broker/JetStreamObjectStoreOptions.js';
 import { SseOptionsValidator, type SseOptionsType } from '../../../../src/io/broker/SseOptions.js';
 import { TcpSocketOptionsValidator, type TcpSocketOptionsType } from '../../../../src/io/broker/TcpSocketOptions.js';
 import { UdpSocketOptionsValidator, type UdpSocketOptionsType } from '../../../../src/io/broker/UdpSocketOptions.js';
@@ -46,10 +52,9 @@ describe('BrokerOptionsValidator — common broker fields (via Kafka)', () => {
   // the outage that triggers the reconnect.
   test('rejects reconnect.randomFactor outside [0, 1]', () => {
     for (const randomFactor of [-0.1, 1.5, Number.NaN]) {
-      expect(
-        () => check({ ...ok, reconnect: { randomFactor } }),
-        `randomFactor=${randomFactor} was accepted`,
-      ).toThrow(/reconnect\.randomFactor/);
+      expect(() => check({ ...ok, reconnect: { randomFactor } }), `randomFactor=${randomFactor} was accepted`).toThrow(
+        /reconnect\.randomFactor/,
+      );
     }
   });
 
@@ -104,13 +109,23 @@ describe('the deadLetter block (#991), on the four brokers that honour it', () =
   const validators = [
     ['Kafka', (s: object): void => new KafkaOptionsValidator().validate(s as Partial<KafkaOptionsType>)],
     ['AMQP', (s: object): void => new AmqpOptionsValidator().validate(s as Partial<AmqpOptionsType>)],
-    ['JetStream', (s: object): void => new JetStreamOptionsValidator().validate({
-      servers: 'nats://h:4222', ...s,
-    } as Partial<JetStreamOptionsType>)],
+    [
+      'JetStream',
+      (s: object): void =>
+        new JetStreamOptionsValidator().validate({
+          servers: 'nats://h:4222',
+          ...s,
+        } as Partial<JetStreamOptionsType>),
+    ],
     // On Redis the block needs the reclaim pass that redelivers (#462).
-    ['Redis Streams', (s: object): void => new RedisStreamsOptionsValidator().validate({
-      reclaim: {}, ...s,
-    } as Partial<RedisStreamsOptionsType>)],
+    [
+      'Redis Streams',
+      (s: object): void =>
+        new RedisStreamsOptionsValidator().validate({
+          reclaim: {},
+          ...s,
+        } as Partial<RedisStreamsOptionsType>),
+    ],
   ] as const;
 
   for (const [name, check] of validators) {
@@ -147,8 +162,7 @@ describe('KafkaOptionsValidator', () => {
   });
 
   test('rejects a non-positive consumer.commitTimeoutMs', () => {
-    expect(() => check({ brokers: ['k:9092'], consumer: { commitTimeoutMs: 0 } }))
-      .toThrow(/consumer\.commitTimeoutMs/);
+    expect(() => check({ brokers: ['k:9092'], consumer: { commitTimeoutMs: 0 } })).toThrow(/consumer\.commitTimeoutMs/);
   });
 });
 
@@ -249,18 +263,31 @@ describe('NatsOptionsValidator', () => {
  */
 describe('NATS server entries carry no credentials', () => {
   const validators = [
-    { name: 'NatsOptionsValidator', validate: (servers: unknown) =>
-      new NatsOptionsValidator().validate({ servers: servers as NatsOptionsType['servers'] }) },
-    { name: 'JetStreamOptionsValidator', validate: (servers: unknown) =>
-      new JetStreamOptionsValidator().validate({ servers: servers as JetStreamOptionsType['servers'] }) },
-    { name: 'JetStreamKeyValueOptionsValidator', validate: (servers: unknown) =>
-      new JetStreamKeyValueOptionsValidator().validate({
-        servers: servers as JetStreamKeyValueOptionsType['servers'], bucket: 'sessions',
-      }) },
-    { name: 'JetStreamObjectStoreOptionsValidator', validate: (servers: unknown) =>
-      new JetStreamObjectStoreOptionsValidator().validate({
-        servers: servers as JetStreamObjectStoreOptionsType['servers'], bucket: 'assets',
-      }) },
+    {
+      name: 'NatsOptionsValidator',
+      validate: (servers: unknown) => new NatsOptionsValidator().validate({ servers: servers as NatsOptionsType['servers'] }),
+    },
+    {
+      name: 'JetStreamOptionsValidator',
+      validate: (servers: unknown) =>
+        new JetStreamOptionsValidator().validate({ servers: servers as JetStreamOptionsType['servers'] }),
+    },
+    {
+      name: 'JetStreamKeyValueOptionsValidator',
+      validate: (servers: unknown) =>
+        new JetStreamKeyValueOptionsValidator().validate({
+          servers: servers as JetStreamKeyValueOptionsType['servers'],
+          bucket: 'sessions',
+        }),
+    },
+    {
+      name: 'JetStreamObjectStoreOptionsValidator',
+      validate: (servers: unknown) =>
+        new JetStreamObjectStoreOptionsValidator().validate({
+          servers: servers as JetStreamObjectStoreOptionsType['servers'],
+          bucket: 'assets',
+        }),
+    },
   ] as const;
 
   const refusalOf = (validate: (servers: unknown) => void, servers: unknown): OptionsError => {
@@ -463,8 +490,7 @@ describe('JetStreamOptionsValidator — consumer.deliverPolicy', () => {
 });
 
 describe('JetStreamKeyValueOptionsValidator', () => {
-  const check = (s: Partial<JetStreamKeyValueOptionsType>): void =>
-    new JetStreamKeyValueOptionsValidator().validate(s);
+  const check = (s: Partial<JetStreamKeyValueOptionsType>): void => new JetStreamKeyValueOptionsValidator().validate(s);
   const ok: Partial<JetStreamKeyValueOptionsType> = { servers: 'nats://h:4222', bucket: 'sessions' };
 
   test('rejects empty servers and an empty bucket', () => {
@@ -481,15 +507,21 @@ describe('JetStreamKeyValueOptionsValidator', () => {
   });
 
   test('accepts a valid configuration', () => {
-    expect(() => check({
-      ...ok, history: 5, timeToLive: 60_000, storage: 'file', replicas: 3, maxValueBytes: 4096,
-    })).not.toThrow();
+    expect(() =>
+      check({
+        ...ok,
+        history: 5,
+        timeToLive: 60_000,
+        storage: 'file',
+        replicas: 3,
+        maxValueBytes: 4096,
+      }),
+    ).not.toThrow();
   });
 });
 
 describe('JetStreamObjectStoreOptionsValidator', () => {
-  const check = (s: Partial<JetStreamObjectStoreOptionsType>): void =>
-    new JetStreamObjectStoreOptionsValidator().validate(s);
+  const check = (s: Partial<JetStreamObjectStoreOptionsType>): void => new JetStreamObjectStoreOptionsValidator().validate(s);
   const ok: Partial<JetStreamObjectStoreOptionsType> = { servers: 'nats://h:4222', bucket: 'assets' };
 
   test('rejects empty servers and an empty bucket', () => {
@@ -503,8 +535,7 @@ describe('JetStreamObjectStoreOptionsValidator', () => {
   });
 
   test('accepts a valid configuration', () => {
-    expect(() => check({ ...ok, storage: 'file', replicas: 3, maxObjectBytes: 4 * 1024 * 1024 }))
-      .not.toThrow();
+    expect(() => check({ ...ok, storage: 'file', replicas: 3, maxObjectBytes: 4 * 1024 * 1024 })).not.toThrow();
   });
 });
 
@@ -554,8 +585,7 @@ describe('TcpSocketOptionsValidator', () => {
   // #753 — see the SSE case above for why `0` has to pass.
   test('accepts 0 for each liveness knob and rejects a negative one', () => {
     const base = { host: 'h', port: 9000 } as const;
-    expect(() => check({ ...base, idleTimeoutMs: 0, connectTimeoutMs: 0, keepAliveMs: 0 }))
-      .not.toThrow();
+    expect(() => check({ ...base, idleTimeoutMs: 0, connectTimeoutMs: 0, keepAliveMs: 0 })).not.toThrow();
     expect(() => check({ ...base, idleTimeoutMs: -1 })).toThrow(/idleTimeoutMs/);
     expect(() => check({ ...base, connectTimeoutMs: -1 })).toThrow(/connectTimeoutMs/);
     expect(() => check({ ...base, keepAliveMs: -1 })).toThrow(/keepAliveMs/);
@@ -686,8 +716,7 @@ describe('EmailBridgeOptionsValidator', () => {
   });
 
   test('rejects an unknown onProcessed action', () => {
-    expect(() => check({ imap: { ...imap, onProcessed: 'delete' as 'move' }, target }))
-      .toThrow(/imap\.onProcessed/);
+    expect(() => check({ imap: { ...imap, onProcessed: 'delete' as 'move' }, target })).toThrow(/imap\.onProcessed/);
   });
 
   // #1443 — every value a HOCON key takes is kebab-case, so the union lost
@@ -695,43 +724,48 @@ describe('EmailBridgeOptionsValidator', () => {
   // the type (plain JavaScript, a cast) meets this rule instead, and the rule
   // names the spelling that replaced it.
   test('refuses the retired markSeen spelling and accepts mark-seen', () => {
-    expect(() => check({ imap: { ...imap, onProcessed: 'markSeen' as 'move' }, target }))
-      .toThrow(/imap\.onProcessed must be one of "mark-seen", "move"/);
+    expect(() => check({ imap: { ...imap, onProcessed: 'markSeen' as 'move' }, target })).toThrow(
+      /imap\.onProcessed must be one of "mark-seen", "move"/,
+    );
     expect(() => check({ imap: { ...imap, onProcessed: 'mark-seen' }, target })).not.toThrow();
   });
 
   test('rejects move mode without a destination', () => {
-    expect(() => check({ imap: { ...imap, onProcessed: 'move' }, target }))
-      .toThrow(/imap\.moveToMailbox/);
+    expect(() => check({ imap: { ...imap, onProcessed: 'move' }, target })).toThrow(/imap\.moveToMailbox/);
   });
 
   // Moving mail into the mailbox it is swept from redelivers it forever —
   // and the move itself succeeds, so nothing downstream would report it.
   test('rejects moving into the watched mailbox', () => {
-    expect(() => check({
-      imap: { ...imap, onProcessed: 'move', mailbox: 'Alerts', moveToMailbox: 'Alerts' },
-      target,
-    })).toThrow(/must differ from the watched mailbox/);
+    expect(() =>
+      check({
+        imap: { ...imap, onProcessed: 'move', mailbox: 'Alerts', moveToMailbox: 'Alerts' },
+        target,
+      }),
+    ).toThrow(/must differ from the watched mailbox/);
     // Same trap via the default mailbox name.
-    expect(() => check({
-      imap: { ...imap, onProcessed: 'move', moveToMailbox: 'INBOX' },
-      target,
-    })).toThrow(/must differ from the watched mailbox/);
+    expect(() =>
+      check({
+        imap: { ...imap, onProcessed: 'move', moveToMailbox: 'INBOX' },
+        target,
+      }),
+    ).toThrow(/must differ from the watched mailbox/);
   });
 
   test('accepts move mode with a different destination', () => {
-    expect(() => check({
-      imap: { ...imap, onProcessed: 'move', mailbox: 'INBOX', moveToMailbox: 'Processed' },
-      target,
-    })).not.toThrow();
+    expect(() =>
+      check({
+        imap: { ...imap, onProcessed: 'move', mailbox: 'INBOX', moveToMailbox: 'Processed' },
+        target,
+      }),
+    ).not.toThrow();
   });
 
   test('rejects non-positive timings and sizes', () => {
     expect(() => check({ imap: { ...imap, pollIntervalMs: 0 }, target })).toThrow(/pollIntervalMs/);
     expect(() => check({ imap: { ...imap, maxIdleTimeMs: -1 }, target })).toThrow(/maxIdleTimeMs/);
     expect(() => check({ imap: { ...imap, maxMessageBytes: 0 }, target })).toThrow(/maxMessageBytes/);
-    expect(() => check({ imap: { ...imap, acknowledgmentTimeoutMs: 0 }, target }))
-      .toThrow(/acknowledgmentTimeoutMs/);
+    expect(() => check({ imap: { ...imap, acknowledgmentTimeoutMs: 0 }, target })).toThrow(/acknowledgmentTimeoutMs/);
   });
 
   test('rejects non-positive pool sizing', () => {
@@ -772,8 +806,7 @@ describe('broker TLS material', () => {
   });
 
   test('RedisStreamsOptions rejects a half-configured client certificate', () => {
-    const check = (s: Partial<RedisStreamsOptionsType>): void =>
-      new RedisStreamsOptionsValidator().validate(s);
+    const check = (s: Partial<RedisStreamsOptionsType>): void => new RedisStreamsOptionsValidator().validate(s);
     expect(() => check({ url: 'rediss://host:6379', tls: halfCertificate })).toThrow(/tls/);
     expect(() => check({ url: 'rediss://host:6379', tls: whole })).not.toThrow();
   });
@@ -791,8 +824,7 @@ describe('broker TLS material', () => {
   });
 
   test('JetStreamOptions rejects a half-configured client certificate', () => {
-    const check = (s: Partial<JetStreamOptionsType>): void =>
-      new JetStreamOptionsValidator().validate(s);
+    const check = (s: Partial<JetStreamOptionsType>): void => new JetStreamOptionsValidator().validate(s);
     expect(() => check({ servers: 'nats://host:4222', tls: halfCertificate })).toThrow(/tls/);
     expect(() => check({ servers: 'nats://host:4222', tls: whole })).not.toThrow();
   });

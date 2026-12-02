@@ -92,10 +92,12 @@ export class OptionsError extends Error {
  */
 type KeysMatching<T, V> = {
   [K in keyof T]-?: NonNullable<T[K]> extends V ? K : never;
-}[keyof T] & string;
+}[keyof T] &
+  string;
 
 /** Why {@link OptionsValidator.timerCeiling} refuses a value — shared by validators that check a nested field by hand. */
-export const TIMER_CEILING_REASON = `must be at most MAX_TIMER_DELAY_MS (${MAX_TIMER_DELAY_MS} ms) — a host timer `
+export const TIMER_CEILING_REASON =
+  `must be at most MAX_TIMER_DELAY_MS (${MAX_TIMER_DELAY_MS} ms) — a host timer `
   + 'cannot hold a longer delay and fires it after about 1 ms';
 
 /** Whether `value` is a number past what a host timer holds (#1764). */
@@ -204,18 +206,11 @@ export abstract class OptionsValidator<T extends object> {
   }
 
   /** Exactly one of the allowed literals — enum-like fields. */
-  protected oneOf<K extends keyof T & string>(
-    field: K,
-    allowed: readonly NonNullable<T[K]>[],
-  ): void {
+  protected oneOf<K extends keyof T & string>(field: K, allowed: readonly NonNullable<T[K]>[]): void {
     const value = this.read(field);
     if (value === undefined) return;
     if (!allowed.includes(value as NonNullable<T[K]>)) {
-      this.fail(
-        field,
-        `must be one of ${allowed.map((a) => OptionsError.renderValue(a)).join(', ')}`,
-        value,
-      );
+      this.fail(field, `must be one of ${allowed.map((a) => OptionsError.renderValue(a)).join(', ')}`, value);
     }
   }
 
@@ -272,12 +267,7 @@ export abstract class OptionsValidator<T extends object> {
    */
   protected fail(field: string, reason: string, value?: unknown): never {
     const got = arguments.length >= 3 ? ` (got ${OptionsError.renderValue(value)})` : '';
-    throw new OptionsError(
-      `${this.optionsName}: ${field} ${reason}${got}`,
-      this.optionsName,
-      field,
-      value,
-    );
+    throw new OptionsError(`${this.optionsName}: ${field} ${reason}${got}`, this.optionsName, field, value);
   }
 
   /** Value of `field` in the settings under validation. */

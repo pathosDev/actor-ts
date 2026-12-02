@@ -32,12 +32,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
-import {
-  MemberDown,
-  MemberUnreachable,
-  ReachabilityChanged,
-  type ClusterEvent,
-} from '../../../src/cluster/ClusterEvents.js';
+import { MemberDown, MemberUnreachable, ReachabilityChanged, type ClusterEvent } from '../../../src/cluster/ClusterEvents.js';
 import {
   createFailureDetector,
   defaultFailureDetectorOptions,
@@ -84,8 +79,16 @@ let nextPort = 41_451;
 
 afterEach(async () => {
   for (const node of running.splice(0, running.length)) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -169,7 +172,8 @@ function firstInstant(holds: (now: number) => boolean, from: number, to: number)
   let high = to;
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    if (holds(middle)) high = middle; else low = middle + 1;
+    if (holds(middle)) high = middle;
+    else low = middle + 1;
   }
   return low;
 }
@@ -234,10 +238,8 @@ describe('what one inbound frame credits', () => {
     // peer was a stranger, and a stranger's frame touches no detector state
     // (#1103).  The admission registers it, which starts the same silence
     // clock the credit would have.
-    expect(deliver({ kind: 'gossip', from: peer.toJSON(), sequence: 1, members: [selfRecord(peer)] }))
-      .toEqual([]);
-    expect(deliver({ kind: 'heartbeat', from: peer.toJSON(), seq: 1, ts: Date.now() }))
-      .toEqual([liveness, sample]);
+    expect(deliver({ kind: 'gossip', from: peer.toJSON(), sequence: 1, members: [selfRecord(peer)] })).toEqual([]);
+    expect(deliver({ kind: 'heartbeat', from: peer.toJSON(), seq: 1, ts: Date.now() })).toEqual([liveness, sample]);
     // The acknowledgment of *our* heartbeat arrives on our cadence, not the
     // peer's: sampled beside its heartbeats it would interleave two schedules.
     expect(deliver({ kind: 'heartbeat-ack', from: peer.toJSON(), seq: 1 })).toEqual([liveness]);
@@ -272,17 +274,29 @@ describe('a healthy peer is never flagged, at any phase (acceptable-heartbeat-pa
   // The phases that drew a verdict before the feed was split: at a 1 s cadence
   // B joining 200 ms after A was downed and removed every second, and 400 ms
   // after A it was marked unreachable.
-  test.each([200, 400])('1 s cadence, B joining %d ms after A', async (offsetMs) => {
-    expect(await verdictsOverObservation(1_000, offsetMs)).toEqual([]);
-  }, 30_000);
+  test.each([200, 400])(
+    '1 s cadence, B joining %d ms after A',
+    async (offsetMs) => {
+      expect(await verdictsOverObservation(1_000, offsetMs)).toEqual([]);
+    },
+    30_000,
+  );
 
-  test.each([0, 150, 300, 450])('500 ms cadence, B joining %d ms after A', async (offsetMs) => {
-    expect(await verdictsOverObservation(500, offsetMs)).toEqual([]);
-  }, 30_000);
+  test.each([0, 150, 300, 450])(
+    '500 ms cadence, B joining %d ms after A',
+    async (offsetMs) => {
+      expect(await verdictsOverObservation(500, offsetMs)).toEqual([]);
+    },
+    30_000,
+  );
 
-  test.each([0, 600, 1_000, 1_200, 1_400, 1_800])('2 s cadence, B joining %d ms after A', async (offsetMs) => {
-    expect(await verdictsOverObservation(2_000, offsetMs)).toEqual([]);
-  }, 30_000);
+  test.each([0, 600, 1_000, 1_200, 1_400, 1_800])(
+    '2 s cadence, B joining %d ms after A',
+    async (offsetMs) => {
+      expect(await verdictsOverObservation(2_000, offsetMs)).toEqual([]);
+    },
+    30_000,
+  );
 });
 
 describe('traffic does not reach the history (acceptable-heartbeat-pause = 0s)', () => {
@@ -308,9 +322,7 @@ describe('traffic does not reach the history (acceptable-heartbeat-pause = 0s)',
     // Before the split the burst left 200 samples of 0 ms, and B read `down`
     // 704 ms after the burst.
     expect(detector.decide(b.address, burstAt + 800)).toBe('healthy');
-    const firstVerdictAt = firstInstant(
-      (now) => detector.decide(b.address, now) !== 'healthy', burstAt, burstAt + 60_000,
-    );
+    const firstVerdictAt = firstInstant((now) => detector.decide(b.address, now) !== 'healthy', burstAt, burstAt + 60_000);
     expect(firstVerdictAt).toBeDefined();
     expect(firstVerdictAt! - burstAt).toBeGreaterThanOrEqual(cleanCrossing);
 
@@ -321,17 +333,21 @@ describe('traffic does not reach the history (acceptable-heartbeat-pause = 0s)',
     expect(verdicts[0]!.at - burstAt).toBeGreaterThanOrEqual(cleanCrossing);
   }, 30_000);
 
-  test.each([500, 1_000])('the history is heartbeat to heartbeat at a %d ms cadence: no sample below half of it', async (cadenceMs) => {
-    const { a, b } = await pairAtPhase(cadenceMs, 130);
-    await advanceTogether([a, b], OBSERVATION_MS);
+  test.each([500, 1_000])(
+    'the history is heartbeat to heartbeat at a %d ms cadence: no sample below half of it',
+    async (cadenceMs) => {
+      const { a, b } = await pairAtPhase(cadenceMs, 130);
+      await advanceTogether([a, b], OBSERVATION_MS);
 
-    const history = (internals(a.cluster).failureDetector as unknown as PhiHistory).peers.get(b.address.toString());
-    expect(history).toBeDefined();
-    const samples = history!.intervals.slice(0, history!.intervalsCount);
-    // Enough of a history that "none below half" is a statement about it.
-    expect(samples.length).toBeGreaterThanOrEqual(OBSERVATION_MS / cadenceMs / 2);
-    expect(samples.filter((sample) => sample < cadenceMs / 2)).toEqual([]);
-  }, 30_000);
+      const history = (internals(a.cluster).failureDetector as unknown as PhiHistory).peers.get(b.address.toString());
+      expect(history).toBeDefined();
+      const samples = history!.intervals.slice(0, history!.intervalsCount);
+      // Enough of a history that "none below half" is a statement about it.
+      expect(samples.length).toBeGreaterThanOrEqual(OBSERVATION_MS / cadenceMs / 2);
+      expect(samples.filter((sample) => sample < cadenceMs / 2)).toEqual([]);
+    },
+    30_000,
+  );
 });
 
 describe('the shipped settings, end to end (#1452)', () => {
@@ -350,9 +366,7 @@ describe('the shipped settings, end to end (#1452)', () => {
     const lastSeen = detector.lastSeen(b.address);
     expect(lastSeen.isSome()).toBe(true);
     const lastFrameAt = lastSeen.isSome() ? lastSeen.value : 0;
-    const crossingAt = firstInstant(
-      (now) => detector.decide(b.address, now) !== 'healthy', lastFrameAt, lastFrameAt + 60_000,
-    );
+    const crossingAt = firstInstant((now) => detector.decide(b.address, now) !== 'healthy', lastFrameAt, lastFrameAt + 60_000);
     expect(crossingAt).toBeDefined();
     // The clean-series crossing at shipped settings: ~4 062 ms of silence.
     expect(crossingAt! - lastFrameAt).toBeGreaterThanOrEqual(4_052);
@@ -471,12 +485,16 @@ describe('a third party naming a crashed member does not keep it alive (#939)', 
     };
   }
 
-  test.each(['simple', 'phi'] as const)('%s: flagged on schedule, and the naming frames touch nothing', async (implementation) => {
-    const quiet = await firstVerdictOnCrashedMember(implementation, false);
-    const attacked = await firstVerdictOnCrashedMember(implementation, true);
+  test.each(['simple', 'phi'] as const)(
+    '%s: flagged on schedule, and the naming frames touch nothing',
+    async (implementation) => {
+      const quiet = await firstVerdictOnCrashedMember(implementation, false);
+      const attacked = await firstVerdictOnCrashedMember(implementation, true);
 
-    expect(quiet.flaggedAfterCrashMs).toBeDefined();
-    expect(attacked.lastSeenMoved).toBe(false);
-    expect(attacked.flaggedAfterCrashMs).toBe(quiet.flaggedAfterCrashMs);
-  }, 30_000);
+      expect(quiet.flaggedAfterCrashMs).toBeDefined();
+      expect(attacked.lastSeenMoved).toBe(false);
+      expect(attacked.flaggedAfterCrashMs).toBe(quiet.flaggedAfterCrashMs);
+    },
+    30_000,
+  );
 });

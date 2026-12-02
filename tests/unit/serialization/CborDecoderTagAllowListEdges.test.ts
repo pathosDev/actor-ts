@@ -12,7 +12,9 @@ import { RefusedTagError } from '../../../src/serialization/JsonTree.js';
 
 function hex(text: string): Uint8Array {
   const digits = text.replace(/\s+/g, '');
-  return Uint8Array.from({ length: digits.length / 2 }, (_unused, index) => Number.parseInt(digits.slice(index * 2, index * 2 + 2), 16));
+  return Uint8Array.from({ length: digits.length / 2 }, (_unused, index) =>
+    Number.parseInt(digits.slice(index * 2, index * 2 + 2), 16),
+  );
 }
 
 /** The error a decode throws, or `undefined` when it returns. */

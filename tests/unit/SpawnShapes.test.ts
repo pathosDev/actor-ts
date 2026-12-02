@@ -15,7 +15,9 @@ import { awaitCondition } from '../util/AwaitCondition.js';
 
 class Greeter extends Actor<string> {
   static seen: string[] = [];
-  override onReceive(message: string): void { Greeter.seen.push(message); }
+  override onReceive(message: string): void {
+    Greeter.seen.push(message);
+  }
 }
 
 class Worker extends Actor<string> {
@@ -24,7 +26,9 @@ class Worker extends Actor<string> {
     super();
     Worker.built.push(database);
   }
-  override onReceive(_m: string): void { void this.database; }
+  override onReceive(_m: string): void {
+    void this.database;
+  }
 }
 
 /** Reads back what the cell actually built, without exporting cell internals. */
@@ -38,7 +42,9 @@ function cellOf(ref: ActorRef<unknown>): {
 
 describe('spawn shapes', () => {
   let system: ActorSystem;
-  afterEach(async () => { await system?.terminate(); });
+  afterEach(async () => {
+    await system?.terminate();
+  });
 
   test('a zero-argument class needs no closure', async () => {
     system = createTestActorSystem();
@@ -106,7 +112,9 @@ describe('spawn shapes', () => {
   test('withEntity gives an entity its identity without a cluster behind it', async () => {
     class CartEntity extends Actor<string> {
       static identity: string | null = null;
-      override preStart(): void { CartEntity.identity = this.entityId; }
+      override preStart(): void {
+        CartEntity.identity = this.entityId;
+      }
       override onReceive(_m: string): void {}
     }
     system = createTestActorSystem();
@@ -146,7 +154,6 @@ describe('spawn shapes', () => {
 
   test('a class needing constructor arguments fails loudly, not with undefined deps', () => {
     system = createTestActorSystem();
-    expect(() => system.spawn(Worker as never, 'bad'))
-      .toThrow(/Worker needs 1 constructor argument/);
+    expect(() => system.spawn(Worker as never, 'bad')).toThrow(/Worker needs 1 constructor argument/);
   });
 });

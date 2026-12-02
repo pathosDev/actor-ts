@@ -116,10 +116,7 @@ function needsCharset(type: string): boolean {
  * `application/octet-stream`.  An empty string is treated as absent for the same
  * reason the old truthiness check did: it is not a content-type.
  */
-function readOwnContentType(
-  table: Readonly<Record<string, string>> | undefined,
-  extension: string,
-): string | undefined {
+function readOwnContentType(table: Readonly<Record<string, string>> | undefined, extension: string): string | undefined {
   if (table === undefined || !Object.hasOwn(table, extension)) return undefined;
   // Deliberately `unknown`: the declared value type is exactly what is in doubt.
   const value: unknown = table[extension];

@@ -108,8 +108,16 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync,
-  unlinkSync, writeFileSync,
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
 } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
@@ -137,12 +145,21 @@ const KILL_GRACE_MS = 3_000;
 const STOP_EXIT_CODE = 143;
 
 export const OPERATORS = Object.freeze([
-  'relational-boundary', 'equality', 'logical', 'boolean-literal', 'removed-call', 'removed-return',
+  'relational-boundary',
+  'equality',
+  'logical',
+  'boolean-literal',
+  'removed-call',
+  'removed-return',
 ]);
 
 /** Test trees never selected: they spawn worker threads, need Docker, or are not `bun test` suites. */
 const EXCLUDED_TEST_PREFIXES = Object.freeze([
-  'tests/multi-node/', 'tests/integration/brokers/', 'tests/smoke/', 'tests/examples/', 'tests/nightly/',
+  'tests/multi-node/',
+  'tests/integration/brokers/',
+  'tests/smoke/',
+  'tests/examples/',
+  'tests/nightly/',
 ]);
 
 /* ------------------------------------------------------------------ */
@@ -151,8 +168,20 @@ const EXCLUDED_TEST_PREFIXES = Object.freeze([
 
 const REGEX_PRECEDING_CHARACTERS = new Set('(,=:[!&|?{};+-*%<>~^'.split(''));
 const REGEX_PRECEDING_WORDS = new Set([
-  'return', 'typeof', 'case', 'do', 'else', 'in', 'of', 'new', 'delete', 'void', 'throw',
-  'instanceof', 'yield', 'await',
+  'return',
+  'typeof',
+  'case',
+  'do',
+  'else',
+  'in',
+  'of',
+  'new',
+  'delete',
+  'void',
+  'throw',
+  'instanceof',
+  'yield',
+  'await',
 ]);
 
 function isIdentifierCharacter(character) {
@@ -184,7 +213,10 @@ export function codeMask(source) {
     let inClass = false;
     while (i < source.length && source[i] !== '\n') {
       const character = source[i];
-      if (character === '\\') { i += 2; continue; }
+      if (character === '\\') {
+        i += 2;
+        continue;
+      }
       if (character === '[') inClass = true;
       else if (character === ']') inClass = false;
       else if (character === '/' && !inClass) break;
@@ -201,7 +233,10 @@ export function codeMask(source) {
     let i = start + 1;
     while (i < source.length) {
       const character = source[i];
-      if (character === '\\') { i += 2; continue; }
+      if (character === '\\') {
+        i += 2;
+        continue;
+      }
       if (character === '`') return i + 1;
       if (character === '$' && source[i + 1] === '{') {
         i = skipInterpolation(i + 2);
@@ -216,10 +251,24 @@ export function codeMask(source) {
     let i = start;
     while (i < source.length) {
       const character = source[i];
-      if (character === '\'' || character === '"') { i = skipString(i); continue; }
-      if (character === '`') { i = skipTemplate(i); continue; }
-      if (character === '/' && source[i + 1] === '/') { i = source.indexOf('\n', i); if (i < 0) return source.length; continue; }
-      if (character === '/' && source[i + 1] === '*') { const end = source.indexOf('*/', i + 2); i = end < 0 ? source.length : end + 2; continue; }
+      if (character === "'" || character === '"') {
+        i = skipString(i);
+        continue;
+      }
+      if (character === '`') {
+        i = skipTemplate(i);
+        continue;
+      }
+      if (character === '/' && source[i + 1] === '/') {
+        i = source.indexOf('\n', i);
+        if (i < 0) return source.length;
+        continue;
+      }
+      if (character === '/' && source[i + 1] === '*') {
+        const end = source.indexOf('*/', i + 2);
+        i = end < 0 ? source.length : end + 2;
+        continue;
+      }
       if (character === '{') depth += 1;
       else if (character === '}') {
         if (depth === 0) return i + 1;
@@ -243,33 +292,45 @@ export function codeMask(source) {
       index = end < 0 ? source.length : end + 2;
       continue;
     }
-    if (character === '\'' || character === '"') {
+    if (character === "'" || character === '"') {
       index = skipString(index);
-      previousSignificant = 'literal'; previousWord = '';
+      previousSignificant = 'literal';
+      previousWord = '';
       continue;
     }
     if (character === '`') {
       index = skipTemplate(index);
-      previousSignificant = 'literal'; previousWord = '';
+      previousSignificant = 'literal';
+      previousWord = '';
       continue;
     }
-    if (character === '/'
-      && (previousSignificant === '' || REGEX_PRECEDING_CHARACTERS.has(previousSignificant)
-        || REGEX_PRECEDING_WORDS.has(previousWord))) {
+    if (
+      character === '/'
+      && (previousSignificant === ''
+        || REGEX_PRECEDING_CHARACTERS.has(previousSignificant)
+        || REGEX_PRECEDING_WORDS.has(previousWord))
+    ) {
       index = skipRegex(index);
-      previousSignificant = 'literal'; previousWord = '';
+      previousSignificant = 'literal';
+      previousWord = '';
       continue;
     }
     mask[index] = 1;
     if (isIdentifierCharacter(character)) {
       let end = index;
-      while (isIdentifierCharacter(source[end])) { mask[end] = 1; end += 1; }
+      while (isIdentifierCharacter(source[end])) {
+        mask[end] = 1;
+        end += 1;
+      }
       previousWord = source.slice(index, end);
       previousSignificant = 'word';
       index = end;
       continue;
     }
-    if (!/\s/.test(character)) { previousSignificant = character; previousWord = ''; }
+    if (!/\s/.test(character)) {
+      previousSignificant = character;
+      previousWord = '';
+    }
     index += 1;
   }
   return mask;
@@ -281,15 +342,41 @@ export function codeMask(source) {
 
 /** Longest first: a token is consumed whole, so `>>=` is never read as `>` `>=`. */
 const PUNCTUATORS = [
-  '>>>=', '!==', '===', '>>>', '<<=', '>>=', '&&=', '||=', '??=', '**=',
-  '==', '!=', '<=', '>=', '&&', '||', '??', '=>', '<<', '>>', '**', '<', '>',
+  '>>>=',
+  '!==',
+  '===',
+  '>>>',
+  '<<=',
+  '>>=',
+  '&&=',
+  '||=',
+  '??=',
+  '**=',
+  '==',
+  '!=',
+  '<=',
+  '>=',
+  '&&',
+  '||',
+  '??',
+  '=>',
+  '<<',
+  '>>',
+  '**',
+  '<',
+  '>',
 ];
 const TOKEN_REPLACEMENTS = {
-  '===': ['equality', '!=='], '!==': ['equality', '==='],
-  '==': ['equality', '!='], '!=': ['equality', '=='],
-  '<': ['relational-boundary', '<='], '<=': ['relational-boundary', '<'],
-  '>': ['relational-boundary', '>='], '>=': ['relational-boundary', '>'],
-  '&&': ['logical', '||'], '||': ['logical', '&&'],
+  '===': ['equality', '!=='],
+  '!==': ['equality', '==='],
+  '==': ['equality', '!='],
+  '!=': ['equality', '=='],
+  '<': ['relational-boundary', '<='],
+  '<=': ['relational-boundary', '<'],
+  '>': ['relational-boundary', '>='],
+  '>=': ['relational-boundary', '>'],
+  '&&': ['logical', '||'],
+  '||': ['logical', '&&'],
 };
 
 function lineStarts(source) {
@@ -303,7 +390,8 @@ function positionOf(starts, offset) {
   let high = starts.length - 1;
   while (low < high) {
     const middle = (low + high + 1) >> 1;
-    if (starts[middle] <= offset) low = middle; else high = middle - 1;
+    if (starts[middle] <= offset) low = middle;
+    else high = middle - 1;
   }
   return { line: low + 1, column: offset - starts[low] + 1 };
 }
@@ -352,7 +440,10 @@ function statementMutants(source, mask, starts, operators) {
     // with its quote, so `'http://…'` is not mistaken for one.
     let codeEnd = statementEnd;
     for (let j = statementStart + 1; j < statementEnd; j += 1) {
-      if (!mask[j] && mask[j - 1] && (source.startsWith('//', j) || source.startsWith('/*', j))) { codeEnd = j; break; }
+      if (!mask[j] && mask[j - 1] && (source.startsWith('//', j) || source.startsWith('/*', j))) {
+        codeEnd = j;
+        break;
+      }
     }
     while (codeEnd > statementStart && /\s/.test(source[codeEnd - 1])) codeEnd -= 1;
     const code = source.slice(statementStart, codeEnd);
@@ -367,7 +458,11 @@ function statementMutants(source, mask, starts, operators) {
       found.push({ operator: 'removed-return', start: statementStart, end: codeEnd, original: code, replacement: ';' });
       continue;
     }
-    if (operators.has('removed-call') && CALL_STATEMENT.test(code) && !/^(?:super|return|if|for|while|switch|catch|function)\b/.test(code)) {
+    if (
+      operators.has('removed-call')
+      && CALL_STATEMENT.test(code)
+      && !/^(?:super|return|if|for|while|switch|catch|function)\b/.test(code)
+    ) {
       found.push({ operator: 'removed-call', start: statementStart, end: codeEnd, original: code, replacement: ';' });
     }
   }
@@ -395,14 +490,19 @@ export function findMutants(source, { operators = OPERATORS, ignore = [] } = {})
       const precededByDot = source[i - 1] === '.';
       if (enabled.has('boolean-literal') && (word === 'true' || word === 'false') && !precededByDot) {
         candidates.push({
-          operator: 'boolean-literal', start: i, end, original: word, replacement: word === 'true' ? 'false' : 'true',
+          operator: 'boolean-literal',
+          start: i,
+          end,
+          original: word,
+          replacement: word === 'true' ? 'false' : 'true',
         });
       }
       i = end - 1;
       continue;
     }
-    const token = PUNCTUATORS.find((candidate) => source.startsWith(candidate, i)
-      && [...candidate].every((_, offset) => mask[i + offset]));
+    const token = PUNCTUATORS.find(
+      (candidate) => source.startsWith(candidate, i) && [...candidate].every((_, offset) => mask[i + offset]),
+    );
     if (token === undefined) continue;
     const replacement = TOKEN_REPLACEMENTS[token];
     if (replacement !== undefined && enabled.has(replacement[0])) {
@@ -410,7 +510,11 @@ export function findMutants(source, { operators = OPERATORS, ignore = [] } = {})
       const spaced = /\s/.test(source[i - 1] ?? '') && /\s/.test(source[i + token.length] ?? '');
       if (!isRelational || spaced) {
         candidates.push({
-          operator: replacement[0], start: i, end: i + token.length, original: token, replacement: replacement[1],
+          operator: replacement[0],
+          start: i,
+          end: i + token.length,
+          original: token,
+          replacement: replacement[1],
         });
       }
     }
@@ -426,8 +530,10 @@ export function findMutants(source, { operators = OPERATORS, ignore = [] } = {})
       const { line, column } = positionOf(starts, candidate.start);
       return { ...candidate, line, column, lineText: lines[line - 1].replace(/\r$/, '').trim() };
     })
-    .filter((candidate) => !compiledIgnore.some((entry) => entry.operators.has(candidate.operator)
-      && entry.pattern.test(candidate.lineText)))
+    .filter(
+      (candidate) =>
+        !compiledIgnore.some((entry) => entry.operators.has(candidate.operator) && entry.pattern.test(candidate.lineText)),
+    )
     .map((candidate, index) => ({ id: index + 1, ...candidate }));
 }
 
@@ -516,9 +622,14 @@ function directTests(target, tests, importsOf) {
  * `src/cluster/sharding/ShardCoordinator.ts`.
  */
 export function sharedDirectoryDepth(sourcePath, testPath) {
-  const sourceDirectories = toPosix(sourcePath).replace(/^src\//, '').split('/').slice(0, -1);
-  const testDirectories = toPosix(testPath).replace(/^tests\/(?:unit\/|integration\/in-process\/|integration\/)?/, '')
-    .split('/').slice(0, -1);
+  const sourceDirectories = toPosix(sourcePath)
+    .replace(/^src\//, '')
+    .split('/')
+    .slice(0, -1);
+  const testDirectories = toPosix(testPath)
+    .replace(/^tests\/(?:unit\/|integration\/in-process\/|integration\/)?/, '')
+    .split('/')
+    .slice(0, -1);
   let depth = 0;
   while (depth < sourceDirectories.length && sourceDirectories[depth] === testDirectories[depth]) depth += 1;
   return depth;
@@ -531,12 +642,17 @@ export function sharedDirectoryDepth(sourcePath, testPath) {
  */
 export function rankTests(sourcePath, entries) {
   const keyed = entries.map((entry) => ({
-    ...entry, sameName: isSameNameTest(toPosix(sourcePath), entry.test), depth: sharedDirectoryDepth(sourcePath, entry.test),
+    ...entry,
+    sameName: isSameNameTest(toPosix(sourcePath), entry.test),
+    depth: sharedDirectoryDepth(sourcePath, entry.test),
   }));
-  keyed.sort((a, b) => Number(b.sameName) - Number(a.sameName)
-    || b.depth - a.depth
-    || a.distance - b.distance
-    || (a.test < b.test ? -1 : a.test > b.test ? 1 : 0));
+  keyed.sort(
+    (a, b) =>
+      Number(b.sameName) - Number(a.sameName)
+      || b.depth - a.depth
+      || a.distance - b.distance
+      || (a.test < b.test ? -1 : a.test > b.test ? 1 : 0),
+  );
   return keyed.map((entry) => entry.test);
 }
 
@@ -604,11 +720,17 @@ export function changedLinesFromDiff(diff) {
   for (const raw of diff.split('\n')) {
     const line = raw.endsWith('\r') ? raw.slice(0, -1) : raw;
     if (remaining > 0) {
-      if (line.startsWith('+') || line.startsWith('-')) { remaining -= 1; continue; }
+      if (line.startsWith('+') || line.startsWith('-')) {
+        remaining -= 1;
+        continue;
+      }
       if (line.startsWith('\\')) continue;
       remaining = 0;
     }
-    if (line.startsWith('diff --git ')) { current = undefined; continue; }
+    if (line.startsWith('diff --git ')) {
+      current = undefined;
+      continue;
+    }
     if (line.startsWith('+++ ')) {
       current = diffPath(line.slice(4));
       if (current !== undefined && !changed.has(current)) changed.set(current, new Set());
@@ -700,35 +822,50 @@ export function baselineDocument(report) {
     recordedAt: report.startedAt,
     commit: report.commit,
     bunVersion: report.bunVersion,
-    files: Object.fromEntries(report.files
-      .filter((file) => file.skipped === undefined && file.counts['not-run'] === 0)
-      .map((file) => [file.path, {
-        killed: file.counts.killed,
-        timedOut: file.counts['timed-out'],
-        survived: file.counts.survived,
-        noCoverage: file.counts['no-coverage'],
-      }])),
+    files: Object.fromEntries(
+      report.files
+        .filter((file) => file.skipped === undefined && file.counts['not-run'] === 0)
+        .map((file) => [
+          file.path,
+          {
+            killed: file.counts.killed,
+            timedOut: file.counts['timed-out'],
+            survived: file.counts.survived,
+            noCoverage: file.counts['no-coverage'],
+          },
+        ]),
+    ),
   };
 }
 
 export function renderMarkdown(report) {
   const out = ['# Mutation report', ''];
   if (report.interrupted !== undefined) {
-    out.push(`> **Partial report** — interrupted by ${report.interrupted.signal} at ${report.interrupted.at}. `
-      + 'Mutants after that point are not-run, and files after it are absent.', '');
+    out.push(
+      `> **Partial report** — interrupted by ${report.interrupted.signal} at ${report.interrupted.at}. `
+        + 'Mutants after that point are not-run, and files after it are absent.',
+      '',
+    );
   }
   out.push(`- bun ${report.bunVersion ?? 'unknown'}, commit ${report.commit ?? 'unknown'}, ${report.startedAt}`);
-  out.push(`- score **${percent(report.totals.score)}** — killed ${report.totals.killed}, `
-    + `timed-out ${report.totals['timed-out']}, survived ${report.totals.survived}, `
-    + `no-coverage ${report.totals['no-coverage']}, not-run ${report.totals['not-run']}`);
-  out.push('', '| file | tests | score | killed | timed-out | survived | baseline survived | no-coverage | not-run | invalid | equivalent |');
+  out.push(
+    `- score **${percent(report.totals.score)}** — killed ${report.totals.killed}, `
+      + `timed-out ${report.totals['timed-out']}, survived ${report.totals.survived}, `
+      + `no-coverage ${report.totals['no-coverage']}, not-run ${report.totals['not-run']}`,
+  );
+  out.push(
+    '',
+    '| file | tests | score | killed | timed-out | survived | baseline survived | no-coverage | not-run | invalid | equivalent |',
+  );
   out.push('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (const file of report.files) {
     const c = file.counts;
     const note = file.skipped ? ` (${file.skipped})` : '';
     const recorded = report.baseline?.[file.path]?.survived;
-    out.push(`| \`${file.path}\`${note} | ${file.tests.length} | ${percent(c.score)} | ${c.killed} | ${c['timed-out']} | `
-      + `${c.survived} | ${recorded ?? '—'} | ${c['no-coverage']} | ${c['not-run']} | ${file.invalid} | ${file.equivalent} |`);
+    out.push(
+      `| \`${file.path}\`${note} | ${file.tests.length} | ${percent(c.score)} | ${c.killed} | ${c['timed-out']} | `
+        + `${c.survived} | ${recorded ?? '—'} | ${c['no-coverage']} | ${c['not-run']} | ${file.invalid} | ${file.equivalent} |`,
+    );
   }
   // How each file's tests were chosen and how much of it was mutated: what a
   // reader needs to judge a survivor (was the binding suite even run?).
@@ -739,19 +876,28 @@ export function renderMarkdown(report) {
     out.push('|---|---|---:|---:|---:|---:|');
     for (const file of mapped) {
       const mapping = file.testMapping;
-      out.push(`| \`${file.path}\` | ${mapping?.via ?? '—'} | ${file.tests.length} | ${mapping?.dropped.length ?? '—'} | `
-        + `${file.changedLines?.kept ?? '—'} | ${file.changedLines?.filtered ?? '—'} |`);
+      out.push(
+        `| \`${file.path}\` | ${mapping?.via ?? '—'} | ${file.tests.length} | ${mapping?.dropped.length ?? '—'} | `
+          + `${file.changedLines?.kept ?? '—'} | ${file.changedLines?.filtered ?? '—'} |`,
+      );
     }
   }
-  const survivors = report.files.flatMap((file) => file.mutants
-    .filter((mutant) => mutant.status === 'survived' || mutant.status === 'timed-out')
-    .map((mutant) => ({ file: file.path, ...mutant })));
+  const survivors = report.files.flatMap((file) =>
+    file.mutants
+      .filter((mutant) => mutant.status === 'survived' || mutant.status === 'timed-out')
+      .map((mutant) => ({ file: file.path, ...mutant })),
+  );
   if (survivors.length > 0) {
     out.push('', '## Survivors and timeouts', '');
-    out.push('A survivor is a change no test noticed. A timeout is a change that made the tests hang — detected, but by accident.', '');
+    out.push(
+      'A survivor is a change no test noticed. A timeout is a change that made the tests hang — detected, but by accident.',
+      '',
+    );
     for (const mutant of survivors) {
-      out.push(`- **${mutant.status}** \`${mutant.file}:${mutant.line}:${mutant.column}\` ${mutant.operator}: `
-        + `\`${mutant.original}\` → \`${mutant.replacement}\` — \`${mutant.lineText}\``);
+      out.push(
+        `- **${mutant.status}** \`${mutant.file}:${mutant.line}:${mutant.column}\` ${mutant.operator}: `
+          + `\`${mutant.original}\` → \`${mutant.replacement}\` — \`${mutant.lineText}\``,
+      );
     }
   }
   return `${out.join('\n')}\n`;
@@ -771,7 +917,11 @@ function writeAtomically(path, content) {
     // indexer, a scanner).  Fall back to an in-place write, and never leave
     // the temporary behind.
     writeFileSync(path, content);
-    try { unlinkSync(temporary); } catch { /* already gone */ }
+    try {
+      unlinkSync(temporary);
+    } catch {
+      /* already gone */
+    }
   }
 }
 
@@ -858,7 +1008,9 @@ export function installRestoreHandlers(guard, { target = process, onSignal, onIn
   const onExit = () => guard.restoreAll();
   target.on('exit', onExit);
   handlers.push(['exit', onExit]);
-  return () => { for (const [event, handler] of handlers) target.off(event, handler); };
+  return () => {
+    for (const [event, handler] of handlers) target.off(event, handler);
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -870,7 +1022,11 @@ function killTree(child) {
   if (process.platform === 'win32') {
     spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
   } else {
-    try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
+    try {
+      process.kill(-child.pid, 'SIGKILL');
+    } catch {
+      child.kill('SIGKILL');
+    }
   }
 }
 
@@ -884,7 +1040,10 @@ export function runWithTimeout(command, args, { timeoutMs, cwd = process.cwd(), 
   return new Promise((resolveRun) => {
     const startedAt = Date.now();
     const child = spawn(command, args, {
-      cwd, env: environment, stdio: ['ignore', 'pipe', 'pipe'], detached: process.platform !== 'win32',
+      cwd,
+      env: environment,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: process.platform !== 'win32',
     });
     onChild?.(child);
     const chunks = [];
@@ -917,11 +1076,26 @@ export function runWithTimeout(command, args, { timeoutMs, cwd = process.cwd(), 
 
 export function parseArguments(argv) {
   const options = {
-    files: [], globs: [], since: undefined, set: undefined, tests: [], operators: [...OPERATORS],
-    reportDirectory: DEFAULT_REPORT_DIRECTORY, configPath: DEFAULT_CONFIG_PATH, baselinePath: DEFAULT_BASELINE_PATH,
-    writeBaseline: false, timeoutFactor: DEFAULT_TIMEOUT_FACTOR,
-    timeoutMs: undefined, budgetMinutes: undefined, maximumMutantsPerFile: undefined, maximumTestsPerFile: undefined, stopFile: undefined,
-    mutantIds: undefined, dryRun: false, recoverOnly: false, changedLines: false,
+    files: [],
+    globs: [],
+    since: undefined,
+    set: undefined,
+    tests: [],
+    operators: [...OPERATORS],
+    reportDirectory: DEFAULT_REPORT_DIRECTORY,
+    configPath: DEFAULT_CONFIG_PATH,
+    baselinePath: DEFAULT_BASELINE_PATH,
+    writeBaseline: false,
+    timeoutFactor: DEFAULT_TIMEOUT_FACTOR,
+    timeoutMs: undefined,
+    budgetMinutes: undefined,
+    maximumMutantsPerFile: undefined,
+    maximumTestsPerFile: undefined,
+    stopFile: undefined,
+    mutantIds: undefined,
+    dryRun: false,
+    recoverOnly: false,
+    changedLines: false,
   };
   const number = (name, value) => {
     const parsed = Number(value);
@@ -933,32 +1107,69 @@ export function parseArguments(argv) {
   // `--files=src/a.ts` and `--files src/a.ts`.
   const valued = {
     files: (value) => options.globs.push(value),
-    since: (value) => { options.since = value; },
-    set: (value) => { options.set = value; },
+    since: (value) => {
+      options.since = value;
+    },
+    set: (value) => {
+      options.set = value;
+    },
     tests: (value) => options.tests.push(...value.split(',')),
-    operators: (value) => { options.operators = value.split(','); },
-    'report-dir': (value) => { options.reportDirectory = value; },
-    config: (value) => { options.configPath = value; },
-    baseline: (value) => { options.baselinePath = value; },
-    'timeout-factor': (value) => { options.timeoutFactor = number('timeout-factor', value); },
-    timeout: (value) => { options.timeoutMs = number('timeout', value); },
-    'budget-minutes': (value) => { options.budgetMinutes = number('budget-minutes', value); },
-    'max-mutants': (value) => { options.maximumMutantsPerFile = number('max-mutants', value); },
-    'max-tests-per-file': (value) => { options.maximumTestsPerFile = number('max-tests-per-file', value); },
-    'stop-file': (value) => { options.stopFile = value; },
+    operators: (value) => {
+      options.operators = value.split(',');
+    },
+    'report-dir': (value) => {
+      options.reportDirectory = value;
+    },
+    config: (value) => {
+      options.configPath = value;
+    },
+    baseline: (value) => {
+      options.baselinePath = value;
+    },
+    'timeout-factor': (value) => {
+      options.timeoutFactor = number('timeout-factor', value);
+    },
+    timeout: (value) => {
+      options.timeoutMs = number('timeout', value);
+    },
+    'budget-minutes': (value) => {
+      options.budgetMinutes = number('budget-minutes', value);
+    },
+    'max-mutants': (value) => {
+      options.maximumMutantsPerFile = number('max-mutants', value);
+    },
+    'max-tests-per-file': (value) => {
+      options.maximumTestsPerFile = number('max-tests-per-file', value);
+    },
+    'stop-file': (value) => {
+      options.stopFile = value;
+    },
     // Re-check named mutants only — the survivors of an earlier run, say, against a wider --tests.
-    mutants: (value) => { options.mutantIds = numbers('mutants', value); },
+    mutants: (value) => {
+      options.mutantIds = numbers('mutants', value);
+    },
   };
   const switches = {
-    'write-baseline': () => { options.writeBaseline = true; },
-    'dry-run': () => { options.dryRun = true; },
-    recover: () => { options.recoverOnly = true; },
-    'changed-lines': () => { options.changedLines = true; },
+    'write-baseline': () => {
+      options.writeBaseline = true;
+    },
+    'dry-run': () => {
+      options.dryRun = true;
+    },
+    recover: () => {
+      options.recoverOnly = true;
+    },
+    'changed-lines': () => {
+      options.changedLines = true;
+    },
   };
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index];
     const match = /^--([a-z-]+)(?:=([\s\S]*))?$/.exec(argument);
-    if (!match) { options.files.push(argument); continue; }
+    if (!match) {
+      options.files.push(argument);
+      continue;
+    }
     const [, name, inlineValue] = match;
     if (Object.hasOwn(switches, name)) {
       if (inlineValue !== undefined) throw new UsageError(`--${name} takes no value`);
@@ -982,8 +1193,10 @@ export function parseArguments(argv) {
   }
   // Changed against what?  Only --since names a base the diff can be taken from.
   if (options.changedLines && options.since === undefined) throw new UsageError('--changed-lines needs --since=<ref>');
-  if (options.maximumTestsPerFile !== undefined
-    && (!Number.isInteger(options.maximumTestsPerFile) || options.maximumTestsPerFile < 1)) {
+  if (
+    options.maximumTestsPerFile !== undefined
+    && (!Number.isInteger(options.maximumTestsPerFile) || options.maximumTestsPerFile < 1)
+  ) {
     throw new UsageError(`--max-tests-per-file needs a whole number of at least 1, got ${options.maximumTestsPerFile}`);
   }
   return options;
@@ -1000,8 +1213,9 @@ export class UsageError extends Error {
 /** Source files a mutation run may touch: TypeScript under `src/`, no declarations, nothing generated. */
 export function isMutableSource(path) {
   const posix = toPosix(path);
-  return posix.startsWith('src/') && posix.endsWith('.ts') && !posix.endsWith('.d.ts')
-    && !posix.startsWith('src/devtools/generated/');
+  return (
+    posix.startsWith('src/') && posix.endsWith('.ts') && !posix.endsWith('.d.ts') && !posix.startsWith('src/devtools/generated/')
+  );
 }
 
 function git(args) {
@@ -1033,10 +1247,21 @@ function selectFiles(options, config) {
       // The same base, so a line counts as changed exactly when its file was
       // selected for changing.  Prefixes pinned: a user's diff.noprefix or
       // diff.mnemonicPrefix must not move the path the parser keys on.
-      changedLines = changedLinesFromDiff(git([
-        'diff', '-U0', '--no-color', '--no-ext-diff', '-M', '--src-prefix=a/', '--dst-prefix=b/',
-        '--diff-filter=ACMR', base, '--', 'src',
-      ]));
+      changedLines = changedLinesFromDiff(
+        git([
+          'diff',
+          '-U0',
+          '--no-color',
+          '--no-ext-diff',
+          '-M',
+          '--src-prefix=a/',
+          '--dst-prefix=b/',
+          '--diff-filter=ACMR',
+          base,
+          '--',
+          'src',
+        ]),
+      );
     }
   }
   return { files: [...selected].filter(isMutableSource).sort(), changedLines };
@@ -1058,34 +1283,62 @@ function allTestFiles() {
 /* Main                                                                */
 /* ------------------------------------------------------------------ */
 
-async function mutateFile(path, {
-  options, config, guard, deadline, activeChild, testPaths, sourcePaths, importsOf, changedLines,
-  stopRequested = () => false, onRecord,
-}) {
+async function mutateFile(
+  path,
+  {
+    options,
+    config,
+    guard,
+    deadline,
+    activeChild,
+    testPaths,
+    sourcePaths,
+    importsOf,
+    changedLines,
+    stopRequested = () => false,
+    onRecord,
+  },
+) {
   const originalBytes = readFileSync(path);
   const source = originalBytes.toString('utf8');
   const transpiler = new Bun.Transpiler({ loader: 'ts' });
   const candidates = findMutants(source, { operators: options.operators, ignore: config.ignore ?? [] });
   const { valid, invalid, equivalent } = partitionMutants(source, candidates, (code) => transpiler.transformSync(code));
   // Ids stay those of the whole file, so a --mutants list from an earlier run still names the same mutants.
-  const { kept: onDiff, filtered: offDiff } = changedLines === undefined
-    ? { kept: valid, filtered: [] }
-    : filterToChangedLines(valid, changedLines.get(toPosix(path)));
+  const { kept: onDiff, filtered: offDiff } =
+    changedLines === undefined ? { kept: valid, filtered: [] } : filterToChangedLines(valid, changedLines.get(toPosix(path)));
   const selected = options.mutantIds === undefined ? onDiff : onDiff.filter((mutant) => options.mutantIds.includes(mutant.id));
   const chosen = options.maximumMutantsPerFile === undefined ? selected : selected.slice(0, options.maximumMutantsPerFile);
-  const mapping = options.tests.length > 0
-    ? { tests: options.tests, via: 'command-line', candidates: options.tests.length, dropped: [] }
-    : mapTests(path, {
-      testPaths, sourcePaths, importsOf, overrides: config.testMap ?? {},
-      maximum: options.maximumTestsPerFile ?? config.maxTestsPerFile,
-    });
+  const mapping =
+    options.tests.length > 0
+      ? { tests: options.tests, via: 'command-line', candidates: options.tests.length, dropped: [] }
+      : mapTests(path, {
+          testPaths,
+          sourcePaths,
+          importsOf,
+          overrides: config.testMap ?? {},
+          maximum: options.maximumTestsPerFile ?? config.maxTestsPerFile,
+        });
   const { tests } = mapping;
   const record = {
-    path, tests, testMapping: { via: mapping.via, candidates: mapping.candidates, dropped: mapping.dropped },
+    path,
+    tests,
+    testMapping: { via: mapping.via, candidates: mapping.candidates, dropped: mapping.dropped },
     changedLines: changedLines === undefined ? undefined : { kept: onDiff.length, filtered: offDiff.length },
-    invalid: invalid.length, equivalent: equivalent.length, skipped: undefined, baselineMs: undefined,
+    invalid: invalid.length,
+    equivalent: equivalent.length,
+    skipped: undefined,
+    baselineMs: undefined,
     mutants: chosen.map(({ id, operator, line, column, original, replacement, lineText }) => ({
-      id, operator, line, column, original, replacement, lineText, status: 'not-run', durationMs: undefined,
+      id,
+      operator,
+      line,
+      column,
+      original,
+      replacement,
+      lineText,
+      status: 'not-run',
+      durationMs: undefined,
     })),
   };
   const finishRecord = () => ({ ...record, counts: countStatuses(record.mutants) });
@@ -1094,12 +1347,16 @@ async function mutateFile(path, {
 
   const offDiffNote = changedLines === undefined ? '' : `, ${offDiff.length} off the changed lines`;
   const capNote = mapping.dropped.length === 0 ? '' : `, ${mapping.dropped.length} more dropped by the cap`;
-  console.log(`\n${path}: ${chosen.length} mutant(s) (${invalid.length} invalid, ${equivalent.length} equivalent dropped${offDiffNote}), `
-    + `${tests.length} test file(s) via ${mapping.via}${capNote}`);
+  console.log(
+    `\n${path}: ${chosen.length} mutant(s) (${invalid.length} invalid, ${equivalent.length} equivalent dropped${offDiffNote}), `
+      + `${tests.length} test file(s) via ${mapping.via}${capNote}`,
+  );
   if (mapping.dropped.length > 0) console.log(`  dropped by the test cap: ${mapping.dropped.join(', ')}`);
   if (options.dryRun) {
     for (const mutant of record.mutants) {
-      console.log(`  #${mutant.id} ${mutant.line}:${mutant.column} ${mutant.operator}: ${mutant.original} → ${mutant.replacement}`);
+      console.log(
+        `  #${mutant.id} ${mutant.line}:${mutant.column} ${mutant.operator}: ${mutant.original} → ${mutant.replacement}`,
+      );
     }
     return finishRecord();
   }
@@ -1123,9 +1380,11 @@ async function mutateFile(path, {
 
   const coverageDirectory = join(options.reportDirectory, 'coverage');
   rmSync(coverageDirectory, { recursive: true, force: true });
-  const baseline = await runWithTimeout(process.execPath, [
-    'test', '--coverage', '--coverage-reporter=lcov', `--coverage-dir=${coverageDirectory}`, ...tests,
-  ], { timeoutMs: BASELINE_TIMEOUT_MS, onChild: activeChild });
+  const baseline = await runWithTimeout(
+    process.execPath,
+    ['test', '--coverage', '--coverage-reporter=lcov', `--coverage-dir=${coverageDirectory}`, ...tests],
+    { timeoutMs: BASELINE_TIMEOUT_MS, onChild: activeChild },
+  );
   record.baselineMs = baseline.durationMs;
   if (baseline.timedOut || baseline.exitCode !== 0) {
     record.skipped = baseline.timedOut ? 'baseline hung' : 'baseline red';
@@ -1139,7 +1398,10 @@ async function mutateFile(path, {
   console.log(`  baseline ${baseline.durationMs} ms, per-mutant timeout ${timeoutMs} ms`);
 
   for (const mutant of record.mutants) {
-    if (hits.get(mutant.line) === 0) { mutant.status = 'no-coverage'; continue; }
+    if (hits.get(mutant.line) === 0) {
+      mutant.status = 'no-coverage';
+      continue;
+    }
     if (budgetSpent(deadline, Date.now()) || stopRequested()) break;
     const candidate = chosen.find((entry) => entry.id === mutant.id);
     try {
@@ -1151,7 +1413,9 @@ async function mutateFile(path, {
       guard.restore(path);
     }
     const marker = mutant.status === 'survived' ? 'SURVIVED' : mutant.status;
-    console.log(`  #${mutant.id} ${mutant.line}:${mutant.column} ${mutant.operator} ${mutant.original} → ${mutant.replacement}: ${marker}`);
+    console.log(
+      `  #${mutant.id} ${mutant.line}:${mutant.column} ${mutant.operator} ${mutant.original} → ${mutant.replacement}: ${marker}`,
+    );
   }
   return finishRecord();
 }
@@ -1170,7 +1434,8 @@ async function main() {
   const guard = createFileGuard({ journalDirectory: join(reportDirectory, 'journal') });
 
   const recovered = guard.recover();
-  if (recovered.length > 0) console.warn(`mutation-run: restored ${recovered.length} file(s) an interrupted run left mutated: ${recovered.join(', ')}`);
+  if (recovered.length > 0)
+    console.warn(`mutation-run: restored ${recovered.length} file(s) an interrupted run left mutated: ${recovered.join(', ')}`);
   if (options.recoverOnly) return;
 
   let child;
@@ -1178,13 +1443,22 @@ async function main() {
   let current;
   let startedAt = new Date().toISOString();
   let commit = null;
-  try { commit = git(['rev-parse', '--short', 'HEAD']); } catch { /* not a checkout */ }
+  try {
+    commit = git(['rev-parse', '--short', 'HEAD']);
+  } catch {
+    /* not a checkout */
+  }
   const buildReport = (interrupted) => {
     const files = current === undefined ? records : [...records, current()];
     return {
-      startedAt, finishedAt: new Date().toISOString(), bunVersion: process.versions.bun ?? null, commit,
+      startedAt,
+      finishedAt: new Date().toISOString(),
+      bunVersion: process.versions.bun ?? null,
+      commit,
       ...(interrupted === undefined ? {} : { interrupted }),
-      operators: options.operators, files, totals: countStatuses(files.flatMap((record) => record.mutants)),
+      operators: options.operators,
+      files,
+      totals: countStatuses(files.flatMap((record) => record.mutants)),
       baseline: existsSync(options.baselinePath) ? JSON.parse(readFileSync(options.baselinePath, 'utf8')).files : undefined,
     };
   };
@@ -1200,7 +1474,9 @@ async function main() {
     console.error(`mutation-run: interrupted by ${signal}; partial report in ${relative(process.cwd(), reportDirectory) || '.'}`);
   };
   installRestoreHandlers(guard, {
-    onSignal: () => { if (child !== undefined) killTree(child); },
+    onSignal: () => {
+      if (child !== undefined) killTree(child);
+    },
     onInterrupted: writePartialReport,
   });
   // Polled between mutants and before each baseline.  The portable way to stop
@@ -1231,11 +1507,25 @@ async function main() {
   for (const path of files) {
     if (stopRequested()) break;
     if (!existsSync(path) || !statSync(path).isFile()) continue;
-    records.push(await mutateFile(path, {
-      options, config, guard, deadline, testPaths, sourcePaths, importsOf, changedLines, stopRequested,
-      activeChild: (spawned) => { child = spawned; },
-      onRecord: (snapshot) => { current = snapshot; },
-    }));
+    records.push(
+      await mutateFile(path, {
+        options,
+        config,
+        guard,
+        deadline,
+        testPaths,
+        sourcePaths,
+        importsOf,
+        changedLines,
+        stopRequested,
+        activeChild: (spawned) => {
+          child = spawned;
+        },
+        onRecord: (snapshot) => {
+          current = snapshot;
+        },
+      }),
+    );
     current = undefined;
   }
 

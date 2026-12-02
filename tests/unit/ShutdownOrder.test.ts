@@ -15,9 +15,7 @@ import { LogLevel, NoopLogger } from '../../src/Logger.js';
 import { SystemGroups } from '../../src/internal/SystemPaths.js';
 
 function newSystem(name = 'shutdown-order'): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 }
 
@@ -27,17 +25,17 @@ describe('shutdown order', () => {
     const received: string[] = [];
 
     class Infrastructure extends Actor<string> {
-      override onReceive(message: string): void { received.push(message); }
+      override onReceive(message: string): void {
+        received.push(message);
+      }
     }
-    const infrastructure = system._spawnSystemActor(
-      Infrastructure,
-      SystemGroups.clusterPubSub,
-      'mediator',
-    );
+    const infrastructure = system._spawnSystemActor(Infrastructure, SystemGroups.clusterPubSub, 'mediator');
 
     class Application extends Actor<string> {
       override onReceive(_message: string): void {}
-      override postStop(): void { infrastructure.tell('goodbye'); }
+      override postStop(): void {
+        infrastructure.tell('goodbye');
+      }
     }
     system.spawn(Application, 'application');
 
@@ -58,31 +56,24 @@ describe('shutdown order', () => {
      * stopped during the very phase it is meant to observe.
      */
     class Recorder extends Actor<string> {
-      constructor(private readonly label: string) { super(); }
+      constructor(private readonly label: string) {
+        super();
+      }
       override onReceive(_message: string): void {}
-      override postStop(): void { stopped.push(this.label); }
+      override postStop(): void {
+        stopped.push(this.label);
+      }
     }
 
     system.spawn(() => new Recorder('user:a'), 'a');
     system.spawn(() => new Recorder('user:b'), 'b');
-    system._spawnSystemActor(
-      () => new Recorder('system:consumer'),
-      SystemGroups.delivery,
-      'consumer',
-    );
-    system._spawnSystemActor(
-      () => new Recorder('system:mediator'),
-      SystemGroups.clusterPubSub,
-      'mediator',
-    );
+    system._spawnSystemActor(() => new Recorder('system:consumer'), SystemGroups.delivery, 'consumer');
+    system._spawnSystemActor(() => new Recorder('system:mediator'), SystemGroups.clusterPubSub, 'mediator');
 
     await system.terminate();
 
     const firstSystem = stopped.findIndex((label) => label.startsWith('system:'));
-    const lastUser = stopped.reduce(
-      (last, label, index) => (label.startsWith('user:') ? index : last),
-      -1,
-    );
+    const lastUser = stopped.reduce((last, label, index) => (label.startsWith('user:') ? index : last), -1);
 
     expect(stopped).toHaveLength(4);
     // Order within a guardian is unspecified — only the boundary is asserted.

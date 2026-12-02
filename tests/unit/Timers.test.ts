@@ -6,9 +6,7 @@ import { LogLevel, NoopLogger } from '../../src/Logger.js';
 import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 
 const newSystem = (name = 'timers-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -19,7 +17,9 @@ describe('context.timers.startSingleTimer', () => {
       override preStart(): void {
         this.context.timers.startSingleTimer('one', 'tick', 30);
       }
-      override onReceive(m: string): void { seen.push(m); }
+      override onReceive(m: string): void {
+        seen.push(m);
+      }
     }
     const sys = newSystem();
     sys.spawn(T, 'a');
@@ -44,7 +44,9 @@ describe('context.timers.startSingleTimer', () => {
         this.context.timers.startSingleTimer('k', 'old', 40);
         this.context.timers.startSingleTimer('k', 'new', 40);
       }
-      override onReceive(m: string): void { seen.push(m); }
+      override onReceive(m: string): void {
+        seen.push(m);
+      }
     }
     const sys = newSystem();
     sys.spawn(T, 'a');
@@ -124,7 +126,10 @@ describe('context.timers.startTimerWithFixedDelay', () => {
       }
       override onReceive(m: 'tick' | 'cancel'): void {
         if (m === 'tick') count++;
-        else if (m === 'cancel') { this.context.timers.cancel('hb'); cancelled.value = true; }
+        else if (m === 'cancel') {
+          this.context.timers.cancel('hb');
+          cancelled.value = true;
+        }
       }
     }
     const sys = newSystem();
@@ -165,7 +170,9 @@ describe('context.timers lifecycle integration', () => {
         if (m === 'tick') ticks++;
         else if (m === 'stop') this.self.stop();
       }
-      override postStop(): void { stopped.value = true; }
+      override postStop(): void {
+        stopped.value = true;
+      }
     }
     const sys = newSystem();
     const ref = sys.spawn(T, 'a');
@@ -185,7 +192,9 @@ describe('context.timers lifecycle integration', () => {
   });
 
   test('activeKeys / isTimerActive reflect currently-scheduled timers', async () => {
-    let beforeCancel: string[] = [], afterCancel: string[] = [], active: boolean[] = [];
+    let beforeCancel: string[] = [],
+      afterCancel: string[] = [],
+      active: boolean[] = [];
     class T extends Actor<'report' | 'cancel'> {
       override preStart(): void {
         this.context.timers.startSingleTimer('a', 'x' as never, 10_000);
@@ -236,7 +245,10 @@ describe('timer bookkeeping after a one-shot fires', () => {
         activeBefore = this.context.timers.isTimerActive('once');
       }
       override onReceive(m: 'tick' | 'check'): void {
-        if (m === 'tick') { fired.value = true; return; }
+        if (m === 'tick') {
+          fired.value = true;
+          return;
+        }
         activeAfter = this.context.timers.isTimerActive('once');
         keysAfter = [...this.context.timers.activeKeys()];
         checked.value = true;
@@ -276,7 +288,10 @@ describe('timer bookkeeping after a one-shot fires', () => {
         this.context.timers.startSingleTimer('waiting', 'tick', 10_000);
       }
       override onReceive(m: 'tick' | 'check'): void {
-        if (m === 'tick') { fired.value = true; return; }
+        if (m === 'tick') {
+          fired.value = true;
+          return;
+        }
         cancelledPending = this.context.timers.cancel('waiting');
         cancelledFired = this.context.timers.cancel('gone');
       }

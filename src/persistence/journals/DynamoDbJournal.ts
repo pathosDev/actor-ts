@@ -1,11 +1,6 @@
 import { DYNAMODB_MAX_BATCH_ITEMS, DYNAMODB_MAX_TRANSACTION_ITEMS, DYNAMODB_STORAGE_IDENTITY_KEY } from '../Constants.js';
 import type { Journal } from '../Journal.js';
-import {
-  JournalConcurrencyError,
-  JournalError,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../JournalTypes.js';
+import { JournalConcurrencyError, JournalError, type JournalEntry, type PersistentEvent } from '../JournalTypes.js';
 import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
@@ -95,7 +90,7 @@ export class DynamoDbJournal extends DynamoDbStore implements Journal {
   private readonly serializer?: SerializerSource;
 
   constructor(options: DynamoDbJournalOptions = {}) {
-    const resolvedOptions = (options as DynamoDbJournalOptionsType);
+    const resolvedOptions = options as DynamoDbJournalOptionsType;
     new DynamoDbJournalOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'DynamoDbJournal',
@@ -134,7 +129,7 @@ export class DynamoDbJournal extends DynamoDbStore implements Journal {
       // concurrency rests on — so refuse clearly instead of silently degrading.
       throw new JournalError(
         `DynamoDbJournal.append: DynamoDB caps an atomic transaction at ${DYNAMODB_MAX_TRANSACTION_ITEMS} items, `
-        + `got ${entries.length} events.  Persist them in smaller batches.`,
+          + `got ${entries.length} events.  Persist them in smaller batches.`,
       );
     }
     const operations = await this.ensureOpen();
@@ -347,11 +342,7 @@ export class DynamoDbJournal extends DynamoDbStore implements Journal {
   }
 
   /** Monotonic `deletedTo` — a lower value is rejected, and that is not an error. */
-  private async raiseDeletedTo(
-    operations: DynamoDbOperations,
-    persistenceId: string,
-    toSeq: number,
-  ): Promise<void> {
+  private async raiseDeletedTo(operations: DynamoDbOperations, persistenceId: string, toSeq: number): Promise<void> {
     try {
       await operations.updateItem({
         TableName: this.tableName,
@@ -368,10 +359,7 @@ export class DynamoDbJournal extends DynamoDbStore implements Journal {
   }
 
   /** Run a query to exhaustion — DynamoDB pages at 1 MB. */
-  private async queryAllPages(
-    operations: DynamoDbOperations,
-    input: Record<string, unknown>,
-  ): Promise<DynamoDbItem[]> {
+  private async queryAllPages(operations: DynamoDbOperations, input: Record<string, unknown>): Promise<DynamoDbItem[]> {
     const items: DynamoDbItem[] = [];
     let startKey: DynamoDbItem | undefined;
     do {

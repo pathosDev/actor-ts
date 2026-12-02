@@ -53,8 +53,12 @@ export class SingletonKey<TCommand = unknown> {
     return new SingletonKey<TCommand>(typeName, role);
   }
 
-  equals(other: SingletonKey): boolean { return this.typeName === other.typeName; }
-  toString(): string { return `SingletonKey(${this.typeName})`; }
+  equals(other: SingletonKey): boolean {
+    return this.typeName === other.typeName;
+  }
+  toString(): string {
+    return `SingletonKey(${this.typeName})`;
+  }
 }
 
 /**
@@ -90,15 +94,10 @@ export interface SingletonActorClass<TCommand> extends SingletonKeyedClass<TComm
  * the bare `typeName` for singletons started from a plain options object with
  * no class to hang a static on.
  */
-export type SingletonReference<TCommand = unknown> =
-  | SingletonKey<TCommand>
-  | SingletonKeyedClass<TCommand>
-  | string;
+export type SingletonReference<TCommand = unknown> = SingletonKey<TCommand> | SingletonKeyedClass<TCommand> | string;
 
 /** Narrow any {@link SingletonReference} to the key it names. */
-export function singletonKeyOf<TCommand>(
-  reference: SingletonReference<TCommand>,
-): SingletonKey<TCommand> {
+export function singletonKeyOf<TCommand>(reference: SingletonReference<TCommand>): SingletonKey<TCommand> {
   if (typeof reference === 'string') return SingletonKey.of<TCommand>(reference);
   if (reference instanceof SingletonKey) return reference;
   return reference.singleton;

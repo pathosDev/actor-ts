@@ -58,9 +58,7 @@ export function actorBlueprintOf<TMessage>(
  * constructible, and a constructor that returns an object wins over `this`, so
  * `new makeWorker()` yields the same worker `makeWorker()` would.
  */
-export function actorFactoryOf<TMessage>(
-  actor: ActorClassOrFactory<TMessage>,
-): ActorFactory<TMessage> {
+export function actorFactoryOf<TMessage>(actor: ActorClassOrFactory<TMessage>): ActorFactory<TMessage> {
   if (!isClassForm(actor)) return actor as ActorFactory<TMessage>;
 
   // A class whose constructor takes arguments cannot be spawned by name:
@@ -74,8 +72,8 @@ export function actorFactoryOf<TMessage>(
     const name = (actor as { name?: string }).name ?? 'The actor class';
     throw new Error(
       `${name} needs ${arity} constructor argument${arity === 1 ? '' : 's'}, so the class `
-      + 'alone is not enough to build it — pass a factory that supplies them: '
-      + `() => new ${name}(...).`,
+        + 'alone is not enough to build it — pass a factory that supplies them: '
+        + `() => new ${name}(...).`,
     );
   }
   return () => new (actor as new () => Actor<TMessage>)();
@@ -88,7 +86,7 @@ export function actorFactoryOf<TMessage>(
  */
 export function isClassForm<TMessage>(actor: ActorClassOrFactory<TMessage>): boolean {
   const constructible = actor as { prototype?: { constructor?: unknown } };
-  return typeof actor === 'function'
-    && typeof constructible.prototype === 'object'
-    && constructible.prototype?.constructor === actor;
+  return (
+    typeof actor === 'function' && typeof constructible.prototype === 'object' && constructible.prototype?.constructor === actor
+  );
 }

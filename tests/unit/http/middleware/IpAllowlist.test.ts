@@ -141,17 +141,14 @@ describe('IpAllowlist — trustedProxies resolves the client from the forwarded 
     // `x-forwarded-for: <forged in-range>, <real client>` — the proxy at
     // 10.9.9.9 appended the real peer on the right.  Reading the left
     // entry admits 10.1.2.3; reading from the right denies 198.51.100.5.
-    await expect(
-      behindInternalProxy(request('10.9.9.9', { 'x-forwarded-for': '10.1.2.3, 198.51.100.5' }), next),
-    ).rejects.toThrow(/IP not allowed: 198\.51\.100\.5/);
+    await expect(behindInternalProxy(request('10.9.9.9', { 'x-forwarded-for': '10.1.2.3, 198.51.100.5' }), next)).rejects.toThrow(
+      /IP not allowed: 198\.51\.100\.5/,
+    );
   });
 
   test('an out-of-range client is denied however much in-range text it prepends', async () => {
     await expect(
-      behindInternalProxy(
-        request('10.9.9.9', { 'x-forwarded-for': '10.0.0.1, 10.0.0.2, 198.51.100.5' }),
-        next,
-      ),
+      behindInternalProxy(request('10.9.9.9', { 'x-forwarded-for': '10.0.0.1, 10.0.0.2, 198.51.100.5' }), next),
     ).rejects.toThrow(/IP not allowed: 198\.51\.100\.5/);
   });
 
@@ -162,25 +159,23 @@ describe('IpAllowlist — trustedProxies resolves the client from the forwarded 
   test('a chain of trusted hops is walked through to the client', async () => {
     // Two trusted edge nodes on the right; the client is the third from
     // the end of `[...forwarded, peer]`.
-    expect(
-      await behindEdge(request('203.0.113.7', { 'x-forwarded-for': '10.1.2.3, 203.0.113.20' }), next),
-    ).toBe(okResponse);
+    expect(await behindEdge(request('203.0.113.7', { 'x-forwarded-for': '10.1.2.3, 203.0.113.20' }), next)).toBe(okResponse);
   });
 
   test('a direct client cannot forge its way in — an untrusted peer ends the walk', async () => {
     // Nothing about this request passed a proxy, so the header is not read
     // at all: the peer is untrusted and therefore already the answer.
-    await expect(
-      behindEdge(request('198.51.100.7', { 'x-forwarded-for': '10.1.2.3' }), next),
-    ).rejects.toThrow(/IP not allowed: 198\.51\.100\.7/);
+    await expect(behindEdge(request('198.51.100.7', { 'x-forwarded-for': '10.1.2.3' }), next)).rejects.toThrow(
+      /IP not allowed: 198\.51\.100\.7/,
+    );
   });
 
   test('an unparseable entry ends the walk instead of being skipped over', async () => {
     // It matches no trusted CIDR, so it counts as untrusted — and then
     // matches no `allow` CIDR either.  Fail-closed at both steps.
-    await expect(
-      behindInternalProxy(request('10.9.9.9', { 'x-forwarded-for': '10.1.2.3, not.an.ip' }), next),
-    ).rejects.toThrow(/IP not allowed: not\.an\.ip/);
+    await expect(behindInternalProxy(request('10.9.9.9', { 'x-forwarded-for': '10.1.2.3, not.an.ip' }), next)).rejects.toThrow(
+      /IP not allowed: not\.an\.ip/,
+    );
   });
 
   test('an exhausted chain falls back to the socket peer, not to the leftmost entry', async () => {
@@ -204,15 +199,13 @@ describe('IpAllowlist — trustedProxies resolves the client from the forwarded 
       allow: ['10.0.0.0/8'],
       trustedProxies: ['0.0.0.0/0'],
     });
-    await expect(
-      trustsEverything(request('198.51.100.7', { 'x-forwarded-for': '10.1.2.3' }), next),
-    ).rejects.toThrow(/IP not allowed: 198\.51\.100\.7/);
+    await expect(trustsEverything(request('198.51.100.7', { 'x-forwarded-for': '10.1.2.3' }), next)).rejects.toThrow(
+      /IP not allowed: 198\.51\.100\.7/,
+    );
   });
 
   test('no socket peer fails closed even with a whole chain on offer', async () => {
-    await expect(
-      behindEdge(request(undefined, { 'x-forwarded-for': '10.1.2.3' }), next),
-    ).rejects.toThrow(/no client address/);
+    await expect(behindEdge(request(undefined, { 'x-forwarded-for': '10.1.2.3' }), next)).rejects.toThrow(/no client address/);
   });
 
   test('an absent forwarding header leaves the trusted peer as the client', async () => {
@@ -224,22 +217,18 @@ describe('IpAllowlist — trustedProxies resolves the client from the forwarded 
   });
 
   test('IPv4-mapped IPv6 peers are recognised as trusted proxies', async () => {
-    expect(
-      await behindEdge(request('::ffff:203.0.113.7', { 'x-forwarded-for': '10.1.2.3' }), next),
-    ).toBe(okResponse);
+    expect(await behindEdge(request('::ffff:203.0.113.7', { 'x-forwarded-for': '10.1.2.3' }), next)).toBe(okResponse);
   });
 
   test('whitespace and empty entries in the chain are tolerated', async () => {
-    expect(
-      await behindEdge(request('203.0.113.7', { 'x-forwarded-for': ' 10.1.2.3 ,  , ' }), next),
-    ).toBe(okResponse);
+    expect(await behindEdge(request('203.0.113.7', { 'x-forwarded-for': ' 10.1.2.3 ,  , ' }), next)).toBe(okResponse);
   });
 
   test('without trustedProxies the forwarding header is not read at all', async () => {
     const socketOnly = IpAllowlist({ allow: ['10.0.0.0/8'] });
-    await expect(
-      socketOnly(request('198.51.100.7', { 'x-forwarded-for': '10.1.2.3' }), next),
-    ).rejects.toThrow(/IP not allowed: 198\.51\.100\.7/);
+    await expect(socketOnly(request('198.51.100.7', { 'x-forwarded-for': '10.1.2.3' }), next)).rejects.toThrow(
+      /IP not allowed: 198\.51\.100\.7/,
+    );
   });
 });
 
@@ -251,16 +240,10 @@ describe('IpAllowlist — forwardedHeader', () => {
       forwardedHeader: 'cf-connecting-ip',
     });
     expect(
-      await behindCloudflare(
-        request('203.0.113.7', { 'cf-connecting-ip': '10.1.2.3', 'x-forwarded-for': '192.168.1.1' }),
-        next,
-      ),
+      await behindCloudflare(request('203.0.113.7', { 'cf-connecting-ip': '10.1.2.3', 'x-forwarded-for': '192.168.1.1' }), next),
     ).toBe(okResponse);
     await expect(
-      behindCloudflare(
-        request('203.0.113.7', { 'cf-connecting-ip': '192.168.1.1', 'x-forwarded-for': '10.1.2.3' }),
-        next,
-      ),
+      behindCloudflare(request('203.0.113.7', { 'cf-connecting-ip': '192.168.1.1', 'x-forwarded-for': '10.1.2.3' }), next),
     ).rejects.toThrow(/IP not allowed: 192\.168\.1\.1/);
   });
 
@@ -272,9 +255,7 @@ describe('IpAllowlist — forwardedHeader', () => {
       trustedProxies: ['203.0.113.0/24'],
       forwardedHeader: 'CF-Connecting-IP',
     });
-    expect(
-      await behindCloudflare(request('203.0.113.7', { 'cf-connecting-ip': '10.1.2.3' }), next),
-    ).toBe(okResponse);
+    expect(await behindCloudflare(request('203.0.113.7', { 'cf-connecting-ip': '10.1.2.3' }), next)).toBe(okResponse);
   });
 });
 
@@ -286,9 +267,7 @@ describe('IpAllowlist — options surface', () => {
       .withForwardedHeader('cf-connecting-ip');
     const allowlist = IpAllowlist(ipAllowlistOptions);
     expect(await allowlist(request('203.0.113.7', { 'cf-connecting-ip': '10.1.2.3' }), next)).toBe(okResponse);
-    await expect(
-      allowlist(request('203.0.113.7', { 'cf-connecting-ip': '192.168.1.1' }), next),
-    ).rejects.toThrow(HttpError);
+    await expect(allowlist(request('203.0.113.7', { 'cf-connecting-ip': '192.168.1.1' }), next)).rejects.toThrow(HttpError);
   });
 
   test('the builder writes each field under the name the plain shape uses', () => {
@@ -318,12 +297,13 @@ describe('IpAllowlist — options surface', () => {
     // handle nothing.  An allowlist that quietly stops filtering is the
     // failure mode worth being loud about.
     expect(() => IpAllowlist({ allow: ['10.0.0.0/8'], trustedProxies: [] })).toThrow(OptionsError);
-    expect(() => IpAllowlist({ allow: ['10.0.0.0/8'], forwardedHeader: 'cf-connecting-ip' }))
-      .toThrow(/forwardedHeader/);
-    expect(() => IpAllowlist({
-      allow: ['10.0.0.0/8'],
-      trustedProxies: ['10.9.9.0/24'],
-      getClientIp: (r) => r.remoteAddress,
-    })).toThrow(/getClientIp/);
+    expect(() => IpAllowlist({ allow: ['10.0.0.0/8'], forwardedHeader: 'cf-connecting-ip' })).toThrow(/forwardedHeader/);
+    expect(() =>
+      IpAllowlist({
+        allow: ['10.0.0.0/8'],
+        trustedProxies: ['10.9.9.0/24'],
+        getClientIp: (r) => r.remoteAddress,
+      }),
+    ).toThrow(/getClientIp/);
   });
 });

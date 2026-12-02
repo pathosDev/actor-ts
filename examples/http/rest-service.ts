@@ -10,15 +10,8 @@
  */
 import { match } from 'ts-pattern';
 import { z } from 'zod';
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterOptions,
-  StartShardingOptions,
-} from '../../src/cluster/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { Cluster, ClusterOptions, StartShardingOptions } from '../../src/cluster/index.js';
 import {
   HttpError,
   Status,
@@ -82,9 +75,7 @@ class UserEntity extends Actor<UserCommand> {
 async function main(): Promise<void> {
   const system = ActorSystem.create('rest-service');
   const devtools = await attachDevTools(system);
-  const clusterOptions = ClusterOptions.create()
-    .withHost('127.0.0.1')
-    .withPort(2552);
+  const clusterOptions = ClusterOptions.create().withHost('127.0.0.1').withPort(2552);
   const cluster = await Cluster.join(system, clusterOptions);
   const shardingOptions = StartShardingOptions.create<UserCommand>()
     .withExtractEntityId((message) => ('id' in message ? message.id : message.user.id))
@@ -93,33 +84,39 @@ async function main(): Promise<void> {
 
   const askUser = (command: UserCommand): Promise<UserReply> => region.ask<UserReply>(command, 500);
 
-  const routes = path('users', concat(
-    path(':id', concat(
-      get(async request => {
-        const id = pathParam(request, 'id');
-        const user = await askUser({ kind: 'get', id });
-        if (!user) throw new HttpError(Status.NotFound, `user ${id} not found`);
-        return completeJson(Status.OK, user);
+  const routes = path(
+    'users',
+    concat(
+      path(
+        ':id',
+        concat(
+          get(async (request) => {
+            const id = pathParam(request, 'id');
+            const user = await askUser({ kind: 'get', id });
+            if (!user) throw new HttpError(Status.NotFound, `user ${id} not found`);
+            return completeJson(Status.OK, user);
+          }),
+          del(async (request) => {
+            await askUser({ kind: 'delete', id: pathParam(request, 'id') });
+            return complete(Status.NoContent);
+          }),
+          put(async (request) => {
+            const fields = await entity(request, UserFieldsSchema);
+            const saved = await askUser({
+              kind: 'set',
+              user: { id: pathParam(request, 'id'), ...fields },
+            });
+            return completeJson(Status.OK, saved as User);
+          }),
+        ),
+      ),
+      post(async (request) => {
+        const user = await entity(request, UserSchema);
+        const saved = await askUser({ kind: 'set', user });
+        return completeJson(Status.Created, saved as User);
       }),
-      del(async request => {
-        await askUser({ kind: 'delete', id: pathParam(request, 'id') });
-        return complete(Status.NoContent);
-      }),
-      put(async request => {
-        const fields = await entity(request, UserFieldsSchema);
-        const saved = await askUser({
-          kind: 'set',
-          user: { id: pathParam(request, 'id'), ...fields },
-        });
-        return completeJson(Status.OK, saved as User);
-      }),
-    )),
-    post(async request => {
-      const user = await entity(request, UserSchema);
-      const saved = await askUser({ kind: 'set', user });
-      return completeJson(Status.Created, saved as User);
-    }),
-  ));
+    ),
+  );
 
   const binding = await system.http(8080, { host: '127.0.0.1' }).bind(routes);
   system.log.info(`REST service listening on http://${binding.host}:${binding.port}`);

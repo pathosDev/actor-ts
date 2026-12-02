@@ -21,15 +21,19 @@ let store: ObjectStorageDurableStateStore;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'actor-ts-ds-'));
-  const backendOptions = FilesystemObjectStorageOptions.create()
-    .withDir(dir);
+  const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
   backend = new FilesystemObjectStorageBackend(backendOptions);
-  const storeOptions = ObjectStorageDurableStateStoreOptions.create()
-    .withBackend(backend);
+  const storeOptions = ObjectStorageDurableStateStoreOptions.create().withBackend(backend);
   store = new ObjectStorageDurableStateStore(storeOptions);
 });
 
-afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+});
 
 describe('ObjectStorageDurableStateStore — happy path', () => {
   test('upsert with expectedRevision=0 creates a record with revision=1', async () => {
@@ -60,7 +64,7 @@ describe('ObjectStorageDurableStateStore — happy path', () => {
 
   test('different pids do not interfere', async () => {
     await store.upsert('alice', 0, { who: 'alice' });
-    await store.upsert('bob',   0, { who: 'bob'   });
+    await store.upsert('bob', 0, { who: 'bob' });
     expect((await store.load('alice')).toNullable()?.state).toEqual({ who: 'alice' });
     expect((await store.load('bob')).toNullable()?.state).toEqual({ who: 'bob' });
   });
@@ -73,18 +77,15 @@ describe('ObjectStorageDurableStateStore — strict CAS', () => {
   });
 
   test('upsert with stale expectedRevision throws DurableStateConcurrencyError', async () => {
-    await store.upsert('a', 0, { v: 1 });   // → revision 1
-    await store.upsert('a', 1, { v: 2 });   // → revision 2
+    await store.upsert('a', 0, { v: 1 }); // → revision 1
+    await store.upsert('a', 1, { v: 2 }); // → revision 2
     await expect(store.upsert('a', 1, { v: 3 })).rejects.toBeInstanceOf(DurableStateConcurrencyError);
   });
 
   test('two parallel initial upserts: one wins, the other gets a CAS error', async () => {
-    const racing = await Promise.allSettled([
-      store.upsert('a', 0, { side: 'A' }),
-      store.upsert('a', 0, { side: 'B' }),
-    ]);
-    const winners = racing.filter(result => result.status === 'fulfilled');
-    const losers = racing.filter(result => result.status === 'rejected');
+    const racing = await Promise.allSettled([store.upsert('a', 0, { side: 'A' }), store.upsert('a', 0, { side: 'B' })]);
+    const winners = racing.filter((result) => result.status === 'fulfilled');
+    const losers = racing.filter((result) => result.status === 'rejected');
     expect(winners).toHaveLength(1);
     expect(losers).toHaveLength(1);
     expect((losers[0] as PromiseRejectedResult).reason).toBeInstanceOf(DurableStateConcurrencyError);
@@ -100,8 +101,8 @@ describe('ObjectStorageDurableStateStore — strict CAS', () => {
   });
 
   test('etag cache loss + diverged store revision surfaces a CAS error', async () => {
-    await store.upsert('a', 0, { v: 1 });    // → 1
-    await store.upsert('a', 1, { v: 2 });    // → 2 (real)
+    await store.upsert('a', 0, { v: 1 }); // → 1
+    await store.upsert('a', 1, { v: 2 }); // → 2 (real)
     store.forgetEtagForTest('a');
     await expect(store.upsert('a', 1, { v: 'wrong' })).rejects.toBeInstanceOf(DurableStateConcurrencyError);
   });
@@ -114,8 +115,8 @@ describe('ObjectStorageDurableStateStore — strict CAS', () => {
     const secondOptions = ObjectStorageDurableStateStoreOptions.create().withBackend(backend);
     const second = new ObjectStorageDurableStateStore(secondOptions);
 
-    await store.upsert('a', 0, { v: 1 });          // → revision 1, `store` caches its etag
-    await second.upsert('a', 1, { v: 2 });         // → revision 2, new etag in the bucket
+    await store.upsert('a', 0, { v: 1 }); // → revision 1, `store` caches its etag
+    await second.upsert('a', 1, { v: 2 }); // → revision 2, new etag in the bucket
 
     // `store` still believes revision 1, and sends its now-stale etag.
     await expect(store.upsert('a', 1, { v: 3 })).rejects.toBeInstanceOf(DurableStateConcurrencyError);
@@ -138,22 +139,19 @@ describe('ObjectStorageDurableStateStore — strict CAS', () => {
 describe('ObjectStorageDurableStateStore — input validation', () => {
   test('non-integer / negative expectedRevision is rejected synchronously', async () => {
     await expect(store.upsert('a', -1, {})).rejects.toThrow(/non-negative integer/);
-    await expect(store.upsert('a',  1.5, {})).rejects.toThrow(/non-negative integer/);
+    await expect(store.upsert('a', 1.5, {})).rejects.toThrow(/non-negative integer/);
   });
 });
 
 describe('ObjectStorageDurableStateStore — prefix and resolvers', () => {
   test('prefix is honoured for both upsert and load', async () => {
-    const storeOptions = ObjectStorageDurableStateStoreOptions.create()
-      .withBackend(backend)
-      .withPrefix('prod/');
+    const storeOptions = ObjectStorageDurableStateStoreOptions.create().withBackend(backend).withPrefix('prod/');
     const store = new ObjectStorageDurableStateStore(storeOptions);
     await store.upsert('a', 0, { x: 1 });
     expect((await store.load('a')).toNullable()?.state).toEqual({ x: 1 });
     const items = await backend.list({ prefix: 'prod/' });
     // The prefix leads, then the namespace this store owns (#716).
-    expect(items.map(i => i.key))
-      .toContain(`prod/${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}a/state.json`);
+    expect(items.map((i) => i.key)).toContain(`prod/${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}a/state.json`);
   });
 
   test('per-pid compression resolver is honoured', async () => {
@@ -165,10 +163,10 @@ describe('ObjectStorageDurableStateStore — prefix and resolvers', () => {
     };
     const storeOptions = ObjectStorageDurableStateStoreOptions.create()
       .withBackend(wrapping)
-      .withCompression((persistenceId) => persistenceId.startsWith('big-') ? { algorithm: 'zstd' } : { algorithm: 'gzip' });
+      .withCompression((persistenceId) => (persistenceId.startsWith('big-') ? { algorithm: 'zstd' } : { algorithm: 'gzip' }));
     const store = new ObjectStorageDurableStateStore(storeOptions);
     await store.upsert('big-payload', 0, { x: 'x'.repeat(200) });
-    await store.upsert('small',       0, { x: 'tiny' });
+    await store.upsert('small', 0, { x: 'tiny' });
     expect(seen.get(`${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}big-payload/state.json`)).toBe('zstd');
     expect(seen.get(`${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}small/state.json`)).toBe('gzip');
   });
@@ -184,11 +182,9 @@ describe('ObjectStorageDurableStateStore — the body carries its persistenceId 
   /** A plaintext body put down the way a writer other than this store would. */
   async function plantBody(persistenceId: string, payload: Record<string, unknown>): Promise<void> {
     const body = await encodeBody(new TextEncoder().encode(encodePayload(payload)), { compression: 'none' });
-    await backend.put(
-      `${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}${persistenceId}/${OBJECT_STORAGE_DURABLE_STATE_LEAF}`,
-      body,
-      { contentType: 'application/json' },
-    );
+    await backend.put(`${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}${persistenceId}/${OBJECT_STORAGE_DURABLE_STATE_LEAF}`, body, {
+      contentType: 'application/json',
+    });
   }
 
   test('upsert writes the persistenceId into the body', async () => {
@@ -198,14 +194,18 @@ describe('ObjectStorageDurableStateStore — the body carries its persistenceId 
     expect(payload.persistenceId).toBe('alice');
   });
 
-  test('a record copied onto another entity\'s key is refused, with no authenticator configured', async () => {
+  test("a record copied onto another entity's key is refused, with no authenticator configured", async () => {
     await store.upsert('alice', 0, { balance: 1_000_000 });
     await store.upsert('bob', 0, { balance: 1 });
     writeFileSync(objectFileFor('bob'), readFileSync(objectFileFor('alice')));
     store.forgetEtagForTest('bob');
 
     let caught: unknown = null;
-    try { await store.load('bob'); } catch (error) { caught = error; }
+    try {
+      await store.load('bob');
+    } catch (error) {
+      caught = error;
+    }
     expect(caught).toBeInstanceOf(JournalError);
     expect((caught as Error).message).toMatch(/does not name the entity it was read for/);
   });

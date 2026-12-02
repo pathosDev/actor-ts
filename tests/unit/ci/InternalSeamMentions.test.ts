@@ -51,8 +51,7 @@ const SOURCE_ROOT = join(REPOSITORY_ROOT, 'src');
 const ALLOWED_MENTIONS: Readonly<Record<string, string>> = {};
 
 /** The seam naming convention `ExportSurface.test.ts` discovers seams by. */
-const SEAM_DECLARATION =
-  /\bexport\s+(?:async\s+)?(?:function|const|let|var)\s+((?:set|reset|force|_reset)[A-Za-z0-9_]*)/g;
+const SEAM_DECLARATION = /\bexport\s+(?:async\s+)?(?:function|const|let|var)\s+((?:set|reset|force|_reset)[A-Za-z0-9_]*)/g;
 
 /** `import * as x from '…'`, `export * from '…'`, `export * as x from '…'`. */
 const NAMESPACE_IMPORT =
@@ -75,7 +74,10 @@ function blankComments(source: string): string {
   while (index < source.length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < source.length && source[index] !== '\n') { out[index] = ' '; index++; }
+      while (index < source.length && source[index] !== '\n') {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -83,14 +85,21 @@ function blankComments(source: string): string {
         if (source[index] !== '\n') out[index] = ' ';
         index++;
       }
-      if (index < source.length) { out[index] = ' '; out[index + 1] = ' '; index += 2; }
+      if (index < source.length) {
+        out[index] = ' ';
+        out[index + 1] = ' ';
+        index += 2;
+      }
       continue;
     }
     if (character === "'" || character === '"' || character === '`') {
       const quote = character;
       index++;
       while (index < source.length && source[index] !== quote) {
-        if (source[index] === '\\') { index += 2; continue; }
+        if (source[index] === '\\') {
+          index += 2;
+          continue;
+        }
         if (source[index] === '\n' && quote !== '`') break;
         index++;
       }
@@ -168,14 +177,14 @@ describe('internal seams are mentioned only by their own module (#1630)', () => 
     });
   });
 
-  test('no module outside a seam\'s own mentions it, except the allowed ones', () => {
+  test("no module outside a seam's own mentions it, except the allowed ones", () => {
     const mentions = files.flatMap((file) => seamMentionsIn(file, seams)).sort();
     expect(
       mentions.filter((mention) => !(mention in ALLOWED_MENTIONS)),
-      'A module mentions an internal seam, or imports a seam\'s module as a namespace. That is '
-      + 'how a wrapper that publishes the seam starts, and ExportSurface.test.ts cannot see a '
-      + 'wrapper. Keep the call in the seam\'s own module, or add the mention to ALLOWED_MENTIONS '
-      + 'with the reason it publishes nothing.',
+      "A module mentions an internal seam, or imports a seam's module as a namespace. That is "
+        + 'how a wrapper that publishes the seam starts, and ExportSurface.test.ts cannot see a '
+        + "wrapper. Keep the call in the seam's own module, or add the mention to ALLOWED_MENTIONS "
+        + 'with the reason it publishes nothing.',
     ).toEqual([]);
     // And the other direction: an allowance nothing uses any more goes.
     expect(Object.keys(ALLOWED_MENTIONS).filter((mention) => !mentions.includes(mention))).toEqual([]);
@@ -192,20 +201,26 @@ describe('internal seams are mentioned only by their own module (#1630)', () => 
     });
 
     test('a function wrapper', () => {
-      const wrapper = fixture('index.ts', [
-        "import { setNativeZstdDecompressCandidatesOverride } from './persistence/object-storage/Compression.js';",
-        'export function forceZstdCandidates(candidates: readonly string[]): void {',
-        '  setNativeZstdDecompressCandidatesOverride(candidates);',
-        '}',
-      ].join('\n'));
+      const wrapper = fixture(
+        'index.ts',
+        [
+          "import { setNativeZstdDecompressCandidatesOverride } from './persistence/object-storage/Compression.js';",
+          'export function forceZstdCandidates(candidates: readonly string[]): void {',
+          '  setNativeZstdDecompressCandidatesOverride(candidates);',
+          '}',
+        ].join('\n'),
+      );
       expect(seamMentionsIn(wrapper, [killSwitch])).toEqual(['index.ts#setNativeZstdDecompressCandidatesOverride']);
     });
 
-    test('an object wrapper, which never spells the seam\'s name', () => {
-      const wrapper = fixture('index.ts', [
-        "import * as compression from './persistence/object-storage/Compression.js';",
-        'export const compressionInternals = { ...compression };',
-      ].join('\n'));
+    test("an object wrapper, which never spells the seam's name", () => {
+      const wrapper = fixture(
+        'index.ts',
+        [
+          "import * as compression from './persistence/object-storage/Compression.js';",
+          'export const compressionInternals = { ...compression };',
+        ].join('\n'),
+      );
       expect(seamMentionsIn(wrapper, [killSwitch])).toEqual([
         'index.ts#persistence/object-storage/Compression.ts (as a namespace)',
       ]);
@@ -226,12 +241,15 @@ describe('internal seams are mentioned only by their own module (#1630)', () => 
       const indexed = fixture('index.ts', "const seam = internals['setNativeZstdDecompressCandidatesOverride'];");
       expect(seamMentionsIn(indexed, [killSwitch])).toHaveLength(1);
 
-      const prose = fixture('index.ts', [
-        '// setNativeZstdDecompressCandidatesOverride is internal',
-        '/** See `setNativeZstdDecompressCandidatesOverride`. */',
-        "const url = 'https://example.com'; // setNativeZstdDecompressCandidatesOverride",
-        "import { compressorFor } from './persistence/object-storage/Compression.js';",
-      ].join('\n'));
+      const prose = fixture(
+        'index.ts',
+        [
+          '// setNativeZstdDecompressCandidatesOverride is internal',
+          '/** See `setNativeZstdDecompressCandidatesOverride`. */',
+          "const url = 'https://example.com'; // setNativeZstdDecompressCandidatesOverride",
+          "import { compressorFor } from './persistence/object-storage/Compression.js';",
+        ].join('\n'),
+      );
       expect(seamMentionsIn(prose, [killSwitch])).toEqual([]);
 
       const own = fixture(killSwitch.module, 'export function setNativeZstdDecompressCandidatesOverride() {}');

@@ -24,8 +24,13 @@ import { FakePgPool } from './FakePgPool.js';
  */
 
 class Money {
-  constructor(readonly currency: string, readonly cents: number) {}
-  formatted(): string { return `${this.currency} ${(this.cents / 100).toFixed(2)}`; }
+  constructor(
+    readonly currency: string,
+    readonly cents: number,
+  ) {}
+  formatted(): string {
+    return `${this.currency} ${(this.cents / 100).toFixed(2)}`;
+  }
 }
 
 const moneySerializer: Serializer = {
@@ -45,14 +50,16 @@ const tempDirectory = mkdtempSync(join(tmpdir(), 'actor-ts-serializer-option-'))
 afterAll(() => {
   // Best-effort: on Windows the SQLite driver can release its file handle a
   // beat after close(), and a locked file must not fail the suite.
-  try { rmSync(tempDirectory, { recursive: true, force: true }); } catch { /* leave the temp dir to the OS */ }
+  try {
+    rmSync(tempDirectory, { recursive: true, force: true });
+  } catch {
+    /* leave the temp dir to the OS */
+  }
 });
 
 describe('per-store serializer option (#888)', () => {
   test('SqliteJournal round-trips class instances through a custom serializer', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withSerializer(moneySerializer);
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:').withSerializer(moneySerializer);
     const journal = new SqliteJournal(journalOptions);
     try {
       await journal.append('wallet-1', [{ event: new Money('EUR', 1550) }], 0);
@@ -65,9 +72,7 @@ describe('per-store serializer option (#888)', () => {
   });
 
   test('SqliteSnapshotStore honours the serializer for state', async () => {
-    const storeOptions = SqliteSnapshotStoreOptions.create()
-      .withPath(':memory:')
-      .withSerializer(moneySerializer);
+    const storeOptions = SqliteSnapshotStoreOptions.create().withPath(':memory:').withSerializer(moneySerializer);
     const store = new SqliteSnapshotStore(storeOptions);
     try {
       await store.save('wallet-2', 3, new Money('USD', 99));
@@ -80,9 +85,7 @@ describe('per-store serializer option (#888)', () => {
   });
 
   test('SqliteQuery decodes tag reads with the journal serializer', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:')
-      .withSerializer(moneySerializer);
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:').withSerializer(moneySerializer);
     const journal = new SqliteJournal(journalOptions);
     try {
       await journal.append('wallet-3', [{ event: new Money('CHF', 500), tags: ['payments'] }], 0);
@@ -104,9 +107,7 @@ describe('per-store serializer option (#888)', () => {
     await legacyJournal.append('wallet-4', [{ event: { kind: 'opened', roles: new Set(['owner']) } }], 0);
     await legacyJournal.close();
 
-    const framedOptions = SqliteJournalOptions.create()
-      .withPath(path)
-      .withSerializer(moneySerializer);
+    const framedOptions = SqliteJournalOptions.create().withPath(path).withSerializer(moneySerializer);
     const framedJournal = new SqliteJournal(framedOptions);
     try {
       await framedJournal.append('wallet-4', [{ event: new Money('EUR', 100) }], 1);
@@ -125,9 +126,7 @@ describe('per-store serializer option (#888)', () => {
   test('a framed row fails loudly when read without the serializer', async () => {
     const path = join(tempDirectory, 'missing-serializer.db');
 
-    const framedOptions = SqliteJournalOptions.create()
-      .withPath(path)
-      .withSerializer(moneySerializer);
+    const framedOptions = SqliteJournalOptions.create().withPath(path).withSerializer(moneySerializer);
     const framedJournal = new SqliteJournal(framedOptions);
     await framedJournal.append('wallet-5', [{ event: new Money('EUR', 1) }], 0);
     await framedJournal.close();
@@ -142,9 +141,7 @@ describe('per-store serializer option (#888)', () => {
   });
 
   test('the RelationalJournal base threads the serializer (Postgres via fake pool)', async () => {
-    const journalOptions = PostgresJournalOptions.create()
-      .withPool(new FakePgPool())
-      .withSerializer(moneySerializer);
+    const journalOptions = PostgresJournalOptions.create().withPool(new FakePgPool()).withSerializer(moneySerializer);
     const journal = new PostgresJournal(journalOptions);
     try {
       await journal.append('wallet-6', [{ event: new Money('GBP', 250) }], 0);

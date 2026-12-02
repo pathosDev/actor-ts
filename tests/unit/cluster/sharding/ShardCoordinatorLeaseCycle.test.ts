@@ -55,7 +55,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(work: WorkCommand): void { delivered.push(work.id); }
+  private onWork(work: WorkCommand): void {
+    delivered.push(work.id);
+  }
 }
 
 type CoordinatorInternals = {
@@ -79,8 +81,12 @@ let running: Harness | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered.length = 0;
@@ -122,9 +128,16 @@ async function startCoordinator(systemName: string, port: number, role?: string)
     const cell = (resolved.value as unknown as { getCell?: () => { actor?: unknown } }).getCell?.();
     return cell?.actor as Record<string, unknown>;
   };
-  await awaitCondition(() => {
-    try { return coordinatorInstance() !== undefined; } catch { return false; }
-  }, { timeoutMs: 4_000, label: 'the coordinator started' });
+  await awaitCondition(
+    () => {
+      try {
+        return coordinatorInstance() !== undefined;
+      } catch {
+        return false;
+      }
+    },
+    { timeoutMs: 4_000, label: 'the coordinator started' },
+  );
 
   // Every frame, recorded before the leader / authority / lease gates.
   const received: string[] = [];
@@ -155,7 +168,7 @@ async function startCoordinator(systemName: string, port: number, role?: string)
   return harness;
 }
 
-describe('the coordinator\'s lease cycle (#1842)', () => {
+describe("the coordinator's lease cycle (#1842)", () => {
   test('an acquire that rejects leaves the coordinator passive, and it retries after the interval', async () => {
     const harness = await startCoordinator('1842-lease-rejects', 44_640);
     await awaitCondition(() => harness.lease.pendingAcquires === 1, {
@@ -261,7 +274,7 @@ describe('the coordinator\'s lease cycle (#1842)', () => {
     harness.region.tell({ id: 'user-5', kind: 'work' });
     await awaitCondition(() => harness.coordinator().pending.size === 1, {
       timeoutMs: 4_000,
-      label: 'the region\'s request is waiting on an unplaceable shard',
+      label: "the region's request is waiting on an unplaceable shard",
     });
 
     harness.lease.lose();
@@ -282,7 +295,7 @@ describe('the coordinator\'s lease cycle (#1842)', () => {
     harness.region.tell({ id: 'user-6', kind: 'work' });
     await awaitCondition(() => harness.coordinator().pending.size === 1, {
       timeoutMs: 4_000,
-      label: 'the region\'s request is waiting on an unplaceable shard',
+      label: "the region's request is waiting on an unplaceable shard",
     });
 
     harness.setLeading(false);

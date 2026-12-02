@@ -21,7 +21,9 @@ export type ShardedMessage = {
 };
 
 /** Increment the counter for `entityId`. */
-export interface ShardedIncrement extends ShardedMessage { readonly kind: 'increment' }
+export interface ShardedIncrement extends ShardedMessage {
+  readonly kind: 'increment';
+}
 
 /** Query "who hosts you?" — reply via `replyTo`. */
 export interface ShardedWho extends ShardedMessage {
@@ -45,7 +47,9 @@ export class ShardedWhoReply {
  */
 export class ShardedCounter extends Actor<ShardedCommand> {
   private value = 0;
-  constructor(private readonly nodeName: string) { super(); }
+  constructor(private readonly nodeName: string) {
+    super();
+  }
   override onReceive(message: ShardedCommand): void {
     match(message)
       .with({ kind: 'increment' }, () => this.onIncrement())

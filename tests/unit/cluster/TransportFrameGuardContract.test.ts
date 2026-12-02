@@ -32,11 +32,7 @@ import { MAX_KNOWN_CHANNEL_PEERS } from '../../../src/cluster/Constants.js';
 import { Member } from '../../../src/cluster/Member.js';
 import { NodeAddress, type NodeAddressData } from '../../../src/cluster/NodeAddress.js';
 import { encodeFrame, type WireMessage } from '../../../src/cluster/Protocol.js';
-import {
-  InMemoryTransport,
-  TcpTransport,
-  type WireHandler,
-} from '../../../src/cluster/Transport.js';
+import { InMemoryTransport, TcpTransport, type WireHandler } from '../../../src/cluster/Transport.js';
 import { MessageChannelTransport } from '../../../src/cluster/transports/MessageChannelTransport.js';
 import type { TcpSocketHandlers } from '../../../src/runtime/tcp/TcpBackend.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
@@ -63,8 +59,12 @@ interface TcpTransportInternals {
 function mockSocket(): { writes: Uint8Array[]; write(data: Uint8Array): void; end(): void } {
   return {
     writes: [],
-    write(data: Uint8Array): void { this.writes.push(data); },
-    end(): void { /* nothing holds this socket */ },
+    write(data: Uint8Array): void {
+      this.writes.push(data);
+    },
+    end(): void {
+      /* nothing holds this socket */
+    },
   };
 }
 
@@ -117,11 +117,23 @@ const tcpArm: TransportArm = {
     // The handshake matters: below it every frame is refused for being
     // pre-`hello`, so without it the corpus would pass against a transport
     // with no guard at all.
-    internals.onData(socket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: freshAddress().toJSON() }));
+    internals.onData(
+      socket,
+      encodeFrame({
+        kind: 'hello',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        self: freshAddress().toJSON(),
+      }),
+    );
     return {
       deliver: (payload) => internals.onData(socket, encodeFrame(payload as WireMessage)),
-      settle: async () => { /* `onData` dispatches inline */ },
-      close: async () => { await transport.shutdown(); },
+      settle: async () => {
+        /* `onData` dispatches inline */
+      },
+      close: async () => {
+        await transport.shutdown();
+      },
     };
   },
   keepsTheEdgeAfterAThrow: false,
@@ -162,7 +174,10 @@ const inMemoryArm: TransportArm = {
       // left to install the trap on, so this is stated rather than closed
       // (#1515).
       settle: () => Promise.resolve(),
-      close: async () => { await attacker.shutdown(); await victim.shutdown(); },
+      close: async () => {
+        await attacker.shutdown();
+        await victim.shutdown();
+      },
     };
   },
   keepsTheEdgeAfterAThrow: true,
@@ -179,8 +194,12 @@ const messageChannelArm: TransportArm = {
     await transport.start();
     return {
       deliver: (payload) => port.inject({ from: peer.toJSON(), to: self.toJSON(), payload }),
-      settle: async () => { /* `onmessage` dispatches inline */ },
-      close: async () => { await transport.shutdown(); },
+      settle: async () => {
+        /* `onmessage` dispatches inline */
+      },
+      close: async () => {
+        await transport.shutdown();
+      },
     };
   },
   keepsTheEdgeAfterAThrow: true,
@@ -190,7 +209,10 @@ const arms: ReadonlyArray<TransportArm> = [tcpArm, inMemoryArm, messageChannelAr
 
 /** A frame every arm must deliver, so "not delivered" means something. */
 const wellFormedFrame = (from: NodeAddress): WireMessage => ({
-  kind: 'heartbeat', from: from.toJSON(), seq: 1, ts: 0,
+  kind: 'heartbeat',
+  from: from.toJSON(),
+  seq: 1,
+  ts: 0,
 });
 
 let open: InboundEdge[] = [];
@@ -255,7 +277,10 @@ for (const arm of arms) {
       const received: WireMessage[] = [];
       let thrown = 0;
       const edge = await openEdge(arm, (_from, message) => {
-        if (thrown === 0) { thrown += 1; throw new Error('handler exploded'); }
+        if (thrown === 0) {
+          thrown += 1;
+          throw new Error('handler exploded');
+        }
         received.push(message);
       });
 
@@ -301,13 +326,26 @@ function warningsNaming(log: RecordingLogger, address: NodeAddress): string[] {
 }
 
 /** A socket that records what was written to it and whether it was closed, either way. */
-function closableSocket(): { writes: Uint8Array[]; closed: boolean; write(data: Uint8Array): boolean; end(): void; destroy(): void } {
+function closableSocket(): {
+  writes: Uint8Array[];
+  closed: boolean;
+  write(data: Uint8Array): boolean;
+  end(): void;
+  destroy(): void;
+} {
   return {
     writes: [],
     closed: false,
-    write(data: Uint8Array): boolean { this.writes.push(data); return true; },
-    end(): void { this.closed = true; },
-    destroy(): void { this.closed = true; },
+    write(data: Uint8Array): boolean {
+      this.writes.push(data);
+      return true;
+    },
+    end(): void {
+      this.closed = true;
+    },
+    destroy(): void {
+      this.closed = true;
+    },
   };
 }
 
@@ -322,7 +360,15 @@ describe('TcpTransport — a handshake naming the receiving node itself is refus
     const internals = transport as unknown as TcpTransportInternals;
     internals.attachInbound(socket);
 
-    internals.onData(socket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: self.toJSON() }));
+    internals.onData(
+      socket,
+      encodeFrame({
+        kind: 'hello',
+        wireVersion: CLUSTER_WIRE_VERSION,
+        minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+        self: self.toJSON(),
+      }),
+    );
     // A frame that would reach the handler on a connection that had an identity.
     internals.onData(socket, encodeFrame(wellFormedFrame(self)));
 
@@ -357,11 +403,23 @@ describe('TcpTransport — a handshake naming the receiving node itself is refus
       const internals = transport as unknown as TcpTransportInternals;
       internals.attachInbound(socket);
 
-      internals.onData(socket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: claim.toJSON() }));
+      internals.onData(
+        socket,
+        encodeFrame({
+          kind: 'hello',
+          wireVersion: CLUSTER_WIRE_VERSION,
+          minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+          self: claim.toJSON(),
+        }),
+      );
       internals.onData(socket, encodeFrame(wellFormedFrame(claim)));
 
-      expect({ received, peers: transport.peers(), writes: socket.writes.length, closed: socket.closed })
-        .toEqual({ received: [], peers: [], writes: 0, closed: true });
+      expect({ received, peers: transport.peers(), writes: socket.writes.length, closed: socket.closed }).toEqual({
+        received: [],
+        peers: [],
+        writes: 0,
+        closed: true,
+      });
       expect(warningsNaming(log, self)).toHaveLength(1);
       await transport.shutdown();
     }
@@ -406,7 +464,7 @@ describe('TcpTransport — a handshake naming the receiving node itself is refus
   });
 });
 
-describe('the channel transports carry a node\'s own frames back to it', () => {
+describe("the channel transports carry a node's own frames back to it", () => {
   test('InMemoryTransport delivers a frame a node sent to its own address', async () => {
     const self = freshAddress();
     const transport = new InMemoryTransport(self);
@@ -415,7 +473,7 @@ describe('the channel transports carry a node\'s own frames back to it', () => {
     await transport.start();
     try {
       transport.send(self, wellFormedFrame(self));
-      await awaitCondition(() => received.length > 0, { label: 'the node\'s own frame came back to it' });
+      await awaitCondition(() => received.length > 0, { label: "the node's own frame came back to it" });
       expect(received).toEqual([`heartbeat from ${self}`]);
     } finally {
       await transport.shutdown();
@@ -494,7 +552,10 @@ describe('MessageChannelTransport — the posted envelope', () => {
     const shiftyFrom = {
       systemName: peer.systemName,
       host: peer.host,
-      get port(): number { reads += 1; return reads === 1 ? peer.port : 1e21; },
+      get port(): number {
+        reads += 1;
+        return reads === 1 ? peer.port : 1e21;
+      },
     };
     const port = new FakePort();
     const transport = new MessageChannelTransport(self, port, new NoopLogger());
@@ -502,9 +563,13 @@ describe('MessageChannelTransport — the posted envelope', () => {
     transport.setHandler((_from, message) => received.push(message));
     await transport.start();
 
-    expect(() => port.inject({
-      from: shiftyFrom, to: self.toJSON(), payload: wellFormedFrame(peer),
-    })).not.toThrow();
+    expect(() =>
+      port.inject({
+        from: shiftyFrom,
+        to: self.toJSON(),
+        payload: wellFormedFrame(peer),
+      }),
+    ).not.toThrow();
 
     expect(received).toEqual([]);
     expect(transport.peers()).toEqual([]);
@@ -530,11 +595,13 @@ describe('MessageChannelTransport — the posted envelope', () => {
     transport.setHandler((_from, message) => received.push(message));
     await transport.start();
 
-    expect(() => port.inject({
-      from: { ...peer.toJSON(), incarnation: 'x'.repeat(1_000) },
-      to: self.toJSON(),
-      payload: wellFormedFrame(peer),
-    })).not.toThrow();
+    expect(() =>
+      port.inject({
+        from: { ...peer.toJSON(), incarnation: 'x'.repeat(1_000) },
+        to: self.toJSON(),
+        payload: wellFormedFrame(peer),
+      }),
+    ).not.toThrow();
 
     expect(received).toEqual([]);
     await transport.shutdown();
@@ -584,13 +651,17 @@ describe('MessageChannelTransport — the known-peer set is bounded', () => {
 
     const established = new NodeAddress(SYSTEM, '10.0.0.2', 4_242, 'test-run');
     port.inject({
-      from: established.toJSON(), to: self.toJSON(), payload: wellFormedFrame(established),
+      from: established.toJSON(),
+      to: self.toJSON(),
+      payload: wellFormedFrame(established),
     });
 
     for (let i = 0; i < MAX_KNOWN_CHANNEL_PEERS + 200; i += 1) {
       const stranger = new NodeAddress(SYSTEM, '10.0.0.3', 1_000 + i, 'test-run');
       port.inject({
-        from: stranger.toJSON(), to: self.toJSON(), payload: wellFormedFrame(stranger),
+        from: stranger.toJSON(),
+        to: self.toJSON(),
+        payload: wellFormedFrame(stranger),
       });
     }
 
@@ -650,7 +721,9 @@ describe('MessageChannelTransport — the known-peer set is bounded', () => {
     // assertion above and be broken, so the same sender is admitted the moment
     // it says something legal.
     port.inject({
-      from: stranger.toJSON(), to: self.toJSON(), payload: wellFormedFrame(stranger),
+      from: stranger.toJSON(),
+      to: self.toJSON(),
+      payload: wellFormedFrame(stranger),
     });
     expect(received.length).toBe(1);
     expect(transport.peers().map((peer) => peer.toString())).toEqual([stranger.toString()]);
@@ -688,7 +761,9 @@ describe('MessageChannelTransport — the known-peer set is bounded', () => {
     // reason the readiness assertion below means anything.
     const established = new NodeAddress(SYSTEM, '10.0.0.7', 8_888, 'test-run');
     port.inject({
-      from: established.toJSON(), to: self.toJSON(), payload: wellFormedFrame(established),
+      from: established.toJSON(),
+      to: self.toJSON(),
+      payload: wellFormedFrame(established),
     });
 
     for (let i = 0; i < MAX_KNOWN_CHANNEL_PEERS; i += 1) {
@@ -713,12 +788,8 @@ describe('MessageChannelTransport — the known-peer set is bounded', () => {
     // The consequence, in the one reader that has it: not ready against the
     // late peer, ready against the established one, on the same `peers()`.
     const listed = transport.peers();
-    expect(transportReachesCluster(
-      [new Member(self, 'up', 1), new Member(late, 'up', 1)], self, listed,
-    )).toBe(false);
-    expect(transportReachesCluster(
-      [new Member(self, 'up', 1), new Member(established, 'up', 1)], self, listed,
-    )).toBe(true);
+    expect(transportReachesCluster([new Member(self, 'up', 1), new Member(late, 'up', 1)], self, listed)).toBe(false);
+    expect(transportReachesCluster([new Member(self, 'up', 1), new Member(established, 'up', 1)], self, listed)).toBe(true);
 
     await transport.shutdown();
   });
@@ -746,7 +817,9 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
   /** A clock the test moves by hand, so the fold can be crossed without a thirty-second wait. */
   class ManualClock implements Clock {
     nowMs = 0;
-    now(): number { return this.nowMs; }
+    now(): number {
+      return this.nowMs;
+    }
   }
 
   const NO_DROPS = { 'malformed-envelope': 0, 'malformed-frame': 0, 'handler-threw': 0 };
@@ -754,7 +827,10 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
     logger.records.filter((record) => record.level === 'warn').map((record) => record.message);
 
   /** A transport on a `FakePort`, with the log and the clock in the test's hands. */
-  function openCounted(handler: WireHandler = () => {}, logger: Logger = new RecordingLogger()): {
+  function openCounted(
+    handler: WireHandler = () => {},
+    logger: Logger = new RecordingLogger(),
+  ): {
     transport: MessageChannelTransport;
     port: FakePort;
     clock: ManualClock;
@@ -783,7 +859,8 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
     const { transport, port } = openCounted();
     for (const [, envelope] of hostileEnvelopes) port.inject(envelope);
     expect(transport.dropped()).toEqual({
-      ...NO_DROPS, 'malformed-envelope': hostileEnvelopes.length,
+      ...NO_DROPS,
+      'malformed-envelope': hostileEnvelopes.length,
     });
   });
 
@@ -793,7 +870,8 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
       port.inject({ from: peer.toJSON(), to: self.toJSON(), payload });
     }
     expect(transport.dropped()).toEqual({
-      ...NO_DROPS, 'malformed-frame': hostileWirePayloads.length,
+      ...NO_DROPS,
+      'malformed-frame': hostileWirePayloads.length,
     });
   });
 
@@ -806,14 +884,18 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
    * and then reports a refused envelope and a handler nobody understands as
    * the same event, which is the one thing an operator needs to tell apart.
    */
-  test('a throwing handler is its own reason, not the envelope guard\'s', () => {
-    const { transport, port, self, peer } = openCounted(() => { throw new Error('handler exploded'); });
+  test("a throwing handler is its own reason, not the envelope guard's", () => {
+    const { transport, port, self, peer } = openCounted(() => {
+      throw new Error('handler exploded');
+    });
 
     port.inject({ from: peer.toJSON(), to: self.toJSON(), payload: wellFormedFrame(peer) });
     port.inject('not-an-envelope');
 
     expect(transport.dropped()).toEqual({
-      ...NO_DROPS, 'handler-threw': 1, 'malformed-envelope': 1,
+      ...NO_DROPS,
+      'handler-threw': 1,
+      'malformed-envelope': 1,
     });
   });
 
@@ -826,7 +908,7 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
     for (let i = 0; i < 3; i += 1) port.inject('not-an-envelope');
     expect(warningsOf(logger)).toEqual([
       'message-channel transport dropped 1 frame(s) — the envelope is not a BrokeredMessage — '
-      + 'its address fields failed the shape check, and nothing past them was read',
+        + 'its address fields failed the shape check, and nothing past them was read',
     ]);
 
     // Past the interval the next drop flushes the fold: the two suppressed
@@ -848,7 +930,7 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
     expect(warnings).toHaveLength(3);
     expect(warnings[2]).toBe(
       `message-channel transport dropped 1 frame(s), most recently from ${peer} — `
-      + 'the payload is not a frame this node accepts: `self` is not a valid node address',
+        + 'the payload is not a frame this node accepts: `self` is not a valid node address',
     );
   });
 
@@ -861,7 +943,7 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
    * well-formed address that would forge as many log lines as it likes.  This
    * is #573 one layer down, on the line that reports a dropped frame.
    */
-  test('a newline in the sender\'s host cannot forge a second log line', () => {
+  test("a newline in the sender's host cannot forge a second log line", () => {
     const logger = new RecordingLogger();
     const { port, self } = openCounted(() => {}, logger);
 
@@ -885,7 +967,9 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
    */
   test('a logger that throws does not escape the callback', () => {
     const throwingLogger = new RecordingLogger();
-    throwingLogger.warn = (): never => { throw new Error('sink exploded'); };
+    throwingLogger.warn = (): never => {
+      throw new Error('sink exploded');
+    };
     const { transport, port } = openCounted(() => {}, throwingLogger);
 
     expect(() => port.inject('not-an-envelope')).not.toThrow();
@@ -906,14 +990,16 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
    */
   test('the handler-threw line names the sender that posted the frame', () => {
     const logger = new RecordingLogger();
-    const { port, self, peer } = openCounted(() => { throw new Error('handler exploded'); }, logger);
+    const { port, self, peer } = openCounted(() => {
+      throw new Error('handler exploded');
+    }, logger);
 
     port.inject({ from: peer.toJSON(), to: self.toJSON(), payload: wellFormedFrame(peer) });
 
     expect(warningsOf(logger)).toEqual([
       `message-channel transport dropped 1 frame(s), most recently from ${peer} — `
-      + 'the wire handler threw on a frame that passed both guards — the frame is lost and the '
-      + 'port stays open, because there is no connection to drop',
+        + 'the wire handler threw on a frame that passed both guards — the frame is lost and the '
+        + 'port stays open, because there is no connection to drop',
     ]);
   });
 
@@ -948,7 +1034,9 @@ describe('MessageChannelTransport — drops are counted and reported (#1515)', (
 
     const warnings: unknown[] = [];
     const realConsoleWarn = console.warn;
-    console.warn = (...args: unknown[]): void => { warnings.push(args[0]); };
+    console.warn = (...args: unknown[]): void => {
+      warnings.push(args[0]);
+    };
     try {
       port.inject('not-an-envelope');
     } finally {
@@ -1034,7 +1122,10 @@ describe('MessageChannelTransport — every read of `from` is guarded (#1515)', 
       const port = new FakePort();
       const transport = new MessageChannelTransport(self, port, new NoopLogger());
       let handlerCalls = 0;
-      transport.setHandler(() => { handlerCalls += 1; throw new Error('handler exploded'); });
+      transport.setHandler(() => {
+        handlerCalls += 1;
+        throw new Error('handler exploded');
+      });
       await transport.start();
 
       // The third arm carries a payload the wire schema accepts, so that the
@@ -1043,9 +1134,13 @@ describe('MessageChannelTransport — every read of `from` is guarded (#1515)', 
       // `malformed-frame` refusal point the repair moved.
       const payload = hostilePayload ?? wellFormedFrame(peer);
 
-      expect(() => port.inject({
-        from: fromThatStopsAnswering(peer, answers), to: self.toJSON(), payload,
-      })).not.toThrow();
+      expect(() =>
+        port.inject({
+          from: fromThatStopsAnswering(peer, answers),
+          to: self.toJSON(),
+          payload,
+        }),
+      ).not.toThrow();
 
       // Counted exactly once — the half the escape took with it.
       const dropped = transport.dropped();

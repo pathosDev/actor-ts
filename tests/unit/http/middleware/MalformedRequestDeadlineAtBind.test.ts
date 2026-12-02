@@ -36,7 +36,10 @@ async function bindOutcome(hocon: string): Promise<unknown> {
   const system = ActorSystem.create('malformed-request-deadline', options);
   systems.push(system);
   try {
-    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(get(() => complete(Status.OK, 'ok')));
+    const binding = await system
+      .extension(HttpExtensionId)
+      .newServerAt('127.0.0.1', 0)
+      .bind(get(() => complete(Status.OK, 'ok')));
     await binding.unbind();
     return undefined;
   } catch (error) {

@@ -97,20 +97,14 @@ export class ActorTreeTap implements DevToolsTap {
     for (const peer of federation.peers(atMs)) {
       const actors = federation.actorsOf(peer.figures.address);
       if (actors === null) continue;
-      out.push(actorNodeTreePayload(
-        atMs, peer.figures.address, actors, peer.stale, peer.receivedAtMs,
-      ));
+      out.push(actorNodeTreePayload(atMs, peer.figures.address, actors, peer.stale, peer.receivedAtMs));
     }
     return out;
   }
 
   private startTicking(): void {
     if (this.ticker !== null) return;
-    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.intervalMs,
-      this.intervalMs,
-      () => this.emitChanges(),
-    );
+    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(this.intervalMs, this.intervalMs, () => this.emitChanges());
   }
 
   private stopTicking(): void {
@@ -146,10 +140,7 @@ export class ActorTreeTap implements DevToolsTap {
     for (const tree of this.peerTrees(atMs)) emit(tree);
   }
 
-  private onLifecycleEvent(
-    event: ActorLifecycleEvent,
-    emit: (payload: DevToolsStreamPayload) => void,
-  ): void {
+  private onLifecycleEvent(event: ActorLifecycleEvent, emit: (payload: DevToolsStreamPayload) => void): void {
     match(event)
       .with(P.instanceOf(ActorStarted), (e) => this.onActorStarted(e, emit))
       .with(P.instanceOf(ActorStopped), (e) => this.onActorStopped(e, emit))
@@ -163,22 +154,27 @@ export class ActorTreeTap implements DevToolsTap {
     // panel wants the live figures, not the ones from birth.
     const cell = this.inspect(event.actor.path.toString());
     if (cell !== null) this.lastSeen.set(cell.path, cell);
-    emit(actorStartedPayload(Date.now(), cell ?? {
-      nodeAddress: this.selfAddress,
-      path: event.actor.path.toString(),
-      parentPath: event.parentPath,
-      name: event.actor.path.name,
-      className: event.className,
-      // No cell to ask — the next `actor-changed` delta fills it in.
-      displayName: null,
-      cellState: 'running',
-      mailboxSize: 0,
-      stashSize: 0,
-      suspended: false,
-      dispatcher: null,
-      childCount: 0,
-      internal: false,
-    }));
+    emit(
+      actorStartedPayload(
+        Date.now(),
+        cell ?? {
+          nodeAddress: this.selfAddress,
+          path: event.actor.path.toString(),
+          parentPath: event.parentPath,
+          name: event.actor.path.name,
+          className: event.className,
+          // No cell to ask — the next `actor-changed` delta fills it in.
+          displayName: null,
+          cellState: 'running',
+          mailboxSize: 0,
+          stashSize: 0,
+          suspended: false,
+          dispatcher: null,
+          childCount: 0,
+          internal: false,
+        },
+      ),
+    );
   }
 
   private onActorStopped(event: ActorStopped, emit: (payload: DevToolsStreamPayload) => void): void {
@@ -188,9 +184,7 @@ export class ActorTreeTap implements DevToolsTap {
   }
 
   private onActorRestarted(event: ActorRestarted, emit: (payload: DevToolsStreamPayload) => void): void {
-    emit(actorRestartedPayload(
-      Date.now(), this.selfAddress, event.actor.path.toString(), event.cause.message,
-    ));
+    emit(actorRestartedPayload(Date.now(), this.selfAddress, event.actor.path.toString(), event.cause.message));
   }
 
   /** A lifecycle variant added after this build — ignore it. */
@@ -215,12 +209,14 @@ export class ActorTreeTap implements DevToolsTap {
  * on a restart.
  */
 function hasMoved(previous: ActorNode, current: ActorNode): boolean {
-  return previous.cellState !== current.cellState
+  return (
+    previous.cellState !== current.cellState
     || previous.mailboxSize !== current.mailboxSize
     || previous.stashSize !== current.stashSize
     || previous.suspended !== current.suspended
     || previous.childCount !== current.childCount
-    || previous.displayName !== current.displayName;
+    || previous.displayName !== current.displayName
+  );
 }
 
 /**

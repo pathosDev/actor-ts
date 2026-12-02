@@ -26,20 +26,27 @@ import { awaitCondition } from '../../util/AwaitCondition.js';
  * bus, so the query layer polls.  `hide` keeps one event out of every read
  * until `reveal` — the shape of a write whose commit lags its stamp.
  */
-function pollOnlyJournal(inner: InMemoryJournal): Journal & { hide(persistenceId: string, sequenceNr: number): void; reveal(): void } {
+function pollOnlyJournal(
+  inner: InMemoryJournal,
+): Journal & { hide(persistenceId: string, sequenceNr: number): void; reveal(): void } {
   let hidden: { persistenceId: string; sequenceNr: number } | null = null;
   return {
     append: (persistenceId, entries, expectedSeq) => inner.append(persistenceId, entries, expectedSeq),
     read: async <E>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> => {
       const events = await inner.read<E>(persistenceId, fromSeq, toSeq);
-      return events.filter((event) => hidden === null
-        || event.persistenceId !== hidden.persistenceId || event.sequenceNr !== hidden.sequenceNr);
+      return events.filter(
+        (event) => hidden === null || event.persistenceId !== hidden.persistenceId || event.sequenceNr !== hidden.sequenceNr,
+      );
     },
     highestSeq: (persistenceId) => inner.highestSeq(persistenceId),
     delete: (persistenceId, toSeq) => inner.delete(persistenceId, toSeq),
     persistenceIds: () => inner.persistenceIds(),
-    hide(persistenceId: string, sequenceNr: number): void { hidden = { persistenceId, sequenceNr }; },
-    reveal(): void { hidden = null; },
+    hide(persistenceId: string, sequenceNr: number): void {
+      hidden = { persistenceId, sequenceNr };
+    },
+    reveal(): void {
+      hidden = null;
+    },
   };
 }
 
@@ -67,7 +74,8 @@ describe('eventsByTag over a journal with no event bus', () => {
     journal.hide('slow', 1);
 
     const iterator = new InMemoryQuery(journal)
-      .eventsByTag<string>('t', offsetStart, { pollIntervalMs: 10, lookbackWindowMs: 60_000 })[Symbol.asyncIterator]();
+      .eventsByTag<string>('t', offsetStart, { pollIntervalMs: 10, lookbackWindowMs: 60_000 })
+      [Symbol.asyncIterator]();
     try {
       expect(await nextEventOf(iterator)).toBe('a#1');
 
@@ -96,7 +104,8 @@ describe('eventsByTag over a journal with no event bus', () => {
     journal.hide('slow', 1);
 
     const iterator = new InMemoryQuery(journal)
-      .eventsByTag<string>('t', offsetStart, { pollIntervalMs: 10, lookbackWindowMs: 5_000 })[Symbol.asyncIterator]();
+      .eventsByTag<string>('t', offsetStart, { pollIntervalMs: 10, lookbackWindowMs: 5_000 })
+      [Symbol.asyncIterator]();
     try {
       setSystemTime(new Date(120_000));
       await journal.append('b', [{ event: 'b1', tags: ['t'] }], 0);
@@ -117,7 +126,9 @@ describe('a push stream whose catch-up read fails', () => {
   function journalWithFailingCatchUp(): { journal: InMemoryJournal; release: () => void } {
     const journal = new InMemoryJournal();
     let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     journal.read = (async () => {
       await gate;
       throw new Error('catch-up read failed');

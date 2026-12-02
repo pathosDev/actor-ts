@@ -46,7 +46,9 @@ let delivered: Delivery[] = [];
  * factory form of a spawn slot exists for.
  */
 class Worker extends Actor<WorkMessage> {
-  constructor(private readonly node: string) { super(); }
+  constructor(private readonly node: string) {
+    super();
+  }
 
   override onReceive(message: WorkMessage): void {
     delivered.push({ node: this.node, id: message.id });
@@ -60,12 +62,8 @@ type Node = {
 
 const running: Node[] = [];
 
-async function startNode(
-  port: number, maxFrameBytes: number, seeds: string[], enforce: boolean,
-): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+async function startNode(port: number, maxFrameBytes: number, seeds: string[], enforce: boolean): Promise<Node> {
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(SYSTEM, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(HOST)
@@ -84,8 +82,16 @@ async function startNode(
 
 async function stopAll(): Promise<void> {
   for (const node of running.splice(0)) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 }
 
@@ -101,8 +107,7 @@ function addressOf(port: number): string {
  */
 function awaitCandidates(node: Node, upCount: number, candidateCount: number): Promise<void> {
   return awaitCondition(
-    () => node.cluster.upMembers().length === upCount
-      && node.cluster.placementCandidates().length === candidateCount,
+    () => node.cluster.upMembers().length === upCount && node.cluster.placementCandidates().length === candidateCount,
     {
       timeoutMs: 4_000,
       intervalMs: 20,
@@ -140,7 +145,9 @@ describe('enforcement is what a ClusterRouter selects on (#844)', () => {
         router.tell({ kind: 'work', id: `w${index}` });
       }
       await awaitCondition(() => delivered.length === MESSAGES, {
-        timeoutMs: 4_000, intervalMs: 20, label: 'every message was delivered somewhere',
+        timeoutMs: 4_000,
+        intervalMs: 20,
+        label: 'every message was delivered somewhere',
       });
 
       // Round-robin over two up-members would have put half of these on the
@@ -169,11 +176,12 @@ describe('enforcement is what a ClusterRouter selects on (#844)', () => {
         router.tell({ kind: 'work', id: `w${index}` });
       }
       await awaitCondition(() => delivered.length === MESSAGES, {
-        timeoutMs: 4_000, intervalMs: 20, label: 'every message was delivered somewhere',
+        timeoutMs: 4_000,
+        intervalMs: 20,
+        label: 'every message was delivered somewhere',
       });
 
-      expect(delivered.filter((entry) => entry.node === 'second').length)
-        .toBe(MESSAGES / 2);
+      expect(delivered.filter((entry) => entry.node === 'second').length).toBe(MESSAGES / 2);
     } finally {
       await stopAll();
     }

@@ -143,8 +143,9 @@ export interface WebsocketClientOptionsType<TOut = unknown, TIn = unknown> exten
 }
 
 /** Fluent builder for {@link WebsocketClientOptionsType}. */
-export class WebsocketClientOptionsBuilder<TOut = unknown, TIn = unknown>
-  extends BrokerOptionsBuilder<WebsocketClientOptionsType<TOut, TIn>> {
+export class WebsocketClientOptionsBuilder<TOut = unknown, TIn = unknown> extends BrokerOptionsBuilder<
+  WebsocketClientOptionsType<TOut, TIn>
+> {
   /** Start a fresh builder.  Equivalent to `new WebsocketClientOptionsBuilder()`. */
   static create<TOut = unknown, TIn = unknown>(): WebsocketClientOptionsBuilder<TOut, TIn> {
     return new WebsocketClientOptionsBuilder<TOut, TIn>();
@@ -219,8 +220,9 @@ export class WebsocketClientOptionsBuilder<TOut = unknown, TIn = unknown>
 }
 
 /** Validates resolved {@link WebsocketClientOptionsType} settings. */
-export class WebsocketClientOptionsValidator<TOut = unknown, TIn = unknown>
-  extends BrokerOptionsValidator<WebsocketClientOptionsType<TOut, TIn>> {
+export class WebsocketClientOptionsValidator<TOut = unknown, TIn = unknown> extends BrokerOptionsValidator<
+  WebsocketClientOptionsType<TOut, TIn>
+> {
   constructor() {
     super('WebsocketClientOptions');
   }
@@ -241,7 +243,11 @@ export class WebsocketClientOptionsValidator<TOut = unknown, TIn = unknown>
     // socket in the same breath it was paused.
     if (s.inboundLowWaterMark !== undefined) {
       if (s.inboundHighWaterMark === undefined) {
-        this.fail('inboundLowWaterMark', 'needs inboundHighWaterMark — it is where a paused socket resumes', s.inboundLowWaterMark);
+        this.fail(
+          'inboundLowWaterMark',
+          'needs inboundHighWaterMark — it is where a paused socket resumes',
+          s.inboundLowWaterMark,
+        );
       } else if (s.inboundLowWaterMark >= s.inboundHighWaterMark) {
         this.fail('inboundLowWaterMark', `must be below inboundHighWaterMark (${s.inboundHighWaterMark})`, s.inboundLowWaterMark);
       }

@@ -43,10 +43,10 @@ describe('warm hand-over wire budget (#194)', () => {
     const payload = 30_000;
     const overhead = encodedFrameBytes(0);
     const bytesForPayload = encodedFrameBytes(payload) - overhead;
-    expect(bytesForPayload).toBeGreaterThanOrEqual(Math.ceil(payload * 4 / 3));
+    expect(bytesForPayload).toBeGreaterThanOrEqual(Math.ceil((payload * 4) / 3));
     // And not dramatically worse than 4/3 — a JSON string of base64 needs no
     // escaping, so the only additions are the quotes counted in `overhead`.
-    expect(bytesForPayload).toBeLessThan(Math.ceil(payload * 4 / 3) + 8);
+    expect(bytesForPayload).toBeLessThan(Math.ceil((payload * 4) / 3) + 8);
   });
 
   test('a snapshot sized to the frame cap does NOT fit — the 33 % is the whole point', () => {
@@ -55,8 +55,7 @@ describe('warm hand-over wire budget (#194)', () => {
     // the wire-frame cap".
     expect(handOverStateFitsFrame(DEFAULT_MAX_FRAME_BYTES, DEFAULT_MAX_FRAME_BYTES)).toBe(false);
     // Three quarters of the cap is the honest ceiling, and it is under it.
-    expect(handOverStateFitsFrame(Math.floor(DEFAULT_MAX_FRAME_BYTES * 3 / 4) - 4_096, DEFAULT_MAX_FRAME_BYTES))
-      .toBe(true);
+    expect(handOverStateFitsFrame(Math.floor((DEFAULT_MAX_FRAME_BYTES * 3) / 4) - 4_096, DEFAULT_MAX_FRAME_BYTES)).toBe(true);
   });
 
   test('what the budget admits genuinely encodes inside the cap', () => {
@@ -158,15 +157,25 @@ describe('the inbound guard on a hand-over frame (#194)', () => {
   // would catch it.
 
   test('accepts an acknowledgment with and without state', () => {
-    expect(isSingletonMessage({
-      kind: 'singleton.HandOverAcknowledgment', typeName: 'counter',
-    })).toBe(true);
-    expect(isSingletonMessage({
-      kind: 'singleton.HandOverAcknowledgment', typeName: 'counter', state: new Uint8Array([1, 2]),
-    })).toBe(true);
-    expect(isSingletonMessage({
-      kind: 'singleton.HandOverRequest', typeName: 'counter',
-    })).toBe(true);
+    expect(
+      isSingletonMessage({
+        kind: 'singleton.HandOverAcknowledgment',
+        typeName: 'counter',
+      }),
+    ).toBe(true);
+    expect(
+      isSingletonMessage({
+        kind: 'singleton.HandOverAcknowledgment',
+        typeName: 'counter',
+        state: new Uint8Array([1, 2]),
+      }),
+    ).toBe(true);
+    expect(
+      isSingletonMessage({
+        kind: 'singleton.HandOverRequest',
+        typeName: 'counter',
+      }),
+    ).toBe(true);
   });
 
   test('rejects a state that is not bytes, whatever it is instead', () => {
@@ -175,17 +184,21 @@ describe('the inbound guard on a hand-over frame (#194)', () => {
     // dropping a malformed field would let a peer stop a singleton with a frame
     // it could not have produced honestly.
     for (const state of [
-      'AAAA',                       // base64 that never went through JsonTree
-      [1, 2, 3],                    // a plain array
-      { 0: 1, length: 1 },          // array-like
-      { __bytes__: 'AAAA' },        // the encoded form, undecoded
+      'AAAA', // base64 that never went through JsonTree
+      [1, 2, 3], // a plain array
+      { 0: 1, length: 1 }, // array-like
+      { __bytes__: 'AAAA' }, // the encoded form, undecoded
       42,
       null,
       true,
     ]) {
-      expect(isSingletonMessage({
-        kind: 'singleton.HandOverAcknowledgment', typeName: 'counter', state,
-      })).toBe(false);
+      expect(
+        isSingletonMessage({
+          kind: 'singleton.HandOverAcknowledgment',
+          typeName: 'counter',
+          state,
+        }),
+      ).toBe(false);
     }
   });
 

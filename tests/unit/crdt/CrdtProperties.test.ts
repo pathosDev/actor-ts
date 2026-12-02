@@ -29,8 +29,15 @@
  */
 import { describe, expect, test } from 'bun:test';
 import {
-  GCounter, PNCounter, GSet, ORSet, LWWRegister,
-  GCounterMap, LWWMap, MVRegister, ORMap,
+  GCounter,
+  PNCounter,
+  GSet,
+  ORSet,
+  LWWRegister,
+  GCounterMap,
+  LWWMap,
+  MVRegister,
+  ORMap,
 } from '../../../src/crdt/index.js';
 
 /* ============================== GCounter ============================== */
@@ -40,7 +47,7 @@ describe('GCounter — laws', () => {
     const first = GCounter.empty().increment('a', 3);
     const second = GCounter.empty().increment('b', 5);
     expect(first.merge(second).value()).toBe(8);
-    expect(first.merge(second).merge(second).value()).toBe(8);   // re-merging same state idempotent
+    expect(first.merge(second).merge(second).value()).toBe(8); // re-merging same state idempotent
   });
 
   test('rejects negative deltas', () => {
@@ -96,9 +103,9 @@ describe('ORSet — laws', () => {
     const a0 = ORSet.empty<string>().add('A', 'apple');
     const b0 = a0;
     const a1 = a0.remove('apple');
-    const b1 = b0.add('B', 'apple');                       // tag from B that A never saw
+    const b1 = b0.add('B', 'apple'); // tag from B that A never saw
     const merged = a1.merge(b1);
-    expect(merged.has('apple')).toBe(true);                // add wins
+    expect(merged.has('apple')).toBe(true); // add wins
   });
 
   test('a sequential remove of a known tag is honoured', () => {
@@ -121,7 +128,7 @@ describe('ORSet — laws', () => {
 
 describe('LWWRegister — laws', () => {
   test('higher timestamp wins regardless of merge order', () => {
-    const first = LWWRegister.empty<string>().assign('A', 'red',  100);
+    const first = LWWRegister.empty<string>().assign('A', 'red', 100);
     const second = LWWRegister.empty<string>().assign('B', 'blue', 200);
     expect(first.merge(second).value()).toBe('blue');
     expect(second.merge(first).value()).toBe('blue');
@@ -177,7 +184,9 @@ describe('GSet — custom identity', () => {
 
   test('custom identity makes BigInt usable', () => {
     const set = GSet.empty<bigint>({ identity: (second) => second.toString() })
-      .add(42n).add(42n).add(43n);
+      .add(42n)
+      .add(42n)
+      .add(43n);
     expect(set.size).toBe(2);
   });
 });
@@ -187,7 +196,7 @@ describe('ORSet — custom identity', () => {
     type Item = { sku: string; price: number };
     const set = ORSet.empty<Item>({ identity: (i) => i.sku })
       .add('replica-a', { sku: 'BOOK', price: 10 })
-      .add('replica-a', { sku: 'BOOK', price: 99 })   // same sku
+      .add('replica-a', { sku: 'BOOK', price: 99 }) // same sku
       .add('replica-a', { sku: 'COFFEE', price: 5 });
     expect(set.size).toBe(2);
   });
@@ -203,8 +212,10 @@ describe('ORSet — custom identity', () => {
 
   test('JSON round-trip with custom identity recovers element values', () => {
     type Item = { sku: string; name: string };
-    const set = ORSet.empty<Item>({ identity: (i) => i.sku })
-      .add('A', { sku: 'BOOK', name: 'Designing Data-Intensive Applications' });
+    const set = ORSet.empty<Item>({ identity: (i) => i.sku }).add('A', {
+      sku: 'BOOK',
+      name: 'Designing Data-Intensive Applications',
+    });
     const back = ORSet.fromJSON<Item>(set.toJSON(), { identity: (i) => i.sku });
     expect(back.has({ sku: 'BOOK', name: 'whatever' })).toBe(true);
     expect(back.value()[0]!.name).toBe('Designing Data-Intensive Applications');
@@ -230,9 +241,7 @@ describe('GCounterMap — laws', () => {
   });
 
   test('JSON round-trip', () => {
-    const map = GCounterMap.empty<string>()
-      .increment('a', 'k1', 5)
-      .increment('b', 'k2', 3);
+    const map = GCounterMap.empty<string>().increment('a', 'k1', 5).increment('b', 'k2', 3);
     const back = GCounterMap.fromJSON<string>(map.toJSON());
     expect(back.value('k1')).toBe(5);
     expect(back.value('k2')).toBe(3);
@@ -243,7 +252,7 @@ describe('GCounterMap — laws', () => {
     type Tag = { name: string; color: string };
     const map = GCounterMap.empty<Tag>({ identity: (t) => t.name })
       .increment('a', { name: 'urgent', color: 'red' }, 2)
-      .increment('b', { name: 'urgent', color: 'orange' }, 3);  // same name
+      .increment('b', { name: 'urgent', color: 'orange' }, 3); // same name
     expect(map.size).toBe(1);
     expect(map.value({ name: 'urgent', color: 'whatever' })).toBe(5);
   });
@@ -277,15 +286,12 @@ describe('LWWMap — laws', () => {
   test('ties on timestamp resolve by replica id deterministically', () => {
     const first = LWWMap.empty<string, string>().put('A', 'k', 'a-val', 100);
     const second = LWWMap.empty<string, string>().put('B', 'k', 'b-val', 100);
-    expect(first.merge(second).get('k')).toBe('b-val');  // 'B' > 'A' lex
+    expect(first.merge(second).get('k')).toBe('b-val'); // 'B' > 'A' lex
     expect(second.merge(first).get('k')).toBe('b-val');
   });
 
   test('JSON round-trip preserves values + tombstones', () => {
-    const map = LWWMap.empty<string, string>()
-      .put('A', 'x', 'foo', 1)
-      .put('A', 'y', 'bar', 1)
-      .remove('A', 'x', 2);
+    const map = LWWMap.empty<string, string>().put('A', 'x', 'foo', 1).put('A', 'y', 'bar', 1).remove('A', 'x', 2);
     const back = LWWMap.fromJSON<string, string>(map.toJSON());
     expect(back.has('x')).toBe(false);
     expect(back.get('y')).toBe('bar');
@@ -316,10 +322,7 @@ describe('MVRegister — laws', () => {
   });
 
   test('non-concurrent sequential assigns subsume the prior', () => {
-    const register = MVRegister.empty<string>()
-      .assign('a', 'first')
-      .assign('a', 'second')
-      .assign('a', 'third');
+    const register = MVRegister.empty<string>().assign('a', 'first').assign('a', 'second').assign('a', 'third');
     expect(register.values()).toEqual(['third']);
   });
 
@@ -337,21 +340,37 @@ describe('MVRegister — laws', () => {
 describe('ORMap — laws', () => {
   test('per-key inner-CRDT merge: cart contents from two replicas union', () => {
     const empty = ORMap.empty<string, ORSet<string>>();
-    const first = empty.update('alice', 'cart-1', () => ORSet.empty<string>(),
-      (third) => third.add('alice', 'apple'));
-    const second = empty.update('bob', 'cart-1', () => ORSet.empty<string>(),
-      (third) => third.add('bob', 'banana'));
+    const first = empty.update(
+      'alice',
+      'cart-1',
+      () => ORSet.empty<string>(),
+      (third) => third.add('alice', 'apple'),
+    );
+    const second = empty.update(
+      'bob',
+      'cart-1',
+      () => ORSet.empty<string>(),
+      (third) => third.add('bob', 'banana'),
+    );
     const map = first.merge(second);
     expect(new Set(map.get('cart-1')!.value())).toEqual(new Set(['apple', 'banana']));
   });
 
   test('remove key — concurrent put with new tag survives (add wins)', () => {
     const empty = ORMap.empty<string, ORSet<string>>();
-    const a0 = empty.update('A', 'k', () => ORSet.empty<string>(),
-      (set) => set.add('A', 'item-a'));
+    const a0 = empty.update(
+      'A',
+      'k',
+      () => ORSet.empty<string>(),
+      (set) => set.add('A', 'item-a'),
+    );
     const a1 = a0.remove('k');
-    const b1 = a0.update('B', 'k', () => ORSet.empty<string>(),
-      (set) => set.add('B', 'item-b'));
+    const b1 = a0.update(
+      'B',
+      'k',
+      () => ORSet.empty<string>(),
+      (set) => set.add('B', 'item-b'),
+    );
     const merged = a1.merge(b1);
     // Add wins on the keyset — B's add tag survives A's remove because
     // A never saw it.  The surviving inner ORSet is b1's, which carries
@@ -365,13 +384,20 @@ describe('ORMap — laws', () => {
 
   test('JSON round-trip with ORSet values preserves inner state', () => {
     const map = ORMap.empty<string, ORSet<string>>()
-      .update('A', 'cart-1', () => ORSet.empty<string>(),
-        (set) => set.add('A', 'apple').add('A', 'banana'))
-      .update('A', 'cart-2', () => ORSet.empty<string>(),
-        (set) => set.add('A', 'coffee'));
-    const back = ORMap.fromJSON<string, ORSet<string>>(
-      map.toJSON(),
-      (json) => ORSet.fromJSON<string>(json as ReturnType<ORSet<string>['toJSON']>),
+      .update(
+        'A',
+        'cart-1',
+        () => ORSet.empty<string>(),
+        (set) => set.add('A', 'apple').add('A', 'banana'),
+      )
+      .update(
+        'A',
+        'cart-2',
+        () => ORSet.empty<string>(),
+        (set) => set.add('A', 'coffee'),
+      );
+    const back = ORMap.fromJSON<string, ORSet<string>>(map.toJSON(), (json) =>
+      ORSet.fromJSON<string>(json as ReturnType<ORSet<string>['toJSON']>),
     );
     expect(back.size).toBe(2);
     expect(new Set(back.get('cart-1')!.value())).toEqual(new Set(['apple', 'banana']));
@@ -380,10 +406,18 @@ describe('ORMap — laws', () => {
 
   test('ORMap with GCounter values — totals merge per key', () => {
     const empty = ORMap.empty<string, GCounter>();
-    const first = empty.update('a', 'route-/api', () => GCounter.empty(),
-      (third) => third.increment('a', 5));
-    const second = empty.update('b', 'route-/api', () => GCounter.empty(),
-      (third) => third.increment('b', 3));
+    const first = empty.update(
+      'a',
+      'route-/api',
+      () => GCounter.empty(),
+      (third) => third.increment('a', 5),
+    );
+    const second = empty.update(
+      'b',
+      'route-/api',
+      () => GCounter.empty(),
+      (third) => third.increment('b', 3),
+    );
     const map = first.merge(second);
     expect(map.get('route-/api')!.value()).toBe(8);
   });

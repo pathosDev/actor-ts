@@ -43,11 +43,7 @@ function sectionProse(relative: string, heading: string): string {
 
 /** A value the way the page quotes it: a single-quoted JavaScript string in a code span, line breaks escaped. */
 function quoted(value: string): string {
-  const escaped = value
-    .replace(/\\/g, '\\\\')
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r')
-    .replace(/\t/g, '\\t');
+  const escaped = value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
   return `\`'${escaped}'\``;
 }
 

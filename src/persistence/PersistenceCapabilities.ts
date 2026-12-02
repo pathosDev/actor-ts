@@ -56,8 +56,10 @@ export type PersistenceOptionField = 'encryption' | 'compression' | 'integrity';
  * system-wide compression default unusable the moment one store in the
  * deployment cannot compress; it warns once instead (#960).
  */
-export const PERSISTENCE_SECURITY_CONTROL_FIELDS: ReadonlySet<PersistenceOptionField> =
-  new Set<PersistenceOptionField>(['encryption', 'integrity']);
+export const PERSISTENCE_SECURITY_CONTROL_FIELDS: ReadonlySet<PersistenceOptionField> = new Set<PersistenceOptionField>([
+  'encryption',
+  'integrity',
+]);
 
 /**
  * Refusal raised when an actor asks for a persistence control the store it is
@@ -93,12 +95,12 @@ export class NonAtomicBatchAppendError extends Error {
   ) {
     super(
       `persistence: '${persistenceId}' tried to persist ${eventCount} events in one persistAll, but the journal `
-      + `'${journalName}' does not append a batch atomically (atomicBatchAppend: false) — a failure partway `
-      + 'through would commit a prefix while the caller is told the whole batch failed, leaving the actor\'s '
-      + 'state behind its journal until a restart adopts the half-batch (#959). Persist one event that carries '
-      + 'the whole change, use a journal that appends atomically (in-memory, SQLite, Postgres, MariaDB, '
-      + 'SQL Server, libSQL, DynamoDB), or accept the risk with '
-      + 'actor-ts.persistence.allow-non-atomic-batch-append = on.',
+        + `'${journalName}' does not append a batch atomically (atomicBatchAppend: false) — a failure partway `
+        + "through would commit a prefix while the caller is told the whole batch failed, leaving the actor's "
+        + 'state behind its journal until a restart adopts the half-batch (#959). Persist one event that carries '
+        + 'the whole change, use a journal that appends atomically (in-memory, SQLite, Postgres, MariaDB, '
+        + 'SQL Server, libSQL, DynamoDB), or accept the risk with '
+        + 'actor-ts.persistence.allow-non-atomic-batch-append = on.',
     );
     this.name = 'NonAtomicBatchAppendError';
   }
@@ -154,7 +156,8 @@ export function unsupportedPersistenceOptionMessage(
   storeName: string,
   field: PersistenceOptionField,
 ): string {
-  const refusal = `persistence: this actor sets ${field}(), but the ${kind} '${storeName}' does not implement `
+  const refusal =
+    `persistence: this actor sets ${field}(), but the ${kind} '${storeName}' does not implement `
     + `${field} — it accepts PersistenceOptions and never reads them, so the write would be stored `
     + `unprotected and the read would hand back unverified data, with nothing reporting either (#960). `
     + 'Use an object-storage or SQL (Postgres, MariaDB, SQL Server, libSQL, D1, SQLite) snapshot or '
@@ -162,11 +165,13 @@ export function unsupportedPersistenceOptionMessage(
     + `or drop the ${field}() override. Declaring `
     + `{ mode: 'none' } is accepted by every store and is the way to say "deliberately unprotected".`;
   if (kind !== 'snapshot-store') return refusal;
-  return `${refusal} Switching stores protects the snapshots and nothing else (#1430). `
+  return (
+    `${refusal} Switching stores protects the snapshots and nothing else (#1430). `
     + 'encryption() and integrity() on a PersistentActor protect its snapshots only: every journal '
     + 'stores events as plaintext JSON, nothing detects an event edited in place, and database-side '
     + 'controls — transparent data encryption, an encrypted volume, access control — are the only '
-    + 'protection for events today.';
+    + 'protection for events today.'
+  );
 }
 
 /**
@@ -174,8 +179,10 @@ export function unsupportedPersistenceOptionMessage(
  * consequence as cost rather than exposure, because that is what it is.
  */
 export function unhonouredCompressionMessage(kind: StorageUseKind, storeName: string): string {
-  return `persistence: this actor sets compression(), but the ${kind} '${storeName}' does not implement `
+  return (
+    `persistence: this actor sets compression(), but the ${kind} '${storeName}' does not implement `
     + 'compression — the directive is accepted and dropped, so bodies are stored uncompressed (#960). '
     + 'This is a performance hint and not a correctness problem, which is why it warns rather than '
-    + 'failing the actor; the object-storage stores are the ones that compress.';
+    + 'failing the actor; the object-storage stores are the ones that compress.'
+  );
 }

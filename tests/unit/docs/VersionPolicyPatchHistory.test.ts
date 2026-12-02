@@ -27,8 +27,16 @@ const REPOSITORY_ROOT = join(import.meta.dir, '..', '..', '..');
 const DOCUMENTATION_ROOT = join(REPOSITORY_ROOT, 'docs', 'src', 'content', 'docs');
 
 const PAGES = [
-  { language: 'en', path: join(DOCUMENTATION_ROOT, 'reference', 'version-policy.mdx'), rollingMigration: '](/operations/upgrades/rolling-migration/)' },
-  { language: 'de', path: join(DOCUMENTATION_ROOT, 'de', 'reference', 'version-policy.mdx'), rollingMigration: '](/de/operations/upgrades/rolling-migration/)' },
+  {
+    language: 'en',
+    path: join(DOCUMENTATION_ROOT, 'reference', 'version-policy.mdx'),
+    rollingMigration: '](/operations/upgrades/rolling-migration/)',
+  },
+  {
+    language: 'de',
+    path: join(DOCUMENTATION_ROOT, 'de', 'reference', 'version-policy.mdx'),
+    rollingMigration: '](/de/operations/upgrades/rolling-migration/)',
+  },
 ] as const;
 
 function readNormalised(path: string): string {

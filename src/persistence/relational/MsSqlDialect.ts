@@ -78,45 +78,55 @@ export const msSqlDialect: SqlDialect = {
   rowLimit: (count) => `OFFSET 0 ROWS FETCH NEXT ${count} ROWS ONLY`,
 
   journalDdl: (tables: JournalTableNames) => [
-    createTable(tables.events,
+    createTable(
+      tables.events,
       `           [persistence_id] ${KEY_TEXT} NOT NULL,
            [sequence_nr]    BIGINT NOT NULL,
            [payload]        ${PAYLOAD_TEXT} NOT NULL,
            [tags]           ${PAYLOAD_TEXT} NULL,
            [timestamp]      BIGINT NOT NULL,
-           CONSTRAINT [PK_${tables.events}] PRIMARY KEY ([persistence_id], [sequence_nr])`),
+           CONSTRAINT [PK_${tables.events}] PRIMARY KEY ([persistence_id], [sequence_nr])`,
+    ),
     createIndex(`idx_${tables.events}_pid`, tables.events, '[persistence_id]'),
-    createTable(tables.tags,
+    createTable(
+      tables.tags,
       // NONCLUSTERED: the four-column key is 1036 bytes, past the 900-byte
       // clustered limit and inside the 1700-byte nonclustered one.
       `           [persistence_id] ${KEY_TEXT} NOT NULL,
            [sequence_nr]    BIGINT NOT NULL,
            [tag]            ${KEY_TEXT} NOT NULL,
            [timestamp]      BIGINT NOT NULL,
-           CONSTRAINT [PK_${tables.tags}] PRIMARY KEY NONCLUSTERED ([tag], [timestamp], [persistence_id], [sequence_nr])`),
+           CONSTRAINT [PK_${tables.tags}] PRIMARY KEY NONCLUSTERED ([tag], [timestamp], [persistence_id], [sequence_nr])`,
+    ),
     createIndex(`idx_${tables.tags}_pid_seq`, tables.tags, '[persistence_id], [sequence_nr]'),
-    createTable(tables.meta,
+    createTable(
+      tables.meta,
       `           [persistence_id] ${KEY_TEXT} NOT NULL,
            [deleted_to]     BIGINT NOT NULL,
-           CONSTRAINT [PK_${tables.meta}] PRIMARY KEY ([persistence_id])`),
+           CONSTRAINT [PK_${tables.meta}] PRIMARY KEY ([persistence_id])`,
+    ),
   ],
 
   snapshotDdl: (table) => [
-    createTable(table,
+    createTable(
+      table,
       `           [persistence_id] ${KEY_TEXT} NOT NULL,
            [sequence_nr]    BIGINT NOT NULL,
            [payload]        ${PAYLOAD_TEXT} NOT NULL,
            [timestamp]      BIGINT NOT NULL,
-           CONSTRAINT [PK_${table}] PRIMARY KEY ([persistence_id], [sequence_nr])`),
+           CONSTRAINT [PK_${table}] PRIMARY KEY ([persistence_id], [sequence_nr])`,
+    ),
   ],
 
   durableStateDdl: (table) => [
-    createTable(table,
+    createTable(
+      table,
       `           [persistence_id] ${KEY_TEXT} NOT NULL,
            [revision]       BIGINT NOT NULL,
            [payload]        ${PAYLOAD_TEXT} NOT NULL,
            [timestamp]      BIGINT NOT NULL,
-           CONSTRAINT [PK_${table}] PRIMARY KEY ([persistence_id])`),
+           CONSTRAINT [PK_${table}] PRIMARY KEY ([persistence_id])`,
+    ),
   ],
 
   storageIdentityDdl: (table) => [
@@ -124,10 +134,12 @@ export const msSqlDialect: SqlDialect = {
     // minted UUID that is only ever read back by `[singleton] = @p1`, never
     // compared as a string, so a folding collation cannot merge two of
     // them (#707).
-    createTable(table,
+    createTable(
+      table,
       `           [singleton] INT NOT NULL,
            [identity]  NVARCHAR(64) NOT NULL,
-           CONSTRAINT [PK_${table}] PRIMARY KEY ([singleton])`),
+           CONSTRAINT [PK_${table}] PRIMARY KEY ([singleton])`,
+    ),
   ],
 
   // `sys.columns` is keyed on `object_id`, so the table name is resolved by

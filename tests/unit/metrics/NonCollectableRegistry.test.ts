@@ -69,15 +69,19 @@ class WriteThroughRegistry implements MetricsRegistry {
   histogram(name: string, labels?: Labels, options?: HistogramOptions): Histogram {
     return this.foreign.histogram(name, labels, options);
   }
-  collect(): ReadonlyArray<MetricSample> { return []; }
-  remove(name: string, labels?: Labels): boolean { return this.foreign.remove(name, labels); }
-  clear(): void { this.foreign.clear(); }
+  collect(): ReadonlyArray<MetricSample> {
+    return [];
+  }
+  remove(name: string, labels?: Labels): boolean {
+    return this.foreign.remove(name, labels);
+  }
+  clear(): void {
+    this.foreign.clear();
+  }
 }
 
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, options);
 }
 
@@ -184,7 +188,7 @@ describe('NodeSampler — figures against a non-collectable registry', () => {
     await system.terminate();
   });
 
-  test('leaves the operator\'s bridge installed rather than replacing it', async () => {
+  test("leaves the operator's bridge installed rather than replacing it", async () => {
     const system = newSystem('sampler-keeps-bridge');
     const metrics = system.extension(MetricsExtensionId);
     const bridge = new WriteThroughRegistry();

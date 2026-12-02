@@ -17,8 +17,7 @@ import { findBrokerTlsProblem } from './BrokerTls.js';
 import type { TlsTransportOptionsType } from '../../runtime/tcp/TcpBackend.js';
 import type { AmqpQueueBinding } from './AmqpActor.js';
 
-export interface AmqpOptionsType
-  extends BrokerCommonOptionsType, BrokerAcknowledgmentOptionsType, BrokerDeadLetterOptionsType {
+export interface AmqpOptionsType extends BrokerCommonOptionsType, BrokerAcknowledgmentOptionsType, BrokerDeadLetterOptionsType {
   /** AMQP URL (`amqp://user:pass@host:5672/vhost`). */
   readonly url?: string;
   /**

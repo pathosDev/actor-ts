@@ -145,7 +145,9 @@ type Observations = {
 let observations: Observations | null = null;
 
 class Entity extends Actor<Command> {
-  private get node(): string { return this.context.system.name; }
+  private get node(): string {
+    return this.context.system.name;
+  }
 
   override preStart(): void {
     const seen = observations;
@@ -225,20 +227,22 @@ export const shardingScheduler = (): fc.Arbitrary<fc.Scheduler> =>
 
 /** A phase: asks from either region, with at most {@link MAXIMUM_TICKS_PER_PHASE} ticks among them. */
 const phase = (maximumAsks: number): fc.Arbitrary<ShardingStep[]> =>
-  fc.record({
-    asks: fc.array(
-      fc.record({ from: fc.constantFrom(...ROLES), entity: fc.nat({ max: SHARDING_ENTITY_COUNT - 1 }) }),
-      { minLength: 1, maxLength: maximumAsks },
-    ),
-    ticks: fc.array(fc.nat({ max: maximumAsks }), { maxLength: MAXIMUM_TICKS_PER_PHASE }),
-  }).map(({ asks, ticks }) => {
-    const steps: ShardingStep[] = [];
-    asks.forEach((ask, index) => {
-      for (const at of ticks) if (at === index) steps.push({ kind: 'tick' });
-      steps.push({ kind: 'ask', from: ask.from, entity: ask.entity });
+  fc
+    .record({
+      asks: fc.array(fc.record({ from: fc.constantFrom(...ROLES), entity: fc.nat({ max: SHARDING_ENTITY_COUNT - 1 }) }), {
+        minLength: 1,
+        maxLength: maximumAsks,
+      }),
+      ticks: fc.array(fc.nat({ max: maximumAsks }), { maxLength: MAXIMUM_TICKS_PER_PHASE }),
+    })
+    .map(({ asks, ticks }) => {
+      const steps: ShardingStep[] = [];
+      asks.forEach((ask, index) => {
+        for (const at of ticks) if (at === index) steps.push({ kind: 'tick' });
+        steps.push({ kind: 'ask', from: ask.from, entity: ask.entity });
+      });
+      return steps;
     });
-    return steps;
-  });
 
 /** Workloads of up to `maximumAsks` asks a phase, with the leader restarted between the phases or not. */
 export const shardingScenario = (maximumAsks: number): fc.Arbitrary<ShardingScenario> =>
@@ -263,26 +267,41 @@ type ShardingModel = Record<string, never>;
 
 class AskCommand implements fc.AsyncCommand<ShardingModel, ShardingReal> {
   constructor(private readonly step: AskStep) {}
-  check(): boolean { return true; }
+  check(): boolean {
+    return true;
+  }
   async run(_model: ShardingModel, real: ShardingReal): Promise<void> {
     const id = entityIdOf(this.step.entity);
     const record: AskRecord = { label: `${this.step.from} → ${id}`, outcome: null };
     real.asks.push(record);
-    void real.regions.get(this.step.from)!.ask<string>({ kind: 'ping', id }, ASK_TIMEOUT_MS).then(
-      (reply) => { record.outcome = reply.startsWith(`${id}@`) ? 'answered' : `answered by the wrong entity: ${reply}`; },
-      (error: unknown) => { record.outcome = (error as Error).message; },
-    );
+    void real.regions
+      .get(this.step.from)!
+      .ask<string>({ kind: 'ping', id }, ASK_TIMEOUT_MS)
+      .then(
+        (reply) => {
+          record.outcome = reply.startsWith(`${id}@`) ? 'answered' : `answered by the wrong entity: ${reply}`;
+        },
+        (error: unknown) => {
+          record.outcome = (error as Error).message;
+        },
+      );
     await real.spec.advance(0);
   }
-  toString(): string { return `ask(${this.step.from}, ${entityIdOf(this.step.entity)})`; }
+  toString(): string {
+    return `ask(${this.step.from}, ${entityIdOf(this.step.entity)})`;
+  }
 }
 
 class TickCommand implements fc.AsyncCommand<ShardingModel, ShardingReal> {
-  check(): boolean { return true; }
+  check(): boolean {
+    return true;
+  }
   async run(_model: ShardingModel, real: ShardingReal): Promise<void> {
     await real.spec.advance(GOSSIP_INTERVAL_MS);
   }
-  toString(): string { return 'tick'; }
+  toString(): string {
+    return 'tick';
+  }
 }
 
 const commandFor = (step: ShardingStep): fc.AsyncCommand<ShardingModel, ShardingReal> =>
@@ -304,7 +323,10 @@ export async function runScheduledSharding(
   observations = seen;
   const prototype = ShardCoordinator.prototype as unknown as CoordinatorBarrierHook;
   const barrier = prototype.beginRegistrationBarrier;
-  if (faults.dropRegistrationBarrier === true) prototype.beginRegistrationBarrier = () => { /* the injected fault */ };
+  if (faults.dropRegistrationBarrier === true)
+    prototype.beginRegistrationBarrier = () => {
+      /* the injected fault */
+    };
 
   const regions = new Map<string, ActorRef<Command>>();
   const shardingOptions = StartShardingOptions.create<Command>()
@@ -360,9 +382,12 @@ export async function runScheduledSharding(
     // A shard a hand-off or a lost claim left without a home fails here,
     // whatever happened to the asks in flight before.
     const verification: AskRecord[] = [];
-    const askedAbout = [...new Set(scenario.before.concat(scenario.after).flatMap((step) => (step.kind === 'ask' ? [step.entity] : [])))];
+    const askedAbout = [
+      ...new Set(scenario.before.concat(scenario.after).flatMap((step) => (step.kind === 'ask' ? [step.entity] : []))),
+    ];
     for (const entity of askedAbout) {
-      for (const role of ROLES) await new AskCommand({ kind: 'ask', from: role, entity }).run({}, { spec, regions, asks: verification });
+      for (const role of ROLES)
+        await new AskCommand({ kind: 'ask', from: role, entity }).run({}, { spec, regions, asks: verification });
     }
     for (let elapsed = 0; elapsed < SETTLE_PERIOD_MS; elapsed += GOSSIP_INTERVAL_MS) {
       await scheduler.waitIdle();
@@ -381,7 +406,13 @@ export async function runScheduledSharding(
 
 /** Both members up in both nodes' views. */
 function converged(spec: MultiNodeSpec): boolean {
-  return ROLES.every((role) => spec.clusterFor(role).getMembers().filter((member) => member.status === 'up').length === ROLES.length);
+  return ROLES.every(
+    (role) =>
+      spec
+        .clusterFor(role)
+        .getMembers()
+        .filter((member) => member.status === 'up').length === ROLES.length,
+  );
 }
 
 /**
@@ -394,8 +425,12 @@ async function warmUp(spec: MultiNodeSpec, regions: Map<string, ActorRef<Command
   let settled = 0;
   const warmed = SHARDING_ENTITY_COUNT / 2;
   for (let index = 0; index < warmed; index++) {
-    void regions.get(ROLES[1])!.ask<string>({ kind: 'ping', id: entityIdOf(index) }, ASK_TIMEOUT_MS)
-      .finally(() => { settled += 1; });
+    void regions
+      .get(ROLES[1])!
+      .ask<string>({ kind: 'ping', id: entityIdOf(index) }, ASK_TIMEOUT_MS)
+      .finally(() => {
+        settled += 1;
+      });
   }
   await spec.advanceUntil(() => settled === warmed, { budgetMs: 10_000, description: 'the warm-up asks' });
 }

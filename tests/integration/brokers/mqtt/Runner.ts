@@ -40,8 +40,12 @@ function requireEnv(name: string): string {
  * supplied on `subscribe` commands.  `onMessage` is never reached.
  */
 class RouterMqttActor extends MqttActor {
-  constructor(options: MqttOptions) { super(options); }
-  override onMessage(_message: MqttMessage): void { /* external-target routing only */ }
+  constructor(options: MqttOptions) {
+    super(options);
+  }
+  override onMessage(_message: MqttMessage): void {
+    /* external-target routing only */
+  }
 }
 
 /**
@@ -62,13 +66,17 @@ async function main(): Promise<void> {
   const brokerUrl = requireEnv('MQTT_BROKER_URL');
   const url = new URL(brokerUrl);
   await waitForPort(url.hostname, Number(url.port || '1883'), {
-    description: 'Mosquitto MQTT', deadlineMs: 30_000,
+    description: 'Mosquitto MQTT',
+    deadlineMs: 30_000,
   });
 
-  const system = ActorSystem.create('mqtt-runner', ActorSystemOptions.create()
-    .withLogger(new JsonLogger())
-    .withLogLevel(LogLevel.Info));
-  process.on('SIGTERM', () => { void system.terminate(); });
+  const system = ActorSystem.create(
+    'mqtt-runner',
+    ActorSystemOptions.create().withLogger(new JsonLogger()).withLogLevel(LogLevel.Info),
+  );
+  process.on('SIGTERM', () => {
+    void system.terminate();
+  });
 
   const context: MqttContext = { env: process.env, brokerUrl, system };
 
@@ -88,10 +96,13 @@ async function main(): Promise<void> {
 }
 
 /** Fresh router MqttActor instance per scenario — keeps state isolated. */
-export function spawnMqtt(context: MqttContext, options: {
-  protocolVersion?: 4 | 5;
-  clientId?: string;
-} = {}): { ref: MqttRef } {
+export function spawnMqtt(
+  context: MqttContext,
+  options: {
+    protocolVersion?: 4 | 5;
+    clientId?: string;
+  } = {},
+): { ref: MqttRef } {
   const actor = new RouterMqttActor(
     MqttOptions.create()
       .withBrokerUrl(context.brokerUrl)

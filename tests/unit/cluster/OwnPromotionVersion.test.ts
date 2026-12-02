@@ -50,8 +50,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -65,9 +73,7 @@ type StartOptions = {
 
 async function startNode(systemName: string, port: number, options: StartOptions = {}): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, 'h', port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -90,7 +96,10 @@ async function startNode(systemName: string, port: number, options: StartOptions
 
 function gossipFrom(cluster: Cluster, from: NodeAddress, members: MemberData[]): void {
   internals(cluster).handleWire(from, {
-    kind: 'gossip', from: from.toJSON(), sequence: Date.now(), members,
+    kind: 'gossip',
+    from: from.toJSON(),
+    sequence: Date.now(),
+    members,
   });
 }
 
@@ -104,13 +113,18 @@ function promote(node: NodeHandle, version: number): void {
   const stranger = new NodeAddress(node.address.systemName, '10.0.179.7', 9_799);
   // The address as this node gossips it, incarnation included — what a
   // leader promoting from the node's own record would send.
-  gossipFrom(node.cluster, stranger, [{
-    address: selfRecord(node).address.toJSON(), status: 'up', version, roles: [],
-  }]);
+  gossipFrom(node.cluster, stranger, [
+    {
+      address: selfRecord(node).address.toJSON(),
+      status: 'up',
+      version,
+      roles: [],
+    },
+  ]);
 }
 
-describe('#1797 — a promotion moves this node\'s version one step at most', () => {
-  test('a stranger\'s promotion dated four minutes ahead lands at the local version + 1', async () => {
+describe("#1797 — a promotion moves this node's version one step at most", () => {
+  test("a stranger's promotion dated four minutes ahead lands at the local version + 1", async () => {
     const node = await startNode('own-promotion-version', 9_831);
     const before = selfRecord(node);
     expect(before.status).toBe('joining');
@@ -144,7 +158,8 @@ describe('#1797 — a promotion moves this node\'s version one step at most', ()
   test('the weakly-up tie at an equal version still promotes', async () => {
     const node = await startNode('own-promotion-tie', 9_833, { weaklyUpAfterMs: 1 });
     await awaitCondition(() => selfRecord(node).status === 'weakly-up', {
-      timeoutMs: 2_000, label: 'the node moves itself to weakly-up',
+      timeoutMs: 2_000,
+      label: 'the node moves itself to weakly-up',
     });
     const weaklyUp = selfRecord(node);
 
@@ -164,12 +179,14 @@ describe('#1797 — a promotion moves this node\'s version one step at most', ()
     expect(selfRecord(target).version).toBe(seeded + 1);
 
     const peer = await startNode(systemName, 9_835, {
-      seeds: [target.address.toString()], gossipIntervalMs: 40,
+      seeds: [target.address.toString()],
+      gossipIntervalMs: 40,
     });
     const targetIn = (viewer: NodeHandle): Member | undefined =>
       viewer.cluster.getMembers().find((member) => member.address.equals(target.address));
     await awaitCondition(
-      () => targetIn(peer)?.status === 'up'
+      () =>
+        targetIn(peer)?.status === 'up'
         && peer.cluster.getMembers().find((member) => member.address.equals(peer.address))?.status === 'up',
       { timeoutMs: 4_000, label: 'the peer joined and holds the target as up' },
     );

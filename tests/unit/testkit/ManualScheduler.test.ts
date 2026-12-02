@@ -6,14 +6,18 @@ import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
 class RecordingRef<T = unknown> extends ActorRef<T> {
   readonly path = new ActorPath('rec');
   readonly received: T[] = [];
-  tell(m: T): void { this.received.push(m); }
+  tell(m: T): void {
+    this.received.push(m);
+  }
 }
 
 describe('ManualScheduler.scheduleOnceFunction', () => {
   test('fires when virtual time reaches the deadline', () => {
     const scheduler = new ManualScheduler();
     let fired = 0;
-    scheduler.scheduleOnceFunction(100, () => { fired++; });
+    scheduler.scheduleOnceFunction(100, () => {
+      fired++;
+    });
     expect(fired).toBe(0);
     scheduler.advance(50);
     expect(fired).toBe(0);
@@ -26,7 +30,9 @@ describe('ManualScheduler.scheduleOnceFunction', () => {
   test('cancel prevents firing', () => {
     const scheduler = new ManualScheduler();
     let fired = 0;
-    const cancel = scheduler.scheduleOnceFunction(10, () => { fired++; });
+    const cancel = scheduler.scheduleOnceFunction(10, () => {
+      fired++;
+    });
     expect(cancel.cancel()).toBe(true);
     expect(cancel.isCancelled).toBe(true);
     scheduler.advance(1_000);
@@ -39,7 +45,7 @@ describe('ManualScheduler.scheduleOnceFunction', () => {
     const order: string[] = [];
     scheduler.scheduleOnceFunction(10, () => order.push('a'));
     scheduler.scheduleOnceFunction(10, () => order.push('b')); // same time, later id
-    scheduler.scheduleOnceFunction(5,  () => order.push('c')); // earlier
+    scheduler.scheduleOnceFunction(5, () => order.push('c')); // earlier
     scheduler.advance(20);
     expect(order).toEqual(['c', 'a', 'b']);
   });
@@ -56,22 +62,26 @@ describe('ManualScheduler.scheduleAtFixedRateFunction', () => {
   test('fires repeatedly at the given interval', () => {
     const scheduler = new ManualScheduler();
     let count = 0;
-    const cancel = scheduler.scheduleAtFixedRateFunction(0, 50, () => { count++; });
+    const cancel = scheduler.scheduleAtFixedRateFunction(0, 50, () => {
+      count++;
+    });
     scheduler.advance(25);
-    expect(count).toBe(1);      // fires at t=0
+    expect(count).toBe(1); // fires at t=0
     scheduler.advance(50);
-    expect(count).toBe(2);      // fires at t=50
+    expect(count).toBe(2); // fires at t=50
     scheduler.advance(100);
-    expect(count).toBe(4);      // fires at 100, 150
+    expect(count).toBe(4); // fires at 100, 150
     cancel.cancel();
     scheduler.advance(100);
-    expect(count).toBe(4);      // no further firings after cancel
+    expect(count).toBe(4); // no further firings after cancel
   });
 
   test('respects the initial delay', () => {
     const scheduler = new ManualScheduler();
     let count = 0;
-    scheduler.scheduleAtFixedRateFunction(30, 10, () => { count++; });
+    scheduler.scheduleAtFixedRateFunction(30, 10, () => {
+      count++;
+    });
     scheduler.advance(20);
     expect(count).toBe(0);
     scheduler.advance(20);
@@ -101,7 +111,9 @@ describe('ManualScheduler lifecycle', () => {
   test('shutdown clears pending tasks', () => {
     const scheduler = new ManualScheduler();
     let fired = 0;
-    scheduler.scheduleOnceFunction(10, () => { fired++; });
+    scheduler.scheduleOnceFunction(10, () => {
+      fired++;
+    });
     scheduler.shutdown();
     scheduler.advance(100);
     expect(fired).toBe(0);
@@ -127,7 +139,9 @@ describe('ManualScheduler lifecycle', () => {
   test('advanceToNext jumps to the next pending fireAt', () => {
     const scheduler = new ManualScheduler();
     let fired = false;
-    scheduler.scheduleOnceFunction(500, () => { fired = true; });
+    scheduler.scheduleOnceFunction(500, () => {
+      fired = true;
+    });
     scheduler.advanceToNext();
     expect(scheduler.now()).toBe(500);
     expect(fired).toBe(true);
@@ -141,10 +155,16 @@ describe('ManualScheduler lifecycle', () => {
     // just as well with the error going nowhere.
     const scheduler = new ManualScheduler();
     const reported: unknown[] = [];
-    scheduler.onError = (error) => { reported.push(error); };
+    scheduler.onError = (error) => {
+      reported.push(error);
+    };
     let subsequent = 0;
-    scheduler.scheduleOnceFunction(5, () => { throw new Error('oops'); });
-    scheduler.scheduleOnceFunction(10, () => { subsequent++; });
+    scheduler.scheduleOnceFunction(5, () => {
+      throw new Error('oops');
+    });
+    scheduler.scheduleOnceFunction(10, () => {
+      subsequent++;
+    });
     scheduler.advance(50);
     expect(subsequent).toBe(1);
     expect(reported.length).toBe(1);
@@ -159,7 +179,9 @@ describe('ManualScheduler — virtual time edges', () => {
     // zero-advance reaches nothing strictly later.  Pin the contract.
     const scheduler = new ManualScheduler();
     let fired = 0;
-    scheduler.scheduleOnceFunction(0, () => { fired++; });
+    scheduler.scheduleOnceFunction(0, () => {
+      fired++;
+    });
     // The 0-delay task is scheduled at fireAt=now; advance(0) reaches
     // it.  This documents observed behaviour: fireAt <= target fires.
     scheduler.advance(0);
@@ -197,7 +219,9 @@ describe('ManualScheduler — virtual time edges', () => {
   test('cancelling a fired single-shot task returns false', () => {
     const scheduler = new ManualScheduler();
     let fired = 0;
-    const cancel = scheduler.scheduleOnceFunction(10, () => { fired++; });
+    const cancel = scheduler.scheduleOnceFunction(10, () => {
+      fired++;
+    });
     scheduler.advance(20);
     expect(fired).toBe(1);
     // After the task fired, its handle is already cancelled internally.
@@ -208,7 +232,9 @@ describe('ManualScheduler — virtual time edges', () => {
   test('cancelling a repeating task mid-stream stops further firings', () => {
     const scheduler = new ManualScheduler();
     let count = 0;
-    const cancel = scheduler.scheduleAtFixedRateFunction(0, 10, () => { count++; });
+    const cancel = scheduler.scheduleAtFixedRateFunction(0, 10, () => {
+      count++;
+    });
     scheduler.advance(25); // fires at 0, 10, 20
     expect(count).toBe(3);
     cancel.cancel();
@@ -252,7 +278,9 @@ describe('ManualScheduler — virtual time edges', () => {
   test('a repeating task with a very long initial delay does not fire prematurely', () => {
     const scheduler = new ManualScheduler();
     let fired = 0;
-    scheduler.scheduleAtFixedRateFunction(1_000_000, 1, () => { fired++; });
+    scheduler.scheduleAtFixedRateFunction(1_000_000, 1, () => {
+      fired++;
+    });
     scheduler.advance(999_999);
     expect(fired).toBe(0);
     scheduler.advance(1);

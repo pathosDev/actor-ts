@@ -165,10 +165,7 @@ const HAND_OVER_FRAME_RESERVE_BYTES = 1_024;
  * `maxHandOverStateBytes` is then the only bound, which is the truth rather
  * than a guess dressed up as a limit.
  */
-export function handOverStateFitsFrame(
-  byteLength: number,
-  maxFrameBytes: number | undefined,
-): boolean {
+export function handOverStateFitsFrame(byteLength: number, maxFrameBytes: number | undefined): boolean {
   if (maxFrameBytes === undefined) return true;
   const onTheWire = Math.ceil(byteLength * BASE64_CHARACTERS_PER_BYTE);
   return onTheWire + HAND_OVER_FRAME_RESERVE_BYTES <= maxFrameBytes;

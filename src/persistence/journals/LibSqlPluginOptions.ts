@@ -2,13 +2,7 @@ import type { Config } from '../../config/Config.js';
 import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
 import type { SerializerSource } from '../../serialization/Serializer.js';
-import {
-  readStoreBoolean,
-  readStoreIdentifier,
-  readStoreInt,
-  readStoreString,
-  storeLeaf,
-} from '../StoreConfig.js';
+import { readStoreBoolean, readStoreIdentifier, readStoreInt, readStoreString, storeLeaf } from '../StoreConfig.js';
 import type { LibSqlClientLike } from './LibSqlClient.js';
 import type { LibSqlJournalOptions, LibSqlJournalOptionsType } from './LibSqlJournalOptions.js';
 import type {
@@ -105,9 +99,7 @@ export class RegisterLibSqlPluginsOptionsBuilder extends OptionsBuilder<Register
  * {@link RegisterLibSqlPluginsOptionsBuilder} OR a plain
  * {@link RegisterLibSqlPluginsOptionsType} object.
  */
-export type RegisterLibSqlPluginsOptions =
-  | RegisterLibSqlPluginsOptionsBuilder
-  | Partial<RegisterLibSqlPluginsOptionsType>;
+export type RegisterLibSqlPluginsOptions = RegisterLibSqlPluginsOptionsBuilder | Partial<RegisterLibSqlPluginsOptionsType>;
 /** Value alias so `RegisterLibSqlPluginsOptions.create()` resolves to the builder. */
 export const RegisterLibSqlPluginsOptions = RegisterLibSqlPluginsOptionsBuilder;
 
@@ -153,7 +145,7 @@ export function readLibSqlSnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.libsql;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof LibSqlSnapshotStoreOptionsType]?: LibSqlSnapshotStoreOptionsType[K]
+    -readonly [K in keyof LibSqlSnapshotStoreOptionsType]?: LibSqlSnapshotStoreOptionsType[K];
   } = {};
   const url = readStoreString(config, at(keys.url));
   if (url !== undefined) out.url = url;
@@ -177,7 +169,7 @@ export function readLibSqlDurableStateStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.durableState.libsql;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof LibSqlDurableStateStoreOptionsType]?: LibSqlDurableStateStoreOptionsType[K]
+    -readonly [K in keyof LibSqlDurableStateStoreOptionsType]?: LibSqlDurableStateStoreOptionsType[K];
   } = {};
   const url = readStoreString(config, at(keys.url));
   if (url !== undefined) out.url = url;

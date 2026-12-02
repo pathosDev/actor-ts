@@ -29,25 +29,29 @@ function renderedProse(page: string): string {
 const statements = [
   {
     page: 'http/backends/express.mdx',
-    says: 'so there `header-timeout`, `max-connections` and `max-header-bytes` do not hold, and `bind()` names each one '
+    says:
+      'so there `header-timeout`, `max-connections` and `max-header-bytes` do not hold, and `bind()` names each one '
       + 'that is set in a warning. `idle-timeout` and `request-timeout` hold from deno 2.7.13 on, as on Node; before it Deno '
       + 'accepts `keepAliveTimeout` and `requestTimeout` without applying either, and both are reported not in effect too.',
   },
   {
     page: 'de/http/backends/express.mdx',
-    says: 'dort greifen also `header-timeout`, `max-connections` und `max-header-bytes` nicht, und `bind()` nennt jede '
+    says:
+      'dort greifen also `header-timeout`, `max-connections` und `max-header-bytes` nicht, und `bind()` nennt jede '
       + 'davon, die gesetzt ist, in einer Warnung. `idle-timeout` und `request-timeout` greifen ab deno 2.7.13 wie unter Node; '
       + 'davor nimmt Deno `keepAliveTimeout` und `requestTimeout` an, ohne eines davon anzuwenden, und beide werden ebenfalls '
       + 'als nicht wirksam gemeldet.',
   },
   {
     page: 'http/backends/fastify.mdx',
-    says: '`idle-timeout` and `request-timeout` hold from deno 2.7.13 on, as on Node; before it the shim accepts '
+    says:
+      '`idle-timeout` and `request-timeout` hold from deno 2.7.13 on, as on Node; before it the shim accepts '
       + '`keepAliveTimeout` and `requestTimeout` without applying either.',
   },
   {
     page: 'de/http/backends/fastify.mdx',
-    says: '`idle-timeout` und `request-timeout` greifen ab deno 2.7.13 wie unter Node; davor nimmt der Shim '
+    says:
+      '`idle-timeout` und `request-timeout` greifen ab deno 2.7.13 wie unter Node; davor nimmt der Shim '
       + '`keepAliveTimeout` und `requestTimeout` an, ohne eines davon anzuwenden.',
   },
 ] as const;
@@ -60,7 +64,11 @@ describe('the Express and Fastify pages say idle-timeout and request-timeout hol
   }
 
   test('the Express pages no longer list three bounds as the whole of what Deno misses', () => {
-    expect(renderedProse('http/backends/express.mdx')).not.toContain('there neither the header deadline, `max-connections` nor `max-header-bytes` holds');
-    expect(renderedProse('de/http/backends/express.mdx')).not.toContain('dort greift also weder die Header-Deadline noch `max-connections` noch `max-header-bytes`');
+    expect(renderedProse('http/backends/express.mdx')).not.toContain(
+      'there neither the header deadline, `max-connections` nor `max-header-bytes` holds',
+    );
+    expect(renderedProse('de/http/backends/express.mdx')).not.toContain(
+      'dort greift also weder die Header-Deadline noch `max-connections` noch `max-header-bytes`',
+    );
   });
 });

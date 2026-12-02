@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { createPassivationStrategy } from '../../../../src/cluster/sharding/PassivationStrategy.js';
-import type {
-  PassivationStrategy,
-  PassivationStrategyConfig,
-} from '../../../../src/cluster/sharding/PassivationStrategy.js';
+import type { PassivationStrategy, PassivationStrategyConfig } from '../../../../src/cluster/sharding/PassivationStrategy.js';
 import {
   DEFAULT_PASSIVATION_ADMISSION_FILTER,
   DEFAULT_PASSIVATION_ADMISSION_WINDOW_PROPORTION,
@@ -55,13 +52,15 @@ describe('createPassivationStrategy', () => {
     // the overwhelmingly common region, and a strategy there would be a second
     // index of every resident entity — maintained on the routing hot path —
     // bounding nothing.
-    expect(createPassivationStrategy({
-      capacity: 0,
-      replacement: 'segmented-least-recently-used',
-      segmentedProtectedProportion: 0.8,
-      admissionWindowProportion: 0.1,
-      admissionFilter: 'frequency-sketch',
-    })).toBeNull();
+    expect(
+      createPassivationStrategy({
+        capacity: 0,
+        replacement: 'segmented-least-recently-used',
+        segmentedProtectedProportion: 0.8,
+        admissionWindowProportion: 0.1,
+        admissionFilter: 'frequency-sketch',
+      }),
+    ).toBeNull();
   });
 
   test('the shipped policy set is the narrow one #848 settled on', () => {
@@ -184,8 +183,7 @@ describe('segmented-least-recently-used', () => {
 });
 
 describe('least-frequently-used', () => {
-  const frequent = (capacity: number): PassivationStrategy =>
-    strategyOf({ capacity, replacement: 'least-frequently-used' });
+  const frequent = (capacity: number): PassivationStrategy => strategyOf({ capacity, replacement: 'least-frequently-used' });
 
   test('the least-used entity goes, however recently it arrived', () => {
     const strategy = frequent(4);
@@ -243,11 +241,12 @@ describe('the admission window', () => {
 });
 
 describe('the frequency-sketch admission filter', () => {
-  const filtered = (): PassivationStrategy => strategyOf({
-    capacity: 10,
-    admissionWindowProportion: 0.2,
-    admissionFilter: 'frequency-sketch',
-  });
+  const filtered = (): PassivationStrategy =>
+    strategyOf({
+      capacity: 10,
+      admissionWindowProportion: 0.2,
+      admissionFilter: 'frequency-sketch',
+    });
 
   test('a candidate no busier than the incumbent is the one that goes', () => {
     const strategy = filtered();
@@ -280,8 +279,8 @@ describe('the frequency-sketch admission filter', () => {
     for (let touch = 0; touch < 20; touch++) strategy.touch('e-1');
     strategy.remove('e-1');
 
-    strategy.admit('e-1');       // back in, at the window's most-recent end
-    strategy.admit('new-1');     // pushes e-10 out of the window; e-1 stays
+    strategy.admit('e-1'); // back in, at the window's most-recent end
+    strategy.admit('new-1'); // pushes e-10 out of the window; e-1 stays
     const victim = strategy.admit('new-2'); // now e-1 is the candidate
 
     // It out-ranks the main region's coldest entity by twenty accesses, so the

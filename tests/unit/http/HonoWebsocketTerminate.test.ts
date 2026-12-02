@@ -44,7 +44,9 @@ type Ending = { readonly code: number; readonly wasClean: boolean } | 'still ope
  * adapter to `act`, connect a client, and resolve with how the client saw the
  * connection end.
  */
-async function endingUnder(act: (adapter: WebsocketSocketAdapter) => void): Promise<{ readonly ending: Ending; readonly adapter: WebsocketSocketAdapter }> {
+async function endingUnder(
+  act: (adapter: WebsocketSocketAdapter) => void,
+): Promise<{ readonly ending: Ending; readonly adapter: WebsocketSocketAdapter }> {
   let accepted: WebsocketSocketAdapter | undefined;
   const backend = new HonoBackend();
   backend.registerWebSocket({
@@ -75,7 +77,7 @@ async function endingUnder(act: (adapter: WebsocketSocketAdapter) => void): Prom
   return { ending, adapter: accepted };
 }
 
-describe('the Hono WebSocket adapter terminates where the runtime\'s socket can', () => {
+describe("the Hono WebSocket adapter terminates where the runtime's socket can", () => {
   test('on Bun the adapter has terminate(), and the client sees the connection drop without a close frame', async () => {
     const { ending, adapter } = await endingUnder((socket) => socket.terminate?.());
 
@@ -97,7 +99,9 @@ describe('the Hono WebSocket adapter terminates where the runtime\'s socket can'
 });
 
 class AbortingHub extends WebsocketServerActor<string, string> {
-  onMessage(): void { /* nothing is sent */ }
+  onMessage(): void {
+    /* nothing is sent */
+  }
 
   protected override onClientConnected(client: WebsocketConnection<string>): void {
     client.abort(4008, 'not served');
@@ -105,7 +109,7 @@ class AbortingHub extends WebsocketServerActor<string, string> {
 }
 
 describe('on Hono under Bun, WebsocketConnection.abort() drops the connection rather than closing it', () => {
-  test('the client sees 1006 with no close frame, where it used to see the abort\'s code in one', async () => {
+  test("the client sees 1006 with no close frame, where it used to see the abort's code in one", async () => {
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off)

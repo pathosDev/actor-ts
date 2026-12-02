@@ -54,7 +54,9 @@ class FakeAmqpChannel implements AmqpChannelLike {
   private readonly listeners = new Map<ChannelEvent, Set<(...args: unknown[]) => void>>();
   private consumer: ((message: AmqpRawMessage | null) => void) | null = null;
 
-  async prefetch(count: number): Promise<void> { this.prefetches.push(count); }
+  async prefetch(count: number): Promise<void> {
+    this.prefetches.push(count);
+  }
   async assertQueue(queue: string, options: unknown): Promise<unknown> {
     this.assertedQueues.push({ queue, options });
     return undefined;
@@ -91,7 +93,10 @@ class FakeAmqpChannel implements AmqpChannelLike {
     };
     (wrapped as { original?: unknown }).original = listener;
     let set = this.listeners.get(event);
-    if (!set) { set = new Set(); this.listeners.set(event, set); }
+    if (!set) {
+      set = new Set();
+      this.listeners.set(event, set);
+    }
     set.add(wrapped);
   }
   removeListener(event: ChannelEvent, listener: (...args: never[]) => void): void {
@@ -101,10 +106,14 @@ class FakeAmqpChannel implements AmqpChannelLike {
       if (candidate === listener || (candidate as { original?: unknown }).original === listener) set.delete(candidate);
     }
   }
-  async close(): Promise<void> { this.closed = true; }
+  async close(): Promise<void> {
+    this.closed = true;
+  }
 
   /** How many listeners are attached for `event` — the leak check. */
-  listenerCount(event: ChannelEvent): number { return this.listeners.get(event)?.size ?? 0; }
+  listenerCount(event: ChannelEvent): number {
+    return this.listeners.get(event)?.size ?? 0;
+  }
 
   emit(event: ChannelEvent, ...args: unknown[]): void {
     for (const listener of [...(this.listeners.get(event) ?? [])]) listener(...args);
@@ -121,7 +130,9 @@ class FakeAmqpChannel implements AmqpChannelLike {
 
 class FakeAmqpConnection implements AmqpConnectionLike {
   constructor(readonly channel: FakeAmqpChannel) {}
-  async createChannel(): Promise<AmqpChannelLike> { return this.channel; }
+  async createChannel(): Promise<AmqpChannelLike> {
+    return this.channel;
+  }
   on(): void {}
   async close(): Promise<void> {}
 }
@@ -143,15 +154,24 @@ class FakeAmqpModule implements AmqpModuleLike {
 class FakeAmqpActor extends AmqpActor {
   static drainTimeout = 30_000;
   readonly module = new FakeAmqpModule();
-  protected override amqpModule(): Promise<AmqpModuleLike> { return Promise.resolve(this.module); }
-  protected override drainTimeoutMs(): number { return FakeAmqpActor.drainTimeout; }
-  publicConnectionState(): string { return this.connectionState; }
+  protected override amqpModule(): Promise<AmqpModuleLike> {
+    return Promise.resolve(this.module);
+  }
+  protected override drainTimeoutMs(): number {
+    return FakeAmqpActor.drainTimeout;
+  }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
   /** amqplib surfaces a drop through the connection's `close`. */
-  publicSimulateLoss(): void { this.handleConnectionLost(new Error('simulated broker loss')); }
+  publicSimulateLoss(): void {
+    this.handleConnectionLost(new Error('simulated broker loss'));
+  }
 }
 
 async function bootAmqp(
-  system: ActorSystem, options: AmqpOptionsBuilder,
+  system: ActorSystem,
+  options: AmqpOptionsBuilder,
 ): Promise<{ actor: ActorRef<AmqpCommand>; instance: FakeAmqpActor }> {
   const reference = { current: null as FakeAmqpActor | null };
   const actor = system.spawn(() => {
@@ -159,10 +179,10 @@ async function bootAmqp(
     reference.current = instance;
     return instance;
   }, 'amqp');
-  await awaitCondition(
-    () => reference.current !== null && reference.current.publicConnectionState() === 'connected',
-    { timeoutMs: 4_000, label: 'the AMQP actor connected' },
-  );
+  await awaitCondition(() => reference.current !== null && reference.current.publicConnectionState() === 'connected', {
+    timeoutMs: 4_000,
+    label: 'the AMQP actor connected',
+  });
   return { actor: actor as ActorRef<AmqpCommand>, instance: reference.current! };
 }
 
@@ -171,7 +191,9 @@ type TargetReply = 'acknowledge' | 'negative' | 'hold';
 
 class DeliveryTarget extends Actor<AmqpDelivery> {
   readonly received: AmqpDelivery[] = [];
-  constructor(private readonly reply: TargetReply) { super(); }
+  constructor(private readonly reply: TargetReply) {
+    super();
+  }
   override onReceive(delivery: AmqpDelivery): void {
     this.received.push(delivery);
     if (this.reply === 'acknowledge') acknowledgeDelivery(delivery);
@@ -183,9 +205,14 @@ class DeliveryTarget extends Actor<AmqpDelivery> {
 function collectAcknowledgmentFailures(system: ActorSystem): BrokerAcknowledgmentFailed[] {
   const seen: BrokerAcknowledgmentFailed[] = [];
   system.eventStream.subscribe(
-    system.spawnAnonymous(() => new (class extends Actor<BrokerAcknowledgmentFailed> {
-      override onReceive(event: BrokerAcknowledgmentFailed): void { seen.push(event); }
-    })()),
+    system.spawnAnonymous(
+      () =>
+        new (class extends Actor<BrokerAcknowledgmentFailed> {
+          override onReceive(event: BrokerAcknowledgmentFailed): void {
+            seen.push(event);
+          }
+        })(),
+    ),
     BrokerAcknowledgmentFailed,
   );
   return seen;
@@ -193,21 +220,25 @@ function collectAcknowledgmentFailures(system: ActorSystem): BrokerAcknowledgmen
 
 /** Boot an actor consuming `orders` into a fresh target that answers as `reply` says. */
 async function bootConsuming(
-  system: ActorSystem, reply: TargetReply, configure: (options: AmqpOptionsBuilder) => AmqpOptionsBuilder = (o) => o,
+  system: ActorSystem,
+  reply: TargetReply,
+  configure: (options: AmqpOptionsBuilder) => AmqpOptionsBuilder = (o) => o,
 ): Promise<{ actor: ActorRef<AmqpCommand>; instance: FakeAmqpActor; target: DeliveryTarget; channel: FakeAmqpChannel }> {
   const target = new DeliveryTarget(reply);
   const targetRef = system.spawn(() => target, 'orders-target');
-  const amqpOptions = configure(AmqpOptions.create()
-    .withUrl('amqp://fake:5672')
-    .withReconnect({ initialDelayMs: 60_000, randomFactor: 0 })
-    .withBindings([{ queue: 'orders', target: targetRef }]));
+  const amqpOptions = configure(
+    AmqpOptions.create()
+      .withUrl('amqp://fake:5672')
+      .withReconnect({ initialDelayMs: 60_000, randomFactor: 0 })
+      .withBindings([{ queue: 'orders', target: targetRef }]),
+  );
   const { actor, instance } = await bootAmqp(system, amqpOptions);
   return { actor, instance, target, channel: instance.module.channel };
 }
 
 /* ------------------------------- Tests --------------------------------- */
 
-describe('AmqpActor — acknowledges on the target\'s reply (#976)', () => {
+describe("AmqpActor — acknowledges on the target's reply (#976)", () => {
   test('the default leaves a delivery unacknowledged until the target acknowledges it', async () => {
     const system = createTestActorSystem({ name: 'amqp-on-reply' });
     try {
@@ -216,7 +247,7 @@ describe('AmqpActor — acknowledges on the target\'s reply (#976)', () => {
       await awaitCondition(() => target.received.length === 1, { timeoutMs: 4_000, label: 'the delivery reached the target' });
       // Still unacknowledged, so it still occupies the prefetch window: a
       // `prefetch: 1` consumer gets nothing else until the target is done.
-      await sleep(SETTLE_MS);  // the claim is "no ack yet"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "no ack yet"; see SETTLE_MS
       expect(channel.acked).toEqual([]);
       expect(target.received[0]!.replyTo).toBeDefined();
 
@@ -265,7 +296,9 @@ describe('AmqpActor — acknowledges on the target\'s reply (#976)', () => {
       channel.deliver('order-1');
       channel.deliver('order-2');
       await awaitCondition(() => channel.nacked.length === 2, { timeoutMs: 4_000, label: 'both timeouts nacked' });
-      const silent = log.records.filter((r) => r.level === 'warn' && r.message.includes('has not acknowledged a single delivery'));
+      const silent = log.records.filter(
+        (r) => r.level === 'warn' && r.message.includes('has not acknowledged a single delivery'),
+      );
       expect(silent).toHaveLength(1);
       expect(silent[0]!.message).toContain('AmqpActor: target ');
       expect(silent[0]!.message).toContain('/orders-target ');
@@ -277,16 +310,18 @@ describe('AmqpActor — acknowledges on the target\'s reply (#976)', () => {
   test('a reply that arrives after the channel was replaced acks nothing on the new channel', async () => {
     const system = createTestActorSystem({ name: 'amqp-on-reply-stale' });
     try {
-      const { instance, target, channel } = await bootConsuming(system, 'hold', (o) => o.withReconnect({ initialDelayMs: 5, randomFactor: 0 }));
+      const { instance, target, channel } = await bootConsuming(system, 'hold', (o) =>
+        o.withReconnect({ initialDelayMs: 5, randomFactor: 0 }),
+      );
       channel.deliver('order-1');
       await awaitCondition(() => target.received.length === 1, { timeoutMs: 4_000, label: 'the delivery reached the target' });
       instance.publicSimulateLoss();
-      await awaitCondition(
-        () => instance.module.channels.length === 2 && instance.publicConnectionState() === 'connected',
-        { timeoutMs: 4_000, label: 'the actor reconnected on a fresh channel' },
-      );
+      await awaitCondition(() => instance.module.channels.length === 2 && instance.publicConnectionState() === 'connected', {
+        timeoutMs: 4_000,
+        label: 'the actor reconnected on a fresh channel',
+      });
       acknowledgeDelivery(target.received[0]!);
-      await sleep(SETTLE_MS);  // the claim is "nothing acked"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing acked"; see SETTLE_MS
       expect(channel.acked).toEqual([]);
       expect(instance.module.channel.acked).toEqual([]);
     } finally {
@@ -344,7 +379,7 @@ describe('AmqpActor — acknowledges on the target\'s reply (#976)', () => {
       await awaitCondition(() => target.received.length === 2, { timeoutMs: 4_000, label: 'the deliveries reached the target' });
       system.stop(actor);
       await awaitCondition(() => channel.closed, { timeoutMs: 4_000, label: 'teardown closed the channel' });
-      await sleep(SETTLE_MS);  // the claim is "nothing nacked, nothing reported"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing nacked, nothing reported"; see SETTLE_MS
       expect(channel.nackAttempts).toBe(0);
       expect(channel.acked).toEqual([]);
       expect(failures).toEqual([]);
@@ -357,7 +392,9 @@ describe('AmqpActor — acknowledges on the target\'s reply (#976)', () => {
     const system = createTestActorSystem({ name: 'amqp-on-reply-loss' });
     try {
       const failures = collectAcknowledgmentFailures(system);
-      const { instance, target, channel } = await bootConsuming(system, 'hold', (o) => o.withReconnect({ initialDelayMs: 5, randomFactor: 0 }));
+      const { instance, target, channel } = await bootConsuming(system, 'hold', (o) =>
+        o.withReconnect({ initialDelayMs: 5, randomFactor: 0 }),
+      );
       channel.nackError = new Error('channel closed');
       channel.deliver('order-1');
       channel.deliver('order-2');
@@ -368,13 +405,13 @@ describe('AmqpActor — acknowledges on the target\'s reply (#976)', () => {
         () => channel.closed && instance.module.channels.length === 2 && instance.publicConnectionState() === 'connected',
         { timeoutMs: 4_000, label: 'the actor tore the lost channel down and reconnected' },
       );
-      await sleep(SETTLE_MS);  // the claim is "nothing nacked, nothing reported"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing nacked, nothing reported"; see SETTLE_MS
       expect(channel.nackAttempts).toBe(0);
       expect(instance.module.channel.nackAttempts).toBe(0);
       expect(failures).toEqual([]);
       // A reply that arrives afterwards settles nothing on either channel.
       acknowledgeDelivery(target.received[0]!);
-      await sleep(SETTLE_MS);  // the claim is "nothing acked"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing acked"; see SETTLE_MS
       expect(channel.acked).toEqual([]);
       expect(instance.module.channel.acked).toEqual([]);
       expect(failures).toEqual([]);
@@ -406,7 +443,7 @@ describe('AmqpActor — acknowledgment = on-delivery', () => {
       channel.ackError = new Error('stale delivery tag');
       channel.deliver('order-1');
       await awaitCondition(() => failures.length === 1, { timeoutMs: 4_000, label: 'the refused ack was published' });
-      await sleep(SETTLE_MS);  // the claim is "never handed over"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "never handed over"; see SETTLE_MS
       // RabbitMQ never saw the ack and will redeliver: handing this copy over
       // too would process it twice.
       expect(target.received).toEqual([]);
@@ -418,21 +455,19 @@ describe('AmqpActor — acknowledgment = on-delivery', () => {
   test('a delivery on a channel that was replaced is neither acked nor handed over', async () => {
     const system = createTestActorSystem({ name: 'amqp-on-delivery-stale' });
     try {
-      const { instance, target, channel } = await bootConsuming(
-        system, 'hold', (o) => o
-          .withAcknowledgment('on-delivery')
-          .withReconnect({ initialDelayMs: 5, randomFactor: 0 }),
+      const { instance, target, channel } = await bootConsuming(system, 'hold', (o) =>
+        o.withAcknowledgment('on-delivery').withReconnect({ initialDelayMs: 5, randomFactor: 0 }),
       );
       instance.publicSimulateLoss();
-      await awaitCondition(
-        () => instance.module.channels.length === 2 && instance.publicConnectionState() === 'connected',
-        { timeoutMs: 4_000, label: 'the actor reconnected on a fresh channel' },
-      );
+      await awaitCondition(() => instance.module.channels.length === 2 && instance.publicConnectionState() === 'connected', {
+        timeoutMs: 4_000,
+        label: 'the actor reconnected on a fresh channel',
+      });
       // amqplib can still hand over a delivery the old channel had buffered.
       // Its tag means nothing on the new channel, and RabbitMQ redelivers it
       // there anyway, so this copy must go nowhere.
       channel.deliver('order-1');
-      await sleep(SETTLE_MS);  // the claim is "never handed over"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "never handed over"; see SETTLE_MS
       expect(channel.acked).toEqual([]);
       expect(instance.module.channel.acked).toEqual([]);
       expect(target.received).toEqual([]);
@@ -564,14 +599,16 @@ describe('AmqpActor — channel backpressure is bounded (#981)', () => {
       channel.publishResult = false;
       actor.tell({ kind: 'publish', publish: { exchange: 'x', routingKey: 'k', content: 'one' } });
       await awaitCondition(() => channel.listenerCount('drain') === 1, {
-        timeoutMs: 4_000, label: 'the publish is parked on drain',
+        timeoutMs: 4_000,
+        label: 'the publish is parked on drain',
       });
 
       // amqplib emits `close` on a dying channel and never `drain`.
       channel.emit('close');
 
       await awaitCondition(() => instance.publicConnectionState() !== 'connected', {
-        timeoutMs: 4_000, label: 'the rejected drain wait started the reconnect cycle',
+        timeoutMs: 4_000,
+        label: 'the rejected drain wait started the reconnect cycle',
       });
       // Every listener the wait attached is gone with it.
       expect(channel.listenerCount('drain')).toBe(0);
@@ -593,13 +630,15 @@ describe('AmqpActor — channel backpressure is bounded (#981)', () => {
       channel.publishResult = false;
       actor.tell({ kind: 'publish', publish: { exchange: 'x', routingKey: 'k', content: 'one' } });
       await awaitCondition(() => channel.listenerCount('drain') === 1, {
-        timeoutMs: 4_000, label: 'the publish is parked on drain',
+        timeoutMs: 4_000,
+        label: 'the publish is parked on drain',
       });
 
       channel.emit('error', new Error('PRECONDITION_FAILED'));
 
       await awaitCondition(() => instance.publicConnectionState() !== 'connected', {
-        timeoutMs: 4_000, label: 'the rejected drain wait started the reconnect cycle',
+        timeoutMs: 4_000,
+        label: 'the rejected drain wait started the reconnect cycle',
       });
     } finally {
       await system.terminate();
@@ -619,7 +658,8 @@ describe('AmqpActor — channel backpressure is bounded (#981)', () => {
       actor.tell({ kind: 'publish', publish: { exchange: 'x', routingKey: 'k', content: 'one' } });
 
       await awaitCondition(() => instance.publicConnectionState() !== 'connected', {
-        timeoutMs: 4_000, label: 'the drain timeout started the reconnect cycle',
+        timeoutMs: 4_000,
+        label: 'the drain timeout started the reconnect cycle',
       });
       expect(channel.listenerCount('drain')).toBe(0);
     } finally {
@@ -637,13 +677,15 @@ describe('AmqpActor — channel backpressure is bounded (#981)', () => {
       channel.publishResult = false;
       actor.tell({ kind: 'publish', publish: { exchange: 'x', routingKey: 'k', content: 'one' } });
       await awaitCondition(() => channel.listenerCount('drain') === 1, {
-        timeoutMs: 4_000, label: 'the publish is parked on drain',
+        timeoutMs: 4_000,
+        label: 'the publish is parked on drain',
       });
       channel.publishResult = true;
       channel.emit('drain');
       actor.tell({ kind: 'publish', publish: { exchange: 'x', routingKey: 'k', content: 'two' } });
       await awaitCondition(() => channel.published.length === 2, {
-        timeoutMs: 4_000, label: 'the second publish went out after the drain',
+        timeoutMs: 4_000,
+        label: 'the second publish went out after the drain',
       });
       expect(instance.publicConnectionState()).toBe('connected');
       expect(channel.listenerCount('close')).toBe(0);
@@ -682,7 +724,8 @@ describe('AmqpActor — channel backpressure is bounded (#981)', () => {
       channel.publishResult = false;
       actor.tell({ kind: 'publish', publish: { exchange: 'x', routingKey: 'k', content: 'one' } });
       await awaitCondition(() => channel.listenerCount('drain') === 1, {
-        timeoutMs: 4_000, label: 'the publish is parked on drain',
+        timeoutMs: 4_000,
+        label: 'the publish is parked on drain',
       });
       expect(armed.size).toBe(1);
       channel.emit('drain');
@@ -701,12 +744,15 @@ describe('AmqpActor — channel backpressure is bounded (#981)', () => {
 function collectDeadLetteredDeliveries(system: ActorSystem, queue: string): AmqpDelivery[] {
   const seen: AmqpDelivery[] = [];
   system.eventStream.subscribe(
-    system.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
-      override onReceive(letter: DeadLetter): void {
-        const message = letter.message as Partial<AmqpDelivery> | null;
-        if (typeof message === 'object' && message !== null && message.queue === queue) seen.push(message as AmqpDelivery);
-      }
-    })()),
+    system.spawnAnonymous(
+      () =>
+        new (class extends Actor<DeadLetter> {
+          override onReceive(letter: DeadLetter): void {
+            const message = letter.message as Partial<AmqpDelivery> | null;
+            if (typeof message === 'object' && message !== null && message.queue === queue) seen.push(message as AmqpDelivery);
+          }
+        })(),
+    ),
     DeadLetter,
   );
   return seen;
@@ -714,13 +760,17 @@ function collectDeadLetteredDeliveries(system: ActorSystem, queue: string): Amqp
 
 /** Deliver the same bytes `times` times, each once the previous one was nacked — RabbitMQ's requeue loop. */
 async function redeliver(
-  channel: FakeAmqpChannel, content: string, times: number, properties: Record<string, unknown> = {},
+  channel: FakeAmqpChannel,
+  content: string,
+  times: number,
+  properties: Record<string, unknown> = {},
 ): Promise<void> {
   for (let index = 0; index < times; index++) {
     const before = channel.nacked.length;
     channel.deliver(content, properties);
     await awaitCondition(() => channel.nacked.length === before + 1, {
-      timeoutMs: 4_000, label: `delivery ${index + 1} was nacked`,
+      timeoutMs: 4_000,
+      label: `delivery ${index + 1} was nacked`,
     });
   }
 }
@@ -734,9 +784,14 @@ describe('AmqpActor — the poison-message policy (#991)', () => {
       await redeliver(channel, 'poison', 6);
       expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, true, true, true, true, true]);
       expect(target.received.map((delivery) => delivery.deliveryAttempt)).toEqual([
-        undefined, undefined, undefined, undefined, undefined, undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
       ]);
-      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing dead-lettered"; see SETTLE_MS
       expect(deadLettered).toEqual([]);
     } finally {
       await system.terminate();
@@ -793,12 +848,10 @@ describe('AmqpActor — the poison-message policy (#991)', () => {
     const system = createTestActorSystem({ name: 'amqp-poison-drop' });
     try {
       const deadLettered = collectDeadLetteredDeliveries(system, 'orders');
-      const { channel } = await bootConsuming(
-        system, 'negative', (o) => o.withDeadLetter({ maxAttempts: 2, action: 'drop' }),
-      );
+      const { channel } = await bootConsuming(system, 'negative', (o) => o.withDeadLetter({ maxAttempts: 2, action: 'drop' }));
       await redeliver(channel, 'poison', 2);
       expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, false]);
-      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing dead-lettered"; see SETTLE_MS
       expect(deadLettered).toEqual([]);
     } finally {
       await system.terminate();
@@ -808,9 +861,9 @@ describe('AmqpActor — the poison-message policy (#991)', () => {
   test('an acknowledgment timeout counts as a failed attempt', async () => {
     const system = createTestActorSystem({ name: 'amqp-poison-timeout' });
     try {
-      const { channel } = await bootConsuming(system, 'hold', (o) => o
-        .withAcknowledgmentTimeoutMs(30)
-        .withDeadLetter({ maxAttempts: 2 }));
+      const { channel } = await bootConsuming(system, 'hold', (o) =>
+        o.withAcknowledgmentTimeoutMs(30).withDeadLetter({ maxAttempts: 2 }),
+      );
       await redeliver(channel, 'slow', 2);
       expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, false]);
     } finally {
@@ -818,21 +871,23 @@ describe('AmqpActor — the poison-message policy (#991)', () => {
     }
   });
 
-  test('with autoAcknowledge off, the target\'s requeueing nack counts, and the last is rejected', async () => {
+  test("with autoAcknowledge off, the target's requeueing nack counts, and the last is rejected", async () => {
     const system = createTestActorSystem({ name: 'amqp-poison-manual' });
     try {
       const deadLettered = collectDeadLetteredDeliveries(system, 'orders');
-      const { actor, channel, target } = await bootConsuming(system, 'hold', (o) => o
-        .withAutoAcknowledge(false)
-        .withDeadLetter({ maxAttempts: 2 }));
+      const { actor, channel, target } = await bootConsuming(system, 'hold', (o) =>
+        o.withAutoAcknowledge(false).withDeadLetter({ maxAttempts: 2 }),
+      );
       for (let index = 0; index < 2; index++) {
         channel.deliver('poison');
         await awaitCondition(() => target.received.length === index + 1, {
-          timeoutMs: 4_000, label: `delivery ${index + 1} reached the target`,
+          timeoutMs: 4_000,
+          label: `delivery ${index + 1} reached the target`,
         });
         actor.tell({ kind: 'negativeAcknowledgment', delivery: target.received[index]! });
         await awaitCondition(() => channel.nacked.length === index + 1, {
-          timeoutMs: 4_000, label: `nack ${index + 1} reached the channel`,
+          timeoutMs: 4_000,
+          label: `nack ${index + 1} reached the channel`,
         });
       }
       expect(channel.nacked.map((nack) => nack.requeue)).toEqual([true, false]);

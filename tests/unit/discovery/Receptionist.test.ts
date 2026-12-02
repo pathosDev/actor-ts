@@ -41,16 +41,19 @@ async function awaitListing(
 ): Promise<Listing<string>> {
   const probe = node.kit.createTestProbe();
   let latest: Listing<string> | null = null;
-  await awaitCondition(async () => {
-    probe.clearInbox();
-    node.receptionist.tell(new Find(key, probe) as never);
-    latest = await probe.expectMessageType(Listing, 1_500) as Listing<string>;
-    return latest.refs.length === count;
-  }, {
-    timeoutMs: 4_000,
-    intervalMs: 50,
-    label: `the peer listing reached ${count} ref(s)`,
-  });
+  await awaitCondition(
+    async () => {
+      probe.clearInbox();
+      node.receptionist.tell(new Find(key, probe) as never);
+      latest = (await probe.expectMessageType(Listing, 1_500)) as Listing<string>;
+      return latest.refs.length === count;
+    },
+    {
+      timeoutMs: 4_000,
+      intervalMs: 50,
+      label: `the peer listing reached ${count} ref(s)`,
+    },
+  );
   return latest!;
 }
 
@@ -60,9 +63,7 @@ class Service extends Actor<string> {
 
 describe('Receptionist — local', () => {
   test('Register → Find returns the registered ref', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('recp-local', kitOptions);
     const probe = kit.createTestProbe();
     const receptionist = kit.system.extension(ReceptionistId).start(null);
@@ -72,33 +73,31 @@ describe('Receptionist — local', () => {
     receptionist.tell(new Register(key, svc));
 
     receptionist.tell(new Find(key, probe));
-    const listing = await probe.expectMessageType(Listing, 500) as Listing<string>;
+    const listing = (await probe.expectMessageType(Listing, 500)) as Listing<string>;
     expect(listing.key.id).toBe('echo');
-    expect(listing.refs.map(r => r.path.toString())).toEqual([svc.path.toString()]);
+    expect(listing.refs.map((r) => r.path.toString())).toEqual([svc.path.toString()]);
     await kit.system.terminate();
   });
 
   test('Subscribe receives initial listing and future updates', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('recp-sub', kitOptions);
     const probe = kit.createTestProbe();
     const receptionist = kit.system.extension(ReceptionistId).start(null);
 
     const key = ServiceKey.of<string>('workers');
     receptionist.tell(new Subscribe(key, probe));
-    const l0 = await probe.expectMessageType(Listing, 500) as Listing<string>;
+    const l0 = (await probe.expectMessageType(Listing, 500)) as Listing<string>;
     expect(l0.refs.length).toBe(0);
 
     const first = kit.system.spawn(Service, 'a');
     receptionist.tell(new Register(key, first));
-    const l1 = await probe.expectMessageType(Listing, 500) as Listing<string>;
+    const l1 = (await probe.expectMessageType(Listing, 500)) as Listing<string>;
     expect(l1.refs.length).toBe(1);
 
     const second = kit.system.spawn(Service, 'b');
     receptionist.tell(new Register(key, second));
-    const l2 = await probe.expectMessageType(Listing, 500) as Listing<string>;
+    const l2 = (await probe.expectMessageType(Listing, 500)) as Listing<string>;
     expect(l2.refs.length).toBe(2);
 
     receptionist.tell(new Unsubscribe(key, probe));
@@ -106,9 +105,7 @@ describe('Receptionist — local', () => {
   });
 
   test('Registered reply arrives when Register supplies replyTo', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('recp-ack', kitOptions);
     const probe = kit.createTestProbe();
     const receptionist = kit.system.extension(ReceptionistId).start(null);
@@ -124,9 +121,7 @@ describe('Receptionist — local', () => {
   });
 
   test('Deregister removes the ref and notifies subscribers', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('recp-dereg', kitOptions);
     const probe = kit.createTestProbe();
     const receptionist = kit.system.extension(ReceptionistId).start(null);
@@ -141,19 +136,17 @@ describe('Receptionist — local', () => {
 
     const { Deregister } = await import('../../../src/discovery/index.js');
     receptionist.tell(new Deregister(key, svc));
-    const empty = await probe.expectMessageType(Listing, 500) as Listing<string>;
+    const empty = (await probe.expectMessageType(Listing, 500)) as Listing<string>;
     expect(empty.refs.length).toBe(0);
     await kit.system.terminate();
   });
 });
 
 describe('Receptionist — cluster-wide', () => {
-  type NodeContext = { system: ActorSystem; cluster: Cluster; kit: TestKit; receptionist: ActorRef<unknown>; };
+  type NodeContext = { system: ActorSystem; cluster: Cluster; kit: TestKit; receptionist: ActorRef<unknown> };
 
   async function startNode(sys: string, host: string, port: number, seeds: string[] = []): Promise<NodeContext> {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create(sys, kitOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost(host)
@@ -162,16 +155,9 @@ describe('Receptionist — cluster-wide', () => {
       .withTransport(new InMemoryTransport(new NodeAddress(sys, host, port)))
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 })
       .withGossipIntervalMs(80);
-    const cluster = await Cluster.join(
-      kit.system,
-      clusterOptions,
-    );
-    const receptionistOptions = ReceptionistOptions.create()
-      .withGossipIntervalMs(80);
-    const receptionist = kit.system.extension(ReceptionistId).start(
-      cluster,
-      receptionistOptions,
-    );
+    const cluster = await Cluster.join(kit.system, clusterOptions);
+    const receptionistOptions = ReceptionistOptions.create().withGossipIntervalMs(80);
+    const receptionist = kit.system.extension(ReceptionistId).start(cluster, receptionistOptions);
     return { system: kit.system, cluster, kit, receptionist };
   }
 
@@ -192,8 +178,10 @@ describe('Receptionist — cluster-wide', () => {
     // Remote refs return the full path via toString (node + path).
     expect(listing.refs[0]!.toString()).toContain('svc-on-a');
 
-    await first.cluster.leave(); await first.system.terminate();
-    await second.cluster.leave(); await second.system.terminate();
+    await first.cluster.leave();
+    await first.system.terminate();
+    await second.cluster.leave();
+    await second.system.terminate();
   });
 
   test('node leaving removes its refs from peer listings', async () => {
@@ -215,21 +203,25 @@ describe('Receptionist — cluster-wide', () => {
 
     const probe = second.kit.createTestProbe();
     second.receptionist.tell(new Subscribe(key, probe) as never);
-    let last = await probe.expectMessageType(Listing, 1_500) as Listing<string>;
+    let last = (await probe.expectMessageType(Listing, 1_500)) as Listing<string>;
     expect(last.refs.length).toBe(1);
 
-    await first.cluster.leave(); await first.system.terminate();
+    await first.cluster.leave();
+    await first.system.terminate();
 
     // Consume listings until we observe an empty one (bounded).
     const deadline = Date.now() + 3_000;
     while (Date.now() < deadline) {
       try {
-        last = await probe.expectMessageType(Listing, 300) as Listing<string>;
+        last = (await probe.expectMessageType(Listing, 300)) as Listing<string>;
         if (last.refs.length === 0) break;
-      } catch { break; }
+      } catch {
+        break;
+      }
     }
     expect(last.refs.length).toBe(0);
 
-    await second.cluster.leave(); await second.system.terminate();
+    await second.cluster.leave();
+    await second.system.terminate();
   });
 });

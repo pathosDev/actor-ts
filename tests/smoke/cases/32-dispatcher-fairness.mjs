@@ -33,10 +33,17 @@ export async function run({ actorTs }) {
   let timer = null;
 
   class Pong extends Actor {
-    onReceive() { this.sender.forEach((s) => s.tell('pong', this.context.self)); }
+    onReceive() {
+      this.sender.forEach((s) => s.tell('pong', this.context.self));
+    }
   }
   class Ping extends Actor {
-    constructor(partner) { super(); this.partner = partner; this.done = 0; this.replyTo = null; }
+    constructor(partner) {
+      super();
+      this.partner = partner;
+      this.done = 0;
+      this.replyTo = null;
+    }
     onReceive(message) {
       if (message === 'start') {
         this.replyTo = this.sender;
@@ -52,9 +59,7 @@ export async function run({ actorTs }) {
     }
   }
 
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create('smoke-dispatcher-fairness', sysOptions);
   try {
     // Named so a failure says which scheduler was in play, not just that a
@@ -63,7 +68,9 @@ export async function run({ actorTs }) {
       throw new Error(`expected the hybrid dispatcher by default, got ${sys.dispatcher.id}`);
     }
 
-    timer = setInterval(() => { timerTicks++; }, 1);
+    timer = setInterval(() => {
+      timerTicks++;
+    }, 1);
     const pong = sys.spawnAnonymous(Pong);
     const ping = sys.spawnAnonymous(() => new Ping(pong));
     const completed = await ping.ask('start', 30_000);

@@ -229,11 +229,12 @@ describe('the switches that turn verification off, per driver (#1490)', () => {
   }
 
   test('a string carrying two switches reports both, in order', () => {
-    expect(findVerificationOffSwitches('mongodb', `${MONGO}?tlsAllowInvalidHostnames=true&tlsAllowInvalidCertificates=true`))
-      .toEqual([
-        { spelling: 'tlsAllowInvalidHostnames=true', loses: 'hostname' },
-        { spelling: 'tlsAllowInvalidCertificates=true', loses: 'certificate' },
-      ]);
+    expect(
+      findVerificationOffSwitches('mongodb', `${MONGO}?tlsAllowInvalidHostnames=true&tlsAllowInvalidCertificates=true`),
+    ).toEqual([
+      { spelling: 'tlsAllowInvalidHostnames=true', loses: 'hostname' },
+      { spelling: 'tlsAllowInvalidCertificates=true', loses: 'certificate' },
+    ]);
   });
 
   test('a prototype key is not a switch', () => {
@@ -252,12 +253,40 @@ describe('the switches that turn verification off, per driver (#1490)', () => {
 describe('the strings are read the way their drivers read them', () => {
   test.each([
     ['a value opened by a terminator runs on to the next one', 'a=;b=c', [['a', ';b=c']]],
-    ['a doubled terminator is a literal', 'a=x;;y;b=c', [['a', 'x;y'], ['b', 'c']]],
+    [
+      'a doubled terminator is a literal',
+      'a=x;;y;b=c',
+      [
+        ['a', 'x;y'],
+        ['b', 'c'],
+      ],
+    ],
     ['a doubled = is a literal in a key', 'a==b=c', [['a=b', 'c']]],
-    ['a quoted value keeps its terminator and its spaces', 'a=" x;y ";b=c', [['a', ' x;y '], ['b', 'c']]],
-    ['a brace-quoted value escapes its closing brace by doubling it', 'a={x}}y};b=c', [['a', 'x}y'], ['b', 'c']]],
+    [
+      'a quoted value keeps its terminator and its spaces',
+      'a=" x;y ";b=c',
+      [
+        ['a', ' x;y '],
+        ['b', 'c'],
+      ],
+    ],
+    [
+      'a brace-quoted value escapes its closing brace by doubling it',
+      'a={x}}y};b=c',
+      [
+        ['a', 'x}y'],
+        ['b', 'c'],
+      ],
+    ],
     ['an unquoted value is trimmed', 'a =  x  ;', [['a', 'x']]],
-    ['repeats are all kept, in order', 'a=1;a=2', [['a', '1'], ['a', '2']]],
+    [
+      'repeats are all kept, in order',
+      'a=1;a=2',
+      [
+        ['a', '1'],
+        ['a', '2'],
+      ],
+    ],
     ['text after a closing quote stops the parse, as the driver throws there', 'a="x"y;b=c', []],
     ['an unterminated quote stops the parse too', 'a=1;b="x', [['a', '1']]],
   ])('ADO.NET: %s', (_name, connectionString, expected) => {
@@ -265,7 +294,14 @@ describe('the strings are read the way their drivers read them', () => {
   });
 
   test.each([
-    ['the query only, never the fragment', 'postgres://h/db?a=1&b=2#c=3', [['a', '1'], ['b', '2']]],
+    [
+      'the query only, never the fragment',
+      'postgres://h/db?a=1&b=2#c=3',
+      [
+        ['a', '1'],
+        ['b', '2'],
+      ],
+    ],
     ['no query, no pairs', 'postgres://h/db', []],
     ['percent-encoding and + are decoded', 'postgres://h/db?a%62=x+y%21', [['ab', 'x y!']]],
     ['tabs and newlines are removed, as the URL parser removes them', 'postgres://h/db?a=x\ty\nz', [['a', 'xyz']]],
@@ -285,19 +321,17 @@ describe('the strings are read the way their drivers read them', () => {
   test('a refused switch stays refused in any letter case', () => {
     const cases = DRIVERS.flatMap((driver) => REFUSED[driver].map(([url]) => [driver, url] as const));
     fc.assert(
-      fc.property(
-        fc.constantFrom(...cases),
-        fc.array(fc.boolean(), { minLength: 1, maxLength: 200 }),
-        ([driver, url], flips) => {
-          // Only the query, or the pairs, are recased: a scheme in capitals is
-          // a different url, and the password is not part of any switch.
-          const split = driver === 'mssql' ? 0 : url.indexOf('?') + 1;
-          const recased = url.slice(0, split) + [...url.slice(split)]
+      fc.property(fc.constantFrom(...cases), fc.array(fc.boolean(), { minLength: 1, maxLength: 200 }), ([driver, url], flips) => {
+        // Only the query, or the pairs, are recased: a scheme in capitals is
+        // a different url, and the password is not part of any switch.
+        const split = driver === 'mssql' ? 0 : url.indexOf('?') + 1;
+        const recased =
+          url.slice(0, split)
+          + [...url.slice(split)]
             .map((character, index) => (flips[index % flips.length] ? character.toUpperCase() : character.toLowerCase()))
             .join('');
-          expect(findVerificationOffSwitches(driver, recased).length).toBeGreaterThan(0);
-        },
-      ),
+        expect(findVerificationOffSwitches(driver, recased).length).toBeGreaterThan(0);
+      }),
     );
   });
 });
@@ -305,24 +339,21 @@ describe('the strings are read the way their drivers read them', () => {
 describe('the refusal names the leaf and the switch, never the url', () => {
   const keyPath = 'actor-ts.persistence.journal.postgres.url';
 
-  test.each(DRIVERS.map((driver) => [driver, REFUSED[driver][0]!] as const))(
-    '%s',
-    (driver, [url, spelling]) => {
-      let refusal: unknown;
-      try {
-        refuseVerificationOffUrl(driver, url, keyPath);
-      } catch (error) {
-        refusal = error;
-      }
-      expect(refusal).toBeInstanceOf(ConfigError);
-      const message = (refusal as ConfigError).message;
-      expect(message).toContain(`Config at "${keyPath}"`);
-      expect(message).toContain(`"${spelling}"`);
-      expect(message).toContain('withUrl(');
-      expect(message).toContain(TLS_PAGE);
-      expect(message).not.toContain(PASSWORD);
-    },
-  );
+  test.each(DRIVERS.map((driver) => [driver, REFUSED[driver][0]!] as const))('%s', (driver, [url, spelling]) => {
+    let refusal: unknown;
+    try {
+      refuseVerificationOffUrl(driver, url, keyPath);
+    } catch (error) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(ConfigError);
+    const message = (refusal as ConfigError).message;
+    expect(message).toContain(`Config at "${keyPath}"`);
+    expect(message).toContain(`"${spelling}"`);
+    expect(message).toContain('withUrl(');
+    expect(message).toContain(TLS_PAGE);
+    expect(message).not.toContain(PASSWORD);
+  });
 
   test('a verifying url passes', () => {
     for (const driver of DRIVERS) {
@@ -353,15 +384,60 @@ type ReaderCase = {
 
 /** The nine HOCON readers whose driver reads a verification switch out of the url. */
 const READERS: ReadonlyArray<ReaderCase> = [
-  { name: 'postgres journal', driver: 'postgres', root: ConfigKeys.persistence.journal.postgres.root, read: readPostgresJournalOptionsFromConfig },
-  { name: 'postgres snapshot store', driver: 'postgres', root: ConfigKeys.persistence.snapshotStore.postgres.root, read: readPostgresSnapshotStoreOptionsFromConfig },
-  { name: 'postgres durable state', driver: 'postgres', root: ConfigKeys.persistence.durableState.postgres.root, read: readPostgresDurableStateStoreOptionsFromConfig },
-  { name: 'mssql journal', driver: 'mssql', root: ConfigKeys.persistence.journal.mssql.root, read: readMsSqlJournalOptionsFromConfig },
-  { name: 'mssql snapshot store', driver: 'mssql', root: ConfigKeys.persistence.snapshotStore.mssql.root, read: readMsSqlSnapshotStoreOptionsFromConfig },
-  { name: 'mssql durable state', driver: 'mssql', root: ConfigKeys.persistence.durableState.mssql.root, read: readMsSqlDurableStateStoreOptionsFromConfig },
-  { name: 'mongodb journal', driver: 'mongodb', root: ConfigKeys.persistence.journal.mongodb.root, read: readMongoJournalOptionsFromConfig },
-  { name: 'mongodb snapshot store', driver: 'mongodb', root: ConfigKeys.persistence.snapshotStore.mongodb.root, read: readMongoSnapshotStoreOptionsFromConfig },
-  { name: 'mongodb durable state', driver: 'mongodb', root: ConfigKeys.persistence.durableState.mongodb.root, read: readMongoDurableStateStoreOptionsFromConfig },
+  {
+    name: 'postgres journal',
+    driver: 'postgres',
+    root: ConfigKeys.persistence.journal.postgres.root,
+    read: readPostgresJournalOptionsFromConfig,
+  },
+  {
+    name: 'postgres snapshot store',
+    driver: 'postgres',
+    root: ConfigKeys.persistence.snapshotStore.postgres.root,
+    read: readPostgresSnapshotStoreOptionsFromConfig,
+  },
+  {
+    name: 'postgres durable state',
+    driver: 'postgres',
+    root: ConfigKeys.persistence.durableState.postgres.root,
+    read: readPostgresDurableStateStoreOptionsFromConfig,
+  },
+  {
+    name: 'mssql journal',
+    driver: 'mssql',
+    root: ConfigKeys.persistence.journal.mssql.root,
+    read: readMsSqlJournalOptionsFromConfig,
+  },
+  {
+    name: 'mssql snapshot store',
+    driver: 'mssql',
+    root: ConfigKeys.persistence.snapshotStore.mssql.root,
+    read: readMsSqlSnapshotStoreOptionsFromConfig,
+  },
+  {
+    name: 'mssql durable state',
+    driver: 'mssql',
+    root: ConfigKeys.persistence.durableState.mssql.root,
+    read: readMsSqlDurableStateStoreOptionsFromConfig,
+  },
+  {
+    name: 'mongodb journal',
+    driver: 'mongodb',
+    root: ConfigKeys.persistence.journal.mongodb.root,
+    read: readMongoJournalOptionsFromConfig,
+  },
+  {
+    name: 'mongodb snapshot store',
+    driver: 'mongodb',
+    root: ConfigKeys.persistence.snapshotStore.mongodb.root,
+    read: readMongoSnapshotStoreOptionsFromConfig,
+  },
+  {
+    name: 'mongodb durable state',
+    driver: 'mongodb',
+    root: ConfigKeys.persistence.durableState.mongodb.root,
+    read: readMongoDurableStateStoreOptionsFromConfig,
+  },
 ];
 
 /** A block whose `url` leaf is exactly `url` — JSON's quoting is HOCON's. */
@@ -439,7 +515,7 @@ describe('a MariaDB url is never inspected', () => {
   });
 });
 
-describe('the same url set in code is the code\'s decision (#878)', () => {
+describe("the same url set in code is the code's decision (#878)", () => {
   const postgresUrl = `${POSTGRES}?sslmode=no-verify`;
   const msSqlUrl = `${MSSQL};TrustServerCertificate=true`;
   const mongoUrl = `${MONGO}?tlsInsecure=true`;
@@ -447,7 +523,10 @@ describe('the same url set in code is the code\'s decision (#878)', () => {
   test.each([
     ['PostgresJournal', () => new PostgresJournal(PostgresJournalOptions.create().withUrl(postgresUrl))],
     ['PostgresSnapshotStore', () => new PostgresSnapshotStore(PostgresSnapshotStoreOptions.create().withUrl(postgresUrl))],
-    ['PostgresDurableStateStore', () => new PostgresDurableStateStore(PostgresDurableStateStoreOptions.create().withUrl(postgresUrl))],
+    [
+      'PostgresDurableStateStore',
+      () => new PostgresDurableStateStore(PostgresDurableStateStoreOptions.create().withUrl(postgresUrl)),
+    ],
     ['MsSqlJournal', () => new MsSqlJournal(MsSqlJournalOptions.create().withUrl(msSqlUrl))],
     ['MsSqlSnapshotStore', () => new MsSqlSnapshotStore(MsSqlSnapshotStoreOptions.create().withUrl(msSqlUrl))],
     ['MsSqlDurableStateStore', () => new MsSqlDurableStateStore(MsSqlDurableStateStoreOptions.create().withUrl(msSqlUrl))],
@@ -502,7 +581,9 @@ function systemSelecting(plugin: PluginCase, block: string, journalUrl: string):
   const options = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off)
-    .withConfig(Config.parseString(`actor-ts.persistence.journal.plugin = "${plugin.pluginId}"\n${plugin.pluginId} {\n${block}\n}`))
+    .withConfig(
+      Config.parseString(`actor-ts.persistence.journal.plugin = "${plugin.pluginId}"\n${plugin.pluginId} {\n${block}\n}`),
+    )
     .withPersistence({ plugins: [(persistence) => plugin.register(persistence, journalUrl)] });
   return ActorSystem.create(`connection-string-inspection-${plugin.name}`, options);
 }

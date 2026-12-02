@@ -50,7 +50,9 @@ class CountingDispatcher implements Dispatcher {
 
   execute(task: () => void | Promise<void>): void {
     this.turns += 1;
-    setImmediate(() => { void task(); });
+    setImmediate(() => {
+      void task();
+    });
   }
 }
 
@@ -66,7 +68,9 @@ class CountingDispatcher implements Dispatcher {
 class RequeueRecordingMailbox<T> extends Mailbox<T> {
   readonly requeueTurns: number[] = [];
 
-  constructor(private readonly readTurn: () => number) { super(); }
+  constructor(private readonly readTurn: () => number) {
+    super();
+  }
 
   override prependUser(envs: Array<Envelope<T>>): void {
     this.requeueTurns.push(this.readTurn());
@@ -80,7 +84,10 @@ function batchSizesOf(turns: ReadonlyArray<number>): number[] {
   let previous: number | null = null;
   for (const turn of turns) {
     if (turn === previous) sizes[sizes.length - 1] += 1;
-    else { sizes.push(1); previous = turn; }
+    else {
+      sizes.push(1);
+      previous = turn;
+    }
   }
   return sizes;
 }
@@ -106,24 +113,28 @@ beforeEach(() => {
   system = ActorSystem.create('batching-test', systemOptions);
   dispatcher = new CountingDispatcher();
 });
-afterEach(async () => { await system.terminate(); });
+afterEach(async () => {
+  await system.terminate();
+});
 
 /** Records the dispatcher turn each message was handled in. */
 class TurnRecorder extends Actor<string> {
   constructor(
     private readonly turns: number[],
     private readonly readTurn: () => number,
-  ) { super(); }
+  ) {
+    super();
+  }
 
-  override onReceive(): void { this.turns.push(this.readTurn()); }
+  override onReceive(): void {
+    this.turns.push(this.readTurn());
+  }
 }
 
 describe('a dispatcher turn handles a batch of user messages', () => {
   test('several messages share one turn, and the budget bounds the batch', async () => {
     const turns: number[] = [];
-    const options = ActorOptions.create<string>()
-      .withDispatcher(dispatcher)
-      .withThroughput(4);
+    const options = ActorOptions.create<string>().withDispatcher(dispatcher).withThroughput(4);
     const ref = system.spawn(() => new TurnRecorder(turns, () => dispatcher.turns), 'recorder', options);
 
     // `tell` is synchronous and the dispatcher only runs on the next
@@ -138,9 +149,7 @@ describe('a dispatcher turn handles a batch of user messages', () => {
 
   test('a throughput of 1 reproduces the pre-#409 message-at-a-time loop', async () => {
     const turns: number[] = [];
-    const options = ActorOptions.create<string>()
-      .withDispatcher(dispatcher)
-      .withThroughput(1);
+    const options = ActorOptions.create<string>().withDispatcher(dispatcher).withThroughput(1);
     const ref = system.spawn(() => new TurnRecorder(turns, () => dispatcher.turns), 'recorder', options);
 
     for (let index = 0; index < 6; index++) ref.tell(`m${index}`);
@@ -158,9 +167,7 @@ describe('a dispatcher turn handles a batch of user messages', () => {
     const configured = ActorSystem.create('batching-hocon', systemOptions);
     try {
       const options = ActorOptions.create<string>().withDispatcher(dispatcher);
-      const ref = configured.spawn(
-        () => new TurnRecorder(turns, () => dispatcher.turns), 'recorder', options,
-      );
+      const ref = configured.spawn(() => new TurnRecorder(turns, () => dispatcher.turns), 'recorder', options);
 
       for (let index = 0; index < 6; index++) ref.tell(`m${index}`);
       await awaitCondition(() => turns.length === 6);
@@ -176,11 +183,11 @@ describe('a batch ends early rather than skipping the condition that ended it', 
   test('a stop handled mid-batch delivers nothing behind it', async () => {
     const seen: string[] = [];
     class Recorder extends Actor<unknown> {
-      override onReceive(message: unknown): void { seen.push(String(message)); }
+      override onReceive(message: unknown): void {
+        seen.push(String(message));
+      }
     }
-    const options = ActorOptions.create<unknown>()
-      .withDispatcher(dispatcher)
-      .withThroughput(16);
+    const options = ActorOptions.create<unknown>().withDispatcher(dispatcher).withThroughput(16);
     const ref = system.spawn(Recorder, 'stopping', options);
 
     // All eight sit in the mailbox before the first turn, and the budget is
@@ -222,10 +229,14 @@ describe('a batch ends early rather than skipping the condition that ended it', 
           .exhaustive();
       }
 
-      private onTick(): void { turns.push(dispatcher.turns); }
+      private onTick(): void {
+        turns.push(dispatcher.turns);
+      }
 
       /** Two tokens, then one per 50 ms of virtual time. */
-      private onConfigure(): void { this.context.throttle({ qps: 20, burst: 2, clock: scheduler }); }
+      private onConfigure(): void {
+        this.context.throttle({ qps: 20, burst: 2, clock: scheduler });
+      }
     }
 
     const mailbox = new RequeueRecordingMailbox<Message>(() => dispatcher.turns);
@@ -257,9 +268,7 @@ describe('a batch ends early rather than skipping the condition that ended it', 
       expect(turns).toHaveLength(2);
       await kit.advance(1);
       for (let refill = 0; refill < 3; refill++) await kit.advance(50);
-      expect(turns).toEqual([
-        parkedTurn, parkedTurn, parkedTurn + 1, parkedTurn + 2, parkedTurn + 3, parkedTurn + 4,
-      ]);
+      expect(turns).toEqual([parkedTurn, parkedTurn, parkedTurn + 1, parkedTurn + 2, parkedTurn + 3, parkedTurn + 4]);
       expect(mailbox.requeueTurns).toEqual([parkedTurn, parkedTurn + 1, parkedTurn + 2, parkedTurn + 3]);
     } finally {
       await kit.shutdown();
@@ -274,9 +283,7 @@ describe('a batch ends early rather than skipping the condition that ended it', 
         if (message === 'boom') throw new Error('boom');
       }
     }
-    const options = ActorOptions.create<string>()
-      .withDispatcher(dispatcher)
-      .withThroughput(16);
+    const options = ActorOptions.create<string>().withDispatcher(dispatcher).withThroughput(16);
     const ref = system.spawn(Failing, 'failing', options);
 
     ref.tell('a');

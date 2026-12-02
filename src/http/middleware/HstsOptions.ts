@@ -82,12 +82,13 @@ export class HstsOptionsValidator extends OptionsValidator<HstsOptionsType> {
   protected rules(s: Partial<HstsOptionsType>): void {
     this.nonNegativeInt('maxAge');
     if (s.maxAge !== undefined && s.maxAge > Number.MAX_SAFE_INTEGER) {
-      this.fail('maxAge', `must be at most ${Number.MAX_SAFE_INTEGER}, the largest integer a number holds exactly — from 1e21 up it is even written in exponent form, which is not delta-seconds`, s.maxAge);
+      this.fail(
+        'maxAge',
+        `must be at most ${Number.MAX_SAFE_INTEGER}, the largest integer a number holds exactly — from 1e21 up it is even written in exponent form, which is not delta-seconds`,
+        s.maxAge,
+      );
     }
-    if (
-      s.preload === true &&
-      ((s.maxAge ?? 0) < HSTS_PRELOAD_MIN_MAX_AGE || s.includeSubDomains === false)
-    ) {
+    if (s.preload === true && ((s.maxAge ?? 0) < HSTS_PRELOAD_MIN_MAX_AGE || s.includeSubDomains === false)) {
       this.fail('preload', 'requires maxAge >= 31536000 (1 year) and includeSubDomains', s.preload);
     }
   }

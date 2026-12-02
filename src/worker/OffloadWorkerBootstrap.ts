@@ -1,10 +1,5 @@
 import type { WorkerScope } from '../runtime/worker/WorkerScope.js';
-import type {
-  OffloadErrorMessage,
-  OffloadReadyMessage,
-  OffloadResultMessage,
-  OffloadRunMessage,
-} from './OffloadTask.js';
+import type { OffloadErrorMessage, OffloadReadyMessage, OffloadResultMessage, OffloadRunMessage } from './OffloadTask.js';
 
 /** How the worker loads a task's module — replaceable so a test can hand it modules without a file. */
 export type OffloadModuleImporter = (href: string) => Promise<Record<string, unknown>>;
@@ -37,7 +32,9 @@ export function serveOffload(scope: WorkerScope, importModule: OffloadModuleImpo
       // A module that fails to import is not cached as failed: the next run
       // tries again, which is what a transient failure wants and what a
       // permanent one can afford — it fails the same way each time.
-      loading.catch(() => { modules.delete(href); });
+      loading.catch(() => {
+        modules.delete(href);
+      });
     }
     return loading;
   };
@@ -60,9 +57,16 @@ export function serveOffload(scope: WorkerScope, importModule: OffloadModuleImpo
       const reply: OffloadResultMessage = { kind: 'offload-result', id: frame.id, result };
       scope.post(reply);
     } catch (error) {
-      const reply: OffloadErrorMessage = error instanceof Error
-        ? { kind: 'offload-error', id: frame.id, name: error.name, message: error.message, ...(error.stack === undefined ? {} : { stack: error.stack }) }
-        : { kind: 'offload-error', id: frame.id, name: 'Error', message: String(error) };
+      const reply: OffloadErrorMessage =
+        error instanceof Error
+          ? {
+              kind: 'offload-error',
+              id: frame.id,
+              name: error.name,
+              message: error.message,
+              ...(error.stack === undefined ? {} : { stack: error.stack }),
+            }
+          : { kind: 'offload-error', id: frame.id, name: 'Error', message: String(error) };
       scope.post(reply);
     }
   };
@@ -70,5 +74,7 @@ export function serveOffload(scope: WorkerScope, importModule: OffloadModuleImpo
   scope.onMessage(onMessage);
   const ready: OffloadReadyMessage = { kind: 'offload-ready' };
   scope.post(ready);
-  return () => { scope.offMessage(onMessage); };
+  return () => {
+    scope.offMessage(onMessage);
+  };
 }

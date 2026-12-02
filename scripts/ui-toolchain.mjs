@@ -60,10 +60,12 @@ export function runningInContinuousIntegration(environment = process.env) {
  * the typecheck path cannot drift into describing different fixes.
  */
 export function missingToolchainMessage(task) {
-  return `The DevTools UI toolchain is not installed, so ${task} cannot run.\n`
+  return (
+    `The DevTools UI toolchain is not installed, so ${task} cannot run.\n`
     + `  Install it with: ${INSTALL_COMMAND}\n`
     + `  It lives in ${UI_DIRECTORY}/ and is deliberately a separate install — `
-    + 'the root stays small and Angular never reaches the published closure.';
+    + 'the root stays small and Angular never reaches the published closure.'
+  );
 }
 
 /** Fail hard unless the toolchain is present.  For anything that must build. */
@@ -108,8 +110,10 @@ function main() {
       console.error(missingToolchainMessage(task));
       process.exit(1);
     }
-    console.warn(`skipping ${task} — ${UI_DIRECTORY}/node_modules is absent. `
-      + `Run '${INSTALL_COMMAND}' to include it. (This is a hard failure in CI.)`);
+    console.warn(
+      `skipping ${task} — ${UI_DIRECTORY}/node_modules is absent. `
+        + `Run '${INSTALL_COMMAND}' to include it. (This is a hard failure in CI.)`,
+    );
     process.exit(0);
   }
 

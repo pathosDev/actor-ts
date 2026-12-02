@@ -9,9 +9,7 @@
  */
 export function assertSafeIdentifier(name: string, what: string): string {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
-    throw new Error(
-      `unsafe ${what} identifier ${JSON.stringify(name)} — must match /^[A-Za-z_][A-Za-z0-9_]*$/`,
-    );
+    throw new Error(`unsafe ${what} identifier ${JSON.stringify(name)} — must match /^[A-Za-z_][A-Za-z0-9_]*$/`);
   }
   return name;
 }

@@ -134,11 +134,7 @@ export const scenario: BrokerScenario<CassandraContext> = {
       // …and raising it is monotonic and idempotent, which is what makes a
       // re-run of a journal migration free.
       await journal.raiseCompactionMark(persistenceId, 5);
-      assertEqual(
-        await journal.highestSeq(persistenceId),
-        8,
-        'raiseCompactionMark below the head leaves it alone',
-      );
+      assertEqual(await journal.highestSeq(persistenceId), 8, 'raiseCompactionMark below the head leaves it alone');
       await journal.raiseCompactionMark(persistenceId, 12);
       assertEqual(
         await journal.highestSeq(persistenceId),

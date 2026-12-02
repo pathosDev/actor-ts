@@ -75,9 +75,7 @@ export function isBinaryKind(kind: string): boolean {
  * result to something long-lived must copy; `rebuildBinaryView` already does.
  */
 export function binaryBytesOf(value: ArrayBufferView | ArrayBuffer): Uint8Array {
-  return value instanceof ArrayBuffer
-    ? new Uint8Array(value)
-    : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  return value instanceof ArrayBuffer ? new Uint8Array(value) : new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
 }
 
 /**
@@ -91,9 +89,7 @@ export function binaryBytesOf(value: ArrayBufferView | ArrayBuffer): Uint8Array 
  * unrelated bytes (#619).
  */
 export function rebuildBinaryView(kind: string, bytes: Uint8Array): ArrayBufferView | ArrayBuffer | undefined {
-  const exact = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength
-    ? bytes
-    : bytes.slice();
+  const exact = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes : bytes.slice();
   if (kind === 'ArrayBuffer') return exact.buffer as ArrayBuffer;
   if (kind === 'DataView') return new DataView(exact.buffer as ArrayBuffer);
   for (const [name, constructor] of TYPED_ARRAY_CONSTRUCTORS) {
@@ -117,7 +113,13 @@ export function rebuildBinaryView(kind: string, bytes: Uint8Array): ArrayBufferV
  * table does not hold (#1449).
  */
 export const ERROR_CONSTRUCTORS: Readonly<Record<string, new (message?: string) => Error>> = {
-  Error, TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError,
+  Error,
+  TypeError,
+  RangeError,
+  SyntaxError,
+  ReferenceError,
+  EvalError,
+  URIError,
 };
 
 /**

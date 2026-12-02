@@ -80,14 +80,17 @@ const counterEvent: fc.Arbitrary<CounterEvent> = fc.oneof(
 );
 
 /** Events in the batches one incarnation persists them in. */
-const batches: fc.Arbitrary<CounterEvent[][]> = fc.array(
-  fc.array(counterEvent, { minLength: 1, maxLength: 6 }),
-  { maxLength: 8 },
-);
+const batches: fc.Arbitrary<CounterEvent[][]> = fc.array(fc.array(counterEvent, { minLength: 1, maxLength: 6 }), {
+  maxLength: 8,
+});
 
 /* ------------------------------ the actor ------------------------------ */
 
-type PersistCommand = { readonly kind: 'persist'; readonly events: ReadonlyArray<CounterEvent>; readonly replyTo: ActorRef<'persisted'> };
+type PersistCommand = {
+  readonly kind: 'persist';
+  readonly events: ReadonlyArray<CounterEvent>;
+  readonly replyTo: ActorRef<'persisted'>;
+};
 type GetCommand = { readonly kind: 'get'; readonly replyTo: ActorRef<CounterState> };
 type CounterCommand = PersistCommand | GetCommand;
 
@@ -99,16 +102,24 @@ class Counter extends PersistentActor<CounterCommand, CounterEvent, CounterState
     super();
   }
 
-  initialState(): CounterState { return INITIAL; }
-  onEvent(state: CounterState, event: CounterEvent): CounterState { return apply(state, event); }
-  override snapshotPolicy(): SnapshotPolicy<CounterState, CounterEvent> { return this.policy; }
+  initialState(): CounterState {
+    return INITIAL;
+  }
+  onEvent(state: CounterState, event: CounterEvent): CounterState {
+    return apply(state, event);
+  }
+  override snapshotPolicy(): SnapshotPolicy<CounterState, CounterEvent> {
+    return this.policy;
+  }
 
   async onCommand(state: CounterState, command: CounterCommand): Promise<void> {
     if (command.kind === 'get') {
       command.replyTo.tell(state);
       return;
     }
-    await this.persistAll([...command.events], () => { command.replyTo.tell('persisted'); });
+    await this.persistAll([...command.events], () => {
+      command.replyTo.tell('persisted');
+    });
   }
 }
 
@@ -125,16 +136,12 @@ const SIGNED_DELTA_ADAPTER: EventAdapter<CounterEvent, StoredCounterEvent> = {
   toJournal: (event) => ({
     manifest: 'Counter.Event',
     version: 2,
-    payload: event.kind === 'reset'
-      ? { reset: true }
-      : { delta: event.kind === 'incremented' ? event.by : -event.by },
+    payload: event.kind === 'reset' ? { reset: true } : { delta: event.kind === 'incremented' ? event.by : -event.by },
   }),
   fromJournal: (stored) => {
     const payload = stored.payload as StoredCounterEvent;
     if ('reset' in payload) return { kind: 'reset' };
-    return payload.delta >= 0
-      ? { kind: 'incremented', by: payload.delta }
-      : { kind: 'decremented', by: -payload.delta };
+    return payload.delta >= 0 ? { kind: 'incremented', by: payload.delta } : { kind: 'decremented', by: -payload.delta };
   },
 };
 
@@ -146,7 +153,9 @@ class AdaptedCounter extends Counter {
 
 /** A stored entry no version of the adapter can decode. */
 const CORRUPT_ENTRY: JournalEnvelope<{ readonly corrupt: true }> = {
-  _v: 2, _t: 'Counter.Event', _e: { corrupt: true },
+  _v: 2,
+  _t: 'Counter.Event',
+  _e: { corrupt: true },
 };
 
 /** {@link SIGNED_DELTA_ADAPTER}, refusing {@link CORRUPT_ENTRY} the way a real decoder refuses a payload it cannot read. */
@@ -195,9 +204,13 @@ class RecordingCounter extends Counter {
     return super.onEvent(state, event);
   }
 
-  override onRecoveryComplete(): void { this.record.completions++; }
+  override onRecoveryComplete(): void {
+    this.record.completions++;
+  }
 
-  override onRecoveryFailure(reason: Error): void { this.record.failures.push(reason); }
+  override onRecoveryFailure(reason: Error): void {
+    this.record.failures.push(reason);
+  }
 
   override async postStop(): Promise<void> {
     await super.postStop();
@@ -247,10 +260,8 @@ async function recovered(system: ActorSystem, actor: Counter): Promise<CounterSt
 
 describe('replay over a real PersistentActor (#1017)', () => {
   test('recovery equals the fold, with or without the snapshots the writer took', async () => {
-    await fc.assert(fc.asyncProperty(
-      batches,
-      fc.integer({ min: 1, max: 10 }),
-      async (eventBatches, snapshotEvery) => {
+    await fc.assert(
+      fc.asyncProperty(batches, fc.integer({ min: 1, max: 10 }), async (eventBatches, snapshotEvery) => {
         const journal = new InMemoryJournal();
         const withSnapshots = systemOn('replay-snapshots', journal);
         const persistenceId = nextPersistenceId();
@@ -264,85 +275,97 @@ describe('replay over a real PersistentActor (#1017)', () => {
         // …and from the journal alone, in a system whose snapshot store is empty.
         const journalOnly = systemOn('replay-journal-only', journal);
         expect(await recovered(journalOnly, new Counter(persistenceId, () => false))).toEqual(expected);
-      },
-    ), { numRuns: 40 });
+      }),
+      { numRuns: 40 },
+    );
   }, 120_000);
 
   test('events written through an adapter come back through fromJournal', async () => {
-    await fc.assert(fc.asyncProperty(batches, async (eventBatches) => {
-      const journal = new InMemoryJournal();
-      const system = systemOn('replay-adapter', journal);
-      const persistenceId = nextPersistenceId();
+    await fc.assert(
+      fc.asyncProperty(batches, async (eventBatches) => {
+        const journal = new InMemoryJournal();
+        const system = systemOn('replay-adapter', journal);
+        const persistenceId = nextPersistenceId();
 
-      await writeThrough(system, new AdaptedCounter(persistenceId, () => false), eventBatches);
-      expect(await recovered(system, new AdaptedCounter(persistenceId, () => false))).toEqual(fold(eventBatches.flat()));
-      // The journal holds the stored shape, so the property is about the
-      // adapter's read side and not a pass-through.
-      if (eventBatches.flat().some((event) => event.kind !== 'reset')) {
-        const stored = await journal.read(persistenceId, 0);
-        expect(JSON.stringify(stored)).toContain('delta');
-      }
-    }), { numRuns: 40 });
+        await writeThrough(system, new AdaptedCounter(persistenceId, () => false), eventBatches);
+        expect(await recovered(system, new AdaptedCounter(persistenceId, () => false))).toEqual(fold(eventBatches.flat()));
+        // The journal holds the stored shape, so the property is about the
+        // adapter's read side and not a pass-through.
+        if (eventBatches.flat().some((event) => event.kind !== 'reset')) {
+          const stored = await journal.read(persistenceId, 0);
+          expect(JSON.stringify(stored)).toContain('delta');
+        }
+      }),
+      { numRuns: 40 },
+    );
   }, 120_000);
 
   test('recovering one persistence id 2-5 times gives the same state, with one onRecoveryComplete each', async () => {
-    await fc.assert(fc.asyncProperty(
-      batches,
-      fc.integer({ min: 2, max: 5 }),
-      fc.integer({ min: 1, max: 10 }),
-      async (eventBatches, incarnations, snapshotEvery) => {
-        const journal = new InMemoryJournal();
-        const system = systemOn('replay-restart', journal);
-        const persistenceId = nextPersistenceId();
-        // Written through the adapter, with snapshots, so every incarnation
-        // takes the same snapshot-plus-suffix path a production restart does.
-        const writerPolicy = everyNEvents<CounterState, CounterEvent>(snapshotEvery);
-        await writeThrough(system, new AdaptedCounter(persistenceId, writerPolicy), eventBatches);
-        const expected = fold(eventBatches.flat());
+    await fc.assert(
+      fc.asyncProperty(
+        batches,
+        fc.integer({ min: 2, max: 5 }),
+        fc.integer({ min: 1, max: 10 }),
+        async (eventBatches, incarnations, snapshotEvery) => {
+          const journal = new InMemoryJournal();
+          const system = systemOn('replay-restart', journal);
+          const persistenceId = nextPersistenceId();
+          // Written through the adapter, with snapshots, so every incarnation
+          // takes the same snapshot-plus-suffix path a production restart does.
+          const writerPolicy = everyNEvents<CounterState, CounterEvent>(snapshotEvery);
+          await writeThrough(system, new AdaptedCounter(persistenceId, writerPolicy), eventBatches);
+          const expected = fold(eventBatches.flat());
 
-        const replayed: number[] = [];
-        for (let incarnation = 0; incarnation < incarnations; incarnation++) {
-          const record = newRecord();
-          expect(await recovered(system, new RecordingCounter(persistenceId, record))).toEqual(expected);
-          expect(record.completions).toBe(1);
-          expect(record.failures).toEqual([]);
-          replayed.push(record.applied.length);
-        }
-        // Recovery wrote nothing, so each incarnation replayed the same suffix.
-        expect(new Set(replayed).size).toBe(1);
-      },
-    ), { numRuns: 25 });
+          const replayed: number[] = [];
+          for (let incarnation = 0; incarnation < incarnations; incarnation++) {
+            const record = newRecord();
+            expect(await recovered(system, new RecordingCounter(persistenceId, record))).toEqual(expected);
+            expect(record.completions).toBe(1);
+            expect(record.failures).toEqual([]);
+            replayed.push(record.applied.length);
+          }
+          // Recovery wrote nothing, so each incarnation replayed the same suffix.
+          expect(new Set(replayed).size).toBe(1);
+        },
+      ),
+      { numRuns: 25 },
+    );
   }, 120_000);
 
   test('an entry the adapter rejects fails recovery after folding exactly the events before it', async () => {
-    await fc.assert(fc.asyncProperty(
-      fc.array(counterEvent, { maxLength: 20 }),
-      fc.array(counterEvent, { maxLength: 10 }),
-      async (before, after) => {
-        const journal = new InMemoryJournal();
-        const system = systemOn('replay-rejected', journal);
-        const persistenceId = nextPersistenceId();
-        if (before.length > 0) {
-          await writeThrough(system, new AdaptedCounter(persistenceId, () => false), [before]);
-        }
-        // The bad entry and everything after it, appended as a writer whose
-        // encoder was broken would have left them.
-        await journal.append<JournalEnvelope<unknown>>(persistenceId, [
-          { event: CORRUPT_ENTRY },
-          ...after.map((event) => ({ event: encodeEvent(event, SIGNED_DELTA_ADAPTER) })),
-        ], before.length);
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(counterEvent, { maxLength: 20 }),
+        fc.array(counterEvent, { maxLength: 10 }),
+        async (before, after) => {
+          const journal = new InMemoryJournal();
+          const system = systemOn('replay-rejected', journal);
+          const persistenceId = nextPersistenceId();
+          if (before.length > 0) {
+            await writeThrough(system, new AdaptedCounter(persistenceId, () => false), [before]);
+          }
+          // The bad entry and everything after it, appended as a writer whose
+          // encoder was broken would have left them.
+          await journal.append<JournalEnvelope<unknown>>(
+            persistenceId,
+            [{ event: CORRUPT_ENTRY }, ...after.map((event) => ({ event: encodeEvent(event, SIGNED_DELTA_ADAPTER) }))],
+            before.length,
+          );
 
-        const record = newRecord();
-        system.spawnAnonymous(() => new RecordingCounter(persistenceId, record, REJECTING_ADAPTER));
-        await awaitCondition(() => record.stopped, {
-          timeoutMs: 4_000, label: 'the actor whose recovery failed was stopped',
-        });
+          const record = newRecord();
+          system.spawnAnonymous(() => new RecordingCounter(persistenceId, record, REJECTING_ADAPTER));
+          await awaitCondition(() => record.stopped, {
+            timeoutMs: 4_000,
+            label: 'the actor whose recovery failed was stopped',
+          });
 
-        expect(record.failures.map((failure) => failure.message)).toEqual(['adapter rejected a corrupt journal entry']);
-        expect(record.completions).toBe(0);
-        expect(record.applied).toEqual(before);
-      },
-    ), { numRuns: 25 });
+          expect(record.failures.map((failure) => failure.message)).toEqual(['adapter rejected a corrupt journal entry']);
+          expect(record.completions).toBe(0);
+          expect(record.applied).toEqual(before);
+        },
+      ),
+      { numRuns: 25 },
+    );
   }, 120_000);
 
   test('an actor with nothing in its journal recovers its initial state', async () => {

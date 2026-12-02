@@ -81,7 +81,11 @@ function otelLogsThatThrow(): OtelLogsApiLike {
     SeverityNumber: { TRACE: 1, DEBUG: 5, INFO: 9, WARN: 13, ERROR: 17, FATAL: 21 },
     logs: {
       getLoggerProvider: () => ({
-        getLogger: () => ({ emit() { throw new Error('the log collector refused the record'); } }),
+        getLogger: () => ({
+          emit() {
+            throw new Error('the log collector refused the record');
+          },
+        }),
       }),
     },
   };
@@ -93,7 +97,9 @@ type Refusal = {
   /** HOCON beside the two switches, for a value refused from the file rather than from code. */
   readonly hocon?: string;
   /** What the bootstrap rejects with. */
-  readonly refusedWith: abstract new (...args: never[]) => Error;
+  readonly refusedWith: abstract new (
+    ...args: never[]
+  ) => Error;
   /**
    * Where the refusal can be reported: the system logger, or — where that
    * logger is the very thing that failed — the console it falls back to.
@@ -110,46 +116,67 @@ type Refusal = {
  * among them: #1426 dropped that cross-field rule, so the pair now starts.
  */
 const REFUSALS: ReadonlyArray<readonly [string, Refusal]> = [
-  ['appVersion, empty', {
-    node: (name, port) => singleNode(name, port).withAppVersion(''),
-    refusedWith: OptionsError,
-    reportedOn: 'logger',
-  }],
-  ['appVersion, with a space', {
-    node: (name, port) => singleNode(name, port).withAppVersion('2.4 rc'),
-    refusedWith: OptionsError,
-    reportedOn: 'logger',
-  }],
-  ['appVersion from the file, empty', {
-    node: (name, port) => singleNode(name, port),
-    hocon: 'actor-ts.cluster.app-version = ""',
-    refusedWith: Error,
-    reportedOn: 'logger',
-  }],
-  ['splitBrainResolver, stableAfterMs 0', {
-    node: (name, port) => singleNode(name, port).withSplitBrainResolver({ stableAfterMs: 0 }),
-    refusedWith: OptionsError,
-    reportedOn: 'logger',
-  }],
-  ['shutdownAfterUnsuccessfulJoinMs, shorter than one seed round', {
-    node: (name, port) => singleNode(name, port).withShutdownAfterUnsuccessfulJoinMs(1),
-    refusedWith: OptionsError,
-    reportedOn: 'logger',
-  }],
-  ['shutdownAfterUnsuccessfulJoinMs, inside the election budget', {
-    node: (name, port) => electedNode(name, port)
-      .withShutdownAfterUnsuccessfulJoinMs(ELECTION_GRACE_MS + DEFAULT_AWAIT_READY_MS),
-    refusedWith: OptionsError,
-    reportedOn: 'logger',
-  }],
-  ['otelLogs, whose logger throws', {
-    node: (name, port) => {
-      const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(otelLogsThatThrow());
-      return singleNode(name, port).withOtelLogs(otelLogsOptions);
+  [
+    'appVersion, empty',
+    {
+      node: (name, port) => singleNode(name, port).withAppVersion(''),
+      refusedWith: OptionsError,
+      reportedOn: 'logger',
     },
-    refusedWith: Error,
-    reportedOn: 'console',
-  }],
+  ],
+  [
+    'appVersion, with a space',
+    {
+      node: (name, port) => singleNode(name, port).withAppVersion('2.4 rc'),
+      refusedWith: OptionsError,
+      reportedOn: 'logger',
+    },
+  ],
+  [
+    'appVersion from the file, empty',
+    {
+      node: (name, port) => singleNode(name, port),
+      hocon: 'actor-ts.cluster.app-version = ""',
+      refusedWith: Error,
+      reportedOn: 'logger',
+    },
+  ],
+  [
+    'splitBrainResolver, stableAfterMs 0',
+    {
+      node: (name, port) => singleNode(name, port).withSplitBrainResolver({ stableAfterMs: 0 }),
+      refusedWith: OptionsError,
+      reportedOn: 'logger',
+    },
+  ],
+  [
+    'shutdownAfterUnsuccessfulJoinMs, shorter than one seed round',
+    {
+      node: (name, port) => singleNode(name, port).withShutdownAfterUnsuccessfulJoinMs(1),
+      refusedWith: OptionsError,
+      reportedOn: 'logger',
+    },
+  ],
+  [
+    'shutdownAfterUnsuccessfulJoinMs, inside the election budget',
+    {
+      node: (name, port) =>
+        electedNode(name, port).withShutdownAfterUnsuccessfulJoinMs(ELECTION_GRACE_MS + DEFAULT_AWAIT_READY_MS),
+      refusedWith: OptionsError,
+      reportedOn: 'logger',
+    },
+  ],
+  [
+    'otelLogs, whose logger throws',
+    {
+      node: (name, port) => {
+        const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(otelLogsThatThrow());
+        return singleNode(name, port).withOtelLogs(otelLogsOptions);
+      },
+      refusedWith: Error,
+      reportedOn: 'console',
+    },
+  ],
 ];
 
 /** What held at the moment `process.exit` was called. */
@@ -280,8 +307,12 @@ describe('a refused bootstrap under exit-process and run-by-actor-system-termina
     expect(caught).toBeInstanceOf(OptionsError);
     expect(exits).toEqual([]);
     expect(reasons).toEqual([]);
-    expect(names(log.records.filter((record) => record.level === 'error').map((record) => record.message), caught))
-      .toBe(true);
+    expect(
+      names(
+        log.records.filter((record) => record.level === 'error').map((record) => record.message),
+        caught,
+      ),
+    ).toBe(true);
     expect(terminatedAtRejection).toEqual([true]);
   });
 });

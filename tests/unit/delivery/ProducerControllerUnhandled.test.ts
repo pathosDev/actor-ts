@@ -38,9 +38,10 @@ const DEMAND = { kind: 'reliable-delivery.request', demand: 4 } as const;
 const REPORT_INTERVAL_MS = 60_000;
 
 /** The decline warnings among everything the system logger was told. */
-const declineWarnings = (logger: RecordingLogger): string[] => logger.records
-  .filter((record) => record.level === 'warn' && record.message.startsWith('producer declined'))
-  .map((record) => record.message);
+const declineWarnings = (logger: RecordingLogger): string[] =>
+  logger.records
+    .filter((record) => record.level === 'warn' && record.message.startsWith('producer declined'))
+    .map((record) => record.message);
 
 /**
  * The next dead letter carrying `message`, skipping any other.
@@ -50,16 +51,14 @@ const declineWarnings = (logger: RecordingLogger): string[] => logger.records
  */
 async function letterCarrying(deadLetters: TestProbe, message: unknown): Promise<DeadLetter> {
   for (;;) {
-    const letter = await deadLetters.receiveOne(4_000) as DeadLetter;
+    const letter = (await deadLetters.receiveOne(4_000)) as DeadLetter;
     if (JSON.stringify(letter.message) === JSON.stringify(message)) return letter;
   }
 }
 
 describe('ProducerController — a message it has no arm for (#1470)', () => {
   test('one message of an unknown kind leaves every in-flight and queued send where it was', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('producer-unhandled-window', kitOptions);
     const settled: Array<readonly [string, string | null]> = [];
 
@@ -73,10 +72,12 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
       .withWindowSize(2);
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
     for (const job of ['a', 'b', 'c']) {
-      producer.tell(job, (err) => { settled.push([job, err === null ? null : err.message]); });
+      producer.tell(job, (err) => {
+        settled.push([job, err === null ? null : err.message]);
+      });
     }
-    const first = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
-    const second = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const first = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
+    const second = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     expect([first.body, second.body]).toEqual(['a', 'b']);
 
     // The stray message, and right behind it in the same mailbox a genuine
@@ -101,7 +102,7 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
     // `c` moves into the slot `a` freed, numbered on from the same counter
     // under the same incarnation — a restart would have minted a new token
     // and started again at seq 1.
-    const third = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const third = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     expect(third.body).toBe('c');
     expect(third.seq).toBe(3);
     expect(third.incarnation).toBe(first.incarnation);
@@ -117,9 +118,7 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
     // producer — a failing callback is contained and logged (#1230) — but the
     // send would still be delivered and acknowledged with an outcome nobody
     // can be told.  So it is declined on arrival, before it takes a seq.
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('producer-unhandled-confirm-shape', kitOptions);
     const deadLetters = kit.createTestProbe();
     kit.system.eventStream.subscribe(deadLetters, DeadLetter);
@@ -136,16 +135,20 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
     // call skips it — this one is a send like any other.
     const nullConfirm = { kind: 'reliable-delivery.send', body: 'null-confirm', confirm: null };
 
-    producer.tell('before', (err) => { settled.push(['before', err === null ? null : err.message]); });
+    producer.tell('before', (err) => {
+      settled.push(['before', err === null ? null : err.message]);
+    });
     producer.ref.tell(stringConfirm as never);
     producer.ref.tell(objectConfirm as never);
     producer.ref.tell(nullConfirm as never);
-    producer.tell('after', (err) => { settled.push(['after', err === null ? null : err.message]); });
+    producer.tell('after', (err) => {
+      settled.push(['after', err === null ? null : err.message]);
+    });
 
     // Neither malformed send becomes a delivery: the three acceptable ones
     // take seq 1 to 3 between them.
     const deliveries: Delivery<string>[] = [];
-    for (let i = 0; i < 3; i++) deliveries.push(await neverAcknowledges.receiveOne(4_000) as Delivery<string>);
+    for (let i = 0; i < 3; i++) deliveries.push((await neverAcknowledges.receiveOne(4_000)) as Delivery<string>);
     expect(deliveries.map((delivery) => delivery.body)).toEqual(['before', 'null-confirm', 'after']);
     expect(deliveries.map((delivery) => delivery.seq)).toEqual([1, 2, 3]);
     for (const malformed of [stringConfirm, objectConfirm]) {
@@ -167,7 +170,10 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
       timeoutMs: 4_000,
       label: 'both well-formed sends were settled',
     });
-    expect(settled).toEqual([['before', null], ['after', null]]);
+    expect(settled).toEqual([
+      ['before', null],
+      ['after', null],
+    ]);
 
     producer.stop();
     await kit.system.terminate();
@@ -180,9 +186,7 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
     // malformed send would be queued unchecked, take the next seq when a slot
     // freed and be delivered with an outcome nobody can be told — the case
     // above has room in its window, so it could not tell the two orders apart.
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('producer-unhandled-confirm-shape-full', kitOptions);
     const deadLetters = kit.createTestProbe();
     kit.system.eventStream.subscribe(deadLetters, DeadLetter);
@@ -195,12 +199,16 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
     const stringConfirm = { kind: 'reliable-delivery.send', body: 'string-confirm', confirm: 'not-a-function' };
 
-    producer.tell('first', (err) => { settled.push(['first', err === null ? null : err.message]); });
-    const first = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    producer.tell('first', (err) => {
+      settled.push(['first', err === null ? null : err.message]);
+    });
+    const first = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     // The window of one is full from here: the malformed send arrives to no
     // room, and a well-formed one is queued behind it.
     producer.ref.tell(stringConfirm as never);
-    producer.tell('queued', (err) => { settled.push(['queued', err === null ? null : err.message]); });
+    producer.tell('queued', (err) => {
+      settled.push(['queued', err === null ? null : err.message]);
+    });
 
     const letter = await letterCarrying(deadLetters, stringConfirm);
     expect(letter.recipient.path.toString()).toBe(producer.ref.path.toString());
@@ -212,7 +220,7 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
       incarnation: first.incarnation,
       seq: first.seq,
     });
-    const second = await neverAcknowledges.receiveOne(4_000) as Delivery<string>;
+    const second = (await neverAcknowledges.receiveOne(4_000)) as Delivery<string>;
     expect([second.body, second.seq]).toEqual(['queued', 2]);
     second.replyTo.tell({
       kind: 'reliable-delivery.ack',
@@ -224,7 +232,10 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
       timeoutMs: 4_000,
       label: 'both well-formed sends were settled',
     });
-    expect(settled).toEqual([['first', null], ['queued', null]]);
+    expect(settled).toEqual([
+      ['first', null],
+      ['queued', null],
+    ]);
     await neverAcknowledges.expectNoMessage(200);
 
     producer.stop();
@@ -236,8 +247,7 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
     const kit = TestKit.create('producer-unhandled-letter', TestKitOptions.create().withLogger(logger));
     const deadLetters = kit.createTestProbe();
     kit.system.eventStream.subscribe(deadLetters, DeadLetter);
-    const producerOptions = ProducerControllerOptions.create<string>()
-      .withConsumer(kit.createTestProbe() as never);
+    const producerOptions = ProducerControllerOptions.create<string>().withConsumer(kit.createTestProbe() as never);
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
 
     producer.ref.tell(DEMAND as never);
@@ -269,8 +279,7 @@ describe('ProducerController — a message it has no arm for (#1470)', () => {
     );
     const deadLetters = kit.createTestProbe();
     kit.system.eventStream.subscribe(deadLetters, DeadLetter);
-    const producerOptions = ProducerControllerOptions.create<string>()
-      .withConsumer(kit.createTestProbe() as never);
+    const producerOptions = ProducerControllerOptions.create<string>().withConsumer(kit.createTestProbe() as never);
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
     const declineOne = async (): Promise<void> => {
       producer.ref.tell(DEMAND as never);

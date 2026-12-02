@@ -18,7 +18,10 @@ describe('cors — validation + compile', () => {
    * building the node no longer throws, and that compiling it still does.
    */
   test('origins is required — at compile time, not at construction', () => {
-    const route = cors({}, get(() => complete(Status.OK, '')));
+    const route = cors(
+      {},
+      get(() => complete(Status.OK, '')),
+    );
     expect(() => compile(route)).toThrow(/origins is required/);
     // The message has to name both ways out, or an operator who put the
     // allowlist in HOCON and mistyped the key is told to edit their code.
@@ -26,15 +29,27 @@ describe('cors — validation + compile', () => {
   });
 
   test('credentials cannot combine with a wildcard origin', () => {
-    expect(() => cors(CorsOptions.create().withAnyOrigin().withCredentials(), get(() => complete(Status.OK, ''))))
-      .toThrow(/credentials cannot be combined/);
+    expect(() =>
+      cors(
+        CorsOptions.create().withAnyOrigin().withCredentials(),
+        get(() => complete(Status.OK, '')),
+      ),
+    ).toThrow(/credentials cannot be combined/);
   });
 
   test('synthesises exactly one OPTIONS preflight per pattern', () => {
-    const compiled = compile(cors(
-      CorsOptions.create().withAnyOrigin(),
-      path('api', concat(get(() => complete(Status.OK, 'g')), post(() => complete(Status.Created, 'p')))),
-    ));
+    const compiled = compile(
+      cors(
+        CorsOptions.create().withAnyOrigin(),
+        path(
+          'api',
+          concat(
+            get(() => complete(Status.OK, 'g')),
+            post(() => complete(Status.Created, 'p')),
+          ),
+        ),
+      ),
+    );
     const options = compiled.filter((c) => c.kind === 'http' && c.method === 'OPTIONS');
     expect(options).toHaveLength(1);
     expect(options[0]!.kind === 'http' && options[0]!.pattern).toBe('/api');
@@ -45,23 +60,41 @@ describe('cors — validation + compile', () => {
   });
 
   test('does not add a second OPTIONS when the user already defined one', () => {
-    const compiled = compile(cors(
-      CorsOptions.create().withAnyOrigin(),
-      path('api', concat(get(() => complete(Status.OK, 'g')), options(() => complete(Status.OK, 'custom')))),
-    ));
+    const compiled = compile(
+      cors(
+        CorsOptions.create().withAnyOrigin(),
+        path(
+          'api',
+          concat(
+            get(() => complete(Status.OK, 'g')),
+            options(() => complete(Status.OK, 'custom')),
+          ),
+        ),
+      ),
+    );
     const optionsRoutes = compiled.filter((c) => c.kind === 'http' && c.method === 'OPTIONS');
     expect(optionsRoutes).toHaveLength(1);
   });
 
   test("merges Origin into a handler's mixed-case Vary, leaving exactly one key (#603)", async () => {
-    const compiled = compile(cors(
-      CorsOptions.create().withOrigins('https://app.example'),
-      path('api', get(() => complete(Status.OK, 'data', { Vary: 'Cookie' }))),
-    ));
+    const compiled = compile(
+      cors(
+        CorsOptions.create().withOrigins('https://app.example'),
+        path(
+          'api',
+          get(() => complete(Status.OK, 'data', { Vary: 'Cookie' })),
+        ),
+      ),
+    );
     const route = compiled.find((c) => c.kind === 'http' && c.method === 'GET');
     if (!route || route.kind !== 'http') throw new Error('expected a GET route');
     const response = await route.handler({
-      method: 'GET', path: '/api', headers: { origin: 'https://app.example' }, query: {}, params: {}, body: null,
+      method: 'GET',
+      path: '/api',
+      headers: { origin: 'https://app.example' },
+      query: {},
+      params: {},
+      body: null,
     });
     // Two spellings in the record would render correctly only by accident of
     // insertion order, and any middleware reading Vary would see the wrong one.
@@ -79,7 +112,14 @@ describe('cors — validation + compile', () => {
     const compiled = compile(cors(CorsOptions.create().withOrigins('https://ok.example'), path('ws', wsLiteral)));
     const ws = compiled.find((c) => c.kind === 'websocket');
     if (!ws || ws.kind !== 'websocket') throw new Error('expected a websocket route');
-    const request = (headers: Record<string, string>): HttpRequest => ({ method: 'GET', path: '/ws', headers, query: {}, params: {}, body: null });
+    const request = (headers: Record<string, string>): HttpRequest => ({
+      method: 'GET',
+      path: '/ws',
+      headers,
+      query: {},
+      params: {},
+      body: null,
+    });
     expect((await ws.authorize(request({ origin: 'https://evil.example' })))?.status).toBe(403);
     expect(await ws.authorize(request({ origin: 'https://ok.example' }))).toBeNull();
     expect(await ws.authorize(request({}))).toBeNull(); // no Origin → not treated as cross-origin
@@ -109,10 +149,15 @@ const ALLOWED = 'https://app.example';
  */
 describe('cors — echoed Access-Control-Allow-Headers (#792)', () => {
   const echoedAllowHeaders = async (requestedHeaders: string): Promise<string | undefined> => {
-    const compiled = compile(cors(
-      CorsOptions.create().withOrigins(ALLOWED),
-      path('api', get(() => complete(Status.OK, 'data'))),
-    ));
+    const compiled = compile(
+      cors(
+        CorsOptions.create().withOrigins(ALLOWED),
+        path(
+          'api',
+          get(() => complete(Status.OK, 'data')),
+        ),
+      ),
+    );
     const route = compiled.find((c) => c.kind === 'http' && c.method === 'OPTIONS');
     if (!route || route.kind !== 'http') throw new Error('expected the synthesised OPTIONS route');
     const response = await route.handler({
@@ -172,7 +217,7 @@ describe('cors — echoed Access-Control-Allow-Headers (#792)', () => {
   test('every echoed element is a whole RFC 7230 token, even at the length cap', async () => {
     const token = /^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/;
     const names = Array.from({ length: 60 }, (_, i) => `x-header-name-${String(i).padStart(20, '0')}`);
-    const echoed = await echoedAllowHeaders(names.join(', ')) ?? '';
+    const echoed = (await echoedAllowHeaders(names.join(', '))) ?? '';
     expect(echoed.length).toBeLessThanOrEqual(1024);
     // A `slice()`-style cap cuts the last name in half; dropping whole names
     // keeps the list something a browser can act on.
@@ -227,7 +272,7 @@ describe('cors — echoed Access-Control-Allow-Headers (#792)', () => {
     const survivors = new Set<string>();
     for (const character of printableAscii) {
       const name = `x${character}a`;
-      if (await echoedAllowHeaders(name) === name) survivors.add(name);
+      if ((await echoedAllowHeaders(name)) === name) survivors.add(name);
     }
 
     const echoAccepts = printableAscii.filter((character) => survivors.has(`x${character}a`));
@@ -277,10 +322,15 @@ describe('cors — echoed Access-Control-Allow-Headers (#792)', () => {
   });
 
   test('a configured allowlist still wins over the echo', async () => {
-    const compiled = compile(cors(
-      CorsOptions.create().withOrigins(ALLOWED).withAllowedHeaders('x-a', 'x-b'),
-      path('api', get(() => complete(Status.OK, 'data'))),
-    ));
+    const compiled = compile(
+      cors(
+        CorsOptions.create().withOrigins(ALLOWED).withAllowedHeaders('x-a', 'x-b'),
+        path(
+          'api',
+          get(() => complete(Status.OK, 'data')),
+        ),
+      ),
+    );
     const route = compiled.find((c) => c.kind === 'http' && c.method === 'OPTIONS');
     if (!route || route.kind !== 'http') throw new Error('expected the synthesised OPTIONS route');
     const response = await route.handler({
@@ -319,7 +369,15 @@ describe('cors — the echoed Access-Control-Allow-Origin (#1516)', () => {
     origin: string,
     method: 'OPTIONS' | 'GET' = 'OPTIONS',
   ): Promise<string | undefined> => {
-    const compiled = compile(cors(options, path('api', get(() => complete(Status.OK, 'data')))));
+    const compiled = compile(
+      cors(
+        options,
+        path(
+          'api',
+          get(() => complete(Status.OK, 'data')),
+        ),
+      ),
+    );
     const route = compiled.find((c) => c.kind === 'http' && c.method === method);
     if (!route || route.kind !== 'http') throw new Error(`expected a ${method} route`);
     const response = await route.handler({
@@ -335,8 +393,7 @@ describe('cors — the echoed Access-Control-Allow-Origin (#1516)', () => {
     return key === undefined ? undefined : headers[key];
   };
 
-  const predicateAllowingEverything = (): CorsOptions =>
-    CorsOptions.create().withOriginPredicate(() => true);
+  const predicateAllowingEverything = (): CorsOptions => CorsOptions.create().withOriginPredicate(() => true);
 
   test('a predicate that accepts a malformed origin does not put it in the header', async () => {
     // The reported defect, on the preflight path.
@@ -381,7 +438,6 @@ describe('cors — the echoed Access-Control-Allow-Origin (#1516)', () => {
     // deliberately does not reach them, and that is asserted rather than
     // assumed.
     expect(await echoedOrigin(CorsOptions.create().withAnyOrigin(), HOSTILE_ORIGIN)).toBe('*');
-    expect(await echoedOrigin(CorsOptions.create().withOrigins(WELL_FORMED), WELL_FORMED))
-      .toBe(WELL_FORMED);
+    expect(await echoedOrigin(CorsOptions.create().withOrigins(WELL_FORMED), WELL_FORMED)).toBe(WELL_FORMED);
   });
 });

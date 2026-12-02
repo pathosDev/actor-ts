@@ -39,9 +39,7 @@ export function safeStringify(value: unknown, maxLength: number = DEFAULT_MAX_LE
     // inside this very catch block when handed a Proxy whose `get` throws.
     rendered = `[unserializable ${describe(value)}: ${describeError(e)}]`;
   }
-  return rendered.length > maxLength
-    ? `${rendered.slice(0, maxLength)}… [truncated, ${rendered.length} chars total]`
-    : rendered;
+  return rendered.length > maxLength ? `${rendered.slice(0, maxLength)}… [truncated, ${rendered.length} chars total]` : rendered;
 }
 
 /**

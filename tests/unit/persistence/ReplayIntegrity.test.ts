@@ -25,8 +25,7 @@ type CounterState = { readonly total: number };
 
 const PERSISTENCE_ID = 'counter';
 
-const foldCounter = (state: CounterState, event: AddedEvent): CounterState =>
-  ({ total: state.total + event.amount });
+const foldCounter = (state: CounterState, event: AddedEvent): CounterState => ({ total: state.total + event.amount });
 
 function entry(sequenceNr: number, amount: number): PersistentEvent<AddedEvent> {
   return { persistenceId: PERSISTENCE_ID, sequenceNr, event: { kind: 'added', amount }, timestamp: 0 };
@@ -59,7 +58,9 @@ class ScriptedJournal implements Journal {
 
   async delete(): Promise<void> {}
 
-  async persistenceIds(): Promise<string[]> { return [PERSISTENCE_ID]; }
+  async persistenceIds(): Promise<string[]> {
+    return [PERSISTENCE_ID];
+  }
 }
 
 function replay(
@@ -154,7 +155,10 @@ describe('replayState journal integrity', () => {
   test('carries the persistence id and the offending sequence number', async () => {
     const journal = new ScriptedJournal([entry(1, 1), entry(4, 4)]);
 
-    const failure = await replay(journal).then(() => null, (e: unknown) => e as JournalIntegrityError);
+    const failure = await replay(journal).then(
+      () => null,
+      (e: unknown) => e as JournalIntegrityError,
+    );
     expect(failure).toBeInstanceOf(JournalIntegrityError);
     expect(failure!.persistenceId).toBe(PERSISTENCE_ID);
     expect(failure!.sequenceNr).toBe(4);
@@ -187,8 +191,7 @@ describe('replayState compacted prefix', () => {
   test('allowing a compacted prefix does not excuse a hole further in', async () => {
     const journal = new ScriptedJournal([entry(3, 3), entry(4, 4), entry(6, 6)]);
 
-    await expect(replay(journal, { allowCompactedPrefix: true }))
-      .rejects.toThrow(/gap: expected sequenceNr=5, got 6/);
+    await expect(replay(journal, { allowCompactedPrefix: true })).rejects.toThrow(/gap: expected sequenceNr=5, got 6/);
   });
 
   test('allowing a compacted prefix does not excuse a sequence going backwards', async () => {

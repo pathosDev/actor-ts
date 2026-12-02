@@ -86,13 +86,16 @@ let backend: FilesystemObjectStorageBackend;
 
 beforeEach(() => {
   tmpRoot = mkdtempSync(join(tmpdir(), 'actor-ts-objstore-etag-'));
-  const backendOptions = FilesystemObjectStorageOptions.create()
-    .withDir(tmpRoot);
+  const backendOptions = FilesystemObjectStorageOptions.create().withDir(tmpRoot);
   backend = new FilesystemObjectStorageBackend(backendOptions);
 });
 
 afterEach(() => {
-  try { rmSync(tmpRoot, { recursive: true, force: true }); } catch { /* ignore */ }
+  try {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
 });
 
 const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
@@ -141,19 +144,22 @@ function legacyFnv1aEtag(body: Uint8Array): string {
 async function withoutSubtleCrypto<Result>(body: () => Promise<Result>): Promise<Result> {
   const realCrypto = globalThis.crypto;
   const withoutSubtle = {
-    getRandomValues: <View extends ArrayBufferView | null>(array: View): View =>
-      realCrypto.getRandomValues(array),
+    getRandomValues: <View extends ArrayBufferView | null>(array: View): View => realCrypto.getRandomValues(array),
     randomUUID: () => realCrypto.randomUUID(),
     subtle: undefined,
   } as unknown as Crypto;
   Object.defineProperty(globalThis, 'crypto', {
-    value: withoutSubtle, configurable: true, writable: true,
+    value: withoutSubtle,
+    configurable: true,
+    writable: true,
   });
   try {
     return await body();
   } finally {
     Object.defineProperty(globalThis, 'crypto', {
-      value: realCrypto, configurable: true, writable: true,
+      value: realCrypto,
+      configurable: true,
+      writable: true,
     });
   }
 }
@@ -181,8 +187,7 @@ async function countingDigests<Result>(
   const realSubtle = realCrypto.subtle;
   let digests = 0;
   const counting = {
-    getRandomValues: <View extends ArrayBufferView | null>(array: View): View =>
-      realCrypto.getRandomValues(array),
+    getRandomValues: <View extends ArrayBufferView | null>(array: View): View => realCrypto.getRandomValues(array),
     randomUUID: () => realCrypto.randomUUID(),
     subtle: {
       digest: (algorithm: AlgorithmIdentifier, data: BufferSource): Promise<ArrayBuffer> => {
@@ -192,13 +197,17 @@ async function countingDigests<Result>(
     },
   } as unknown as Crypto;
   Object.defineProperty(globalThis, 'crypto', {
-    value: counting, configurable: true, writable: true,
+    value: counting,
+    configurable: true,
+    writable: true,
   });
   try {
     return { result: await body(), digests };
   } finally {
     Object.defineProperty(globalThis, 'crypto', {
-      value: realCrypto, configurable: true, writable: true,
+      value: realCrypto,
+      configurable: true,
+      writable: true,
     });
   }
 }
@@ -273,7 +282,11 @@ describe('FilesystemObjectStorageBackend — CAS token strength (#786)', () => {
     // before it ever reaches the digest — which is why the stand-in forwards
     // `getRandomValues` instead of being a bare spread.
     const error = await withoutSubtleCrypto(() =>
-      backend.put('strength/no-fallback', bytes('hello')).then(() => null, (e: unknown) => e));
+      backend.put('strength/no-fallback', bytes('hello')).then(
+        () => null,
+        (e: unknown) => e,
+      ),
+    );
     expect(error).toBeInstanceOf(ObjectStorageBackendError);
     expect((error as Error).message).toMatch(/SubtleCrypto is not available/);
     // And it says *which* capability went missing.  The three WebCrypto
@@ -294,7 +307,11 @@ describe('FilesystemObjectStorageBackend — CAS token strength (#786)', () => {
     // where `put` still used the strong one.
     await backend.put('strength/no-fallback-read', bytes('hello'));
     const error = await withoutSubtleCrypto(() =>
-      backend.get('strength/no-fallback-read').then(() => null, (e: unknown) => e));
+      backend.get('strength/no-fallback-read').then(
+        () => null,
+        (e: unknown) => e,
+      ),
+    );
     expect(error).toBeInstanceOf(ObjectStorageBackendError);
     expect((error as Error).message).toMatch(/SubtleCrypto is not available/);
     expect((error as Error).message).toMatch(/compare-and-swap ETag from SHA-256/);
@@ -325,8 +342,11 @@ describe('FilesystemObjectStorageBackend — CAS token strength (#786)', () => {
     await backend.put('strength/relabel', first);
     const firstEtag = await expectedEtag(first);
     const error = await withoutSubtleCrypto(() =>
-      backend.put('strength/relabel', bytes('v2'), { ifMatch: firstEtag })
-        .then(() => null, (e: unknown) => e));
+      backend.put('strength/relabel', bytes('v2'), { ifMatch: firstEtag }).then(
+        () => null,
+        (e: unknown) => e,
+      ),
+    );
     expect((error as Error).message).toMatch(/SubtleCrypto is not available/);
     expect((error as Error).message).not.toMatch(/put-read-current/);
   });
@@ -338,9 +358,9 @@ describe('FilesystemObjectStorageBackend — CAS token strength (#786)', () => {
     // implementation that accepted either form.
     const body = bytes('v1');
     await backend.put('strength/legacy', body);
-    await expect(
-      backend.put('strength/legacy', bytes('v2'), { ifMatch: legacyFnv1aEtag(body) }),
-    ).rejects.toBeInstanceOf(ObjectStorageConcurrencyError);
+    await expect(backend.put('strength/legacy', bytes('v2'), { ifMatch: legacyFnv1aEtag(body) })).rejects.toBeInstanceOf(
+      ObjectStorageConcurrencyError,
+    );
   });
 });
 
@@ -395,8 +415,7 @@ describe('FilesystemObjectStorageBackend — the constructed collision (#786)', 
     // construction and prove nothing.
     expect(COLLIDING_BODY_A).not.toBe(COLLIDING_BODY_B);
     expect(COLLIDING_BODY_A.length).toBe(COLLIDING_BODY_B.length);
-    expect(legacyFnv1aEtag(bytes(COLLIDING_BODY_A)))
-      .toBe(legacyFnv1aEtag(bytes(COLLIDING_BODY_B)));
+    expect(legacyFnv1aEtag(bytes(COLLIDING_BODY_A))).toBe(legacyFnv1aEtag(bytes(COLLIDING_BODY_B)));
   });
 
   test('the shipped etag separates them', async () => {
@@ -425,7 +444,7 @@ describe('FilesystemObjectStorageBackend — the constructed collision (#786)', 
     await backend.put('collision/cas', bytes(COLLIDING_BODY_B));
 
     await expect(
-      backend.put('collision/cas', bytes('the holder\'s own next revision'), { ifMatch: heldEtag }),
+      backend.put('collision/cas', bytes("the holder's own next revision"), { ifMatch: heldEtag }),
     ).rejects.toBeInstanceOf(ObjectStorageConcurrencyError);
 
     // Refused *and* nothing written: the attacker's body is still there, so
@@ -464,16 +483,14 @@ describe('FilesystemObjectStorageBackend — the constructed collision (#786)', 
  */
 describe('FilesystemObjectStorageBackend — when the etag digest is derived', () => {
   test('a first write derives exactly the one etag it returns', async () => {
-    const { result, digests } = await countingDigests(() =>
-      backend.put('digest/first', bytes('v1')));
+    const { result, digests } = await countingDigests(() => backend.put('digest/first', bytes('v1')));
     expect(result.etag).toBe(await expectedEtag(bytes('v1')));
     expect(digests).toBe(1);
   });
 
   test('an overwrite with no CAS option derives one digest, not two', async () => {
     await backend.put('digest/plain', bytes('v1'));
-    const { digests } = await countingDigests(() =>
-      backend.put('digest/plain', bytes('v2')));
+    const { digests } = await countingDigests(() => backend.put('digest/plain', bytes('v2')));
     // The body being written, and nothing for the bytes being replaced.
     expect(digests).toBe(1);
   });
@@ -481,8 +498,11 @@ describe('FilesystemObjectStorageBackend — when the etag digest is derived', (
   test("an ifNoneMatch:'*' conflict derives no digest at all", async () => {
     await backend.put('digest/create-conflict', bytes('v1'));
     const { digests } = await countingDigests(() =>
-      backend.put('digest/create-conflict', bytes('v2'), { ifNoneMatch: '*' })
-        .then(() => null, () => null));
+      backend.put('digest/create-conflict', bytes('v2'), { ifNoneMatch: '*' }).then(
+        () => null,
+        () => null,
+      ),
+    );
     // The branch asks whether bytes are there, which `readFile` already
     // answered; it never reads the token's value.
     expect(digests).toBe(0);
@@ -494,8 +514,7 @@ describe('FilesystemObjectStorageBackend — when the etag digest is derived', (
     // Derived before the counter is installed, so the expectation counts
     // only what `put` itself does.
     const firstEtag = await expectedEtag(first);
-    const { digests } = await countingDigests(() =>
-      backend.put('digest/cas', bytes('v2'), { ifMatch: firstEtag }));
+    const { digests } = await countingDigests(() => backend.put('digest/cas', bytes('v2'), { ifMatch: firstEtag }));
     // One for the bytes on disk — the comparison's left-hand side — and one
     // for the body being written.  Dropping either is a different defect
     // from the one the cases above are about.

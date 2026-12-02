@@ -24,7 +24,7 @@ import type { ActorRef } from '../../src/ActorRef.js';
 
 const ROLES = ['a', 'b', 'c'] as const;
 
-type Role = typeof ROLES[number];
+type Role = (typeof ROLES)[number];
 
 /** `from` rides along so a replica can tell whose events it has applied. */
 type AddCommand = { kind: 'add'; n: number; from: Role };
@@ -49,7 +49,9 @@ class ReplicatedCounter extends ReplicatedEventSourcedActor<Command, Event, { va
    * from both peers as well as itself.
    */
   readonly sources = new Set<Role>();
-  initialState(): { value: number } { return { value: 0 }; }
+  initialState(): { value: number } {
+    return { value: 0 };
+  }
   onEvent(s: { value: number }, e: Event): { value: number } {
     this.sources.add(e.from);
     return { value: s.value + e.n };
@@ -58,9 +60,13 @@ class ReplicatedCounter extends ReplicatedEventSourcedActor<Command, Event, { va
     if (c.kind === 'add') await this.persist({ kind: 'added', n: c.n, from: c.from });
   }
   /** Test hook — read the state without going through ask(). */
-  getValue(): number { return this.state.value; }
+  getValue(): number {
+    return this.state.value;
+  }
   /** Tighter gossip than production default so the test converges quickly. */
-  protected override pubsubGossipIntervalMs(): number { return 80; }
+  protected override pubsubGossipIntervalMs(): number {
+    return 80;
+  }
 }
 
 /**
@@ -78,10 +84,7 @@ class ReplicatedCounter extends ReplicatedEventSourcedActor<Command, Event, { va
  * delivering, it is what the events under test depend on, and it leaves the
  * counter at 0 so no assertion has to know it happened.
  */
-async function awaitReplicationMesh(
-  refs: Map<Role, ActorRef<Command>>,
-  instances: Map<Role, ReplicatedCounter>,
-): Promise<void> {
+async function awaitReplicationMesh(refs: Map<Role, ActorRef<Command>>, instances: Map<Role, ReplicatedCounter>): Promise<void> {
   await awaitCondition(
     () => {
       for (const role of ROLES) refs.get(role)!.tell({ kind: 'add', n: 0, from: role });
@@ -104,11 +107,7 @@ describe('Replicated ES — three-node convergence', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       // Capture each instance via a shared map keyed by role so we can
       // ask them for their state directly (the factory returns
@@ -116,14 +115,11 @@ describe('Replicated ES — three-node convergence', () => {
       const instances = new Map<Role, ReplicatedCounter>();
       const refs = new Map<Role, ActorRef<Command>>();
       for (const role of ROLES) {
-        const ref = spec.systemFor(role).spawn(
-          () => {
-            const inst = new ReplicatedCounter();
-            instances.set(role, inst);
-            return inst as unknown as _Actor<Command>;
-          },
-          `counter-${role}`,
-        );
+        const ref = spec.systemFor(role).spawn(() => {
+          const inst = new ReplicatedCounter();
+          instances.set(role, inst);
+          return inst as unknown as _Actor<Command>;
+        }, `counter-${role}`);
         refs.set(role, ref);
       }
 
@@ -136,10 +132,11 @@ describe('Replicated ES — three-node convergence', () => {
       refs.get('c')!.tell({ kind: 'add', n: 1_000, from: 'c' });
 
       // Convergence: all three counters reach 1110.
-      await awaitCondition(
-        () => ROLES.every((role) => instances.get(role)?.getValue() === 1110),
-        { timeoutMs: 5_000, intervalMs: 25, label: 'all three replicas converged to 1110' },
-      );
+      await awaitCondition(() => ROLES.every((role) => instances.get(role)?.getValue() === 1110), {
+        timeoutMs: 5_000,
+        intervalMs: 25,
+        label: 'all three replicas converged to 1110',
+      });
       for (const role of ROLES) expect(instances.get(role)!.getValue()).toBe(1110);
     } finally {
       await spec.stop();
@@ -155,23 +152,16 @@ describe('Replicated ES — three-node convergence', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const instances = new Map<Role, ReplicatedCounter>();
       const refs = new Map<Role, ActorRef<Command>>();
       for (const role of ROLES) {
-        const ref = spec.systemFor(role).spawn(
-          () => {
-            const inst = new ReplicatedCounter();
-            instances.set(role, inst);
-            return inst as unknown as _Actor<Command>;
-          },
-          `counter-${role}`,
-        );
+        const ref = spec.systemFor(role).spawn(() => {
+          const inst = new ReplicatedCounter();
+          instances.set(role, inst);
+          return inst as unknown as _Actor<Command>;
+        }, `counter-${role}`);
         refs.set(role, ref);
       }
       await awaitReplicationMesh(refs, instances);
@@ -184,14 +174,11 @@ describe('Replicated ES — three-node convergence', () => {
       for (let round = 0; round < 3; round++) {
         for (const role of ROLES) refs.get(role)!.tell({ kind: 'add', n: 1, from: role });
         const expected = (round + 1) * ROLES.length;
-        await awaitCondition(
-          () => ROLES.every((role) => instances.get(role)?.getValue() === expected),
-          {
-            timeoutMs: 10_000,
-            intervalMs: 25,
-            label: `every replica observed all ${expected} events after round ${round + 1}`,
-          },
-        );
+        await awaitCondition(() => ROLES.every((role) => instances.get(role)?.getValue() === expected), {
+          timeoutMs: 10_000,
+          intervalMs: 25,
+          label: `every replica observed all ${expected} events after round ${round + 1}`,
+        });
       }
 
       for (const role of ROLES) expect(instances.get(role)!.getValue()).toBe(9);

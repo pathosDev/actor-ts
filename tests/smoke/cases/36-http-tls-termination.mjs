@@ -63,7 +63,8 @@ import { connect as http2Connect } from 'node:http2';
 import { connect as tlsConnect } from 'node:tls';
 
 export const name = 'http tls termination';
-export const description = 'the native (both listeners), Hono and Express backends terminate TLS with a CA-verified client on every runtime, native, Hono, Fastify and Express verify a client certificate against the configured ca (or, on Deno, refuse the demand), and on Node native and Express hold the header deadline inside TLS and Hono idle-timeout on an HTTP/2 session';
+export const description =
+  'the native (both listeners), Hono and Express backends terminate TLS with a CA-verified client on every runtime, native, Hono, Fastify and Express verify a client certificate against the configured ca (or, on Deno, refuse the demand), and on Node native and Express hold the header deadline inside TLS and Hono idle-timeout on an HTTP/2 session';
 
 const FIXTURES = new URL('../../fixtures/tls/', import.meta.url);
 const SETTLE_TIMEOUT_MS = 5_000;
@@ -98,11 +99,22 @@ function requestOnce(transport, options) {
     req = transport({ method: 'GET', path: '/', ...options }, (res) => {
       let body = '';
       res.setEncoding('utf8');
-      res.on('data', (chunk) => { body += chunk; });
-      res.on('end', () => { clearTimeout(timer); resolve({ status: res.statusCode, body }); });
-      res.on('error', (e) => { clearTimeout(timer); reject(e); });
+      res.on('data', (chunk) => {
+        body += chunk;
+      });
+      res.on('end', () => {
+        clearTimeout(timer);
+        resolve({ status: res.statusCode, body });
+      });
+      res.on('error', (e) => {
+        clearTimeout(timer);
+        reject(e);
+      });
     });
-    req.on('error', (e) => { clearTimeout(timer); reject(e); });
+    req.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
     req.end();
   });
 }
@@ -117,7 +129,9 @@ function watchTls({ port, ca, payload, withinMs }) {
     let received = '';
     let settled = false;
     let timer;
-    const socket = tlsConnect({ host: '127.0.0.1', port, ca, servername: 'localhost' }, () => { socket.write(payload); });
+    const socket = tlsConnect({ host: '127.0.0.1', port, ca, servername: 'localhost' }, () => {
+      socket.write(payload);
+    });
     const finish = (closed) => {
       if (settled) return;
       settled = true;
@@ -125,8 +139,12 @@ function watchTls({ port, ca, payload, withinMs }) {
       socket.destroy();
       resolve({ closed, received });
     };
-    socket.on('data', (chunk) => { received += chunk.toString('latin1'); });
-    socket.on('error', () => { /* a reset is observed as the 'close' that follows */ });
+    socket.on('data', (chunk) => {
+      received += chunk.toString('latin1');
+    });
+    socket.on('error', () => {
+      /* a reset is observed as the 'close' that follows */
+    });
     socket.once('close', () => finish(true));
     timer = setTimeout(() => finish(false), withinMs);
   });
@@ -138,10 +156,20 @@ function http2RequestOnce(session) {
     const timer = setTimeout(() => reject(new Error(`no HTTP/2 response within ${SETTLE_TIMEOUT_MS}ms`)), SETTLE_TIMEOUT_MS);
     const req = session.request({ ':path': '/' });
     let status;
-    req.on('response', (headers) => { status = headers[':status']; });
-    req.on('data', () => { /* drained, or 'end' never comes */ });
-    req.on('end', () => { clearTimeout(timer); resolve({ status, endedAt: performance.now() }); });
-    req.on('error', (e) => { clearTimeout(timer); reject(e); });
+    req.on('response', (headers) => {
+      status = headers[':status'];
+    });
+    req.on('data', () => {
+      /* drained, or 'end' never comes */
+    });
+    req.on('end', () => {
+      clearTimeout(timer);
+      resolve({ status, endedAt: performance.now() });
+    });
+    req.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
   });
 }
 
@@ -153,7 +181,10 @@ function sessionClosedAfter(session, since, withinMs) {
       return;
     }
     const timer = setTimeout(() => resolve(null), withinMs);
-    session.once('close', () => { clearTimeout(timer); resolve(performance.now() - since); });
+    session.once('close', () => {
+      clearTimeout(timer);
+      resolve(performance.now() - since);
+    });
   });
 }
 
@@ -190,7 +221,9 @@ async function assertTerminatesTls({ label, port, ca }) {
     cleartext = null;
   }
   if (cleartext !== null) {
-    throw new Error(`[${label}] a cleartext request to the TLS port was answered ${cleartext.status} — TLS is not being terminated`);
+    throw new Error(
+      `[${label}] a cleartext request to the TLS port was answered ${cleartext.status} — TLS is not being terminated`,
+    );
   }
 }
 
@@ -206,13 +239,17 @@ async function assertHeaderDeadlineInsideTls({ label, port, ca }) {
     throw new Error(`[${label}] the kept-alive HTTPS request was not answered: ${JSON.stringify(kept.received.slice(0, 60))}`);
   }
   if (kept.closed) {
-    throw new Error(`[${label}] a kept-alive HTTPS connection was torn down by the header deadline — it stayed on the TCP socket instead of following the connection into TLS`);
+    throw new Error(
+      `[${label}] a kept-alive HTTPS connection was torn down by the header deadline — it stayed on the TCP socket instead of following the connection into TLS`,
+    );
   }
 
   const partial = 'GET / HTTP/1.1\r\nHost: localhost\r\n';
   const slow = await watchTls({ port, ca, payload: partial, withinMs: EXPIRY_WINDOW_MS });
   if (!slow.closed) {
-    throw new Error(`[${label}] a TLS slow-loris was not cut within ${EXPIRY_WINDOW_MS}ms of a ${HEADER_DEADLINE_MS}ms header deadline`);
+    throw new Error(
+      `[${label}] a TLS slow-loris was not cut within ${EXPIRY_WINDOW_MS}ms of a ${HEADER_DEADLINE_MS}ms header deadline`,
+    );
   }
   if (!slow.received.includes('408 Request Timeout')) {
     throw new Error(`[${label}] a TLS slow-loris was cut without a readable 408 — the status line went out beneath TLS`);
@@ -226,18 +263,18 @@ async function assertHeaderDeadlineInsideTls({ label, port, ca }) {
  * The binding and the client session are released on every path.
  */
 async function http2IdleLeg({ system, HttpExtensionId, HttpServerOptions, routes, cert, key, ca }) {
-  const serverOptions = HttpServerOptions.create()
-    .withTls({ cert, key })
-    .withHttp2()
-    .withIdleTimeoutMs(H2_IDLE_TIMEOUT_MS);
-  const binding = await system.extension(HttpExtensionId)
+  const serverOptions = HttpServerOptions.create().withTls({ cert, key }).withHttp2().withIdleTimeoutMs(H2_IDLE_TIMEOUT_MS);
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .withServerOptions(serverOptions)
     .bind(routes);
   let session;
   try {
     session = http2Connect(`https://127.0.0.1:${binding.port}`, { ca, servername: 'localhost' });
-    session.on('error', () => { /* a reset is observed as the 'close' that follows */ });
+    session.on('error', () => {
+      /* a reset is observed as the 'close' that follows */
+    });
     const answered = await http2RequestOnce(session);
     if (session.alpnProtocol !== 'h2') {
       throw new Error(`the HTTP/2 leg negotiated ${session.alpnProtocol}, not h2 — it proves nothing about sessions`);
@@ -245,10 +282,14 @@ async function http2IdleLeg({ system, HttpExtensionId, HttpServerOptions, routes
     if (answered.status !== 200) throw new Error(`the HTTP/2 request answered ${answered.status}`);
     const closedAfterMs = await sessionClosedAfter(session, answered.endedAt, H2_WATCH_MS);
     if (closedAfterMs === null) {
-      throw new Error(`an idle HTTP/2 session was still open ${H2_WATCH_MS}ms after its response under a ${H2_IDLE_TIMEOUT_MS}ms idle-timeout — the bound never reached the session`);
+      throw new Error(
+        `an idle HTTP/2 session was still open ${H2_WATCH_MS}ms after its response under a ${H2_IDLE_TIMEOUT_MS}ms idle-timeout — the bound never reached the session`,
+      );
     }
     if (closedAfterMs > H2_CLOSE_WITHIN_MS || closedAfterMs < H2_CLOSE_NOT_BEFORE_MS) {
-      throw new Error(`an idle HTTP/2 session closed ${Math.round(closedAfterMs)}ms after its response, outside ${H2_CLOSE_NOT_BEFORE_MS}–${H2_CLOSE_WITHIN_MS}ms for a ${H2_IDLE_TIMEOUT_MS}ms idle-timeout`);
+      throw new Error(
+        `an idle HTTP/2 session closed ${Math.round(closedAfterMs)}ms after its response, outside ${H2_CLOSE_NOT_BEFORE_MS}–${H2_CLOSE_WITHIN_MS}ms for a ${H2_IDLE_TIMEOUT_MS}ms idle-timeout`,
+      );
     }
   } finally {
     session?.destroy();
@@ -262,10 +303,7 @@ async function honoArm(context) {
   let binding;
   try {
     try {
-      binding = await system.extension(HttpExtensionId)
-        .newServerAt('127.0.0.1', 0)
-        .withServerOptions(serverOptions)
-        .bind(routes);
+      binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).withServerOptions(serverOptions).bind(routes);
     } catch (e) {
       console.log(`  (hono arm skipped: could not bind a TLS server on this runtime — ${e.message})`);
       return false;
@@ -327,7 +365,8 @@ async function mintCertificate(commonName, issuer, authority) {
   const sequence = (...content) => derElement(0x30, ...content);
   const yes = () => derElement(0x01, Uint8Array.of(0xff));
   const name = (common) => sequence(derElement(0x31, sequence(derObjectIdentifier('2.5.4.3'), derElement(0x0c, text(common)))));
-  const extension = (id, critical, value) => sequence(derObjectIdentifier(id), ...(critical ? [yes()] : []), derElement(0x04, value));
+  const extension = (id, critical, value) =>
+    sequence(derObjectIdentifier(id), ...(critical ? [yes()] : []), derElement(0x04, value));
   const ecdsaWithSha256 = derObjectIdentifier('1.2.840.10045.4.3.2');
   const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const subjectPublicKeyInfo = new Uint8Array(publicKey.export({ type: 'spki', format: 'der' }));
@@ -351,15 +390,20 @@ async function mintCertificate(commonName, issuer, authority) {
     sequence(derElement(0x17, text('200101000000Z')), derElement(0x17, text('491231235959Z'))),
     name(commonName),
     subjectPublicKeyInfo,
-    derElement(0xa3, sequence(
-      ...usage,
-      extension('2.5.29.14', false, derElement(0x04, keyIdentifier)),
-      extension('2.5.29.35', false, sequence(derElement(0x80, signer.keyIdentifier))),
-    )),
+    derElement(
+      0xa3,
+      sequence(
+        ...usage,
+        extension('2.5.29.14', false, derElement(0x04, keyIdentifier)),
+        extension('2.5.29.35', false, sequence(derElement(0x80, signer.keyIdentifier))),
+      ),
+    ),
   );
   const signature = new Uint8Array(sign('sha256', toBeSigned, signer.privateKey));
   const der = sequence(toBeSigned, sequence(ecdsaWithSha256), derElement(0x03, Uint8Array.of(0), signature));
-  const lines = Buffer.from(der).toString('base64').match(/.{1,64}/g);
+  const lines = Buffer.from(der)
+    .toString('base64')
+    .match(/.{1,64}/g);
   return {
     commonName,
     privateKey,
@@ -402,7 +446,11 @@ async function clientCertificateLeg(context, { label, system, backend }) {
     const presenting = async (client) => {
       try {
         const response = await requestOnce(httpsRequest, {
-          host: '127.0.0.1', port: binding.port, ca, servername: 'localhost', agent: false,
+          host: '127.0.0.1',
+          port: binding.port,
+          ca,
+          servername: 'localhost',
+          agent: false,
           ...(client ? { cert: client.cert, key: client.key } : {}),
         });
         return response.status;
@@ -412,9 +460,14 @@ async function clientCertificateLeg(context, { label, system, backend }) {
     };
     const admitted = await presenting(clients.configured);
     if (admitted !== 200) {
-      throw new Error(`[${label}] a client certificate signed by the configured ca was not answered (${admitted ?? 'refused'}) on ${runtime}`);
+      throw new Error(
+        `[${label}] a client certificate signed by the configured ca was not answered (${admitted ?? 'refused'}) on ${runtime}`,
+      );
     }
-    for (const [who, client] of [['one signed by an unrelated CA', clients.unrelated], ['a client without a certificate', undefined]]) {
+    for (const [who, client] of [
+      ['one signed by an unrelated CA', clients.unrelated],
+      ['a client without a certificate', undefined],
+    ]) {
       const answered = await presenting(client);
       if (answered !== null) throw new Error(`[${label}] ${who} was answered ${answered} under requestClientCert on ${runtime}`);
     }
@@ -443,7 +496,8 @@ async function expressArm(context) {
   const { system, runtime, HttpExtensionId, ExpressBackend, serverOptions, routes, ca } = context;
   let binding;
   try {
-    binding = await system.extension(HttpExtensionId)
+    binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new ExpressBackend())
       .withServerOptions(serverOptions)
@@ -466,7 +520,8 @@ async function nativeArm(context) {
   for (const listener of ['runtime', 'node']) {
     let binding;
     try {
-      binding = await system.extension(HttpExtensionId)
+      binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener(listener)))
         .withServerOptions(serverOptions)
@@ -481,7 +536,16 @@ async function nativeArm(context) {
 
 export async function run({ actorTs, runtime, loadEntry }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
-  const { HttpExtensionId, HttpServerOptions, ExpressBackend, NativeHttpBackend, NativeHttpBackendOptions, completeText, get, path } = await loadEntry('http');
+  const {
+    HttpExtensionId,
+    HttpServerOptions,
+    ExpressBackend,
+    NativeHttpBackend,
+    NativeHttpBackendOptions,
+    completeText,
+    get,
+    path,
+  } = await loadEntry('http');
 
   const hono = await loadable('hono');
   const express = await loadable('express');
@@ -505,15 +569,27 @@ export async function run({ actorTs, runtime, loadEntry }) {
     .withLogLevel(LogLevel.Off)
     .withConfig({ 'actor-ts': { http: { backend: 'fastify' } } });
   const fastifySystem = ActorSystem.create('smoke-http-tls-fastify', fastifyOptions);
-  const routes = path('', get(() => completeText(200, 'tls on this runtime')));
-  const serverOptions = HttpServerOptions.create()
-    .withTls({ cert, key })
-    .withHeaderTimeoutMs(HEADER_DEADLINE_MS);
+  const routes = path(
+    '',
+    get(() => completeText(200, 'tls on this runtime')),
+  );
+  const serverOptions = HttpServerOptions.create().withTls({ cert, key }).withHeaderTimeoutMs(HEADER_DEADLINE_MS);
   // Deno refuses every demand at bind, so it never needs a client certificate.
   const clients = runtime === 'deno' ? undefined : await mintClients();
   const context = {
-    system, runtime, HttpExtensionId, HttpServerOptions, ExpressBackend, NativeHttpBackend, NativeHttpBackendOptions,
-    serverOptions, routes, cert, key, ca, clients,
+    system,
+    runtime,
+    HttpExtensionId,
+    HttpServerOptions,
+    ExpressBackend,
+    NativeHttpBackend,
+    NativeHttpBackendOptions,
+    serverOptions,
+    routes,
+    cert,
+    key,
+    ca,
+    clients,
   };
   try {
     // The native backend needs no package, so its arm never skips.
@@ -525,7 +601,7 @@ export async function run({ actorTs, runtime, loadEntry }) {
         backend: () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener(listener)),
       });
     }
-    const honoBound = hono.ok && await honoArm(context);
+    const honoBound = hono.ok && (await honoArm(context));
     if (!hono.ok) console.log(`  (hono arm skipped: hono not loadable on this runtime — ${hono.reason})`);
     if (express.ok) await expressArm(context);
     else console.log(`  (express arm skipped: express not loadable on this runtime — ${express.reason})`);

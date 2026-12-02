@@ -123,9 +123,7 @@ type RouterRig = {
  * subscription.  The warm-up envelopes are then forgotten.
  */
 async function setUp(): Promise<RouterRig> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   system = ActorSystem.create('router-sys', systemOptions);
   const cluster = new StandInCluster(system);
   cluster.add(SELF, 'up');
@@ -139,7 +137,8 @@ async function setUp(): Promise<RouterRig> {
     const before = cluster.sentTo.length;
     for (let id = from; id < from + count; id++) router.tell({ kind: 'work', id });
     await awaitCondition(() => cluster.sentTo.length === before + count, {
-      timeoutMs: 2_000, label: `${count} routed envelopes reached the transport`,
+      timeoutMs: 2_000,
+      label: `${count} routed envelopes reached the transport`,
     });
   };
   await tellBatch(-2, 2);
@@ -187,7 +186,8 @@ describe('ClusterRouter — routee set follows reachability (#942)', () => {
     cluster.transition(SELF, 'unreachable', (member) => new MemberUnreachable(member));
     router.tell({ kind: 'work', id: 99 });
     await awaitCondition(() => letters.length === 1, {
-      timeoutMs: 2_000, label: 'the unroutable message reached dead letters',
+      timeoutMs: 2_000,
+      label: 'the unroutable message reached dead letters',
     });
     expect(letters[0]!.message).toEqual({ kind: 'work', id: 99 });
     expect(cluster.sentTo).toEqual([]);

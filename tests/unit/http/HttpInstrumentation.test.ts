@@ -33,16 +33,40 @@ class Echo extends Actor<EchoMessage> {
 }
 
 function requestsTotal(registry: MetricsRegistry, labels: Record<string, string>): number {
-  const sample = registry.collect().find((candidate) => candidate.name === 'http_server_requests_total'
-    && Object.entries(labels).every(([key, value]) => candidate.labels[key] === value));
+  const sample = registry
+    .collect()
+    .find(
+      (candidate) =>
+        candidate.name === 'http_server_requests_total'
+        && Object.entries(labels).every(([key, value]) => candidate.labels[key] === value),
+    );
   return sample?.value ?? 0;
 }
 
 const routes = concat(
-  path('users', path(':id', get(() => complete(Status.OK, 'user')))),
-  path('missing', get(() => { throw new HttpError(Status.NotFound, 'no such thing'); })),
-  path('broken', get(() => { throw new Error('boom'); })),
-  path('orders', post(() => complete(Status.Created, 'made'))),
+  path(
+    'users',
+    path(
+      ':id',
+      get(() => complete(Status.OK, 'user')),
+    ),
+  ),
+  path(
+    'missing',
+    get(() => {
+      throw new HttpError(Status.NotFound, 'no such thing');
+    }),
+  ),
+  path(
+    'broken',
+    get(() => {
+      throw new Error('boom');
+    }),
+  ),
+  path(
+    'orders',
+    post(() => complete(Status.Created, 'made')),
+  ),
   fallback(() => complete(Status.NotFound, 'nothing here')),
 );
 
@@ -92,8 +116,16 @@ describe('HTTP RED metrics (#656)', () => {
     const system = newSystem();
     const registry = system.extension(MetricsExtensionId).enable();
     const redirecting = concat(
-      path('returned', get(() => complete(Status.Found, null, { location: 'https://elsewhere.example/' }))),
-      path('thrown', get(() => { throw new HttpError(Status.Found, 'moved', undefined, { location: 'https://elsewhere.example/' }); })),
+      path(
+        'returned',
+        get(() => complete(Status.Found, null, { location: 'https://elsewhere.example/' })),
+      ),
+      path(
+        'thrown',
+        get(() => {
+          throw new HttpError(Status.Found, 'moved', undefined, { location: 'https://elsewhere.example/' });
+        }),
+      ),
     );
     const kit = await RouteTestKit.of(redirecting, system);
 
@@ -133,7 +165,10 @@ describe('W3C traceparent continuation (#656)', () => {
     const tracer = new RecordingTracer();
     system.extension(TracingExtensionId).enable(tracer);
     const echo = system.spawn(Echo, 'echo');
-    const traced = path('echo', get(async () => complete(Status.OK, await echo.ask<string>({ kind: 'echo', text: 'hi' }, 1_000))));
+    const traced = path(
+      'echo',
+      get(async () => complete(Status.OK, await echo.ask<string>({ kind: 'echo', text: 'hi' }, 1_000))),
+    );
     return { kit: await RouteTestKit.of(traced, system), tracer };
   }
 
@@ -151,7 +186,9 @@ describe('W3C traceparent continuation (#656)', () => {
     expect(server.attributes['http.route']).toBe('/echo');
     expect(server.attributes['http.response.status_code']).toBe(200);
 
-    const actorSpans = spans.filter((span) => span.attributes['actor.path'] !== undefined && String(span.attributes['actor.path']).endsWith('/echo'));
+    const actorSpans = spans.filter(
+      (span) => span.attributes['actor.path'] !== undefined && String(span.attributes['actor.path']).endsWith('/echo'),
+    );
     expect(actorSpans.length).toBeGreaterThan(0);
     for (const span of actorSpans) {
       expect(span.context.traceId).toBe(traceId);

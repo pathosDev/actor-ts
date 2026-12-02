@@ -94,8 +94,8 @@ const dynamoDbSdkLazy: Lazy<Promise<DynamoDbSdkModule>> = Lazy.of(async () => {
   } catch (e) {
     throw new Error(
       'The DynamoDB persistence backends require the "@aws-sdk/client-dynamodb" package.  '
-      + 'Install it with: npm install @aws-sdk/client-dynamodb\nOriginal error: '
-      + (e instanceof Error ? e.message : String(e)),
+        + 'Install it with: npm install @aws-sdk/client-dynamodb\nOriginal error: '
+        + (e instanceof Error ? e.message : String(e)),
     );
   }
 });
@@ -189,9 +189,7 @@ function clientSettingsOf(connection: DynamoDbConnection): Record<string, unknow
 }
 
 /** Build (or pass through) the operations façade for a store. */
-export async function buildDynamoDbOperations(
-  connection: DynamoDbConnection,
-): Promise<DynamoDbOperations> {
+export async function buildDynamoDbOperations(connection: DynamoDbConnection): Promise<DynamoDbOperations> {
   if (connection.operations) return connection.operations;
   const sdk = await dynamoDbSdkLazy.get();
   const client = new sdk.DynamoDBClient({
@@ -205,8 +203,7 @@ export async function buildDynamoDbOperations(
 
 /** Wrap an SDK client so the stores see flat operations instead of commands. */
 function adaptDynamoDbClient(client: DynamoDbClientLike, sdk: DynamoDbSdkModule): DynamoDbOperations {
-  const send = async <TResult>(command: unknown): Promise<TResult> =>
-    (await client.send(command)) as TResult;
+  const send = async <TResult>(command: unknown): Promise<TResult> => (await client.send(command)) as TResult;
   return {
     putItem: (input) => send(new sdk.PutItemCommand(input)),
     getItem: (input) => send<DynamoDbGetResult>(new sdk.GetItemCommand(input)),
@@ -218,7 +215,9 @@ function adaptDynamoDbClient(client: DynamoDbClientLike, sdk: DynamoDbSdkModule)
     transactWriteItems: (input) => send(new sdk.TransactWriteItemsCommand(input)),
     createTable: (input) => send(new sdk.CreateTableCommand(input)),
     describeTable: (input) => send<DynamoDbTableDescription>(new sdk.DescribeTableCommand(input)),
-    async close() { client.destroy?.(); },
+    async close() {
+      client.destroy?.();
+    },
   };
 }
 

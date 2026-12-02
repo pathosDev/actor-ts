@@ -30,7 +30,9 @@ function newSystem(name: string): ActorSystem {
 /** A promise the test resolves by hand. */
 function gate(): { readonly opened: Promise<void>; readonly open: () => void } {
   let open!: () => void;
-  const opened = new Promise<void>((resolve) => { open = resolve; });
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
   return { opened, open };
 }
 
@@ -39,12 +41,14 @@ describe('async typed handlers (#660)', () => {
     const system = newSystem('typed-async-order');
     const events: string[] = [];
     const first = gate();
-    const ref = system.spawnTypedAnonymous(Behaviors.receive<string>(async (_context, message) => {
-      events.push(`start:${message}`);
-      if (message === 'a') await first.opened;
-      events.push(`end:${message}`);
-      return Behaviors.same;
-    }));
+    const ref = system.spawnTypedAnonymous(
+      Behaviors.receive<string>(async (_context, message) => {
+        events.push(`start:${message}`);
+        if (message === 'a') await first.opened;
+        events.push(`end:${message}`);
+        return Behaviors.same;
+      }),
+    );
 
     ref.tell('a');
     ref.tell('b');
@@ -78,17 +82,24 @@ describe('async typed handlers (#660)', () => {
     const system = newSystem('typed-async-supervise');
     const decided: string[] = [];
     let starts = 0;
-    const behavior = Behaviors.supervise(Behaviors.setup<string>(() => {
-      starts++;
-      return Behaviors.receive<string>(async (_context, message) => {
-        await Promise.resolve();
-        if (message === 'fail') throw new Error('async failure');
-        return Behaviors.same;
-      });
-    })).onFailure(new OneForOneStrategy((error) => {
-      decided.push(error.message);
-      return Directive.Restart;
-    }, { maxRetries: 5, withinTimeRangeMs: 1_000 }));
+    const behavior = Behaviors.supervise(
+      Behaviors.setup<string>(() => {
+        starts++;
+        return Behaviors.receive<string>(async (_context, message) => {
+          await Promise.resolve();
+          if (message === 'fail') throw new Error('async failure');
+          return Behaviors.same;
+        });
+      }),
+    ).onFailure(
+      new OneForOneStrategy(
+        (error) => {
+          decided.push(error.message);
+          return Directive.Restart;
+        },
+        { maxRetries: 5, withinTimeRangeMs: 1_000 },
+      ),
+    );
     const ref = system.spawnTypedAnonymous(behavior);
     ref.tell('fail');
     await awaitCondition(() => decided.length === 1 && starts === 2, {
@@ -101,19 +112,30 @@ describe('async typed handlers (#660)', () => {
     const system = newSystem('typed-async-signal');
     const seen: string[] = [];
     let child: ActorRef<string> | null = null;
-    const parent = system.spawnTypedAnonymous(Behaviors.setup<string>((context) => {
-      child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
-      context.watch(child);
-      return Behaviors.receiveWithSignal<string>(
-        (_context, message) => { seen.push(`before:${message}`); return Behaviors.same; },
-        async (_context, signal) => {
-          await Promise.resolve();
-          if (signal.kind !== 'terminated') return Behaviors.same;
-          seen.push('terminated');
-          return Behaviors.receive<string>((_context, message) => { seen.push(`after:${message}`); return Behaviors.same; });
-        },
-      );
-    }));
+    const parent = system.spawnTypedAnonymous(
+      Behaviors.setup<string>((context) => {
+        child = context.spawn(
+          Behaviors.receiveMessage<string>(() => Behaviors.same),
+          'kid',
+        );
+        context.watch(child);
+        return Behaviors.receiveWithSignal<string>(
+          (_context, message) => {
+            seen.push(`before:${message}`);
+            return Behaviors.same;
+          },
+          async (_context, signal) => {
+            await Promise.resolve();
+            if (signal.kind !== 'terminated') return Behaviors.same;
+            seen.push('terminated');
+            return Behaviors.receive<string>((_context, message) => {
+              seen.push(`after:${message}`);
+              return Behaviors.same;
+            });
+          },
+        );
+      }),
+    );
     await awaitCondition(() => child !== null, { label: 'the parent spawned its child' });
     child!.stop();
     await awaitCondition(() => seen.includes('terminated'), { label: 'the async signal handler ran' });

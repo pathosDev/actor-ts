@@ -26,7 +26,9 @@ export const scenario: BrokerScenario<S3Context> = {
       let caught: unknown = null;
       try {
         await store.put(exists, new Uint8Array([1]), { ifNoneMatch: '*' });
-      } catch (e) { caught = e; }
+      } catch (e) {
+        caught = e;
+      }
       if (!(caught instanceof ObjectStorageConcurrencyError)) {
         throw new Error(`expected ObjectStorageConcurrencyError, got ${caught}`);
       }
@@ -37,7 +39,9 @@ export const scenario: BrokerScenario<S3Context> = {
       caught = null;
       try {
         await store.put(moved, new Uint8Array([2]), { ifMatch: stale });
-      } catch (e) { caught = e; }
+      } catch (e) {
+        caught = e;
+      }
       if (!(caught instanceof ObjectStorageConcurrencyError)) {
         throw new Error(`expected ObjectStorageConcurrencyError on stale ifMatch, got ${caught}`);
       }

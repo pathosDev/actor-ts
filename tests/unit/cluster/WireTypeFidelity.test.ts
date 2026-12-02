@@ -47,8 +47,12 @@ function mockSocket(): MockSocket {
   return {
     writes: [],
     ended: false,
-    write(data: Uint8Array): void { this.writes.push(data); },
-    end(): void { this.ended = true; },
+    write(data: Uint8Array): void {
+      this.writes.push(data);
+    },
+    end(): void {
+      this.ended = true;
+    },
   };
 }
 
@@ -82,9 +86,15 @@ class RecordingLogger implements Logger {
   debug(): void {}
   info(): void {}
   warn(): void {}
-  error(message: string): void { this.errors.push(message); }
-  withSource(): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  error(message: string): void {
+    this.errors.push(message);
+  }
+  withSource(): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 }
 
 const addressA = new NodeAddress('fidelity', '127.0.0.1', 21_001, 'test-run');
@@ -116,18 +126,37 @@ function connect(receiverOptions?: TcpTransportOptions): Link {
   const receiverSocket = mockSocket();
   (sender as unknown as TransportInternals).attachInbound(senderSocket);
   (sender as unknown as TransportInternals).onData(
-    senderSocket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: addressB.toJSON() }),
+    senderSocket,
+    encodeFrame({
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: addressB.toJSON(),
+    }),
   );
   (receiver as unknown as TransportInternals).attachInbound(receiverSocket);
   (receiver as unknown as TransportInternals).onData(
-    receiverSocket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: addressA.toJSON() }),
+    receiverSocket,
+    encodeFrame({
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: addressA.toJSON(),
+    }),
   );
 
   const received: WireMessage[] = [];
-  receiver.setHandler((_from, message) => { received.push(message); });
+  receiver.setHandler((_from, message) => {
+    received.push(message);
+  });
 
   return {
-    sender, receiver, senderSocket, receiverSocket, received, senderLog,
+    sender,
+    receiver,
+    senderSocket,
+    receiverSocket,
+    received,
+    senderLog,
     async close(): Promise<void> {
       await sender.shutdown();
       await receiver.shutdown();
@@ -168,14 +197,23 @@ describe('a rich payload survives the outbound TcpTransport encode', () => {
   test('Map, Set and the framework collections arrive as themselves, not as {}', async () => {
     await withLink((link) => {
       const arrived = sendBody(link, {
-        byName: new Map<string, number>([['a', 1], ['b', 2]]),
+        byName: new Map<string, number>([
+          ['a', 1],
+          ['b', 2],
+        ]),
         seen: new Set<string>(['x', 'y']),
         oneToOne: new BidirectionalMap<string, number>([['left', 7]]),
-        manyToMany: new BidirectionalMultiMap<string, number>([['left', 7], ['left', 8]]),
+        manyToMany: new BidirectionalMultiMap<string, number>([
+          ['left', 7],
+          ['left', 8],
+        ]),
       }) as Record<string, unknown>;
 
       expect(arrived.byName).toBeInstanceOf(Map);
-      expect([...(arrived.byName as Map<string, number>)]).toEqual([['a', 1], ['b', 2]]);
+      expect([...(arrived.byName as Map<string, number>)]).toEqual([
+        ['a', 1],
+        ['b', 2],
+      ]);
       expect(arrived.seen).toBeInstanceOf(Set);
       expect([...(arrived.seen as Set<string>)]).toEqual(['x', 'y']);
       expect(arrived.oneToOne).toBeInstanceOf(BidirectionalMap);
@@ -217,7 +255,10 @@ describe('a rich payload survives the outbound TcpTransport encode', () => {
   test('non-finite numbers and -0 keep their identity instead of collapsing to null / 0', async () => {
     await withLink((link) => {
       const arrived = sendBody(link, {
-        nan: Number.NaN, up: Infinity, down: -Infinity, negativeZero: -0,
+        nan: Number.NaN,
+        up: Infinity,
+        down: -Infinity,
+        negativeZero: -0,
       }) as Record<string, unknown>;
       expect(Number.isNaN(arrived.nan as number)).toBe(true);
       expect(arrived.up).toBe(Infinity);
@@ -310,14 +351,18 @@ describe('the wire codec cannot be talked into misreading data', () => {
       // Exactly the bytes `JSON.stringify(envelope)` produced before this
       // change: the rolling-upgrade direction that has to keep working.
       const frame = legacyFrame({
-        kind: 'envelope', to: '/user/target', from: null,
+        kind: 'envelope',
+        to: '/user/target',
+        from: null,
         body: { when: '2026-08-15T10:20:30.400Z', list: [1, 2], nested: { ok: true } },
       });
 
       (link.receiver as unknown as TransportInternals).onData(link.receiverSocket, frame);
       expect(link.received).toHaveLength(1);
       expect((link.received[0] as EnvelopeMessage).body).toEqual({
-        when: '2026-08-15T10:20:30.400Z', list: [1, 2], nested: { ok: true },
+        when: '2026-08-15T10:20:30.400Z',
+        list: [1, 2],
+        nested: { ok: true },
       });
     });
   });
@@ -349,12 +394,17 @@ describe('a legacy body shaped like a reserved tag', () => {
       // Two legacy frames in one chunk, which is what a real socket read
       // delivers when a peer wrote them back to back.
       const healthy = legacyFrame({
-        kind: 'envelope', to: '/user/target', from: null, body: { n: 1 },
+        kind: 'envelope',
+        to: '/user/target',
+        from: null,
+        body: { n: 1 },
       });
       // A legacy `Map`-shaped body, nested — `decodeJsonTree` reads a tag at any
       // depth, so burying it does not help.
       const poison = legacyFrame({
-        kind: 'envelope', to: '/user/target', from: null,
+        kind: 'envelope',
+        to: '/user/target',
+        from: null,
         body: { outer: { inner: { __map__: 'not really a map' } } },
       });
       const chunk = new Uint8Array(healthy.byteLength + poison.byteLength);
@@ -381,7 +431,9 @@ describe('a legacy body shaped like a reserved tag', () => {
   test('or corrupts the value silently, when the tag is one that cannot throw', async () => {
     await withLink((link) => {
       const frame = legacyFrame({
-        kind: 'envelope', to: '/user/target', from: null,
+        kind: 'envelope',
+        to: '/user/target',
+        from: null,
         body: { token: { __bytes__: 'not base64!!!' }, when: { __date__: 'whenever' } },
       });
 
@@ -409,13 +461,15 @@ describe('an unserialisable payload does not escape into the sender', () => {
   test('exploit: a body the codec refuses is dropped and logged, not thrown at tell()', async () => {
     await withLink((link) => {
       const envelope: EnvelopeMessage = {
-        kind: 'envelope', to: '/user/target', from: null,
+        kind: 'envelope',
+        to: '/user/target',
+        from: null,
         body: { onDone: (): void => {} },
       };
       // `send` is reached from `RemoteActorRef.tell`, which is fire-and-forget:
       // a throw here lands in the *sending* actor's onReceive.
       expect(() => link.sender.send(addressB, envelope)).not.toThrow();
-      expect(link.senderSocket.writes).toHaveLength(1);  // the hello-ack only
+      expect(link.senderSocket.writes).toHaveLength(1); // the hello-ack only
       expect(link.senderLog.errors).toHaveLength(1);
       expect(link.senderLog.errors[0]).toContain("dropping a 'envelope' frame");
     });

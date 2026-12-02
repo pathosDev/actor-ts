@@ -75,10 +75,7 @@ export type SuperviseBehavior<T> = {
  * handler sees.  Passing them through unchanged is the plain "observe, then
  * delegate" case.
  */
-export type BehaviorInterceptorTarget<T> = (
-  context: TypedActorContext<T>,
-  message: T,
-) => BehaviorResult<T>;
+export type BehaviorInterceptorTarget<T> = (context: TypedActorContext<T>, message: T) => BehaviorResult<T>;
 
 /**
  * Runs on every message before the wrapped behavior does.  Whatever it returns
@@ -107,11 +104,11 @@ export type InterceptBehavior<T> = {
   readonly interceptor: BehaviorInterceptor<T>;
 };
 
-export type SameBehavior = { readonly kind: 'same'; };
-export type StoppedBehavior = { readonly kind: 'stopped'; };
-export type UnhandledBehavior = { readonly kind: 'unhandled'; };
-export type EmptyBehavior = { readonly kind: 'empty'; };
-export type IgnoreBehavior = { readonly kind: 'ignore'; };
+export type SameBehavior = { readonly kind: 'same' };
+export type StoppedBehavior = { readonly kind: 'stopped' };
+export type UnhandledBehavior = { readonly kind: 'unhandled' };
+export type EmptyBehavior = { readonly kind: 'empty' };
+export type IgnoreBehavior = { readonly kind: 'ignore' };
 
 /**
  * Lightweight stash interface handed to `Behaviors.withStash` factories.

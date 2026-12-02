@@ -132,11 +132,7 @@ type BidiCloseCommand = { readonly kind: 'bidiClose'; readonly handle: GrpcStrea
  * guard in front of it: they are the only commands whose first act is to
  * dereference something the *caller* supplied.
  */
-type CallerStreamCommand =
-  | ClientStreamSendCommand
-  | ClientStreamCloseCommand
-  | BidiSendCommand
-  | BidiCloseCommand;
+type CallerStreamCommand = ClientStreamSendCommand | ClientStreamCloseCommand | BidiSendCommand | BidiCloseCommand;
 
 /** Outbound command — what the actor accepts to fire RPC calls. */
 export type GrpcClientCommand =
@@ -178,8 +174,7 @@ type OutboundOp = {
  * a request/response call promptly and let a long-lived stream live —
  * see `buildCallOptions`.
  */
-export class GrpcClientActor
-  extends BrokerActor<GrpcClientOptionsType, GrpcClientCommand, OutboundOp> {
+export class GrpcClientActor extends BrokerActor<GrpcClientOptionsType, GrpcClientCommand, OutboundOp> {
   private serviceClient: GrpcServiceClient | null = null;
   private nextStreamId = 1;
   /*
@@ -218,9 +213,13 @@ export class GrpcClientActor
    */
   private readonly idleWatches = new Set<StreamIdleWatch>();
 
-  constructor(options: GrpcClientOptions = {}) { super(options); }
+  constructor(options: GrpcClientOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.grpc.client.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.grpc.client.root;
+  }
   protected builtInDefaultOptions(): Partial<GrpcClientOptionsType> {
     return {
       credentials: { kind: 'insecure' },
@@ -231,12 +230,18 @@ export class GrpcClientActor
   protected readOptionsFromConfig(config: Config): Partial<GrpcClientOptionsType> {
     return readGrpcClientOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_GRPC_CLIENT_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_GRPC_CLIENT_LEAVES;
+  }
   protected requiredOptions(): ReadonlyArray<keyof GrpcClientOptionsType> {
     return ['protoPath', 'packageName', 'serviceName', 'endpoint'];
   }
-  protected override optionsValidator(): GrpcClientOptionsValidator { return new GrpcClientOptionsValidator(); }
-  protected endpointLabel(): string { return `grpc://${this.options.endpoint}`; }
+  protected override optionsValidator(): GrpcClientOptionsValidator {
+    return new GrpcClientOptionsValidator();
+  }
+  protected endpointLabel(): string {
+    return `grpc://${this.options.endpoint}`;
+  }
 
   /**
    * Build the grpc-js service client for the configured proto.
@@ -253,11 +258,13 @@ export class GrpcClientActor
     const grpc = await grpcLazy.get();
     const protoLoader = await protoLoaderLazy.get();
 
-    const protoPaths = Array.isArray(this.options.protoPath)
-      ? [...this.options.protoPath]
-      : [this.options.protoPath!];
+    const protoPaths = Array.isArray(this.options.protoPath) ? [...this.options.protoPath] : [this.options.protoPath!];
     const packageDefinition = protoLoader.loadSync(protoPaths, {
-      keepCase: true, longs: String, enums: String, defaults: true, oneofs: true,
+      keepCase: true,
+      longs: String,
+      enums: String,
+      defaults: true,
+      oneofs: true,
     });
     const loaded = grpc.loadPackageDefinition(packageDefinition) as unknown as Record<string, unknown>;
 
@@ -310,15 +317,27 @@ export class GrpcClientActor
     for (const watch of this.idleWatches) watch.stop();
     this.idleWatches.clear();
     for (const [, stream] of this.bidiStreams) {
-      try { stream.call.end(); } catch { /* ignore */ }
+      try {
+        stream.call.end();
+      } catch {
+        /* ignore */
+      }
     }
     this.bidiStreams.clear();
     for (const [, stream] of this.clientStreams) {
-      try { stream.call.end(); } catch { /* ignore */ }
+      try {
+        stream.call.end();
+      } catch {
+        /* ignore */
+      }
     }
     this.clientStreams.clear();
     if (this.serviceClient) {
-      try { this.serviceClient.close?.(); } catch { /* ignore */ }
+      try {
+        this.serviceClient.close?.();
+      } catch {
+        /* ignore */
+      }
       this.serviceClient = null;
     }
   }
@@ -409,7 +428,11 @@ export class GrpcClientActor
     if (token === null) return;
     const stream = this.bidiStreams.get(token);
     if (stream) {
-      try { stream.call.end(); } catch { /* ignore */ }
+      try {
+        stream.call.end();
+      } catch {
+        /* ignore */
+      }
       this.bidiStreams.delete(token);
     }
   }
@@ -438,7 +461,11 @@ export class GrpcClientActor
     const stream = this.clientStreams.get(token);
     if (stream) {
       stream.idle?.touch();
-      try { stream.call.end(); } catch { /* ignore */ }
+      try {
+        stream.call.end();
+      } catch {
+        /* ignore */
+      }
       this.clientStreams.delete(token);
     }
   }
@@ -504,7 +531,11 @@ export class GrpcClientActor
     let finished = false;
     const idle = this.watchStreamIdle((error) => {
       finished = true;
-      try { call.cancel(); } catch { /* ignore */ }
+      try {
+        call.cancel();
+      } catch {
+        /* ignore */
+      }
       op.target.tell({ kind: 'stream-error', target: op.target, streamId, error } as never);
     });
     call.on('data', (chunk: unknown) => {
@@ -562,7 +593,11 @@ export class GrpcClientActor
       idle = this.watchStreamIdle((error) => {
         settled = true;
         this.clientStreams.delete(handle.token);
-        try { call.cancel(); } catch { /* ignore */ }
+        try {
+          call.cancel();
+        } catch {
+          /* ignore */
+        }
         op.target.tell({ kind: 'rpc-error', target: op.target, error } as never);
       });
       this.clientStreams.set(handle.token, { call, idle });
@@ -603,7 +638,11 @@ export class GrpcClientActor
     const idle = this.watchStreamIdle((error) => {
       finished = true;
       this.bidiStreams.delete(handle.token);
-      try { call.cancel(); } catch { /* ignore */ }
+      try {
+        call.cancel();
+      } catch {
+        /* ignore */
+      }
       op.target.tell({ kind: 'stream-error', target: op.target, streamId, error } as never);
     });
     this.bidiStreams.set(handle.token, { call, idle });
@@ -640,10 +679,12 @@ export class GrpcClientActor
     if (timeoutMs <= 0) return null;
     const watch: StreamIdleWatch = new StreamIdleWatch(this.system.scheduler, timeoutMs, () => {
       this.idleWatches.delete(watch);
-      onIdle(new Error(
-        `grpc stream to ${this.redactedEndpointLabel()} carried nothing for ${timeoutMs} ms `
-        + '(stream idle timeout); cancelled',
-      ));
+      onIdle(
+        new Error(
+          `grpc stream to ${this.redactedEndpointLabel()} carried nothing for ${timeoutMs} ms `
+            + '(stream idle timeout); cancelled',
+        ),
+      );
     });
     this.idleWatches.add(watch);
     return watch;
@@ -691,7 +732,9 @@ class StreamIdleWatch {
     this.arm(timeoutMs);
   }
 
-  touch(): void { this.lastActivityAt = this.scheduler.now(); }
+  touch(): void {
+    this.lastActivityAt = this.scheduler.now();
+  }
 
   /** Disarm.  A cancelled one-shot never runs, so nothing past this fires. */
   stop(): void {
@@ -780,11 +823,7 @@ function readProtoPath(config: Config, path: string): string | ReadonlyArray<str
  */
 
 export interface GrpcServiceConstructor {
-  new (
-    endpoint: string,
-    credentials: GrpcCredentialsLike,
-    channelOptions?: GrpcChannelOptions,
-  ): GrpcServiceClient;
+  new (endpoint: string, credentials: GrpcCredentialsLike, channelOptions?: GrpcChannelOptions): GrpcServiceClient;
 }
 
 export interface GrpcServiceClient {
@@ -806,8 +845,12 @@ export type GrpcCallOptions = {
 };
 
 export interface GrpcUnaryFunction {
-  call(client: GrpcServiceClient, request: unknown, options: GrpcCallOptions,
-       callback: (err: Error | null, response: unknown) => void): void;
+  call(
+    client: GrpcServiceClient,
+    request: unknown,
+    options: GrpcCallOptions,
+    callback: (err: Error | null, response: unknown) => void,
+  ): void;
 }
 
 /**
@@ -840,8 +883,7 @@ export interface GrpcWritableCall {
 }
 
 export interface GrpcClientStreamFunction {
-  call(client: GrpcServiceClient,
-       callback: (err: Error | null, response: unknown) => void): GrpcWritableCall;
+  call(client: GrpcServiceClient, callback: (err: Error | null, response: unknown) => void): GrpcWritableCall;
 }
 
 export interface GrpcDuplexCall {
@@ -858,15 +900,15 @@ export interface GrpcBidiFunction {
   call(client: GrpcServiceClient): GrpcDuplexCall;
 }
 
-export type GrpcCredentialsLike = { /* opaque token, set by grpc.credentials.* */ };
+export type GrpcCredentialsLike = {
+  /* opaque token, set by grpc.credentials.* */
+};
 
 interface GrpcModule {
   loadPackageDefinition(def: unknown): unknown;
   credentials: {
     createInsecure(): GrpcCredentialsLike;
-    createSsl(
-      rootCerts: Buffer | null, privateKey: Buffer | null, certChain: Buffer | null,
-    ): GrpcCredentialsLike;
+    createSsl(rootCerts: Buffer | null, privateKey: Buffer | null, certChain: Buffer | null): GrpcCredentialsLike;
   };
 }
 
@@ -881,7 +923,8 @@ const grpcLazy: Lazy<Promise<GrpcModule>> = Lazy.of(async () => {
   } catch (e) {
     throw new Error(
       'GrpcClientActor requires "@grpc/grpc-js".  Install it with: npm install @grpc/grpc-js @grpc/proto-loader\n'
-      + 'Original error: ' + (e instanceof Error ? e.message : String(e)),
+        + 'Original error: '
+        + (e instanceof Error ? e.message : String(e)),
     );
   }
 });
@@ -893,7 +936,8 @@ const protoLoaderLazy: Lazy<Promise<ProtoLoaderModule>> = Lazy.of(async () => {
   } catch (e) {
     throw new Error(
       'GrpcClientActor requires "@grpc/proto-loader".  Install it with: npm install @grpc/proto-loader\n'
-      + 'Original error: ' + (e instanceof Error ? e.message : String(e)),
+        + 'Original error: '
+        + (e instanceof Error ? e.message : String(e)),
     );
   }
 });

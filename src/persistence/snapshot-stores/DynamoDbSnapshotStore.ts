@@ -65,7 +65,7 @@ export class DynamoDbSnapshotStore extends DynamoDbStore implements SnapshotStor
   private readonly serializer?: SerializerSource;
 
   constructor(options: DynamoDbSnapshotStoreOptions = {}) {
-    const resolvedOptions = (options as DynamoDbSnapshotStoreOptionsType);
+    const resolvedOptions = options as DynamoDbSnapshotStoreOptionsType;
     new DynamoDbSnapshotStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'DynamoDbSnapshotStore',
@@ -112,7 +112,11 @@ export class DynamoDbSnapshotStore extends DynamoDbStore implements SnapshotStor
     // Best-effort prune — outside the write's catch on purpose.  See the
     // retention note on `SnapshotStore.save`.
     if (this.keepN > 0) {
-      try { await this.prune(operations, persistenceId); } catch { /* swallow */ }
+      try {
+        await this.prune(operations, persistenceId);
+      } catch {
+        /* swallow */
+      }
     }
     return { persistenceId, sequenceNr: seq, state, timestamp: now };
   }
@@ -185,7 +189,7 @@ export class DynamoDbSnapshotStore extends DynamoDbStore implements SnapshotStor
       ProjectionExpression: 'pid, seq',
     });
     const items = newest.Items ?? [];
-    if (items.length <= this.keepN) return;   // nothing outside the window yet
+    if (items.length <= this.keepN) return; // nothing outside the window yet
     const cutoff = readNumber(items[this.keepN]!, 'seq');
     const doomed = await this.queryKeys(operations, {
       KeyConditionExpression: 'pid = :pid AND seq <= :cutoff',
@@ -205,10 +209,7 @@ export class DynamoDbSnapshotStore extends DynamoDbStore implements SnapshotStor
    * and a snapshot that outlives its retention window is still a truthful
    * snapshot of state that really existed.
    */
-  private async queryKeys(
-    operations: DynamoDbOperations,
-    input: Record<string, unknown>,
-  ): Promise<DynamoDbItem[]> {
+  private async queryKeys(operations: DynamoDbOperations, input: Record<string, unknown>): Promise<DynamoDbItem[]> {
     const items: DynamoDbItem[] = [];
     let startKey: DynamoDbItem | undefined;
     do {

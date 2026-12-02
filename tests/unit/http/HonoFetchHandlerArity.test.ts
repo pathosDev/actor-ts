@@ -91,7 +91,12 @@ describe('honoFetchHandler — the handler HonoBackend serves an app through', (
 
   test('forwards a third argument too — Hono reads it as the ExecutionContext', async () => {
     const seen: unknown[][] = [];
-    const app = { fetch: (...args: unknown[]) => { seen.push(args); return new Response('ok'); } } as unknown as HonoAppLike;
+    const app = {
+      fetch: (...args: unknown[]) => {
+        seen.push(args);
+        return new Response('ok');
+      },
+    } as unknown as HonoAppLike;
 
     const request = new Request('http://127.0.0.1/ping');
     await honoFetchHandler(app)(request, RUNTIME_EXTRA, 'execution-context');
@@ -104,12 +109,12 @@ describe('honoFetchHandler — the handler HonoBackend serves an app through', (
     // lifted to a local, but `HonoBackendOptions.app` accepts any app.
     class PrototypeApp {
       readonly reply = 'from the instance';
-      fetch(): Response { return new Response(this.reply); }
+      fetch(): Response {
+        return new Response(this.reply);
+      }
     }
 
-    const response = await honoFetchHandler(new PrototypeApp() as unknown as HonoAppLike)(
-      new Request('http://127.0.0.1/ping'),
-    );
+    const response = await honoFetchHandler(new PrototypeApp() as unknown as HonoAppLike)(new Request('http://127.0.0.1/ping'));
 
     expect(await response.text()).toBe('from the instance');
   });
@@ -120,7 +125,9 @@ describe('DenoHonoRunner — normalises arity at the runtime seam', () => {
   const setDeno = (value: unknown): void => {
     Object.defineProperty(globalThis, 'Deno', { value, configurable: true, writable: true });
   };
-  afterEach(() => { setDeno(realDeno); });
+  afterEach(() => {
+    setDeno(realDeno);
+  });
 
   /**
    * Serve through a fake `Deno.serve` and hand back the handler it installed.
@@ -150,7 +157,10 @@ describe('DenoHonoRunner — normalises arity at the runtime seam', () => {
 
   test('a Deno 2.9 dispatch through it still delivers request and info', async () => {
     const seen: unknown[][] = [];
-    const variadic = ((...args: unknown[]) => { seen.push(args); return new Response('ok'); }) as unknown as FetchHandler;
+    const variadic = ((...args: unknown[]) => {
+      seen.push(args);
+      return new Response('ok');
+    }) as unknown as FetchHandler;
 
     const request = new Request('http://127.0.0.1/ping');
     const response = await denoDispatch(await installedHandler(variadic), request);

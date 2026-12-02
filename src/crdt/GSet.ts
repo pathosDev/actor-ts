@@ -1,7 +1,5 @@
 import type { Crdt, CrdtIdentityFunction } from './Crdt.js';
-import {
-  assertStringArray,
-} from './CrdtWireValidation.js';
+import { assertStringArray } from './CrdtWireValidation.js';
 
 /**
  * Grow-only set.  Adds win unconditionally; removes are not supported.
@@ -74,7 +72,9 @@ export class GSet<E> implements Crdt<GSet<E>> {
     return Array.from(this.elements.values());
   }
 
-  get size(): number { return this.elements.size; }
+  get size(): number {
+    return this.elements.size;
+  }
 
   merge(other: GSet<E>): GSet<E> {
     if (other.elements.size === 0) return this;

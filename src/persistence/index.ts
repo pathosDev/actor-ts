@@ -174,7 +174,11 @@ export type { SqliteConnection } from './journals/SqliteClient.js';
 export { getSqliteDriver } from '../runtime/sqlite/index.js';
 export type { SqliteDriver } from '../runtime/sqlite/index.js';
 export { CachedSnapshotStore } from './snapshot-stores/CachedSnapshotStore.js';
-export { CachedSnapshotStoreOptions, CachedSnapshotStoreOptionsBuilder, CachedSnapshotStoreOptionsValidator } from './snapshot-stores/CachedSnapshotStoreOptions.js';
+export {
+  CachedSnapshotStoreOptions,
+  CachedSnapshotStoreOptionsBuilder,
+  CachedSnapshotStoreOptionsValidator,
+} from './snapshot-stores/CachedSnapshotStoreOptions.js';
 export type { CachedSnapshotStoreOptionsType } from './snapshot-stores/CachedSnapshotStoreOptions.js';
 
 // Cassandra / ScyllaDB plug-in (same CQL protocol — one plug-in).
@@ -191,7 +195,10 @@ export {
 } from './journals/CassandraJournalOptions.js';
 export type { CassandraJournalOptionsType } from './journals/CassandraJournalOptions.js';
 export { CassandraSnapshotStore } from './snapshot-stores/CassandraSnapshotStore.js';
-export { CassandraSnapshotStoreOptions, CassandraSnapshotStoreOptionsBuilder } from './snapshot-stores/CassandraSnapshotStoreOptions.js';
+export {
+  CassandraSnapshotStoreOptions,
+  CassandraSnapshotStoreOptionsBuilder,
+} from './snapshot-stores/CassandraSnapshotStoreOptions.js';
 export type { CassandraSnapshotStoreOptionsType } from './snapshot-stores/CassandraSnapshotStoreOptions.js';
 export {
   DEFAULT_CASSANDRA_LOCAL_DATA_CENTER,
@@ -636,9 +643,7 @@ export {
   DurableStateOptionsValidator,
 } from './DurableStateOptions.js';
 export type { DurableStateOptionsType } from './DurableStateOptions.js';
-export {
-  DurableStateConcurrencyError,
-} from './DurableStateStore.js';
+export { DurableStateConcurrencyError } from './DurableStateStore.js';
 export type {
   DurableStateStore,
   DurableStateRecord,
@@ -772,9 +777,7 @@ export type {
 } from './replicated/ConflictResolver.js';
 
 // Projections — actor wrapper with at-least-once delivery + offset persistence.
-export {
-  ProjectionActor,
-} from './projection/ProjectionActor.js';
+export { ProjectionActor } from './projection/ProjectionActor.js';
 export {
   ProjectionOptions,
   ProjectionOptionsBuilder,
@@ -820,22 +823,36 @@ export type {
   PutOptions,
 } from './object-storage/ObjectStorageBackend.js';
 export { FilesystemObjectStorageBackend } from './object-storage/FilesystemObjectStorageBackend.js';
-export { FilesystemObjectStorageOptions, FilesystemObjectStorageOptionsBuilder, FilesystemObjectStorageOptionsValidator } from './object-storage/FilesystemObjectStorageOptions.js';
+export {
+  FilesystemObjectStorageOptions,
+  FilesystemObjectStorageOptionsBuilder,
+  FilesystemObjectStorageOptionsValidator,
+} from './object-storage/FilesystemObjectStorageOptions.js';
 export type { FilesystemObjectStorageOptionsType } from './object-storage/FilesystemObjectStorageOptions.js';
 export { S3ObjectStorageBackend } from './object-storage/S3ObjectStorageBackend.js';
-export { S3ObjectStorageOptions, S3ObjectStorageOptionsBuilder, S3ObjectStorageOptionsValidator } from './object-storage/S3ObjectStorageOptions.js';
+export {
+  S3ObjectStorageOptions,
+  S3ObjectStorageOptionsBuilder,
+  S3ObjectStorageOptionsValidator,
+} from './object-storage/S3ObjectStorageOptions.js';
 export type { S3ObjectStorageOptionsType } from './object-storage/S3ObjectStorageOptions.js';
 export type {
   S3Credentials,
   S3ClientLike,
 } from './object-storage/S3ObjectStorageBackend.js';
+export { ObjectStorageSnapshotStore } from './snapshot-stores/ObjectStorageSnapshotStore.js';
 export {
-  ObjectStorageSnapshotStore,
-} from './snapshot-stores/ObjectStorageSnapshotStore.js';
-export { ObjectStorageSnapshotStoreOptions, ObjectStorageSnapshotStoreOptionsBuilder, ObjectStorageSnapshotStoreOptionsValidator } from './snapshot-stores/ObjectStorageSnapshotStoreOptions.js';
+  ObjectStorageSnapshotStoreOptions,
+  ObjectStorageSnapshotStoreOptionsBuilder,
+  ObjectStorageSnapshotStoreOptionsValidator,
+} from './snapshot-stores/ObjectStorageSnapshotStoreOptions.js';
 export type { ObjectStorageSnapshotStoreOptionsType } from './snapshot-stores/ObjectStorageSnapshotStoreOptions.js';
 export { ObjectStorageDurableStateStore } from './durable-state-stores/ObjectStorageDurableStateStore.js';
-export { ObjectStorageDurableStateStoreOptions, ObjectStorageDurableStateStoreOptionsBuilder, ObjectStorageDurableStateStoreOptionsValidator } from './durable-state-stores/ObjectStorageDurableStateStoreOptions.js';
+export {
+  ObjectStorageDurableStateStoreOptions,
+  ObjectStorageDurableStateStoreOptionsBuilder,
+  ObjectStorageDurableStateStoreOptionsValidator,
+} from './durable-state-stores/ObjectStorageDurableStateStoreOptions.js';
 export type { ObjectStorageDurableStateStoreOptionsType } from './durable-state-stores/ObjectStorageDurableStateStoreOptions.js';
 // The namespace segment each object-storage store owns under a shared
 // `prefix` (#716).  Public because the migration off the old flat layout is

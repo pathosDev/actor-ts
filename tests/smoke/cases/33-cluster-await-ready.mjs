@@ -14,13 +14,8 @@ export const description = 'bootstrap awaitReady resolves ready; dead seeds reje
 
 export async function run({ actorTs, loadEntry }) {
   const { LogLevel, NoopLogger } = actorTs;
-  const {
-    Cluster,
-    ClusterBootstrapOptions,
-    ClusterReadyTimeoutError,
-    InMemoryTransport,
-    NodeAddress,
-  } = await loadEntry('cluster');
+  const { Cluster, ClusterBootstrapOptions, ClusterReadyTimeoutError, InMemoryTransport, NodeAddress } =
+    await loadEntry('cluster');
 
   // 1) Single node: the default awaitReady resolves only once ready.
   const soloOptions = ClusterBootstrapOptions.create('smoke-ready')

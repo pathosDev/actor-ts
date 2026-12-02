@@ -37,18 +37,22 @@ export const scenario: BrokerScenario<AmqpContext> = {
     const { ref: inboxA, inbox: aInbox } = spawnInbox(context);
     const { ref: inboxB, inbox: bInbox } = spawnInbox(context);
     const consumerA = spawnAmqp(context, {
-      bindings: [{
-        queue: q1,
-        target: inboxA as never,
-        queueOptions: { durable: false, autoDelete: true },
-      }],
+      bindings: [
+        {
+          queue: q1,
+          target: inboxA as never,
+          queueOptions: { durable: false, autoDelete: true },
+        },
+      ],
     });
     const consumerB = spawnAmqp(context, {
-      bindings: [{
-        queue: q2,
-        target: inboxB as never,
-        queueOptions: { durable: false, autoDelete: true },
-      }],
+      bindings: [
+        {
+          queue: q2,
+          target: inboxB as never,
+          queueOptions: { durable: false, autoDelete: true },
+        },
+      ],
     });
     const publisher = spawnAmqp(context);
     try {
@@ -63,7 +67,8 @@ export const scenario: BrokerScenario<AmqpContext> = {
         },
       });
 
-      await waitFor(`both queues received the broadcast`,
+      await waitFor(
+        `both queues received the broadcast`,
         () => aInbox.received.length >= 1 && bInbox.received.length >= 1,
         10_000,
       );

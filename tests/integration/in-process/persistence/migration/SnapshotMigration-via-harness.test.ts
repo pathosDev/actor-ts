@@ -10,20 +10,25 @@ import { SnapshotMigrationTest } from '../../../../../src/testkit/SnapshotMigrat
 
 type DepositedV1 = { kind: 'deposited'; amount: number };
 type DepositedV2 = { kind: 'deposited'; amount: number; currency: 'USD' | 'EUR' };
-interface DepositedV3 extends DepositedV2 { channel: 'web' | 'mobile' }
+interface DepositedV3 extends DepositedV2 {
+  channel: 'web' | 'mobile';
+}
 
 function buildChain(): MigrationChain<DepositedV3> {
   return MigrationChain.for<DepositedV3>('BankAccount.Deposited', 3)
     .add({
-      fromVersion: 1, toVersion: 2,
+      fromVersion: 1,
+      toVersion: 2,
       upcast: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }),
     })
     .add({
-      fromVersion: 2, toVersion: 3,
+      fromVersion: 2,
+      toVersion: 3,
       upcast: (v: DepositedV2): DepositedV3 => ({ ...v, channel: 'web' }),
     })
     .addDown({
-      fromVersion: 3, toVersion: 2,
+      fromVersion: 3,
+      toVersion: 2,
       downcast: (v: DepositedV3): DepositedV2 => {
         const { channel: _c, ...rest } = v;
         void _c;
@@ -31,7 +36,8 @@ function buildChain(): MigrationChain<DepositedV3> {
       },
     })
     .addDown({
-      fromVersion: 2, toVersion: 1,
+      fromVersion: 2,
+      toVersion: 1,
       downcast: (v: DepositedV2): DepositedV1 => {
         const { currency: _c, ...rest } = v;
         void _c;
@@ -95,16 +101,10 @@ describe('SnapshotMigrationTest harness — error scenarios', () => {
   const tester = SnapshotMigrationTest.using(buildChain());
 
   test('upcast of mismatched manifest throws', () => {
-    tester.expectUpcastError(
-      { storedVersion: 1, payload: {}, storedManifest: 'OtherType' },
-      'manifest mismatch',
-    );
+    tester.expectUpcastError({ storedVersion: 1, payload: {}, storedManifest: 'OtherType' }, 'manifest mismatch');
   });
 
   test('upcast of version > currentVersion throws', () => {
-    tester.expectUpcastError(
-      { storedVersion: 99, payload: {} },
-      'cannot downgrade',
-    );
+    tester.expectUpcastError({ storedVersion: 99, payload: {} }, 'cannot downgrade');
   });
 });

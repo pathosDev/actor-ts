@@ -157,18 +157,18 @@ export type StatsSamplePayload = {
 
 /** Spans the overview offers, shortest first. */
 export const STATS_HISTORY_SPANS_MS: ReadonlyArray<number> = [
-  60_000,          // 1 min
-  120_000,         // 2 min
-  300_000,         // 5 min — the default
-  600_000,         // 10 min
-  1_200_000,       // 20 min
-  1_800_000,       // 30 min
-  3_600_000,       // 1 h
-  7_200_000,       // 2 h
-  18_000_000,      // 5 h
-  28_800_000,      // 8 h
-  43_200_000,      // 12 h
-  86_400_000,      // 24 h
+  60_000, // 1 min
+  120_000, // 2 min
+  300_000, // 5 min — the default
+  600_000, // 10 min
+  1_200_000, // 20 min
+  1_800_000, // 30 min
+  3_600_000, // 1 h
+  7_200_000, // 2 h
+  18_000_000, // 5 h
+  28_800_000, // 8 h
+  43_200_000, // 12 h
+  86_400_000, // 24 h
 ];
 
 /** What a client gets before it chooses. */

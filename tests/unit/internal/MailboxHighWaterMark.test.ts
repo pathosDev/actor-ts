@@ -22,20 +22,27 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   debug(_message: string): void {}
   info(_message: string): void {}
   error(_message: string): void {}
-  warn(message: string): void { this.sink.warnings.push(message); }
+  warn(message: string): void {
+    this.sink.warnings.push(message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /** Warnings this cell emitted about its backlog, ignoring any other noise. */
-const backlogWarnings = (logger: RecordingLogger): string[] =>
-  logger.warnings.filter((w) => w.startsWith('mailbox depth '));
+const backlogWarnings = (logger: RecordingLogger): string[] => logger.warnings.filter((w) => w.startsWith('mailbox depth '));
 
 /**
  * Wedges an actor on a latch, queues `count` messages behind it, and returns
@@ -48,20 +55,19 @@ async function queueBehindLatch(
   options?: ActorOptions<number>,
 ): Promise<{ warnings: string[]; terminate: () => Promise<void> }> {
   const logger = new RecordingLogger();
-  const system = ActorSystem.create(
-    name,
-    ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug),
-  );
+  const system = ActorSystem.create(name, ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug));
 
   let release: () => void = () => {};
-  const latch = new Promise<void>((resolve) => { release = resolve; });
+  const latch = new Promise<void>((resolve) => {
+    release = resolve;
+  });
 
   class Sink extends Actor<number> {
-    override async onReceive(n: number): Promise<void> { if (n === 0) await latch; }
+    override async onReceive(n: number): Promise<void> {
+      if (n === 0) await latch;
+    }
   }
-  const ref = options === undefined
-    ? system.spawnAnonymous(Sink)
-    : system.spawnAnonymous(Sink, options);
+  const ref = options === undefined ? system.spawnAnonymous(Sink) : system.spawnAnonymous(Sink, options);
   for (let i = 0; i < count; i++) ref.tell(i);
 
   const warnings = backlogWarnings(logger);
@@ -77,10 +83,7 @@ describe('mailbox high-water mark (#1148)', () => {
   });
 
   test('crossing the mark warns exactly once, and names the depth', async () => {
-    const { warnings, terminate } = await queueBehindLatch(
-      'hwm-once',
-      MAILBOX_HIGH_WATER_MARK + 1,
-    );
+    const { warnings, terminate } = await queueBehindLatch('hwm-once', MAILBOX_HIGH_WATER_MARK + 1);
     expect(warnings.length).toBe(1);
     expect(warnings[0]).toContain(`mailbox depth ${MAILBOX_HIGH_WATER_MARK}`);
     expect(warnings[0]).toContain('withMailboxCapacity');
@@ -90,10 +93,7 @@ describe('mailbox high-water mark (#1148)', () => {
   test('a runaway actor escalates rather than repeating — one line per doubling', async () => {
     // 40 001 queued crosses 10 000, 20 000 and 40 000: three lines, not
     // 30 001.  The doubling is what makes the warning safe to leave always-on.
-    const { warnings, terminate } = await queueBehindLatch(
-      'hwm-doubling',
-      MAILBOX_HIGH_WATER_MARK * 4 + 1,
-    );
+    const { warnings, terminate } = await queueBehindLatch('hwm-doubling', MAILBOX_HIGH_WATER_MARK * 4 + 1);
     expect(warnings.length).toBe(3);
     expect(warnings[0]).toContain(`mailbox depth ${MAILBOX_HIGH_WATER_MARK}`);
     expect(warnings[1]).toContain(`mailbox depth ${MAILBOX_HIGH_WATER_MARK * 2}`);
@@ -106,11 +106,7 @@ describe('mailbox high-water mark (#1148)', () => {
     // `actor_mailbox_dropped_total`, so a backlog warning would be noise
     // about a queue that is behaving exactly as configured.
     const options = ActorOptions.create<number>().withMailboxCapacity(100);
-    const { warnings, terminate } = await queueBehindLatch(
-      'hwm-bounded',
-      MAILBOX_HIGH_WATER_MARK * 2,
-      options,
-    );
+    const { warnings, terminate } = await queueBehindLatch('hwm-bounded', MAILBOX_HIGH_WATER_MARK * 2, options);
     expect(warnings).toEqual([]);
     await terminate();
   });

@@ -25,21 +25,19 @@ export type UnhandledResult = {
   readonly kind: 'unhandled';
 };
 
-export type FsmResult<SName extends string, SData> =
-  | Transition<SName, SData>
-  | StayTransition<SData>
-  | UnhandledResult;
+export type FsmResult<SName extends string, SData> = Transition<SName, SData> | StayTransition<SData> | UnhandledResult;
 
-export type StateHandler<SName extends string, SData, Message> =
-  (data: SData, message: Message) => FsmResult<SName, SData> | Promise<FsmResult<SName, SData>>;
+export type StateHandler<SName extends string, SData, Message> = (
+  data: SData,
+  message: Message,
+) => FsmResult<SName, SData> | Promise<FsmResult<SName, SData>>;
 
-export type TransitionCallback<SName extends string, SData> =
-  (from: SName, to: SName, data: SData) => void | Promise<void>;
+export type TransitionCallback<SName extends string, SData> = (from: SName, to: SName, data: SData) => void | Promise<void>;
 
 /** What a state does when `forMax`'s window passes with no message (#640). */
-export type StateTimeoutHandler<SName extends string, SData> =
-  (data: SData) => Transition<SName, SData> | StayTransition<SData>
-    | Promise<Transition<SName, SData> | StayTransition<SData>>;
+export type StateTimeoutHandler<SName extends string, SData> = (
+  data: SData,
+) => Transition<SName, SData> | StayTransition<SData> | Promise<Transition<SName, SData> | StayTransition<SData>>;
 
 /** A state's `forMax` window and what ends it. */
 type StateTimeout<SName extends string, SData> = {
@@ -162,8 +160,12 @@ export abstract class FSM<SName extends string, SData, Message> extends Actor<Me
   }
 
   /** Current state name — read-only. */
-  protected get state(): SName { return this.currentState; }
-  protected get data(): SData { return this.currentData; }
+  protected get state(): SName {
+    return this.currentState;
+  }
+  protected get data(): SData {
+    return this.currentData;
+  }
 
   /**
    * Enter the initial state: its `onEnter` hook runs and its `forMax` window
@@ -181,9 +183,7 @@ export abstract class FSM<SName extends string, SData, Message> extends Actor<Me
       return;
     }
     const handler = this.handlers.get(this.currentState);
-    const result = handler === undefined
-      ? this.notHandled()
-      : await handler(this.currentData, message);
+    const result = handler === undefined ? this.notHandled() : await handler(this.currentData, message);
     if (result.kind === 'unhandled') {
       await this.onUnhandledInState(message);
       return;
@@ -230,7 +230,13 @@ export abstract class FSM<SName extends string, SData, Message> extends Actor<Me
     this.entryCount++;
     this.armStateTimeout();
     const entryHook = this.onEntry.get(state);
-    if (entryHook) { try { await entryHook(data); } catch (e) { this.log.warn('onEnter threw', e); } }
+    if (entryHook) {
+      try {
+        await entryHook(data);
+      } catch (e) {
+        this.log.warn('onEnter threw', e);
+      }
+    }
   }
 
   /** Start the current state's `forMax` window, or cancel the previous state's. */
@@ -251,7 +257,13 @@ export abstract class FSM<SName extends string, SData, Message> extends Actor<Me
     const from = this.currentState;
     // Exit hook for the old state
     const exitHook = this.onExit.get(from);
-    if (exitHook) { try { await exitHook(this.currentData); } catch (e) { this.log.warn('onExit threw', e); } }
+    if (exitHook) {
+      try {
+        await exitHook(this.currentData);
+      } catch (e) {
+        this.log.warn('onExit threw', e);
+      }
+    }
 
     this.currentState = next;
     this.currentData = data;
@@ -262,7 +274,11 @@ export abstract class FSM<SName extends string, SData, Message> extends Actor<Me
     // transition reaches logging or metrics, and one that fails silently
     // looks exactly like a transition that never happened.
     for (const listener of this.transitionListeners) {
-      try { await listener(from, next, data); } catch (e) { this.log.warn('onTransition listener threw', e); }
+      try {
+        await listener(from, next, data);
+      } catch (e) {
+        this.log.warn('onTransition listener threw', e);
+      }
     }
   }
 }

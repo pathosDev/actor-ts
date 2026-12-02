@@ -131,9 +131,7 @@ export function runCacheContractTests(spec: CacheContractSpec): void {
 
   test(`${spec.name} contract: acquireLock — exactly one of N concurrent callers holds it`, async () => {
     const contenders = 100;
-    const attempts = await Promise.all(
-      Array.from({ length: contenders }, () => acquireLock(cache, 'lock:job', 30_000)),
-    );
+    const attempts = await Promise.all(Array.from({ length: contenders }, () => acquireLock(cache, 'lock:job', 30_000)));
     expect(attempts.filter((attempt) => attempt.isSome())).toHaveLength(1);
   });
 

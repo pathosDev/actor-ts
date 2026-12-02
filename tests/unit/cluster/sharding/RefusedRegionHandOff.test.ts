@@ -79,9 +79,12 @@ class HandOffRecordingTransport extends InMemoryTransport {
     if (message.kind === 'envelope') {
       const body = message.body as { kind?: unknown; shardId?: unknown } | null;
       if (typeof body === 'object' && body !== null && typeof body.shardId === 'number') {
-        const sentAt = body.kind === 'sharding.HandOff' ? this.handOffSentAt
-          : body.kind === 'sharding.HandOffComplete' ? this.handOffCompleteSentAt
-            : null;
+        const sentAt =
+          body.kind === 'sharding.HandOff'
+            ? this.handOffSentAt
+            : body.kind === 'sharding.HandOffComplete'
+              ? this.handOffCompleteSentAt
+              : null;
         if (sentAt !== null && !sentAt.has(body.shardId)) sentAt.set(body.shardId, Date.now());
       }
     }
@@ -92,7 +95,9 @@ class HandOffRecordingTransport extends InMemoryTransport {
 /** A snapshot store whose `load` waits until the test opens it. */
 class GatedSnapshotStore implements CoordinatorStateStore {
   private openGate: (() => void) | null = null;
-  private readonly gate = new Promise<void>((resolve) => { this.openGate = resolve; });
+  private readonly gate = new Promise<void>((resolve) => {
+    this.openGate = resolve;
+  });
 
   constructor(private readonly snapshot: CoordinatorStateData) {}
 
@@ -101,9 +106,13 @@ class GatedSnapshotStore implements CoordinatorStateStore {
     return this.snapshot;
   }
 
-  async save(): Promise<void> { /* the case is about the seeding, not the persistence */ }
+  async save(): Promise<void> {
+    /* the case is about the seeding, not the persistence */
+  }
 
-  open(): void { this.openGate?.(); }
+  open(): void {
+    this.openGate?.();
+  }
 }
 
 /** The coordinator state this file reads straight off the actor instance. */
@@ -124,15 +133,17 @@ const running: Joined[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    await node.cluster.leave().catch(() => { /* best-effort */ });
-    await node.system.terminate().catch(() => { /* best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
 });
 
 async function joinNode(systemName: string, port: number, seeds: string[]): Promise<Joined> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const transport = new HandOffRecordingTransport(new NodeAddress(systemName, 'h', port));
   const clusterOptions = ClusterOptions.create()
@@ -188,10 +199,10 @@ describe('a refused region and the shards a snapshot seeded it with (#1467)', ()
     const seed = await joinNode(systemName, seedPort, []);
     startRegion(seed, COORDINATOR_NUM_SHARDS, store);
     const other = await joinNode(systemName, seedPort + 1, [`${systemName}@h:${seedPort}`]);
-    await awaitCondition(
-      () => seed.cluster.upMembers().length === 2 && other.cluster.upMembers().length === 2,
-      { timeoutMs: 4_000, label: 'the two-node cluster converged' },
-    );
+    await awaitCondition(() => seed.cluster.upMembers().length === 2 && other.cluster.upMembers().length === 2, {
+      timeoutMs: 4_000,
+      label: 'the two-node cluster converged',
+    });
 
     // The load keeps only the regions of members that are up, so it runs now —
     // and the other node's region starts only once its entry is seeded, or its
@@ -199,20 +210,21 @@ describe('a refused region and the shards a snapshot seeded it with (#1467)', ()
     store.open();
     await awaitCondition(() => coordinatorOn(seed)?.regions.has(otherKey) === true, {
       timeoutMs: 4_000,
-      label: 'the snapshot seeded the other node\'s region with its shards',
+      label: "the snapshot seeded the other node's region with its shards",
     });
     startRegion(other, REFUSED_NUM_SHARDS, null);
     await awaitCondition(
-      () => other.cluster.sharding.registrationRefusal(TYPE_NAME) !== null
+      () =>
+        other.cluster.sharding.registrationRefusal(TYPE_NAME) !== null
         && coordinatorOn(seed)?.refusedRegions.has(otherKey) === true,
-      { timeoutMs: 4_000, label: 'the coordinator refused the other node\'s region, and the region knows' },
+      { timeoutMs: 4_000, label: "the coordinator refused the other node's region, and the region knows" },
     );
 
     const seedKey = Array.from(coordinatorOn(seed)!.regions.keys()).find((key) => key !== otherKey)!;
-    await awaitCondition(
-      () => SEEDED_SHARDS.every((shardId) => coordinatorOn(seed)!.shardHome.get(shardId) === seedKey),
-      { timeoutMs: 4_000, label: 'every seeded shard was handed off the refused region and homed on the seed' },
-    );
+    await awaitCondition(() => SEEDED_SHARDS.every((shardId) => coordinatorOn(seed)!.shardHome.get(shardId) === seedKey), {
+      timeoutMs: 4_000,
+      label: 'every seeded shard was handed off the refused region and homed on the seed',
+    });
 
     // Each was handed off — not re-homed some other way — and answered: the
     // time between the coordinator's `HandOff` and the region's
@@ -222,8 +234,11 @@ describe('a refused region and the shards a snapshot seeded it with (#1467)', ()
     for (const shardId of SEEDED_SHARDS) {
       const askedAt = seed.transport.handOffSentAt.get(shardId);
       const answeredAt = other.transport.handOffCompleteSentAt.get(shardId);
-      expect({ shardId, asked: askedAt !== undefined, answered: answeredAt !== undefined })
-        .toEqual({ shardId, asked: true, answered: true });
+      expect({ shardId, asked: askedAt !== undefined, answered: answeredAt !== undefined }).toEqual({
+        shardId,
+        asked: true,
+        answered: true,
+      });
       expect(answeredAt! - askedAt!).toBeLessThan(ANSWERED_WITHIN_MS);
     }
     expect(coordinatorOn(seed)!.rebalanceInProgress.size).toBe(0);

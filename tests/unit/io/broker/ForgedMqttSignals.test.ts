@@ -97,13 +97,19 @@ class FakeMqttClient implements MqttClientLike {
     this.unsubscribes.push(topic);
     callback?.();
   }
-  end(_force?: boolean, _options?: object, callback?: () => void): void { callback?.(); }
+  end(_force?: boolean, _options?: object, callback?: () => void): void {
+    callback?.();
+  }
 
-  fireConnect(): void { for (const listener of [...this.connectListeners]) listener(); }
+  fireConnect(): void {
+    for (const listener of [...this.connectListeners]) listener();
+  }
   fireMessage(topic: string, text: string): void {
     for (const listener of [...this.messageListeners]) listener(topic, encoder.encode(text), { qos: 0, retain: false });
   }
-  fireClose(): void { for (const listener of [...this.closeListeners]) listener(); }
+  fireClose(): void {
+    for (const listener of [...this.closeListeners]) listener();
+  }
 }
 
 /** Hands out one client per connect and lets it connect on the next microtask. */
@@ -115,7 +121,9 @@ class FakeMqttModule {
     queueMicrotask(() => client.fireConnect());
     return client;
   }
-  last(): FakeMqttClient { return this.clients[this.clients.length - 1]!; }
+  last(): FakeMqttClient {
+    return this.clients[this.clients.length - 1]!;
+  }
 }
 
 /** Shared across incarnations, so a restart shows up as a second start. */
@@ -133,9 +141,7 @@ class RecordingMqttActor extends MqttActor<unknown, BarrierMessage> {
     private readonly module: FakeMqttModule,
     private readonly record: ActorRecord,
   ) {
-    const mqttOptions = MqttOptions.create()
-      .withBrokerUrl('mqtt://broker.test')
-      .withReconnect(false);
+    const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://broker.test').withReconnect(false);
     super(mqttOptions);
     this.subscribe('sensors/#');
   }
@@ -252,7 +258,7 @@ function expectUntouched(h: Harness): void {
 
 /** The body came back as a dead letter naming the actor — declined, not dispatched. */
 async function expectDeclined(h: Harness, body: unknown): Promise<void> {
-  const letter = await h.deadLetters.receiveOne(2_000) as DeadLetter;
+  const letter = (await h.deadLetters.receiveOne(2_000)) as DeadLetter;
   expect(letter.message).toBe(body);
   expect(letter.recipient.path.toString()).toBe(h.actor.path.toString());
 }
@@ -265,7 +271,7 @@ async function expectStillServing(h: Harness): Promise<void> {
     label: 'the real message reached onMessage',
   });
   expect(h.record.messages).toEqual(['sensors/2:21.5']);
-  const fannedOut = await h.target.receiveOne(2_000) as MqttMessage<unknown>;
+  const fannedOut = (await h.target.receiveOne(2_000)) as MqttMessage<unknown>;
   expect(fannedOut.topic).toBe('sensors/2');
   expect(fannedOut.payload.text()).toBe('21.5');
   expect(h.record.starts).toBe(1);
@@ -274,10 +280,7 @@ async function expectStillServing(h: Harness): Promise<void> {
 describe('MqttActor declines a body that spells one of its signal kinds without the mark', () => {
   test('mqtt-inbound: no delivery, no fan-out, a dead letter', async () => {
     const h = await harness('mqtt-unmarked-inbound');
-    const body = forge(
-      h,
-      '{"kind":"mqtt-inbound","message":{"topic":"sensors/1","payload":"99.9","qos":0,"retain":false}}',
-    );
+    const body = forge(h, '{"kind":"mqtt-inbound","message":{"topic":"sensors/1","payload":"99.9","qos":0,"retain":false}}');
     await settle(h);
 
     expectUntouched(h);
@@ -339,12 +342,15 @@ describe('the real signals still drive the actor', () => {
 
 describe('the mark', () => {
   const signals = (): Array<[string, object]> => [
-    ['mqtt-inbound', mqttInboundSignal({
-      topic: 'sensors/1',
-      payload: new MqttPayload<unknown>(encoder.encode('21.5'), mqttJsonCodec(), 'sensors/1'),
-      qos: 0,
-      retain: false,
-    })],
+    [
+      'mqtt-inbound',
+      mqttInboundSignal({
+        topic: 'sensors/1',
+        payload: new MqttPayload<unknown>(encoder.encode('21.5'), mqttJsonCodec(), 'sensors/1'),
+        qos: 0,
+        retain: false,
+      }),
+    ],
     ['mqtt-connected', mqttConnectedSignal()],
     ['mqtt-disconnected', mqttDisconnectedSignal(new Error('connection lost'))],
   ];
@@ -388,15 +394,15 @@ describe('the documented commands still work when they arrive as decoded bodies'
 
     // A ref inside a decoded body arrives revived, as a real ref.
     const subscriber = h.kit.createTestProbe();
-    const subscribe = { ...JSON.parse('{"kind":"subscribe","topic":"cmd/#"}') as object, target: subscriber };
+    const subscribe = { ...(JSON.parse('{"kind":"subscribe","topic":"cmd/#"}') as object), target: subscriber };
     h.actor.tell(subscribe);
     await settle(h);
     expect(client.subscribes).toContain('cmd/#');
     client.fireMessage('cmd/1', 'go');
-    const delivered = await subscriber.receiveOne(2_000) as MqttMessage<unknown>;
+    const delivered = (await subscriber.receiveOne(2_000)) as MqttMessage<unknown>;
     expect(delivered.payload.text()).toBe('go');
 
-    const unsubscribe = { ...JSON.parse('{"kind":"unsubscribe","topic":"cmd/#"}') as object, target: subscriber };
+    const unsubscribe = { ...(JSON.parse('{"kind":"unsubscribe","topic":"cmd/#"}') as object), target: subscriber };
     h.actor.tell(unsubscribe);
     await settle(h);
     expect(client.unsubscribes).toEqual(['cmd/#']);

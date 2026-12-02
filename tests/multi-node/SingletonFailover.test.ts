@@ -35,9 +35,15 @@ describe('multi-node singleton failover', () => {
   test('crashing the leader hands the singleton to the next-oldest node', async () => {
     const hosts: string[] = [];
     class Marker extends Actor<string> {
-      constructor(private readonly where: string) { super(); }
-      override preStart(): void { hosts.push(this.where); }
-      override onReceive(): void { /* no replies needed */ }
+      constructor(private readonly where: string) {
+        super();
+      }
+      override preStart(): void {
+        hosts.push(this.where);
+      }
+      override onReceive(): void {
+        /* no replies needed */
+      }
     }
 
     const spec = new MultiNodeSpec({
@@ -47,11 +53,7 @@ describe('multi-node singleton failover', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       // Start the singleton on every node — the manager on the leader is
       // the only one that actually spawns the child.
@@ -63,10 +65,11 @@ describe('multi-node singleton failover', () => {
       }
 
       // Wait for the first preStart to fire — that's our initial host.
-      await awaitCondition(
-        () => hosts.length > 0,
-        { timeoutMs: 5_000, intervalMs: 10, label: 'the singleton was hosted somewhere' },
-      );
+      await awaitCondition(() => hosts.length > 0, {
+        timeoutMs: 5_000,
+        intervalMs: 10,
+        label: 'the singleton was hosted somewhere',
+      });
       const firstHost = hosts[0]!;
 
       // Determine current leader from a's view.  Since address ordering
@@ -86,22 +89,17 @@ describe('multi-node singleton failover', () => {
       await Promise.all(survivors.map((r) => spec.awaitMembers(r, 2, 5_000)));
 
       // The next-oldest is the surviving role with the lowest address.
-      const nextLeader = survivors
-        .map((r) => spec.addressFor(r))
-        .sort((x, y) => x.compareTo(y))[0]!.systemName;
+      const nextLeader = survivors.map((r) => spec.addressFor(r)).sort((x, y) => x.compareTo(y))[0]!.systemName;
 
       // Wait for the new manager to fire its child's preStart.  That callback
       // *is* the failover, so it is the thing to wait on — a fixed budget here
       // would only decide how often the assertion below reads a state the
       // cluster has not reached yet rather than one it got wrong.
-      await awaitCondition(
-        () => hosts.includes(nextLeader),
-        {
-          timeoutMs: 10_000,
-          intervalMs: 25,
-          label: `the singleton was re-hosted on ${nextLeader}`,
-        },
-      );
+      await awaitCondition(() => hosts.includes(nextLeader), {
+        timeoutMs: 10_000,
+        intervalMs: 25,
+        label: `the singleton was re-hosted on ${nextLeader}`,
+      });
       expect(hosts).toContain(nextLeader);
 
       // Sanity: at most one host per generation — no split-brain.

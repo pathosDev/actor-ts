@@ -49,13 +49,15 @@ export class TimeTravelMethods {
     const offset = nonNegativeInteger(request.offset, 0, 'offset');
     const limit = boundedLimit(request.limit, DEFAULT_IDENTIFIER_LIMIT, MAXIMUM_EVENT_LIMIT, 'limit');
 
-    const all = [...await this.persistence.journal.persistenceIds()].sort();
+    const all = [...(await this.persistence.journal.persistenceIds())].sort();
     const page = all.slice(offset, offset + limit);
-    const identifiers: JournalIdentifierInfo[] = await Promise.all(page.map(async (persistenceId) => ({
-      persistenceId,
-      highestSequenceNumber: await this.persistence.journal.highestSeq(persistenceId),
-      capability: this.registry.capabilityOf(persistenceId),
-    })));
+    const identifiers: JournalIdentifierInfo[] = await Promise.all(
+      page.map(async (persistenceId) => ({
+        persistenceId,
+        highestSequenceNumber: await this.persistence.journal.highestSeq(persistenceId),
+        capability: this.registry.capabilityOf(persistenceId),
+      })),
+    );
     return { identifiers, total: all.length, offset };
   }
 
@@ -67,10 +69,7 @@ export class TimeTravelMethods {
     const highest = await this.persistence.journal.highestSeq(persistenceId);
     // Cap the window ourselves: an unbounded read of a million-event
     // journal would be answered eventually, and uselessly.
-    const to = Math.min(
-      request.toSequenceNumber ?? from + limit - 1,
-      from + limit - 1,
-    );
+    const to = Math.min(request.toSequenceNumber ?? from + limit - 1, from + limit - 1);
 
     const events = await this.persistence.journal.read<unknown>(persistenceId, from, to);
     return {
@@ -81,9 +80,7 @@ export class TimeTravelMethods {
   }
 
   private async onReplayCapabilities(parameters: unknown): Promise<ReplayCapabilitiesResult> {
-    const persistenceId = requireIdentifier(
-      (parameters as ReplayCapabilitiesParameters | undefined)?.persistenceId,
-    );
+    const persistenceId = requireIdentifier((parameters as ReplayCapabilitiesParameters | undefined)?.persistenceId);
     return {
       persistenceId,
       capability: this.registry.capabilityOf(persistenceId),
@@ -117,7 +114,7 @@ export class TimeTravelMethods {
     if (resolved === null) {
       throw new Error(
         `no fold known for '${persistenceId}' — register one in DevToolsOptions.replayFolds, `
-        + 'or start the actor that owns it',
+          + 'or start the actor that owns it',
       );
     }
     const result = await replayState({

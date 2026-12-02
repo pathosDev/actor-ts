@@ -32,7 +32,9 @@ import { FakeWorkerBackend, hostMeshNode } from '../worker/__fixtures__/InMemory
 const MODULE_URL = 'file:///mesh/secrets-dump.js';
 
 class Idle extends Actor<never> {
-  override onReceive(): void { /* nothing */ }
+  override onReceive(): void {
+    /* nothing */
+  }
 }
 
 /** The boot dumps of a main thread and its one worker, both systems still running. */
@@ -67,7 +69,11 @@ async function withMeshDumps(
     return { Idle };
   };
   const hosted: Array<Promise<{ readonly system: ActorSystem; readonly cluster: Cluster }>> = [];
-  const backend = new FakeWorkerBackend({ onSpawn: (worker) => { hosted.push(hostMeshNode(worker, importer).node); } });
+  const backend = new FakeWorkerBackend({
+    onSpawn: (worker) => {
+      hosted.push(hostMeshNode(worker, importer).node);
+    },
+  });
   try {
     // How code names a secrets file for a system: a loaded config, passed in.
     const mainConfig = Config.load({

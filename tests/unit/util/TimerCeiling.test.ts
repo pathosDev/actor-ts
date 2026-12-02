@@ -48,8 +48,10 @@ const BOOTSTRAP = new URL('file:///worker.js');
 /** A handshake must stay below `incompleteFrameIdleMs`, which may be at most the ceiling. */
 const BELOW = MAX_TIMER_DELAY_MS - 1;
 
-const validate = (validator: { validate(settings: object): void }, settings: (value: number) => object) =>
-  (value: number): void => validator.validate(settings(value));
+const validate =
+  (validator: { validate(settings: object): void }, settings: (value: number) => object) =>
+  (value: number): void =>
+    validator.validate(settings(value));
 
 const ROWS: readonly Row[] = [
   ['health-checks.check-timeout', validate(new HealthCheckRegistryOptionsValidator(), (v) => ({ checkTimeoutMs: v }))],
@@ -59,23 +61,82 @@ const ROWS: readonly Row[] = [
   ['otlp request-timeout', validate(new OtlpHttpSinkOptionsValidator(), (v) => ({ requestTimeoutMs: v }))],
   ['parseable request-timeout', validate(new ParseableSinkOptionsValidator(), (v) => ({ url: URL_, requestTimeoutMs: v }))],
   ['seq request-timeout', validate(new SeqSinkOptionsValidator(), (v) => ({ url: URL_, requestTimeoutMs: v }))],
-  ['splunk request-timeout', validate(new SplunkSinkOptionsValidator(), (v) => ({ url: URL_, token: 'token', requestTimeoutMs: v }))],
-  ['remote.handshake-timeout (transport)', validate(new TcpTransportOptionsValidator(), (v) => ({ handshakeTimeoutMs: v, connectTimeoutMs: 1_000, incompleteFrameIdleMs: MAX_TIMER_DELAY_MS })), BELOW],
-  ['remote.connect-timeout (transport)', validate(new TcpTransportOptionsValidator(), (v) => ({ connectTimeoutMs: v, handshakeTimeoutMs: BELOW, incompleteFrameIdleMs: MAX_TIMER_DELAY_MS })), BELOW],
-  ['remote.incomplete-frame-idle (transport)', validate(new TcpTransportOptionsValidator(), (v) => ({ incompleteFrameIdleMs: v }))],
-  ['remote.handshake-timeout (cluster)', validate(new ClusterOptionsValidator(), (v) => ({ handshakeTimeoutMs: v, connectTimeoutMs: 1_000, incompleteFrameIdleMs: MAX_TIMER_DELAY_MS })), BELOW],
-  ['remote.connect-timeout (cluster)', validate(new ClusterOptionsValidator(), (v) => ({ connectTimeoutMs: v, handshakeTimeoutMs: BELOW, incompleteFrameIdleMs: MAX_TIMER_DELAY_MS })), BELOW],
+  [
+    'splunk request-timeout',
+    validate(new SplunkSinkOptionsValidator(), (v) => ({ url: URL_, token: 'token', requestTimeoutMs: v })),
+  ],
+  [
+    'remote.handshake-timeout (transport)',
+    validate(new TcpTransportOptionsValidator(), (v) => ({
+      handshakeTimeoutMs: v,
+      connectTimeoutMs: 1_000,
+      incompleteFrameIdleMs: MAX_TIMER_DELAY_MS,
+    })),
+    BELOW,
+  ],
+  [
+    'remote.connect-timeout (transport)',
+    validate(new TcpTransportOptionsValidator(), (v) => ({
+      connectTimeoutMs: v,
+      handshakeTimeoutMs: BELOW,
+      incompleteFrameIdleMs: MAX_TIMER_DELAY_MS,
+    })),
+    BELOW,
+  ],
+  [
+    'remote.incomplete-frame-idle (transport)',
+    validate(new TcpTransportOptionsValidator(), (v) => ({ incompleteFrameIdleMs: v })),
+  ],
+  [
+    'remote.handshake-timeout (cluster)',
+    validate(new ClusterOptionsValidator(), (v) => ({
+      handshakeTimeoutMs: v,
+      connectTimeoutMs: 1_000,
+      incompleteFrameIdleMs: MAX_TIMER_DELAY_MS,
+    })),
+    BELOW,
+  ],
+  [
+    'remote.connect-timeout (cluster)',
+    validate(new ClusterOptionsValidator(), (v) => ({
+      connectTimeoutMs: v,
+      handshakeTimeoutMs: BELOW,
+      incompleteFrameIdleMs: MAX_TIMER_DELAY_MS,
+    })),
+    BELOW,
+  ],
   ['remote.incomplete-frame-idle (cluster)', validate(new ClusterOptionsValidator(), (v) => ({ incompleteFrameIdleMs: v }))],
   ['websocket ping-interval', validate(new WebsocketClientOptionsValidator(), (v) => ({ pingIntervalMs: v }))],
   ['kubernetes lease operation-timeout', validate(new KubernetesLeaseOptionsValidator(), (v) => ({ operationTimeoutMs: v }))],
-  ['kubernetes discovery request-timeout', validate(new KubernetesApiSeedProviderOptionsValidator(), (v) => ({ requestTimeoutMs: v }))],
-  ['worker-cluster.ready-timeout', validate(new WorkerClusterOptionsValidator(), (v) => ({ bootstrap: BOOTSTRAP, readyTimeoutMs: v }))],
-  ['worker-cluster.restart-max-backoff', validate(new WorkerClusterOptionsValidator(), (v) => ({ bootstrap: BOOTSTRAP, restartMaxBackoffMs: v }))],
-  ['email-bridge imap.poll-interval', validate(new EmailBridgeOptionsValidator(), (v) => ({ target: {}, imap: { host: 'imap.example.com', pollIntervalMs: v } }))],
-  ['email-bridge imap.acknowledgment-timeout', validate(new EmailBridgeOptionsValidator(), (v) => ({ target: {}, imap: { host: 'imap.example.com', acknowledgmentTimeoutMs: v } }))],
+  [
+    'kubernetes discovery request-timeout',
+    validate(new KubernetesApiSeedProviderOptionsValidator(), (v) => ({ requestTimeoutMs: v })),
+  ],
+  [
+    'worker-cluster.ready-timeout',
+    validate(new WorkerClusterOptionsValidator(), (v) => ({ bootstrap: BOOTSTRAP, readyTimeoutMs: v })),
+  ],
+  [
+    'worker-cluster.restart-max-backoff',
+    validate(new WorkerClusterOptionsValidator(), (v) => ({ bootstrap: BOOTSTRAP, restartMaxBackoffMs: v })),
+  ],
+  [
+    'email-bridge imap.poll-interval',
+    validate(new EmailBridgeOptionsValidator(), (v) => ({ target: {}, imap: { host: 'imap.example.com', pollIntervalMs: v } })),
+  ],
+  [
+    'email-bridge imap.acknowledgment-timeout',
+    validate(new EmailBridgeOptionsValidator(), (v) => ({
+      target: {},
+      imap: { host: 'imap.example.com', acknowledgmentTimeoutMs: v },
+    })),
+  ],
   ['kafka consumer.commit-timeout', validate(new KafkaOptionsValidator(), (v) => ({ consumer: { commitTimeoutMs: v } }))],
   ['jetstream acknowledgment-timeout', validate(new JetStreamOptionsValidator(), (v) => ({ acknowledgmentTimeout: v }))],
-  ['jetstream consumer.ack-wait', validate(new JetStreamOptionsValidator(), (v) => ({ consumer: { durable: 'durable', ackWaitMs: v } }))],
+  [
+    'jetstream consumer.ack-wait',
+    validate(new JetStreamOptionsValidator(), (v) => ({ consumer: { durable: 'durable', ackWaitMs: v } })),
+  ],
   ['delivery.max-backoff', (v) => validateDeliveryOptions('TestSinkOptions', { maxBackoffMs: v })],
   ['lease renewalIntervalMs', validate(new LeaseOptionsValidator(), (v) => ({ renewalIntervalMs: v }))],
   ['lease acquireRetryDelayMs', validate(new LeaseOptionsValidator(), (v) => ({ acquireRetryDelayMs: v }))],
@@ -89,7 +150,11 @@ describe('a delay past what a host timer holds is refused (#1764)', () => {
 
   test.each(ROWS)('%s: one past the ceiling is an OptionsError naming MAX_TIMER_DELAY_MS', (_name, check) => {
     let caught: unknown = null;
-    try { check(MAX_TIMER_DELAY_MS + 1); } catch (e) { caught = e; }
+    try {
+      check(MAX_TIMER_DELAY_MS + 1);
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(OptionsError);
     expect((caught as Error).message).toContain('MAX_TIMER_DELAY_MS');
   });
@@ -105,7 +170,11 @@ describe('the keys read with no validator are refused where they are read (#1764
   test.each(READERS)('%s: the ceiling passes, one past it is a ConfigError naming the key', (key, read) => {
     expect(read(Config.parseString(`${key} = ${MAX_TIMER_DELAY_MS}`))).toBe(MAX_TIMER_DELAY_MS);
     let caught: unknown = null;
-    try { read(Config.parseString(`${key} = 30d`)); } catch (e) { caught = e; }
+    try {
+      read(Config.parseString(`${key} = 30d`));
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(ConfigError);
     expect((caught as Error).message).toContain(`"${key}"`);
     expect((caught as Error).message).toContain('MAX_TIMER_DELAY_MS');

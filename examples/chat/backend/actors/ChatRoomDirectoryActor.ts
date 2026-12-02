@@ -40,16 +40,12 @@ import { DEFAULT_ROOMS, isRoomName, type RoomName } from '../../shared/rooms.js'
 
 /* --------------------------- public messages --------------------------- */
 
-export type CreateCommand      = { readonly kind: 'Create';      readonly name: string;                          readonly replyTo?: ActorRef<CreateResult> };
-export type GetRoomsCommand    = { readonly kind: 'GetRooms';    readonly replyTo: ActorRef<RoomsChanged> };
-export type SubscribeCommand   = { readonly kind: 'Subscribe';   readonly ref: ActorRef<RoomsChanged | RoomAdded | RoomRemoved> };
+export type CreateCommand = { readonly kind: 'Create'; readonly name: string; readonly replyTo?: ActorRef<CreateResult> };
+export type GetRoomsCommand = { readonly kind: 'GetRooms'; readonly replyTo: ActorRef<RoomsChanged> };
+export type SubscribeCommand = { readonly kind: 'Subscribe'; readonly ref: ActorRef<RoomsChanged | RoomAdded | RoomRemoved> };
 export type UnsubscribeCommand = { readonly kind: 'Unsubscribe'; readonly ref: ActorRef<RoomsChanged | RoomAdded | RoomRemoved> };
 
-export type ChatRoomDirectoryCommand =
-  | CreateCommand
-  | GetRoomsCommand
-  | SubscribeCommand
-  | UnsubscribeCommand;
+export type ChatRoomDirectoryCommand = CreateCommand | GetRoomsCommand | SubscribeCommand | UnsubscribeCommand;
 
 export type RoomsChanged = {
   readonly kind: 'RoomsChanged';
@@ -67,7 +63,7 @@ export type RoomRemoved = {
 };
 
 export type CreateResult =
-  | { readonly kind: 'CreateOk';      readonly name: RoomName }
+  | { readonly kind: 'CreateOk'; readonly name: RoomName }
   | { readonly kind: 'CreateRejected'; readonly reason: 'invalid-name' | 'already-exists' };
 
 /** DD key for the cluster-wide room directory.  Single, well-known. */
@@ -132,10 +128,10 @@ export class ChatRoomDirectoryActor extends Actor<ChatRoomDirectoryInbox> {
 
   override onReceive(message: ChatRoomDirectoryInbox): void {
     match(message)
-      .with({ kind: 'Create' },                   (m) => this.onCreate(m))
-      .with({ kind: 'GetRooms' },                 (m) => this.onGetRooms(m))
-      .with({ kind: 'Subscribe' },                (m) => this.onSubscribe(m))
-      .with({ kind: 'Unsubscribe' },              (m) => this.onUnsubscribe(m))
+      .with({ kind: 'Create' }, (m) => this.onCreate(m))
+      .with({ kind: 'GetRooms' }, (m) => this.onGetRooms(m))
+      .with({ kind: 'Subscribe' }, (m) => this.onSubscribe(m))
+      .with({ kind: 'Unsubscribe' }, (m) => this.onUnsubscribe(m))
       .with({ kind: 'distributed-data-changed' }, (m) => this.onDistributedDataChanged(m))
       .exhaustive();
   }
@@ -217,7 +213,7 @@ export class ChatRoomDirectoryActor extends Actor<ChatRoomDirectoryInbox> {
     for (const subscriber of this.subscribers) {
       try {
         subscriber.tell(fullEvent);
-        for (const name of added)   subscriber.tell({ kind: 'RoomAdded', name });
+        for (const name of added) subscriber.tell({ kind: 'RoomAdded', name });
         for (const name of removed) subscriber.tell({ kind: 'RoomRemoved', name });
       } catch (e) {
         this.log.warn(`ChatRoomDirectory: subscriber threw`, e);

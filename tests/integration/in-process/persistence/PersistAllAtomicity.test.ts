@@ -75,10 +75,19 @@ type StateReport = { readonly kind: 'state'; readonly items: ReadonlyArray<numbe
 type Report = PersistedReport | FailedReport | StateReport;
 
 class Basket extends PersistentActor<Command, AddedEvent, State> {
-  constructor(readonly persistenceId: string, private readonly reports: Report[]) { super(); }
+  constructor(
+    readonly persistenceId: string,
+    private readonly reports: Report[],
+  ) {
+    super();
+  }
 
-  initialState(): State { return { items: [] }; }
-  onEvent(state: State, event: AddedEvent): State { return { items: [...state.items, event.value] }; }
+  initialState(): State {
+    return { items: [] };
+  }
+  onEvent(state: State, event: AddedEvent): State {
+    return { items: [...state.items, event.value] };
+  }
 
   async onCommand(state: State, command: Command): Promise<void> {
     if (command.kind === 'report') {
@@ -87,7 +96,9 @@ class Basket extends PersistentActor<Command, AddedEvent, State> {
     }
     const events = command.values.map((value): AddedEvent => ({ kind: 'added', value }));
     try {
-      await this.persistAll(events, (next) => { this.reports.push({ kind: 'persisted', items: next.items }); });
+      await this.persistAll(events, (next) => {
+        this.reports.push({ kind: 'persisted', items: next.items });
+      });
     } catch (error) {
       this.reports.push({ kind: 'failed', error });
     }
@@ -97,7 +108,9 @@ class Basket extends PersistentActor<Command, AddedEvent, State> {
 /** Drops the connection on the `failOnEventInsert`-th event INSERT, as the issue's reproduction did. */
 class DroppingD1Client extends FakeD1Client {
   private eventInserts = 0;
-  constructor(private readonly failOnEventInsert: number) { super(); }
+  constructor(private readonly failOnEventInsert: number) {
+    super();
+  }
 
   override async query(sql: string, params: ReadonlyArray<unknown>): Promise<D1QueryResult> {
     if (/^\s*INSERT INTO \w+\s*\(persistence_id, sequence_nr, payload, tags, timestamp\)/i.test(sql)) {
@@ -117,9 +130,15 @@ class UndeclaredJournal implements Journal {
   read<E = unknown>(id: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     return this.inner.read<E>(id, fromSeq, toSeq);
   }
-  highestSeq(id: string): Promise<number> { return this.inner.highestSeq(id); }
-  delete(id: string, toSeq: number): Promise<void> { return this.inner.delete(id, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  highestSeq(id: string): Promise<number> {
+    return this.inner.highestSeq(id);
+  }
+  delete(id: string, toSeq: number): Promise<void> {
+    return this.inner.delete(id, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 function makeSystem(name: string, journal: Journal, behavior?: PersistenceBehaviorOptions): ActorSystem {
@@ -145,35 +164,63 @@ describe('persistAll on a journal without atomic batch appends (#959)', () => {
   // something if the three that cannot do it say so and the rest say so too.
   const declarations: ReadonlyArray<readonly [string, () => Journal, boolean]> = [
     ['InMemoryJournal', () => new InMemoryJournal(), true],
-    ['SqliteJournal', () => {
-      const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
-      return new SqliteJournal(journalOptions);
-    }, true],
-    ['PostgresJournal', () => {
-      const journalOptions = PostgresJournalOptions.create().withPool(new FakePgPool());
-      return new PostgresJournal(journalOptions);
-    }, true],
-    ['MariaDbJournal', () => {
-      const journalOptions = MariaDbJournalOptions.create().withPool(new FakeMariaDbPool());
-      return new MariaDbJournal(journalOptions);
-    }, true],
-    ['MsSqlJournal', () => {
-      const journalOptions = MsSqlJournalOptions.create().withPool(new FakeMsSqlPool());
-      return new MsSqlJournal(journalOptions);
-    }, true],
-    ['LibSqlJournal', () => {
-      const journalOptions = LibSqlJournalOptions.create().withClient(new FakeLibSqlClient());
-      return new LibSqlJournal(journalOptions);
-    }, true],
-    ['DynamoDbJournal', () => {
-      const journalOptions = DynamoDbJournalOptions.create().withOperations(new FakeDynamoDb());
-      return new DynamoDbJournal(journalOptions);
-    }, true],
+    [
+      'SqliteJournal',
+      () => {
+        const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
+        return new SqliteJournal(journalOptions);
+      },
+      true,
+    ],
+    [
+      'PostgresJournal',
+      () => {
+        const journalOptions = PostgresJournalOptions.create().withPool(new FakePgPool());
+        return new PostgresJournal(journalOptions);
+      },
+      true,
+    ],
+    [
+      'MariaDbJournal',
+      () => {
+        const journalOptions = MariaDbJournalOptions.create().withPool(new FakeMariaDbPool());
+        return new MariaDbJournal(journalOptions);
+      },
+      true,
+    ],
+    [
+      'MsSqlJournal',
+      () => {
+        const journalOptions = MsSqlJournalOptions.create().withPool(new FakeMsSqlPool());
+        return new MsSqlJournal(journalOptions);
+      },
+      true,
+    ],
+    [
+      'LibSqlJournal',
+      () => {
+        const journalOptions = LibSqlJournalOptions.create().withClient(new FakeLibSqlClient());
+        return new LibSqlJournal(journalOptions);
+      },
+      true,
+    ],
+    [
+      'DynamoDbJournal',
+      () => {
+        const journalOptions = DynamoDbJournalOptions.create().withOperations(new FakeDynamoDb());
+        return new DynamoDbJournal(journalOptions);
+      },
+      true,
+    ],
     ['D1Journal', () => d1Journal(new FakeD1Client()), false],
-    ['MongoJournal', () => {
-      const journalOptions = MongoJournalOptions.create().withClient(new FakeMongoClient());
-      return new MongoJournal(journalOptions);
-    }, false],
+    [
+      'MongoJournal',
+      () => {
+        const journalOptions = MongoJournalOptions.create().withClient(new FakeMongoClient());
+        return new MongoJournal(journalOptions);
+      },
+      false,
+    ],
     [
       'CassandraJournal',
       () => {

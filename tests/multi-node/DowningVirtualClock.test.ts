@@ -48,10 +48,13 @@ const WINDOW_RESOLUTION_MS = 2 * HEARTBEAT_INTERVAL_MS;
 /** Whether `role` still holds `crashed` as a live member. */
 function holds(spec: MultiNodeSpec, role: string, crashed: string, status?: string): boolean {
   const address = spec.addressFor(crashed);
-  return spec.clusterFor(role).getMembers().some((member) =>
-    member.address.equals(address)
-    && member.status !== 'removed'
-    && (status === undefined || member.status === status));
+  return spec
+    .clusterFor(role)
+    .getMembers()
+    .some(
+      (member) =>
+        member.address.equals(address) && member.status !== 'removed' && (status === undefined || member.status === status),
+    );
 }
 
 /**
@@ -82,16 +85,16 @@ describe('the downing stability window is measured on the virtual clock', () => 
     const spec = new MultiNodeSpec(options);
     try {
       await spec.start();
-      await spec.advanceUntil(
-        () => ROLES.every((role) => spec.clusterFor(role).upMembers().length === ROLES.length),
-        { budgetMs: 30_000, description: 'every node sees all three members up' },
-      );
+      await spec.advanceUntil(() => ROLES.every((role) => spec.clusterFor(role).upMembers().length === ROLES.length), {
+        budgetMs: 30_000,
+        description: 'every node sees all three members up',
+      });
 
       await spec.crash('c');
-      await spec.advanceUntil(
-        () => SURVIVORS.every((role) => holds(spec, role, 'c', 'unreachable')),
-        { budgetMs: 10_000, description: 'both survivors mark c unreachable' },
-      );
+      await spec.advanceUntil(() => SURVIVORS.every((role) => holds(spec, role, 'c', 'unreachable')), {
+        budgetMs: 10_000,
+        description: 'both survivors mark c unreachable',
+      });
 
       // Inside the window: the view has not been still for `stable-after` yet,
       // so the strategy has not been asked.
@@ -102,13 +105,10 @@ describe('the downing stability window is measured on the virtual clock', () => 
 
       // Past it: the strategy decides on the settled view and c goes.  Before
       // the window read `system.clock`, this never happened on a virtual clock.
-      await spec.advanceUntil(
-        () => SURVIVORS.every((role) => !holds(spec, role, 'c')),
-        {
-          budgetMs: 2 * WINDOW_RESOLUTION_MS,
-          description: 'both survivors removed c once the stability window closed',
-        },
-      );
+      await spec.advanceUntil(() => SURVIVORS.every((role) => !holds(spec, role, 'c')), {
+        budgetMs: 2 * WINDOW_RESOLUTION_MS,
+        description: 'both survivors removed c once the stability window closed',
+      });
       for (const role of SURVIVORS) {
         expect(spec.clusterFor(role).upMembers().length).toBe(SURVIVORS.length);
       }

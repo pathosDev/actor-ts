@@ -58,8 +58,9 @@ describe('ClusterOptionsValidator — minimumMembersBeforeUp (#837)', () => {
     expect(() => check({ minimumMembersBeforeUpPerRole: { backend: 2 } })).not.toThrow();
     // The role has to be in the message: a map with several entries otherwise
     // reports "one of these is wrong" and leaves the operator to find which.
-    expect(() => check({ minimumMembersBeforeUpPerRole: { backend: 2, frontend: 0 } }))
-      .toThrow(/minimumMembersBeforeUpPerRole\.frontend/);
+    expect(() => check({ minimumMembersBeforeUpPerRole: { backend: 2, frontend: 0 } })).toThrow(
+      /minimumMembersBeforeUpPerRole\.frontend/,
+    );
     expect(() => check({ minimumMembersBeforeUpPerRole: { backend: 1.5 } })).toThrow(OptionsError);
     expect(() => check({ minimumMembersBeforeUpPerRole: { backend: -3 } })).toThrow(OptionsError);
   });
@@ -68,15 +69,15 @@ describe('ClusterOptionsValidator — minimumMembersBeforeUp (#837)', () => {
     // The most expensive mistake in this map to diagnose from the outside:
     // `hasRole('')` is false for every member, so the threshold can never be
     // met and the symptom is a cluster that simply never comes up.
-    expect(() => check({ minimumMembersBeforeUpPerRole: { '': 1 } }))
-      .toThrow(/minimumMembersBeforeUpPerRole/);
+    expect(() => check({ minimumMembersBeforeUpPerRole: { '': 1 } })).toThrow(/minimumMembersBeforeUpPerRole/);
   });
 
   test('a value that is not a map at all is refused', () => {
     // HOCON cannot produce this, but a plain-object caller can, and the
     // failure without the guard is a silent no-op rather than an error.
-    expect(() => check({ minimumMembersBeforeUpPerRole: 3 as unknown as Record<string, number> }))
-      .toThrow(/minimumMembersBeforeUpPerRole/);
+    expect(() => check({ minimumMembersBeforeUpPerRole: 3 as unknown as Record<string, number> })).toThrow(
+      /minimumMembersBeforeUpPerRole/,
+    );
   });
 });
 
@@ -95,8 +96,16 @@ describe('what the Up threshold counts (#837)', () => {
 
   afterEach(async () => {
     for (const node of started) {
-      try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-      try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+      try {
+        await node.cluster.leave();
+      } catch {
+        /* teardown is best-effort */
+      }
+      try {
+        await node.system.terminate();
+      } catch {
+        /* teardown is best-effort */
+      }
     }
     started = [];
   });
@@ -105,12 +114,8 @@ describe('what the Up threshold counts (#837)', () => {
    * A single node whose seed list points nowhere, so nothing arrives to
    * disturb the member map between `join` and the assertion.
    */
-  async function nodeWith(
-    port: number, options: (builder: ClusterOptionsBuilder) => void,
-  ): Promise<Cluster> {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+  async function nodeWith(port: number, options: (builder: ClusterOptionsBuilder) => void): Promise<Cluster> {
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('threshold', systemOptions);
     const address = new NodeAddress('threshold', '10.0.152.1', port);
     const clusterOptions = ClusterOptions.create()
@@ -121,7 +126,9 @@ describe('what the Up threshold counts (#837)', () => {
       .withSeedRetryIntervalMs(60_000)
       .withGossipIntervalMs(60_000)
       .withFailureDetector({
-        heartbeatIntervalMs: 60_000, unreachableAfterMs: 120_000, downAfterMs: 240_000,
+        heartbeatIntervalMs: 60_000,
+        unreachableAfterMs: 120_000,
+        downAfterMs: 240_000,
       });
     options(clusterOptions);
     const cluster = await Cluster.join(system, clusterOptions);
@@ -130,13 +137,9 @@ describe('what the Up threshold counts (#837)', () => {
   }
 
   /** Put a peer in the member map directly — see the file header. */
-  function put(
-    cluster: Cluster, port: number, status: MemberStatus, roles: string[] = [],
-  ): void {
+  function put(cluster: Cluster, port: number, status: MemberStatus, roles: string[] = []): void {
     const address = new NodeAddress('threshold', '10.0.152.2', port);
-    internals(cluster).members.set(
-      address.toString(), new Member(address, status, 1, roles),
-    );
+    internals(cluster).members.set(address.toString(), new Member(address, status, 1, roles));
   }
 
   test('joining, weakly-up and up count; leaving, unreachable, down and removed do not', async () => {

@@ -25,10 +25,7 @@ export const scenario: BrokerScenario<MqttContext> = {
         publish: { topic: tag, payload: new TextEncoder().encode('hello'), qos: 0 },
       });
 
-      await waitFor(`message arrived on ${tag}`,
-        () => inbox.received.some((m) => m.topic === tag),
-        5_000,
-      );
+      await waitFor(`message arrived on ${tag}`, () => inbox.received.some((m) => m.topic === tag), 5_000);
       const message = inbox.received.find((m) => m.topic === tag)!;
       if (message.payload.text() !== 'hello') {
         throw new Error(`payload mismatch: got ${message.payload.text()}`);

@@ -12,7 +12,10 @@ describe('idempotent — happy paths', () => {
   test('first request runs the handler; second with same key replays cached response', async () => {
     const cache = new InMemoryCache();
     let invocations = 0;
-    const inner = (): HttpResponse => { invocations++; return complete(Status.OK, { id: invocations }); };
+    const inner = (): HttpResponse => {
+      invocations++;
+      return complete(Status.OK, { id: invocations });
+    };
     const handler = idempotent({ cache })(inner);
 
     const first = await handler(makeReq({ 'idempotency-key': 'k1' }));
@@ -21,8 +24,8 @@ describe('idempotent — happy paths', () => {
     expect(invocations).toBe(1);
 
     const second = await handler(makeReq({ 'idempotency-key': 'k1' }));
-    expect(second.body).toEqual({ id: 1 });  // SAME response replayed
-    expect(invocations).toBe(1);             // handler NOT called again
+    expect(second.body).toEqual({ id: 1 }); // SAME response replayed
+    expect(invocations).toBe(1); // handler NOT called again
   });
 
   test('different keys → independent invocations', async () => {
@@ -127,7 +130,10 @@ describe('idempotent — error path', () => {
     const cache = new InMemoryCache();
     await cache.set('idem:legacy', { inFlight: true }, 60_000);
     let ran = 0;
-    const handler = idempotent({ cache })(() => { ran++; return complete(Status.OK, {}); });
+    const handler = idempotent({ cache })(() => {
+      ran++;
+      return complete(Status.OK, {});
+    });
     expect((await handler(makeReq({ 'idempotency-key': 'legacy' }))).status).toBe(409);
     expect(ran).toBe(0);
   });
@@ -188,8 +194,8 @@ describe('idempotent — Idempotency-Key validation', () => {
 
     const response = await handler(makeReq({ 'idempotency-key': 'k'.repeat(256) }));
     expect(response.status).toBe(Status.BadRequest);
-    expect(invocations).toBe(0);          // handler never ran
-    expect(cache.sizeForTest()).toBe(0);  // and nothing was stored
+    expect(invocations).toBe(0); // handler never ran
+    expect(cache.sizeForTest()).toBe(0); // and nothing was stored
   });
 
   test('a key of exactly 255 characters still works', async () => {
@@ -244,7 +250,7 @@ describe('idempotent — Idempotency-Key validation', () => {
     const cache = new InMemoryCache();
     const handler = idempotent({ cache })(() => complete(Status.OK, {}));
 
-    const marker = 'CANARY-'.repeat(64);   // 448 chars — over the cap
+    const marker = 'CANARY-'.repeat(64); // 448 chars — over the cap
     const response = await handler(makeReq({ 'idempotency-key': marker }));
     expect(response.status).toBe(Status.BadRequest);
     expect(JSON.stringify(response.body)).not.toContain('CANARY');
@@ -258,12 +264,7 @@ describe('idempotent — Idempotency-Key validation', () => {
       return complete(Status.OK, { n: invocations });
     });
 
-    for (const userKey of [
-      '018f3b6c-2a4d-7c3e-9a11-6b7c8d9e0f12',
-      'tx-1684923847-abc',
-      'a',
-      'A1_-.~%2Fslash',
-    ]) {
+    for (const userKey of ['018f3b6c-2a4d-7c3e-9a11-6b7c8d9e0f12', 'tx-1684923847-abc', 'a', 'A1_-.~%2Fslash']) {
       expect((await handler(makeReq({ 'idempotency-key': userKey }))).status).toBe(Status.OK);
     }
     expect(invocations).toBe(4);
@@ -322,16 +323,14 @@ describe('idempotent — request-body fingerprint binding', () => {
     });
 
     // First request: handler runs, body fingerprint stored.
-    const r1 = await handler(reqWithBody({ 'idempotency-key': 'abc' },
-      '{"to":"alice","amount":100}'));
+    const r1 = await handler(reqWithBody({ 'idempotency-key': 'abc' }, '{"to":"alice","amount":100}'));
     expect(r1.status).toBe(200);
     expect(invocations).toBe(1);
 
     // Second request: same key, DIFFERENT body.  Defense: 422.
-    const r2 = await handler(reqWithBody({ 'idempotency-key': 'abc' },
-      '{"to":"bob","amount":9999}'));
+    const r2 = await handler(reqWithBody({ 'idempotency-key': 'abc' }, '{"to":"bob","amount":9999}'));
     expect(r2.status).toBe(422);
-    expect(invocations).toBe(1);   // handler NOT invoked
+    expect(invocations).toBe(1); // handler NOT invoked
     // Critically: r2's body does NOT include r1's response — no
     // information leak between requests.
     expect(JSON.stringify(r2.body)).not.toContain('txId');
@@ -342,17 +341,25 @@ describe('idempotent — request-body fingerprint binding', () => {
     const handler = idempotent({ cache })(() => complete(Status.OK, { ok: true }));
 
     const r1Req: HttpRequest = {
-      method: 'POST', path: '/payments', headers: { 'idempotency-key': 'k1' },
-      query: {}, params: {}, body: new TextEncoder().encode('{"x":1}'),
+      method: 'POST',
+      path: '/payments',
+      headers: { 'idempotency-key': 'k1' },
+      query: {},
+      params: {},
+      body: new TextEncoder().encode('{"x":1}'),
     };
     await handler(r1Req);
 
     const r2Req: HttpRequest = {
-      method: 'POST', path: '/refunds', headers: { 'idempotency-key': 'k1' },
-      query: {}, params: {}, body: new TextEncoder().encode('{"x":1}'),  // same body
+      method: 'POST',
+      path: '/refunds',
+      headers: { 'idempotency-key': 'k1' },
+      query: {},
+      params: {},
+      body: new TextEncoder().encode('{"x":1}'), // same body
     };
     const r2 = await handler(r2Req);
-    expect(r2.status).toBe(422);  // different path → fingerprint mismatch
+    expect(r2.status).toBe(422); // different path → fingerprint mismatch
   });
 
   test('regression: same key + same body → replays cached response (no 422)', async () => {
@@ -368,8 +375,8 @@ describe('idempotent — request-body fingerprint binding', () => {
     const r2 = await handler(reqWithBody({ 'idempotency-key': 'same' }, body));
     expect(r1.status).toBe(200);
     expect(r2.status).toBe(200);
-    expect(r1.body).toEqual(r2.body);   // SAME response replayed
-    expect(invocations).toBe(1);         // handler called once
+    expect(r1.body).toEqual(r2.body); // SAME response replayed
+    expect(invocations).toBe(1); // handler called once
   });
 
   test('regression: empty-body request still gets fingerprinted (no crash, no false 422)', async () => {
@@ -379,7 +386,7 @@ describe('idempotent — request-body fingerprint binding', () => {
     const r1 = await handler(makeReq({ 'idempotency-key': 'no-body' }, null));
     const r2 = await handler(makeReq({ 'idempotency-key': 'no-body' }, null));
     expect(r1.status).toBe(200);
-    expect(r2.status).toBe(200);   // both succeed; no 422 for null===null
+    expect(r2.status).toBe(200); // both succeed; no 422 for null===null
   });
 
   test('different keys + different bodies → all independent (no interference)', async () => {
@@ -399,11 +406,7 @@ describe('idempotent — request-body fingerprint binding', () => {
 
 /* ------------------------- security: query-string binding -------------------------- */
 
-function requestWithQuery(
-  headers: Record<string, string>,
-  query: HttpRequest['query'],
-  path = '/payments',
-): HttpRequest {
+function requestWithQuery(headers: Record<string, string>, query: HttpRequest['query'], path = '/payments'): HttpRequest {
   return {
     method: 'POST',
     path,
@@ -443,7 +446,7 @@ describe('idempotent — query-string fingerprint binding', () => {
 
     const second = await handler(requestWithQuery({ 'idempotency-key': 'q-refund' }, { amount: '9999' }, '/refunds'));
     expect(second.status).toBe(422);
-    expect(invocations).toBe(1);                              // handler NOT invoked
+    expect(invocations).toBe(1); // handler NOT invoked
     expect(JSON.stringify(second.body)).not.toContain('txId'); // no leak of the first response
   });
 
@@ -459,7 +462,7 @@ describe('idempotent — query-string fingerprint binding', () => {
     const second = await handler(requestWithQuery({ 'idempotency-key': 'q-order' }, { b: '2', a: '1' }));
     expect(first.status).toBe(200);
     expect(second.status).toBe(200);
-    expect(second.body).toEqual(first.body);  // SAME response replayed
+    expect(second.body).toEqual(first.body); // SAME response replayed
     expect(invocations).toBe(1);
   });
 
@@ -490,11 +493,9 @@ describe('idempotent — query-string fingerprint binding', () => {
     const rawTarget = await handler(
       requestWithQuery({ 'idempotency-key': 'q-portable' }, { a: '1', b: '2' }, '/payments?a=1&b=2'),
     );
-    const parsedTarget = await handler(
-      requestWithQuery({ 'idempotency-key': 'q-portable' }, { a: '1', b: '2' }, '/payments'),
-    );
+    const parsedTarget = await handler(requestWithQuery({ 'idempotency-key': 'q-portable' }, { a: '1', b: '2' }, '/payments'));
     expect(rawTarget.status).toBe(200);
-    expect(parsedTarget.status).toBe(200);  // replayed, NOT 422
+    expect(parsedTarget.status).toBe(200); // replayed, NOT 422
     expect(invocations).toBe(1);
   });
 

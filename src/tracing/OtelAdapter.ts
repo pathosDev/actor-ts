@@ -28,9 +28,7 @@
 
 import type { OtelAdapterOptions, OtelAdapterOptionsType } from './OtelAdapterOptions.js';
 import { DEFAULT_OTEL_TRACER_NAME } from './OtelAdapterOptions.js';
-import type {
-  AttributeValue, Span, SpanContext, SpanKind, SpanOptions, TraceCarrier, Tracer,
-} from './Tracer.js';
+import type { AttributeValue, Span, SpanContext, SpanKind, SpanOptions, TraceCarrier, Tracer } from './Tracer.js';
 
 /* ----------------------- OpenTelemetry API surface ----------------------- */
 /* Structural — keep in sync with @opentelemetry/api v1.x.  We use only the */
@@ -110,8 +108,11 @@ export type OtelApiLike = {
   readonly propagation: OtelPropagationApi;
   readonly SpanStatusCode: { readonly UNSET: number; readonly OK: number; readonly ERROR: number };
   readonly SpanKind: {
-    readonly INTERNAL: number; readonly SERVER: number; readonly CLIENT: number;
-    readonly PRODUCER: number; readonly CONSUMER: number;
+    readonly INTERNAL: number;
+    readonly SERVER: number;
+    readonly CLIENT: number;
+    readonly PRODUCER: number;
+    readonly CONSUMER: number;
   };
   /** Optional — re-export of the root context constant if the SDK exposes it on the namespace. */
   readonly ROOT_CONTEXT?: OtelContextLike;
@@ -122,13 +123,14 @@ export type OtelApiLike = {
 export function otelTracer(options: OtelAdapterOptions): Tracer {
   const resolvedOptions = options as OtelAdapterOptionsType;
   const { api } = resolvedOptions;
-  const otelTracerInstance = resolvedOptions.tracer
+  const otelTracerInstance =
+    resolvedOptions.tracer
     ?? api.trace.getTracer(resolvedOptions.tracerName ?? DEFAULT_OTEL_TRACER_NAME, resolvedOptions.tracerVersion);
 
   const SPAN_KIND_MAP: Record<SpanKind, number> = {
     internal: api.SpanKind.INTERNAL,
-    server:   api.SpanKind.SERVER,
-    client:   api.SpanKind.CLIENT,
+    server: api.SpanKind.SERVER,
+    client: api.SpanKind.CLIENT,
     producer: api.SpanKind.PRODUCER,
     consumer: api.SpanKind.CONSUMER,
   };
@@ -157,7 +159,9 @@ export function otelTracer(options: OtelAdapterOptions): Tracer {
   function wrapSpan(otelSpan: OtelSpanLike): Span {
     let ended = false;
     const wrapper: Span = {
-      context(): SpanContext { return pickSpanContext(otelSpan.spanContext()); },
+      context(): SpanContext {
+        return pickSpanContext(otelSpan.spanContext());
+      },
       setAttribute(key, value): Span {
         if (!ended) otelSpan.setAttribute(key, value);
         return wrapper;
@@ -180,7 +184,9 @@ export function otelTracer(options: OtelAdapterOptions): Tracer {
         ended = true;
         otelSpan.end(endTimeMs);
       },
-      get ended(): boolean { return ended; },
+      get ended(): boolean {
+        return ended;
+      },
     };
     otelOf.set(wrapper, otelSpan);
     return wrapper;

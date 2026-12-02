@@ -15,7 +15,9 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
 describe('after(...).cancel() (#927)', () => {
   test('cancel with no handler attached raises no unhandled rejection', async () => {
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
     process.on('unhandledRejection', onUnhandled);
     try {
       const delayed = after(5_000, async () => 'never');
@@ -29,14 +31,20 @@ describe('after(...).cancel() (#927)', () => {
 
   test('a caller awaiting the promise still learns it was cancelled', async () => {
     const delayed = after(5_000, async () => 'never');
-    const outcome = delayed.then(() => 'resolved', (error: Error) => error.message);
+    const outcome = delayed.then(
+      () => 'resolved',
+      (error: Error) => error.message,
+    );
     delayed.cancel();
     expect(await outcome).toBe('after: cancelled');
   });
 
   test('the factory never runs after a cancel', async () => {
     let ran = false;
-    const delayed = after(5, async () => { ran = true; return 1; });
+    const delayed = after(5, async () => {
+      ran = true;
+      return 1;
+    });
     delayed.cancel();
     await settle();
     expect(ran).toBe(false);

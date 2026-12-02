@@ -2,15 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
-import {
-  complete,
-  compile,
-  concat,
-  fallback,
-  get,
-  path,
-  type Route,
-} from '../../../src/http/Route.js';
+import { complete, compile, concat, fallback, get, path, type Route } from '../../../src/http/Route.js';
 import type { HttpServerBackend, ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
 import { Status } from '../../../src/http/Types.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
@@ -40,8 +32,14 @@ async function start(mk: () => HttpServerBackend, routes: Route): Promise<string
 
 describe('fallback() — compile + bind guards', () => {
   test('a fallback scoped under path() throws at compile time', () => {
-    expect(() => compile(path('api', fallback(() => complete(Status.NotFound, '')))))
-      .toThrow(/root of the route tree/);
+    expect(() =>
+      compile(
+        path(
+          'api',
+          fallback(() => complete(Status.NotFound, '')),
+        ),
+      ),
+    ).toThrow(/root of the route tree/);
   });
 
   test('two fallbacks are rejected at bind', async () => {
@@ -49,10 +47,15 @@ describe('fallback() — compile + bind guards', () => {
     const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-fallback-test', sysOptions);
     try {
-      await expect(RouteTestKit.of(concat(
-        fallback(() => complete(Status.NotFound, 'a')),
-        fallback(() => complete(Status.NotFound, 'b')),
-      ), system)).rejects.toThrow(/exactly one not-found handler/);
+      await expect(
+        RouteTestKit.of(
+          concat(
+            fallback(() => complete(Status.NotFound, 'a')),
+            fallback(() => complete(Status.NotFound, 'b')),
+          ),
+          system,
+        ),
+      ).rejects.toThrow(/exactly one not-found handler/);
     } finally {
       await system.terminate();
     }
@@ -62,10 +65,16 @@ describe('fallback() — compile + bind guards', () => {
     const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-fallback-test', sysOptions);
     try {
-      const kit = await RouteTestKit.of(concat(
-        path('known', get(() => complete(Status.OK, 'known'))),
-        fallback((request) => complete(Status.NotFound, `missing ${request.method} ${request.path}`)),
-      ), system);
+      const kit = await RouteTestKit.of(
+        concat(
+          path(
+            'known',
+            get(() => complete(Status.OK, 'known')),
+          ),
+          fallback((request) => complete(Status.NotFound, `missing ${request.method} ${request.path}`)),
+        ),
+        system,
+      );
       expect((await kit.get('/known')).text()).toBe('known');
       for (const method of ['GET', 'POST', 'OPTIONS'] as const) {
         const response = await kit.request(method, '/elsewhere');
@@ -81,9 +90,15 @@ describe('fallback() — compile + bind guards', () => {
     const stub: HttpServerBackend = {
       name: 'stub',
       registerRoute() {},
-      async listen(host, port) { return { host, port, async unbind() {} }; },
+      async listen(host, port) {
+        return { host, port, async unbind() {} };
+      },
     };
-    await expect(start(() => stub, fallback(() => complete(Status.NotFound, ''))))
-      .rejects.toThrow(/does not support fallback/);
+    await expect(
+      start(
+        () => stub,
+        fallback(() => complete(Status.NotFound, '')),
+      ),
+    ).rejects.toThrow(/does not support fallback/);
   });
 });

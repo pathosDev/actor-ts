@@ -78,12 +78,17 @@ let backend: FilesystemObjectStorageBackend;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'actor-ts-namespaces-'));
-  const backendOptions = FilesystemObjectStorageOptions.create()
-    .withDir(dir);
+  const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
   backend = new FilesystemObjectStorageBackend(backendOptions);
 });
 
-afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+});
 
 const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -107,11 +112,13 @@ async function readySystem(
       },
     })
     .withPersistence({
-      plugins: [(persistence) => {
-        const registration = registerObjectStoragePlugins(persistence, pluginOptions);
-        registrations.push(registration);
-        return registration;
-      }],
+      plugins: [
+        (persistence) => {
+          const registration = registerObjectStoragePlugins(persistence, pluginOptions);
+          registrations.push(registration);
+          return registration;
+        },
+      ],
     });
   const sys = ActorSystem.create(name, sysOptions);
   await sys.whenReady();
@@ -136,16 +143,8 @@ function directoryOf(key: string): string {
  * A body the store's own read path accepts, written straight to the backend
  * so the key and the `persistenceId` inside it can disagree.
  */
-async function putSnapshotBody(
-  key: string,
-  persistenceId: string,
-  sequenceNr: number,
-  state: unknown,
-): Promise<void> {
-  const body = await encodeBody(
-    utf8(encodePayload({ persistenceId, sequenceNr, state, timestamp: 1 })),
-    { compression: 'none' },
-  );
+async function putSnapshotBody(key: string, persistenceId: string, sequenceNr: number, state: unknown): Promise<void> {
+  const body = await encodeBody(utf8(encodePayload({ persistenceId, sequenceNr, state, timestamp: 1 })), { compression: 'none' });
   await backend.put(key, body, { contentType: 'application/json' });
 }
 
@@ -178,7 +177,9 @@ class OverReturningListBackend implements ObjectStorageBackend {
     return this.inner.list({ prefix: '' });
   }
 
-  async close(): Promise<void> { /* the wrapped backend is the test's to close */ }
+  async close(): Promise<void> {
+    /* the wrapped backend is the test's to close */
+  }
 }
 
 /* ============ criterion 3 — the two stores' namespaces are disjoint ======= */
@@ -189,10 +190,11 @@ describe('#716 — the snapshot and durable-state corpora are disjoint', () => {
     // invariant is that the two corpora do not share a directory, not that
     // they are spelled any particular way.  A test that asserted the spelling
     // would pass on a tree where both stores were renamed into one namespace.
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'custom', backend })
-      .withPrefix('shared/');
-    const { sys, handles: { durableStateStore } } = await readySystem('namespaces-disjoint', pluginOptions);
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'custom', backend }).withPrefix('shared/');
+    const {
+      sys,
+      handles: { durableStateStore },
+    } = await readySystem('namespaces-disjoint', pluginOptions);
     const ext = sys.extension(PersistenceExtensionId);
 
     await durableStateStore.upsert('account-1', 0, { balance: 100 });
@@ -217,10 +219,11 @@ describe('#716 — the snapshot and durable-state corpora are disjoint', () => {
     // The live defect end to end.  Before the split this replay raised
     // SnapshotIntegrityError, because loadLatest returned the durable-state
     // record and `Number.isInteger(undefined)` is false.
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'custom', backend })
-      .withPrefix('shared/');
-    const { sys, handles: { durableStateStore } } = await readySystem('namespaces-recovery', pluginOptions);
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'custom', backend }).withPrefix('shared/');
+    const {
+      sys,
+      handles: { durableStateStore },
+    } = await readySystem('namespaces-recovery', pluginOptions);
     const ext = sys.extension(PersistenceExtensionId);
 
     const journal = new InMemoryJournal();
@@ -245,17 +248,15 @@ describe('#716 — the snapshot and durable-state corpora are disjoint', () => {
 
 /* ============= criterion 2 — the list-driven paths filter by shape ======== */
 
-describe('#716 — only this store\'s own keys are read, deleted or pruned', () => {
+describe("#716 — only this store's own keys are read, deleted or pruned", () => {
   test('loadLatest skips a foreign object and returns the newest real snapshot', async () => {
     const store = snapshotStore();
     await store.save('p', 3, { step: 'a' });
     await store.save('p', 7, { step: 'b' });
     // Sorts after every sequence key, exactly as `state.json` did.
-    await backend.put(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/zzz-marker.txt`,
-      utf8('not a snapshot'),
-      { contentType: 'text/plain' },
-    );
+    await backend.put(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/zzz-marker.txt`, utf8('not a snapshot'), {
+      contentType: 'text/plain',
+    });
 
     const latest = await store.loadLatest<{ step: string }>('p');
     expect(latest.toNullable()?.sequenceNr).toBe(7);
@@ -271,7 +272,7 @@ describe('#716 — only this store\'s own keys are read, deleted or pruned', () 
     await store.save('p', 1, {});
     await store.save('p', 9, {});
     const foreignKey = `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/backup-42.json`;
-    await backend.put(foreignKey, utf8('another tool\'s object'), { contentType: 'text/plain' });
+    await backend.put(foreignKey, utf8("another tool's object"), { contentType: 'text/plain' });
 
     await store.delete('p', 100);
 
@@ -282,11 +283,9 @@ describe('#716 — only this store\'s own keys are read, deleted or pruned', () 
   test('loadBefore ignores a foreign key whose tail parses as a sequence', async () => {
     const store = snapshotStore();
     await store.save('p', 1, { step: 'first' });
-    await backend.put(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/backup-5.json`,
-      utf8('another tool\'s object'),
-      { contentType: 'text/plain' },
-    );
+    await backend.put(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/backup-5.json`, utf8("another tool's object"), {
+      contentType: 'text/plain',
+    });
 
     // The foreign key sorts after the real one and its tail reads as 5, so
     // the old scan chose it and then failed to decode it.
@@ -295,16 +294,14 @@ describe('#716 — only this store\'s own keys are read, deleted or pruned', () 
     expect(before.toNullable()?.state).toEqual({ step: 'first' });
   });
 
-  test('prune counts the entity\'s own snapshots, not everything under its prefix', async () => {
+  test("prune counts the entity's own snapshots, not everything under its prefix", async () => {
     // keepN is a promise about how many of the entity's OWN snapshots
     // survive.  Counting a stranger's object towards it cost the entity one
     // of its retained snapshots per foreign object — silently, on the write
     // path, in a best-effort pass whose failures are swallowed.
-    await backend.put(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/zzz-marker.txt`,
-      utf8('not a snapshot'),
-      { contentType: 'text/plain' },
-    );
+    await backend.put(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/zzz-marker.txt`, utf8('not a snapshot'), {
+      contentType: 'text/plain',
+    });
     const store = snapshotStore(3);
     await store.save('p', 1, {});
     await store.save('p', 2, {});
@@ -322,20 +319,16 @@ describe('#716 — only this store\'s own keys are read, deleted or pruned', () 
     // of how the key got there, so the body is planted straight on the backend.
     const store = snapshotStore();
     await store.save('user1', 7, { owner: 'victim' });
-    await putSnapshotBody(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}user1/zzz/00000000000000000001.json`,
-      'user1/zzz',
-      1,
-      { owner: 'ATTACKER' },
-    );
+    await putSnapshotBody(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}user1/zzz/00000000000000000001.json`, 'user1/zzz', 1, {
+      owner: 'ATTACKER',
+    });
 
     const latest = await store.loadLatest<{ owner: string }>('user1');
     expect(latest.toNullable()?.state).toEqual({ owner: 'victim' });
 
     // …and the outer entity's delete does not reach across into it either.
     await store.delete('user1', 100);
-    expect((await store.loadLatest<{ owner: string }>('user1/zzz')).toNullable()?.state)
-      .toEqual({ owner: 'ATTACKER' });
+    expect((await store.loadLatest<{ owner: string }>('user1/zzz')).toNullable()?.state).toEqual({ owner: 'ATTACKER' });
   });
 });
 
@@ -377,14 +370,12 @@ describe('#716 — every rule of the leaf-shape filter is load-bearing on its ow
     // directory below where any of its snapshots can be.
     const store = snapshotStore();
     await store.save('p', 1, { owner: 'real' });
-    const nestedKey = `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/`
-      + '00000000000000000042/00000000000000000009.json';
+    const nestedKey = `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/` + '00000000000000000042/00000000000000000009.json';
     await putEntityBodyAt(nestedKey, 9);
 
     // It sorts after the entity's own seq-1 key, so an accepted nested key is
     // the one `loadLatest` picks.
-    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state)
-      .toEqual({ owner: 'real' });
+    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state).toEqual({ owner: 'real' });
 
     // …and 42 is below the delete watermark, so an accepted one is erased.
     await store.delete('p', 100);
@@ -414,8 +405,7 @@ describe('#716 — every rule of the leaf-shape filter is load-bearing on its ow
     const nonJsonKey = `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/00000000000000000009-data`;
     await putEntityBodyAt(nonJsonKey, 9);
 
-    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state)
-      .toEqual({ owner: 'real' });
+    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state).toEqual({ owner: 'real' });
     await store.delete('p', 100);
     expect((await backend.get(nonJsonKey)).isSome()).toBe(true);
   });
@@ -433,8 +423,7 @@ describe('#716 — every rule of the leaf-shape filter is load-bearing on its ow
     expect(Number('0x000000000000000009')).toBe(9);
     await putEntityBodyAt(hexKey, 9);
 
-    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state)
-      .toEqual({ owner: 'real' });
+    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state).toEqual({ owner: 'real' });
     await store.delete('p', 100);
     expect((await backend.get(hexKey)).isSome()).toBe(true);
   });
@@ -450,27 +439,21 @@ describe('#716 — every rule of the leaf-shape filter is load-bearing on its ow
     expect(Number.isSafeInteger(Number('99999999999999999999'))).toBe(false);
     await putEntityBodyAt(beyondSafeKey, 9);
 
-    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state)
-      .toEqual({ owner: 'real' });
+    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state).toEqual({ owner: 'real' });
   });
 
-  test('the safe-integer rule: and keepN counts the entity\'s own snapshots, not that one', async () => {
+  test("the safe-integer rule: and keepN counts the entity's own snapshots, not that one", async () => {
     // The sharper consequence of the same admission.  Prune deletes from the
     // front of the listing once the count passes `keepN`, so one key beyond
     // the safe range costs the entity a snapshot it was promised — on the
     // write path, in a pass whose failures are swallowed.
-    await putSnapshotBody(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/99999999999999999999.json`,
-      'p', 9, { owner: 'NOT-A-SNAPSHOT' },
-    );
+    await putSnapshotBody(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/99999999999999999999.json`, 'p', 9, { owner: 'NOT-A-SNAPSHOT' });
     const store = snapshotStore(2);
     await store.save('p', 1, { owner: 'first' });
     await store.save('p', 2, { owner: 'second' });
 
-    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state)
-      .toEqual({ owner: 'second' });
-    expect((await store.loadBefore<{ owner: string }>('p', 2)).toNullable()?.state)
-      .toEqual({ owner: 'first' });
+    expect((await store.loadLatest<{ owner: string }>('p')).toNullable()?.state).toEqual({ owner: 'second' });
+    expect((await store.loadBefore<{ owner: string }>('p', 2)).toNullable()?.state).toEqual({ owner: 'first' });
   });
 
   test('the prefix rule: a backend whose LIST over-returns cannot make delete cross entities', async () => {
@@ -502,27 +485,23 @@ describe('#716 — every rule of the leaf-shape filter is load-bearing on its ow
     await store.delete('p', 100);
 
     expect((await backend.get(qKey)).isSome()).toBe(true);
-    expect((await store.loadLatest<{ owner: string }>('q')).toNullable()?.state)
-      .toEqual({ owner: 'q' });
+    expect((await store.loadLatest<{ owner: string }>('q')).toNullable()?.state).toEqual({ owner: 'q' });
   });
 });
 
 /* ========== criterion 1 — the body has to name the entity asked for ======= */
 
 describe('#716 — a snapshot body must name the entity it is handed to', () => {
-  test('a body naming another entity is not returned as this entity\'s state', async () => {
+  test("a body naming another entity is not returned as this entity's state", async () => {
     const store = snapshotStore();
     await store.save('victim', 1, { balance: 100 });
     // A well-formed key of the victim's own — so the shape filter accepts it
     // — holding a body written for someone else.  Reachable wherever the
     // bucket has a second writer: a co-tenant, an insider, a restore that
     // put one entity's object under another's key.
-    await putSnapshotBody(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}victim/00000000000000000009.json`,
-      'attacker',
-      9,
-      { balance: 999_999 },
-    );
+    await putSnapshotBody(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}victim/00000000000000000009.json`, 'attacker', 9, {
+      balance: 999_999,
+    });
 
     const latest = await store.loadLatest<{ balance: number }>('victim');
     expect(latest.toNullable()?.state).not.toEqual({ balance: 999_999 });
@@ -535,12 +514,9 @@ describe('#716 — a snapshot body must name the entity it is handed to', () => 
     // namespace split removes — so the store reports "no snapshot" and lets
     // the journal be the source of truth.
     const store = snapshotStore();
-    await putSnapshotBody(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}victim/00000000000000000009.json`,
-      'attacker',
-      9,
-      { balance: 999_999 },
-    );
+    await putSnapshotBody(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}victim/00000000000000000009.json`, 'attacker', 9, {
+      balance: 999_999,
+    });
 
     expect((await store.loadLatest('victim')).isNone()).toBe(true);
 
@@ -559,12 +535,9 @@ describe('#716 — a snapshot body must name the entity it is handed to', () => 
 
   test('loadBefore checks the body too, not only loadLatest', async () => {
     const store = snapshotStore();
-    await putSnapshotBody(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}victim/00000000000000000004.json`,
-      'attacker',
-      4,
-      { balance: 999_999 },
-    );
+    await putSnapshotBody(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}victim/00000000000000000004.json`, 'attacker', 4, {
+      balance: 999_999,
+    });
     expect((await store.loadBefore('victim', 9)).isNone()).toBe(true);
   });
 });
@@ -587,18 +560,18 @@ describe('#716 — both namespace segments are reachable from the package barrel
     // ones the stores actually write under, which is the claim a migration
     // script bets on.  Written through the framework's own one-call wiring,
     // the shape whose collision #716 was about.
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'custom', backend })
-      .withPrefix('migrate/');
-    const { sys, handles: { durableStateStore } } = await readySystem('namespaces-barrel', pluginOptions);
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'custom', backend }).withPrefix('migrate/');
+    const {
+      sys,
+      handles: { durableStateStore },
+    } = await readySystem('namespaces-barrel', pluginOptions);
     const ext = sys.extension(PersistenceExtensionId);
 
     await durableStateStore.upsert('account-1', 0, { balance: 100 });
     await ext.snapshotStore.save('account-1', 5, { balance: 42 });
 
     const keys = (await backend.list({ prefix: 'migrate/' })).map((key) => key.key);
-    expect(keys).toContain(`migrate/${publiclyExportedSnapshotNamespace}account-1/`
-      + '00000000000000000005.json');
+    expect(keys).toContain(`migrate/${publiclyExportedSnapshotNamespace}account-1/` + '00000000000000000005.json');
     expect(keys).toContain(`migrate/${publiclyExportedDurableStateNamespace}account-1/state.json`);
 
     await sys.terminate();

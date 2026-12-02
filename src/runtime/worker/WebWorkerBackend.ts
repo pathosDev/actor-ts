@@ -82,10 +82,7 @@ type NativeWorker = Worker & {
  * it's on.
  */
 class WebWorkerAdapter implements WorkerLike {
-  private readonly listeners: Map<
-    (ev: never) => void,
-    (e: NativeWorkerEvent) => void
-  > = new Map();
+  private readonly listeners: Map<(ev: never) => void, (e: NativeWorkerEvent) => void> = new Map();
 
   constructor(private readonly native: NativeWorker) {}
 
@@ -96,10 +93,7 @@ class WebWorkerAdapter implements WorkerLike {
     anyWorker.postMessage(value, transfer);
   }
 
-  addEventListener<K extends keyof WorkerEventMap>(
-    event: K,
-    handler: (ev: WorkerEventMap[K]) => void,
-  ): void {
+  addEventListener<K extends keyof WorkerEventMap>(event: K, handler: (ev: WorkerEventMap[K]) => void): void {
     const forwarder = (e: NativeWorkerEvent): void => {
       if (event === 'error') {
         // Mandatory, not defensive: on Deno a bare `error` listener does not
@@ -121,10 +115,7 @@ class WebWorkerAdapter implements WorkerLike {
     this.native.addEventListener(event, forwarder);
   }
 
-  removeEventListener<K extends keyof WorkerEventMap>(
-    event: K,
-    handler: (ev: WorkerEventMap[K]) => void,
-  ): void {
+  removeEventListener<K extends keyof WorkerEventMap>(event: K, handler: (ev: WorkerEventMap[K]) => void): void {
     const forwarder = this.listeners.get(handler as (ev: never) => void);
     if (!forwarder) return;
     this.listeners.delete(handler as (ev: never) => void);
@@ -153,7 +144,11 @@ class WebWorkerAdapter implements WorkerLike {
       timer = setTimeout(finish, TERMINATE_CONFIRM_TIMEOUT_MS);
     });
     // The thread is going away regardless of what the call reports.
-    try { this.native.terminate(); } catch { /* ignore */ }
+    try {
+      this.native.terminate();
+    } catch {
+      /* ignore */
+    }
     await confirmed;
   }
 }

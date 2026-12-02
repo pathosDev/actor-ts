@@ -6,14 +6,7 @@
  *   bun run benchmarks/cluster/sharded-roundtrip.ts
  */
 import { match } from 'ts-pattern';
-import {
-  Actor,
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-  type ActorRef,
-} from '../../src/index.js';
+import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, type ActorRef } from '../../src/index.js';
 import {
   Cluster,
   ClusterOptions,
@@ -42,10 +35,12 @@ class Entity extends Actor<Command> {
 
 let port = 43_000;
 
-async function startNode(systemName: string, p: number, seeds: string[] = []): Promise<{ sys: ActorSystem; cluster: Cluster; region: ActorRef<Command> }> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+async function startNode(
+  systemName: string,
+  p: number,
+  seeds: string[] = [],
+): Promise<{ sys: ActorSystem; cluster: Cluster; region: ActorRef<Command> }> {
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(systemName, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -64,7 +59,8 @@ async function startNode(systemName: string, p: number, seeds: string[] = []): P
 }
 
 async function main(): Promise<void> {
-  const base = port; port += 2;
+  const base = port;
+  port += 2;
   const sysName = `sharded-rt-${base}`;
   const a = await startNode(sysName, base);
 
@@ -73,14 +69,18 @@ async function main(): Promise<void> {
       name: 'ask entity via region',
       unit: 'ask',
       iterations: 2_000,
-      run: async () => { await a.region.ask<string>({ id: 'same', kind: 'ping' }, 1_000); },
+      run: async () => {
+        await a.region.ask<string>({ id: 'same', kind: 'ping' }, 1_000);
+      },
     },
   ]);
 
-  await a.cluster.leave(); await a.sys.terminate();
+  await a.cluster.leave();
+  await a.sys.terminate();
 
   // 2-node variant: roughly half of asks land remote.
-  const base2 = port; port += 2;
+  const base2 = port;
+  port += 2;
   const sysName2 = `sharded-rt2-${base2}`;
   const a2 = await startNode(sysName2, base2);
   const b2 = await startNode(sysName2, base2 + 1, [`${sysName2}@h:${base2}`]);
@@ -99,8 +99,10 @@ async function main(): Promise<void> {
     },
   ]);
 
-  await a2.cluster.leave(); await a2.sys.terminate();
-  await b2.cluster.leave(); await b2.sys.terminate();
+  await a2.cluster.leave();
+  await a2.sys.terminate();
+  await b2.cluster.leave();
+  await b2.sys.terminate();
 }
 
 void main();

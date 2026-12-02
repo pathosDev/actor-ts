@@ -61,7 +61,11 @@ beforeEach(() => {
 afterEach(() => {
   for (const dir of [honestDir, forgerDir]) {
     if (dir === undefined || dir === '') continue;
-    try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
   }
 }, TEMP_TREE_BUDGET_MS);
 
@@ -73,7 +77,11 @@ const snapshotFile = (dir: string, persistenceId: string, seq: number) =>
 const flagsOf = (path: string) => new Uint8Array(readFileSync(path))[4]!;
 
 async function loadError(load: () => Promise<unknown>): Promise<Error | null> {
-  try { await load(); } catch (e) { return e as Error; }
+  try {
+    await load();
+  } catch (e) {
+    return e as Error;
+  }
   return null;
 }
 
@@ -98,9 +106,11 @@ describe('#965 — decodeBody holds a plaintext body to a supplied key', () => {
 
   test('the resolver shape is held to the same rule', async () => {
     const forged = await encodeBody(plaintext);
-    const error = await loadError(() => decodeBody(forged, {
-      encryption: { subKeyFor: async () => new Uint8Array(32).fill(1) },
-    }));
+    const error = await loadError(() =>
+      decodeBody(forged, {
+        encryption: { subKeyFor: async () => new Uint8Array(32).fill(1) },
+      }),
+    );
     expect(error?.message).toContain('body is not encrypted');
   });
 
@@ -121,9 +131,7 @@ describe('#965 — decodeBody holds a plaintext body to a supplied key', () => {
 
 describe('#965 — the durable-state store refuses a plaintext body under client-aes256-gcm', () => {
   const honestStore = (allowUnencryptedBodies?: boolean) => {
-    const builder = ObjectStorageDurableStateStoreOptions.create()
-      .withBackend(honestBackend)
-      .withEncryption(encryption);
+    const builder = ObjectStorageDurableStateStoreOptions.create().withBackend(honestBackend).withEncryption(encryption);
     const options = allowUnencryptedBodies === undefined ? builder : builder.withAllowUnencryptedBodies(allowUnencryptedBodies);
     return new ObjectStorageDurableStateStore(options);
   };
@@ -181,9 +189,7 @@ describe('#965 — the durable-state store refuses a plaintext body under client
 
 describe('#965 — the snapshot store refuses a plaintext body under client-aes256-gcm', () => {
   const honestStore = (allowUnencryptedBodies?: boolean) => {
-    const builder = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(honestBackend)
-      .withEncryption(encryption);
+    const builder = ObjectStorageSnapshotStoreOptions.create().withBackend(honestBackend).withEncryption(encryption);
     const options = allowUnencryptedBodies === undefined ? builder : builder.withAllowUnencryptedBodies(allowUnencryptedBodies);
     return new ObjectStorageSnapshotStore(options);
   };

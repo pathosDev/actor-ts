@@ -54,8 +54,12 @@ async function ensureBucket(context: S3Context): Promise<void> {
     console.log(`[runner] created bucket ${context.bucket}`);
   } catch (e) {
     const err = e as { name?: string; Code?: string };
-    if (err.name === 'BucketAlreadyOwnedByYou' || err.name === 'BucketAlreadyExists'
-        || err.Code === 'BucketAlreadyOwnedByYou' || err.Code === 'BucketAlreadyExists') {
+    if (
+      err.name === 'BucketAlreadyOwnedByYou'
+      || err.name === 'BucketAlreadyExists'
+      || err.Code === 'BucketAlreadyOwnedByYou'
+      || err.Code === 'BucketAlreadyExists'
+    ) {
       console.log(`[runner] bucket ${context.bucket} already exists`);
     } else {
       throw e;
@@ -88,13 +92,7 @@ async function main(): Promise<void> {
 
   await ensureBucket(context);
 
-  const scenarios: BrokerScenario<S3Context>[] = [
-    putGetScenario,
-    listScenario,
-    casScenario,
-    deleteScenario,
-    sseScenario,
-  ];
+  const scenarios: BrokerScenario<S3Context>[] = [putGetScenario, listScenario, casScenario, deleteScenario, sseScenario];
   await runScenarios(scenarios, context);
 }
 

@@ -239,26 +239,31 @@ export class ConsumerControllerOptionsValidator<T> extends OptionsValidator<Cons
   protected rules(s: Partial<ConsumerControllerOptionsType<T>>): void {
     const { maxProducers, producerIdleTtlMs, maxOutOfOrder, maxIncarnationsPerProducer } = s;
     if (
-      maxProducers !== undefined && maxProducers !== Infinity &&
-      (typeof maxProducers !== 'number' || !Number.isInteger(maxProducers) || maxProducers < 1)
+      maxProducers !== undefined
+      && maxProducers !== Infinity
+      && (typeof maxProducers !== 'number' || !Number.isInteger(maxProducers) || maxProducers < 1)
     ) {
       this.fail('maxProducers', 'must be a positive integer or Infinity', maxProducers);
     }
     if (
-      producerIdleTtlMs !== undefined && producerIdleTtlMs !== Infinity &&
-      (typeof producerIdleTtlMs !== 'number' || !Number.isFinite(producerIdleTtlMs) || producerIdleTtlMs <= 0)
+      producerIdleTtlMs !== undefined
+      && producerIdleTtlMs !== Infinity
+      && (typeof producerIdleTtlMs !== 'number' || !Number.isFinite(producerIdleTtlMs) || producerIdleTtlMs <= 0)
     ) {
       this.fail('producerIdleTtlMs', 'must be a positive finite number or Infinity', producerIdleTtlMs);
     }
     if (
-      maxOutOfOrder !== undefined && maxOutOfOrder !== Infinity &&
-      (typeof maxOutOfOrder !== 'number' || !Number.isInteger(maxOutOfOrder) || maxOutOfOrder < 1)
+      maxOutOfOrder !== undefined
+      && maxOutOfOrder !== Infinity
+      && (typeof maxOutOfOrder !== 'number' || !Number.isInteger(maxOutOfOrder) || maxOutOfOrder < 1)
     ) {
       this.fail('maxOutOfOrder', 'must be a positive integer or Infinity', maxOutOfOrder);
     }
     if (
-      maxIncarnationsPerProducer !== undefined && maxIncarnationsPerProducer !== Infinity &&
-      (typeof maxIncarnationsPerProducer !== 'number' || !Number.isInteger(maxIncarnationsPerProducer)
+      maxIncarnationsPerProducer !== undefined
+      && maxIncarnationsPerProducer !== Infinity
+      && (typeof maxIncarnationsPerProducer !== 'number'
+        || !Number.isInteger(maxIncarnationsPerProducer)
         || maxIncarnationsPerProducer < 1)
     ) {
       this.fail('maxIncarnationsPerProducer', 'must be a positive integer or Infinity', maxIncarnationsPerProducer);
@@ -283,11 +288,7 @@ export class ConsumerControllerOptionsValidator<T> extends OptionsValidator<Cons
 const unboundedWhenZero = (value: number): number => (value === 0 ? Infinity : value);
 
 /** The fields {@link readConsumerControllerOptionsFromConfig} reads — every bound, never the handler. */
-type ConsumerControllerConfigFields =
-  | 'maxProducers'
-  | 'producerIdleTtlMs'
-  | 'maxOutOfOrder'
-  | 'maxIncarnationsPerProducer';
+type ConsumerControllerConfigFields = 'maxProducers' | 'producerIdleTtlMs' | 'maxOutOfOrder' | 'maxIncarnationsPerProducer';
 
 /**
  * Read `actor-ts.reliable-delivery.consumer.*` into the shape
@@ -327,8 +328,6 @@ export function readConsumerControllerOptionsFromConfig(
  * {@link ConsumerControllerOptionsBuilder} OR a plain
  * {@link ConsumerControllerOptionsType} object.
  */
-export type ConsumerControllerOptions<T> =
-  | ConsumerControllerOptionsBuilder<T>
-  | Partial<ConsumerControllerOptionsType<T>>;
+export type ConsumerControllerOptions<T> = ConsumerControllerOptionsBuilder<T> | Partial<ConsumerControllerOptionsType<T>>;
 /** Value alias so `ConsumerControllerOptions.create()` / `new ConsumerControllerOptions()` resolve to the builder. */
 export const ConsumerControllerOptions = ConsumerControllerOptionsBuilder;

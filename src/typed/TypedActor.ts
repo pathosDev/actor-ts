@@ -5,10 +5,7 @@ import { Directive, RestartBudget } from '../Supervision.js';
 import { DeadLetter, Terminated } from '../SystemMessages.js';
 import { LocalActorRef } from '../internal/LocalActorRef.js';
 import { recordUnhandled } from '../internal/Unhandled.js';
-import {
-  StashOverflowError,
-  type TimerScheduler,
-} from '../ActorContext.js';
+import { StashOverflowError, type TimerScheduler } from '../ActorContext.js';
 import { assertStashCapacity, Behaviors } from './Behaviors.js';
 import type {
   Behavior,
@@ -137,7 +134,9 @@ export class TypedActor<T> extends Actor<T> {
   private typedContext!: TypedActorContext<T>;
   private signalHandler: ((context: TypedActorContext<T>, signal: Signal) => BehaviorResult<T>) | null = null;
 
-  constructor(private readonly initial: Behavior<T>) { super(); }
+  constructor(private readonly initial: Behavior<T>) {
+    super();
+  }
 
   override preStart(): void {
     this.typedContext = new TypedActorContextImplementation<T>(this.context);
@@ -182,7 +181,10 @@ export class TypedActor<T> extends Actor<T> {
   /** The transition a handled message leads to — shared by both paths of {@link onReceive}. */
   private afterReceive(active: ConcreteBehavior<T>, next: Behavior<T>, message: T): void {
     if (next.kind === 'same') return;
-    if (next.kind === 'unhandled') { this.forwardToDeadLetters(message); return; }
+    if (next.kind === 'unhandled') {
+      this.forwardToDeadLetters(message);
+      return;
+    }
 
     // `active`'s own layers are re-installed below, so a `supervise` inside
     // `next` is nested under all of them — that is the depth resolve must
@@ -221,8 +223,13 @@ export class TypedActor<T> extends Actor<T> {
     try {
       const result = this.signalHandler(this.typedContext, signal);
       // An async handler's rejection is swallowed the same way (#660).
-      if (isPromise(result)) result.catch(() => { /* swallow — see above */ });
-    } catch { /* swallow — see above */ }
+      if (isPromise(result))
+        result.catch(() => {
+          /* swallow — see above */
+        });
+    } catch {
+      /* swallow — see above */
+    }
   }
 
   /**
@@ -287,11 +294,9 @@ export class TypedActor<T> extends Actor<T> {
   private deliver(behavior: ConcreteBehavior<T>, context: TypedActorContext<T>, message: T): BehaviorResult<T> {
     return match(behavior)
       .with({ kind: 'receive' }, (b) => b.handler(context, message))
-      .with({ kind: 'intercept' }, (b) => b.interceptor(
-        context,
-        message,
-        (innerContext, innerMessage) => this.deliver(b.inner, innerContext, innerMessage),
-      ))
+      .with({ kind: 'intercept' }, (b) =>
+        b.interceptor(context, message, (innerContext, innerMessage) => this.deliver(b.inner, innerContext, innerMessage)),
+      )
       .with({ kind: 'ignore' }, () => Behaviors.same)
       .with({ kind: 'empty' }, () => Behaviors.same)
       .with({ kind: 'unhandled' }, () => Behaviors.unhandled)
@@ -424,7 +429,9 @@ export class TypedActor<T> extends Actor<T> {
   }
 
   /** Keep the behavior and its state; the failing message is simply dropped. */
-  private onResume(): boolean { return true; }
+  private onResume(): boolean {
+    return true;
+  }
 
   /** Terminate the actor.  The failure ends here, so nothing is rethrown. */
   private onStop(): boolean {
@@ -436,7 +443,9 @@ export class TypedActor<T> extends Actor<T> {
    * Decline, so {@link handleSupervise} tries the next scope out and — past the
    * outermost — rethrows to the cell.
    */
-  private onEscalate(): boolean { return false; }
+  private onEscalate(): boolean {
+    return false;
+  }
 
   /**
    * Restart the supervised behavior in place — unless the strategy's restart
@@ -468,9 +477,7 @@ export class TypedActor<T> extends Actor<T> {
     const scope = this.supervisionScopes[index];
     if (!scope.budget.registerRestart()) {
       const { maxRetries, withinTimeRangeMs } = scope.node.strategy;
-      this.log.warn(
-        `Typed supervise restart budget exhausted (${maxRetries} in ${withinTimeRangeMs}ms) — escalating`,
-      );
+      this.log.warn(`Typed supervise restart budget exhausted (${maxRetries} in ${withinTimeRangeMs}ms) — escalating`);
       return false;
     }
     // Read the depth before resolving: the re-resolve below re-enters this
@@ -548,12 +555,20 @@ export class TypedActor<T> extends Actor<T> {
     let cur: Behavior<T> = b;
     for (let hops = 0; hops < 64; hops++) {
       const step: ResolveStep = match(cur)
-        .with({ kind: 'setup' }, (n): ResolveStep => ({
-          step: 'continue', next: n.factory(this.typedContext),
-        }))
-        .with({ kind: 'with-timers' }, (n): ResolveStep => ({
-          step: 'continue', next: n.factory(this.context.timers as TimerScheduler<T>),
-        }))
+        .with(
+          { kind: 'setup' },
+          (n): ResolveStep => ({
+            step: 'continue',
+            next: n.factory(this.typedContext),
+          }),
+        )
+        .with(
+          { kind: 'with-timers' },
+          (n): ResolveStep => ({
+            step: 'continue',
+            next: n.factory(this.context.timers as TimerScheduler<T>),
+          }),
+        )
         .with({ kind: 'with-stash' }, (n): ResolveStep => {
           const buffer = new StashBufferImplementation<T>(n.capacity, this.self);
           this.stashBuffers.push({ buffer, scopeDepth: this.supervisionScopes.length });
@@ -566,9 +581,13 @@ export class TypedActor<T> extends Actor<T> {
         // The one wrapper that does not collapse: resolve what it wraps (its
         // own hop budget) and keep the interceptor around the result — one
         // layer deeper, for anything below that counts its nesting.
-        .with({ kind: 'intercept' }, (n): ResolveStep => ({
-          step: 'done', final: wrapIntercepted(n.interceptor, this.resolve(n.inner, interceptorDepth + 1)),
-        }))
+        .with(
+          { kind: 'intercept' },
+          (n): ResolveStep => ({
+            step: 'done',
+            final: wrapIntercepted(n.interceptor, this.resolve(n.inner, interceptorDepth + 1)),
+          }),
+        )
         .with({ kind: 'receive' }, (n): ResolveStep => {
           // The handler belongs to the behavior that declared it, so adopting a
           // `receive` that declares none unregisters it.  It used to only ever
@@ -614,9 +633,11 @@ export class TypedActor<T> extends Actor<T> {
    * to destroy outright.
    */
   private enterSupervisionScope(node: SuperviseBehavior<T>, interceptorDepth: number): void {
-    const active = this.supervisionScopes.find((scope) => scope.node === node)
-      ?? this.supervisionScopes.find((scope) => scope.node.strategy === node.strategy
-        && !this.scopesEnteredThisResolve.has(scope));
+    const active =
+      this.supervisionScopes.find((scope) => scope.node === node)
+      ?? this.supervisionScopes.find(
+        (scope) => scope.node.strategy === node.strategy && !this.scopesEnteredThisResolve.has(scope),
+      );
     if (active !== undefined) {
       // A rebuilt wrapper carrying the strategy object of a scope already on
       // the stack is that scope again (#1241): it takes the scope over and
@@ -661,9 +682,7 @@ export class TypedActor<T> extends Actor<T> {
    * configured on.
    */
   private forwardToDeadLetters(message: T): void {
-    recordUnhandled(
-      this.system, this.self, this.constructor.name, this.sender.toNullable(), message,
-    );
+    recordUnhandled(this.system, this.self, this.constructor.name, this.sender.toNullable(), message);
   }
 }
 
@@ -682,10 +701,7 @@ function isPromise<V>(value: V | Promise<V>): value is Promise<V> {
   return typeof (value as { then?: unknown } | null)?.then === 'function';
 }
 
-function wrapIntercepted<T>(
-  interceptor: BehaviorInterceptor<T>,
-  inner: ResolvedBehavior<T>,
-): ConcreteBehavior<T> {
+function wrapIntercepted<T>(interceptor: BehaviorInterceptor<T>, inner: ResolvedBehavior<T>): ConcreteBehavior<T> {
   if (inner.kind === 'stopped') return inner;
   return { kind: 'intercept', interceptor, inner: inner.kind === 'same' ? { kind: 'empty' } : inner };
 }
@@ -705,22 +721,42 @@ function interceptorDepthOf<T>(behavior: ConcreteBehavior<T>): number {
 
 class TypedActorContextImplementation<T> implements TypedActorContext<T> {
   constructor(private readonly oo: import('../ActorContext.js').ActorContext<T>) {}
-  get self(): ActorRef<T> { return this.oo.self; }
-  get path(): import('../ActorPath.js').ActorPath { return this.oo.path; }
-  get system(): import('../ActorSystem.js').ActorSystem { return this.oo.system; }
-  get log(): import('../Logger.js').Logger { return this.oo.log; }
-  setDisplayName(name: string): void { this.oo.setDisplayName(name); }
+  get self(): ActorRef<T> {
+    return this.oo.self;
+  }
+  get path(): import('../ActorPath.js').ActorPath {
+    return this.oo.path;
+  }
+  get system(): import('../ActorSystem.js').ActorSystem {
+    return this.oo.system;
+  }
+  get log(): import('../Logger.js').Logger {
+    return this.oo.log;
+  }
+  setDisplayName(name: string): void {
+    this.oo.setDisplayName(name);
+  }
 
   spawn<U>(behavior: Behavior<U>, name?: string): ActorRef<U> {
     const actor = (): TypedActor<U> => new TypedActor<U>(behavior);
     return name !== undefined ? this.oo.spawn(actor, name) : this.oo.spawnAnonymous(actor);
   }
 
-  stop(ref: ActorRef): void { this.oo.stop(ref); }
-  watch(ref: ActorRef): void { this.oo.watch(ref); }
-  watchWith(ref: ActorRef, message: T): void { this.oo.watchWith(ref, message); }
-  unwatch(ref: ActorRef): void { this.oo.unwatch(ref); }
-  get timers(): TimerScheduler<T> { return this.oo.timers; }
+  stop(ref: ActorRef): void {
+    this.oo.stop(ref);
+  }
+  watch(ref: ActorRef): void {
+    this.oo.watch(ref);
+  }
+  watchWith(ref: ActorRef, message: T): void {
+    this.oo.watchWith(ref, message);
+  }
+  unwatch(ref: ActorRef): void {
+    this.oo.unwatch(ref);
+  }
+  get timers(): TimerScheduler<T> {
+    return this.oo.timers;
+  }
 }
 
 /* ---------------- StashBuffer ---------------- */
@@ -839,7 +875,13 @@ class StashBufferImplementation<T> implements StashBuffer<T> {
     return this.buffer.splice(0, this.buffer.length);
   }
 
-  get isEmpty(): boolean { return this.buffer.length === 0; }
-  get isFull(): boolean { return this.buffer.length >= this.capacity; }
-  get size(): number { return this.buffer.length; }
+  get isEmpty(): boolean {
+    return this.buffer.length === 0;
+  }
+  get isFull(): boolean {
+    return this.buffer.length >= this.capacity;
+  }
+  get size(): number {
+    return this.buffer.length;
+  }
 }

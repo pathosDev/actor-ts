@@ -82,7 +82,7 @@ describe('BodyCodec — encryption round-trip', () => {
   test('round-trips encrypted+gzipped bodies and the body bytes are NOT plaintext', async () => {
     const plain = utf8(JSON.stringify({ secret: 'attack-at-dawn' }));
     const framed = await encodeBody(plain, { compression: 'gzip', encryption: { subKey } });
-    expect(framed[4]! & 0b100).toBe(0b100);                  // encrypted flag set
+    expect(framed[4]! & 0b100).toBe(0b100); // encrypted flag set
     expect(framed[4]! & 0b011).toBe(COMPRESSION_GZIP);
     const asString = new TextDecoder('utf-8', { fatal: false }).decode(framed);
     expect(asString.includes('attack-at-dawn')).toBe(false); // ciphertext, not plaintext
@@ -146,19 +146,19 @@ describe('BodyCodec — versioned encryption (#8)', () => {
     const framed = await encodeBody(utf8('payload'), {
       encryption: { subKey: subKeyV1, keyVersion: 1 },
     });
-    expect(framed[4]! & 0b1100).toBe(0b1100);   // FLAG_ENCRYPTED + FLAG_KEY_VERSIONED
-    expect(framed[5]).toBe(1);                  // version byte right after flags
+    expect(framed[4]! & 0b1100).toBe(0b1100); // FLAG_ENCRYPTED + FLAG_KEY_VERSIONED
+    expect(framed[5]).toBe(1); // version byte right after flags
   });
 
   test('legacy single-key bodies round-trip through the resolver path (treated as version 0)', async () => {
     // Legacy = no keyVersion stamped at encode time.
     const framed = await encodeBody(utf8('legacy'), { encryption: { subKey: subKeyV0 } });
-    expect(framed[4]! & 0b1000).toBe(0);        // FLAG_KEY_VERSIONED unset
+    expect(framed[4]! & 0b1000).toBe(0); // FLAG_KEY_VERSIONED unset
 
     // Decode via a resolver that maps v0 → subKeyV0 — succeeds.
     const decoded = await decodeBody(framed, {
       encryption: {
-        subKeyFor: async (v) => v === 0 ? subKeyV0 : null,
+        subKeyFor: async (v) => (v === 0 ? subKeyV0 : null),
       },
     });
     expect(decoded.keyVersion).toBeUndefined();
@@ -171,7 +171,7 @@ describe('BodyCodec — versioned encryption (#8)', () => {
     });
     const decoded = await decodeBody(framed, {
       encryption: {
-        subKeyFor: async (v) => v === 0 ? subKeyV0 : v === 1 ? subKeyV1 : null,
+        subKeyFor: async (v) => (v === 0 ? subKeyV0 : v === 1 ? subKeyV1 : null),
       },
     });
     expect(decoded.keyVersion).toBe(1);
@@ -185,7 +185,7 @@ describe('BodyCodec — versioned encryption (#8)', () => {
     });
     const decoded = await decodeBody(framed, {
       encryption: {
-        subKeyFor: async (v) => v === 0 ? subKeyV0 : v === 1 ? subKeyV1 : null,
+        subKeyFor: async (v) => (v === 0 ? subKeyV0 : v === 1 ? subKeyV1 : null),
       },
     });
     expect(decoded.keyVersion).toBe(0);
@@ -196,23 +196,31 @@ describe('BodyCodec — versioned encryption (#8)', () => {
     const framed = await encodeBody(utf8('orphaned'), {
       encryption: { subKey: subKeyV2, keyVersion: 2 },
     });
-    await expect(decodeBody(framed, {
-      encryption: {
-        subKeyFor: async (_v) => null,
-      },
-    })).rejects.toThrow(/no master key registered for version 2/);
+    await expect(
+      decodeBody(framed, {
+        encryption: {
+          subKeyFor: async (_v) => null,
+        },
+      }),
+    ).rejects.toThrow(/no master key registered for version 2/);
   });
 
   test('encoder rejects out-of-range key versions', async () => {
-    await expect(encodeBody(utf8('x'), {
-      encryption: { subKey: subKeyV1, keyVersion: -1 },
-    })).rejects.toThrow(/keyVersion/);
-    await expect(encodeBody(utf8('x'), {
-      encryption: { subKey: subKeyV1, keyVersion: 256 },
-    })).rejects.toThrow(/keyVersion/);
-    await expect(encodeBody(utf8('x'), {
-      encryption: { subKey: subKeyV1, keyVersion: 1.5 },
-    })).rejects.toThrow(/keyVersion/);
+    await expect(
+      encodeBody(utf8('x'), {
+        encryption: { subKey: subKeyV1, keyVersion: -1 },
+      }),
+    ).rejects.toThrow(/keyVersion/);
+    await expect(
+      encodeBody(utf8('x'), {
+        encryption: { subKey: subKeyV1, keyVersion: 256 },
+      }),
+    ).rejects.toThrow(/keyVersion/);
+    await expect(
+      encodeBody(utf8('x'), {
+        encryption: { subKey: subKeyV1, keyVersion: 1.5 },
+      }),
+    ).rejects.toThrow(/keyVersion/);
   });
 });
 
@@ -254,8 +262,7 @@ describe('BodyCodec — integrity tag (#116, #579)', () => {
    */
   test('an untagged body is refused when an integrityKey is supplied', async () => {
     const untagged = await encodeBody(utf8('untagged'));
-    await expect(decodeBody(untagged, { integrity: { integrityKey } }))
-      .rejects.toThrow(/no integrity tag/);
+    await expect(decodeBody(untagged, { integrity: { integrityKey } })).rejects.toThrow(/no integrity tag/);
   });
 
   test('stripping the tag and clearing the flag does not bypass verification', async () => {
@@ -264,8 +271,7 @@ describe('BodyCodec — integrity tag (#116, #579)', () => {
     // clear bit4 so the frame claims it never had one.
     const stripped = framed.slice(0, framed.length - HMAC_TAG_LENGTH);
     stripped[4] = stripped[4]! & ~FLAG_INTEGRITY_HMAC;
-    await expect(decodeBody(stripped, { integrity: { integrityKey } }))
-      .rejects.toThrow(/no integrity tag/);
+    await expect(decodeBody(stripped, { integrity: { integrityKey } })).rejects.toThrow(/no integrity tag/);
   });
 
   test('allowUntaggedBodies re-admits an untagged body for the migration window', async () => {
@@ -276,8 +282,9 @@ describe('BodyCodec — integrity tag (#116, #579)', () => {
 
   test('allowUntaggedBodies still verifies a body that carries a tag', async () => {
     const framed = await encodeBody(utf8('signed elsewhere'), { integrity: { integrityKey: otherKey } });
-    await expect(decodeBody(framed, { integrity: { integrityKey, allowUntaggedBodies: true } }))
-      .rejects.toThrow(/integrity check failed/);
+    await expect(decodeBody(framed, { integrity: { integrityKey, allowUntaggedBodies: true } })).rejects.toThrow(
+      /integrity check failed/,
+    );
   });
 
   test('the tag covers the manifest byte, not just the payload', async () => {

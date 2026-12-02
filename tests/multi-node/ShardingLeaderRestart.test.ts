@@ -32,7 +32,9 @@ const liveOn = new Map<string, Set<string>>();
 const overlaps: string[] = [];
 
 class Entity extends Actor<Command> {
-  private get node(): string { return this.context.system.name; }
+  private get node(): string {
+    return this.context.system.name;
+  }
 
   override preStart(): void {
     const nodes = liveOn.get(this.entityId) ?? new Set<string>();
@@ -87,9 +89,7 @@ describe('the leader restarts at the same address under traffic (#1272)', () => 
 
     // Every id comes up somewhere, spread over the three regions.
     const answered = async (from: string): Promise<number> => {
-      const replies = await Promise.allSettled(
-        ids.map((id) => regions.get(from)!.ask<string>({ id, kind: 'ping' }, 3_000)),
-      );
+      const replies = await Promise.allSettled(ids.map((id) => regions.get(from)!.ask<string>({ id, kind: 'ping' }, 3_000)));
       return replies.filter((reply) => reply.status === 'fulfilled').length;
     };
     expect(await answered('b')).toBe(ENTITY_COUNT);

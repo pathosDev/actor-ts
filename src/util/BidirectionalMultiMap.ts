@@ -265,10 +265,7 @@ export class BidirectionalMultiMap<L, R> {
    * leave the other stale — the same reasoning as the 1:1 sibling's
    * `forEach`.
    */
-  forEach(
-    callback: (right: R, left: L, map: BidirectionalMultiMap<L, R>) => void,
-    thisArg?: unknown,
-  ): void {
+  forEach(callback: (right: R, left: L, map: BidirectionalMultiMap<L, R>) => void, thisArg?: unknown): void {
     for (const [left, right] of this.entries()) callback.call(thisArg, right, left, this);
   }
 

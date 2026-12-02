@@ -1,10 +1,7 @@
 import { NodeAddress } from '../NodeAddress.js';
 
 /** Strategy: given a shard id and the active member addresses, return the owner. */
-export type ShardAllocator = (
-  shardId: number,
-  members: ReadonlyArray<NodeAddress>,
-) => NodeAddress;
+export type ShardAllocator = (shardId: number, members: ReadonlyArray<NodeAddress>) => NodeAddress;
 
 /**
  * Simple modulo allocator: sort addresses and pick shardId % n.  Every node
@@ -30,7 +27,10 @@ export const rendezvousAllocator: ShardAllocator = (shardId, members) => {
   let best: NodeAddress = members[0]!;
   for (const addr of members) {
     const hash = hashCombine(shardId, addr.toString());
-    if (hash > bestHash) { bestHash = hash; best = addr; }
+    if (hash > bestHash) {
+      bestHash = hash;
+      best = addr;
+    }
   }
   return best;
 };

@@ -1,12 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  defaultsAdapter,
-  defaultsSnapshotAdapter,
-} from '../../../../../src/persistence/migration/DefaultsAdapter.js';
+import { defaultsAdapter, defaultsSnapshotAdapter } from '../../../../../src/persistence/migration/DefaultsAdapter.js';
 import { MigrationError } from '../../../../../src/persistence/migration/Envelope.js';
 
 type DepositedV2 = { kind: 'deposited'; amount: number; currency: 'USD' | 'EUR' };
-interface DepositedV3 extends DepositedV2 { channel: 'web' | 'mobile' }
+interface DepositedV3 extends DepositedV2 {
+  channel: 'web' | 'mobile';
+}
 
 describe('defaultsAdapter — additive evolution', () => {
   test('single-step: v1 stored → v2 fills currency', () => {
@@ -16,7 +15,9 @@ describe('defaultsAdapter — additive evolution', () => {
       defaults: { 1: { currency: 'USD' } },
     });
     const out = adapter.fromJournal({
-      manifest: 'BankAccount.Deposited', version: 1, payload: { kind: 'deposited', amount: 100 },
+      manifest: 'BankAccount.Deposited',
+      version: 1,
+      payload: { kind: 'deposited', amount: 100 },
     });
     expect(out).toEqual({ kind: 'deposited', amount: 100, currency: 'USD' });
   });
@@ -31,7 +32,9 @@ describe('defaultsAdapter — additive evolution', () => {
       },
     });
     const out = adapter.fromJournal({
-      manifest: 'BankAccount.Deposited', version: 1, payload: { kind: 'deposited', amount: 50 },
+      manifest: 'BankAccount.Deposited',
+      version: 1,
+      payload: { kind: 'deposited', amount: 50 },
     });
     expect(out).toEqual({ kind: 'deposited', amount: 50, currency: 'USD', channel: 'web' });
   });
@@ -44,7 +47,8 @@ describe('defaultsAdapter — additive evolution', () => {
     });
     // Pretend a "v1" payload already had `currency: 'EUR'` (e.g. mid-migration).
     const out = adapter.fromJournal({
-      manifest: 'BankAccount.Deposited', version: 1,
+      manifest: 'BankAccount.Deposited',
+      version: 1,
       payload: { kind: 'deposited', amount: 1, currency: 'EUR' },
     });
     expect((out as DepositedV2).currency).toBe('EUR');
@@ -62,21 +66,27 @@ describe('defaultsAdapter — additive evolution', () => {
 
   test('manifest mismatch throws MigrationError', () => {
     const adapter = defaultsAdapter<DepositedV2>({
-      manifest: 'BankAccount.Deposited', currentVersion: 2, defaults: { 1: { currency: 'USD' } },
+      manifest: 'BankAccount.Deposited',
+      currentVersion: 2,
+      defaults: { 1: { currency: 'USD' } },
     });
     expect(() => adapter.fromJournal({ manifest: 'OtherType', version: 1, payload: {} })).toThrow(MigrationError);
   });
 
   test('downgrade attempt throws', () => {
     const adapter = defaultsAdapter<DepositedV2>({
-      manifest: 'BankAccount.Deposited', currentVersion: 2, defaults: { 1: { currency: 'USD' } },
+      manifest: 'BankAccount.Deposited',
+      currentVersion: 2,
+      defaults: { 1: { currency: 'USD' } },
     });
     expect(() => adapter.fromJournal({ manifest: 'BankAccount.Deposited', version: 5, payload: {} })).toThrow(MigrationError);
   });
 
   test('toJournal emits envelope-frame at currentVersion', () => {
     const adapter = defaultsAdapter<DepositedV2>({
-      manifest: 'BankAccount.Deposited', currentVersion: 2, defaults: { 1: { currency: 'USD' } },
+      manifest: 'BankAccount.Deposited',
+      currentVersion: 2,
+      defaults: { 1: { currency: 'USD' } },
     });
     const v2: DepositedV2 = { kind: 'deposited', amount: 1, currency: 'EUR' };
     const frame = adapter.toJournal(v2);
@@ -91,9 +101,13 @@ describe('defaultsAdapter — construction guards', () => {
   });
 
   test('rejects defaults entry at or above currentVersion', () => {
-    expect(() => defaultsAdapter({
-      manifest: 'X', currentVersion: 2, defaults: { 2: {} as Partial<DepositedV2> },
-    })).toThrow();
+    expect(() =>
+      defaultsAdapter({
+        manifest: 'X',
+        currentVersion: 2,
+        defaults: { 2: {} as Partial<DepositedV2> },
+      }),
+    ).toThrow();
   });
 });
 
@@ -107,7 +121,9 @@ describe('defaultsSnapshotAdapter — snapshot variant', () => {
       defaults: { 1: { currency: 'USD' } },
     });
     const out = adapter.fromJournal({
-      manifest: 'BankAccount.State', version: 1, payload: { balance: 42 },
+      manifest: 'BankAccount.State',
+      version: 1,
+      payload: { balance: 42 },
     });
     expect(out).toEqual({ balance: 42, currency: 'USD' });
   });
@@ -159,7 +175,10 @@ describe('defaultsAdapter — writeVersion (#7)', () => {
       },
     });
     const out = adapter.toJournal({
-      kind: 'deposited', amount: 75, currency: 'EUR', channel: 'mobile',
+      kind: 'deposited',
+      amount: 75,
+      currency: 'EUR',
+      channel: 'mobile',
     });
     expect(out.version).toBe(1);
     expect<unknown>(out.payload).toEqual({ kind: 'deposited', amount: 75 });
@@ -181,76 +200,116 @@ describe('defaultsAdapter — writeVersion (#7)', () => {
       defaults: { 1: { currency: 'USD' }, 2: { channel: 'web' } },
     });
     const wire = writer.toJournal({
-      kind: 'deposited', amount: 33, currency: 'EUR', channel: 'mobile',
+      kind: 'deposited',
+      amount: 33,
+      currency: 'EUR',
+      channel: 'mobile',
     });
     const rebuilt = reader.fromJournal(wire);
     // Wire was v1 — non-default fields gone.  Reader fills v1→v2→v3
     // defaults: currency=USD, channel=web.
     expect(rebuilt).toEqual({
-      kind: 'deposited', amount: 33, currency: 'USD', channel: 'web',
+      kind: 'deposited',
+      amount: 33,
+      currency: 'USD',
+      channel: 'web',
     });
   });
 
   test('rejects writeVersion > currentVersion', () => {
-    expect(() => defaultsAdapter<DepositedV2>({
-      manifest: 'X', currentVersion: 2, writeVersion: 3, defaults: { 1: { currency: 'USD' } },
-    })).toThrow(/writeVersion/);
+    expect(() =>
+      defaultsAdapter<DepositedV2>({
+        manifest: 'X',
+        currentVersion: 2,
+        writeVersion: 3,
+        defaults: { 1: { currency: 'USD' } },
+      }),
+    ).toThrow(/writeVersion/);
   });
 
   test('rejects writeVersion = 0 or negative', () => {
-    expect(() => defaultsAdapter<DepositedV2>({
-      manifest: 'X', currentVersion: 2, writeVersion: 0, defaults: { 1: { currency: 'USD' } },
-    })).toThrow(/writeVersion/);
+    expect(() =>
+      defaultsAdapter<DepositedV2>({
+        manifest: 'X',
+        currentVersion: 2,
+        writeVersion: 0,
+        defaults: { 1: { currency: 'USD' } },
+      }),
+    ).toThrow(/writeVersion/);
   });
 
   test('rejects writeVersion below currentVersion when intermediate defaults are missing', () => {
-    expect(() => defaultsAdapter<DepositedV3>({
-      manifest: 'X',
-      currentVersion: 3,
-      writeVersion: 1,
-      defaults: { 1: { currency: 'USD' } },   // missing defaults[2]
-    })).toThrow(/missing defaults\[2\]/);
+    expect(() =>
+      defaultsAdapter<DepositedV3>({
+        manifest: 'X',
+        currentVersion: 3,
+        writeVersion: 1,
+        defaults: { 1: { currency: 'USD' } }, // missing defaults[2]
+      }),
+    ).toThrow(/missing defaults\[2\]/);
   });
 
   test('rejects fractional currentVersion', () => {
-    expect(() => defaultsAdapter<DepositedV2>({
-      manifest: 'X', currentVersion: 2.5, defaults: { 1: { currency: 'USD' } },
-    })).toThrow(/positive integer/);
+    expect(() =>
+      defaultsAdapter<DepositedV2>({
+        manifest: 'X',
+        currentVersion: 2.5,
+        defaults: { 1: { currency: 'USD' } },
+      }),
+    ).toThrow(/positive integer/);
   });
 
   test('rejects fractional writeVersion', () => {
-    expect(() => defaultsAdapter<DepositedV2>({
-      manifest: 'X', currentVersion: 2, writeVersion: 1.5, defaults: { 1: { currency: 'USD' } },
-    })).toThrow(/positive integer/);
+    expect(() =>
+      defaultsAdapter<DepositedV2>({
+        manifest: 'X',
+        currentVersion: 2,
+        writeVersion: 1.5,
+        defaults: { 1: { currency: 'USD' } },
+      }),
+    ).toThrow(/positive integer/);
   });
 
   test('rejects defaults key >= currentVersion (semantically nonsensical)', () => {
     // A defaults entry at v=currentVersion or later doesn't make sense
     // — defaults are for filling fields ADDED before the current version.
-    expect(() => defaultsAdapter<DepositedV2>({
-      manifest: 'X',
-      currentVersion: 2,
-      defaults: { 2: { currency: 'USD' } } as never,
-    })).toThrow(/strictly less than currentVersion/);
+    expect(() =>
+      defaultsAdapter<DepositedV2>({
+        manifest: 'X',
+        currentVersion: 2,
+        defaults: { 2: { currency: 'USD' } } as never,
+      }),
+    ).toThrow(/strictly less than currentVersion/);
   });
 
   test('rejects non-positive-integer defaults key (e.g. negative)', () => {
-    expect(() => defaultsAdapter<DepositedV2>({
-      manifest: 'X',
-      currentVersion: 2,
-      defaults: { '-1': { currency: 'USD' } } as never,
-    })).toThrow(/positive integers/);
+    expect(() =>
+      defaultsAdapter<DepositedV2>({
+        manifest: 'X',
+        currentVersion: 2,
+        defaults: { '-1': { currency: 'USD' } } as never,
+      }),
+    ).toThrow(/positive integers/);
   });
 });
 
 describe('defaultsSnapshotAdapter — symmetric variant', () => {
   test('snapshot adapter validates the same edge cases as event adapter', () => {
-    expect(() => defaultsSnapshotAdapter<DepositedV2>({
-      manifest: 'X', currentVersion: 0, defaults: {},
-    })).toThrow(/positive integer/);
-    expect(() => defaultsSnapshotAdapter<DepositedV2>({
-      manifest: 'X', currentVersion: 2, writeVersion: 99, defaults: { 1: { currency: 'USD' } },
-    })).toThrow(/cannot exceed/);
+    expect(() =>
+      defaultsSnapshotAdapter<DepositedV2>({
+        manifest: 'X',
+        currentVersion: 0,
+        defaults: {},
+      }),
+    ).toThrow(/positive integer/);
+    expect(() =>
+      defaultsSnapshotAdapter<DepositedV2>({
+        manifest: 'X',
+        currentVersion: 2,
+        writeVersion: 99,
+        defaults: { 1: { currency: 'USD' } },
+      }),
+    ).toThrow(/cannot exceed/);
   });
 
   test('snapshot adapter at currentVersion writes the payload untouched', () => {
@@ -272,7 +331,6 @@ describe('defaultsSnapshotAdapter — symmetric variant', () => {
     });
     // `manifest` takes the value — implementations may pick a manifest per
     // variant.  This one ignores it, which is what the assertion pins.
-    expect(adapter.manifest({ kind: 'deposited', amount: 1, currency: 'USD' }))
-      .toBe('BankAccount.State');
+    expect(adapter.manifest({ kind: 'deposited', amount: 1, currency: 'USD' })).toBe('BankAccount.State');
   });
 });

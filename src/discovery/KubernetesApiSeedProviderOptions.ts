@@ -223,11 +223,7 @@ export class KubernetesApiSeedProviderOptionsValidator extends OptionsValidator<
     this.nonEmptyArray('pinnedAddresses');
     for (const entry of s.pinnedAddresses) {
       if (!isCidrEntry(entry)) {
-        this.fail(
-          'pinnedAddresses',
-          'accepts CIDRs only — Endpoints resolve to IPs, so a host suffix can never match',
-          entry,
-        );
+        this.fail('pinnedAddresses', 'accepts CIDRs only — Endpoints resolve to IPs, so a host suffix can never match', entry);
       }
       const rejection = addressPinRejection(entry);
       if (rejection !== null) this.fail('pinnedAddresses', rejection, entry);
@@ -240,11 +236,7 @@ export class KubernetesApiSeedProviderOptionsValidator extends OptionsValidator<
    * and the length bound is checked first so the pattern never runs over
    * an unbounded string.
    */
-  private kubernetesName(
-    field: 'namespace' | 'serviceName',
-    value: string | undefined,
-    shape: KubernetesNameShape,
-  ): void {
+  private kubernetesName(field: 'namespace' | 'serviceName', value: string | undefined, shape: KubernetesNameShape): void {
     if (value === undefined) return;
     if (value.length > shape.maxLength || !shape.pattern.test(value)) {
       this.fail(field, `must be ${shape.description} — it addresses a Kubernetes object`, value);

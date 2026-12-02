@@ -23,10 +23,7 @@ import {
 import { MetricsExtensionId, withThreadLabel } from '../../../src/metrics/MetricsExtension.js';
 import { renderPrometheusSamples } from '../../../src/metrics/PrometheusExporter.js';
 import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
-import {
-  MAX_RELAYED_SAMPLES_PER_SNAPSHOT,
-  MAX_REPORTED_SNAPSHOT_PROBLEMS_PER_WORKER,
-} from '../../../src/worker/Constants.js';
+import { MAX_RELAYED_SAMPLES_PER_SNAPSHOT, MAX_REPORTED_SNAPSHOT_PROBLEMS_PER_WORKER } from '../../../src/worker/Constants.js';
 import {
   MetricsRelay,
   WORKER_MESH_WIRE_KINDS,
@@ -69,16 +66,22 @@ function stubCluster(self: NodeAddress): StubCluster {
       selfAddress: self,
       _onWire(kind: string, handler: (m: WireMessage, from: NodeAddress) => void): () => void {
         handlers.set(kind, handler);
-        return () => { handlers.delete(kind); };
+        return () => {
+          handlers.delete(kind);
+        };
       },
       _sendWire(to: NodeAddress, message: WireMessage): void {
         sent.push({ to: to.toString(), message: message as unknown as Record<string, unknown> });
       },
       subscribe(listener: (event: ClusterEvent) => void): () => void {
         listeners.push(listener);
-        return () => { listeners.splice(listeners.indexOf(listener), 1); };
+        return () => {
+          listeners.splice(listeners.indexOf(listener), 1);
+        };
       },
-      getMembers(): ReadonlyArray<Member> { return stub.members; },
+      getMembers(): ReadonlyArray<Member> {
+        return stub.members;
+      },
     } as unknown as Cluster,
   };
   return stub;
@@ -92,9 +95,7 @@ const STRANGER = new NodeAddress('relay', 'elsewhere', 9);
 const memberUp = (address: NodeAddress): Member => new Member(address, 'up', 1, []);
 
 function systemWith(logger: Logger, scheduler?: ManualScheduler): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Off);
   if (scheduler !== undefined) options.withScheduler(scheduler);
   return ActorSystem.create('relay', options);
 }
@@ -103,12 +104,24 @@ function systemWith(logger: Logger, scheduler?: ManualScheduler): ActorSystem {
 class WriteThroughRegistry implements MetricsRegistry {
   readonly collectable = false;
   private readonly foreign = new DefaultMetricsRegistry();
-  counter(name: string, labels?: Labels, options?: CounterOptions): Counter { return this.foreign.counter(name, labels, options); }
-  gauge(name: string, labels?: Labels, options?: GaugeOptions): Gauge { return this.foreign.gauge(name, labels, options); }
-  histogram(name: string, labels?: Labels, options?: HistogramOptions): Histogram { return this.foreign.histogram(name, labels, options); }
-  collect(): ReadonlyArray<MetricSample> { return []; }
-  remove(name: string, labels?: Labels): boolean { return this.foreign.remove(name, labels); }
-  clear(): void { this.foreign.clear(); }
+  counter(name: string, labels?: Labels, options?: CounterOptions): Counter {
+    return this.foreign.counter(name, labels, options);
+  }
+  gauge(name: string, labels?: Labels, options?: GaugeOptions): Gauge {
+    return this.foreign.gauge(name, labels, options);
+  }
+  histogram(name: string, labels?: Labels, options?: HistogramOptions): Histogram {
+    return this.foreign.histogram(name, labels, options);
+  }
+  collect(): ReadonlyArray<MetricSample> {
+    return [];
+  }
+  remove(name: string, labels?: Labels): boolean {
+    return this.foreign.remove(name, labels);
+  }
+  clear(): void {
+    this.foreign.clear();
+  }
 }
 
 /* ------------------------------- wire kinds ------------------------------ */
@@ -123,11 +136,9 @@ describe('worker-mesh wire kinds', () => {
 /* ------------------------------- worker side ----------------------------- */
 
 describe('the worker side of the metrics relay', () => {
-  async function withService(body: (context: {
-    system: ActorSystem;
-    sent: Sent[];
-    request: (from?: NodeAddress) => void;
-  }) => Promise<void>): Promise<void> {
+  async function withService(
+    body: (context: { system: ActorSystem; sent: Sent[]; request: (from?: NodeAddress) => void }) => Promise<void>,
+  ): Promise<void> {
     const system = systemWith(new NoopLogger());
     const { cluster, sent, handlers } = stubCluster(WORKER_0);
     const unsubscribe = serveWorkerMeshMetrics({ system, cluster, trustedPeers: [MAIN.toString()] });
@@ -145,43 +156,46 @@ describe('the worker side of the metrics relay', () => {
     }
   }
 
-  test('a request from anyone but the main thread is dropped, and the registry stays the noop', () => withService(async ({ system, sent, request }) => {
-    request(STRANGER);
-    expect(sent).toEqual([]);
-    expect(system.extension(MetricsExtensionId).isEnabled()).toBe(false);
-  }));
+  test('a request from anyone but the main thread is dropped, and the registry stays the noop', () =>
+    withService(async ({ system, sent, request }) => {
+      request(STRANGER);
+      expect(sent).toEqual([]);
+      expect(system.extension(MetricsExtensionId).isEnabled()).toBe(false);
+    }));
 
-  test('the first request from the main thread enables the registry and is answered with collect() verbatim', () => withService(async ({ system, sent, request }) => {
-    const metrics = system.extension(MetricsExtensionId);
-    expect(metrics.isEnabled()).toBe(false);
+  test('the first request from the main thread enables the registry and is answered with collect() verbatim', () =>
+    withService(async ({ system, sent, request }) => {
+      const metrics = system.extension(MetricsExtensionId);
+      expect(metrics.isEnabled()).toBe(false);
 
-    request();
+      request();
 
-    expect(metrics.isEnabled()).toBe(true);
-    const registry = metrics.get();
-    registry.counter('relayed_total', { side: 'worker' }).inc(3);
-    request();
+      expect(metrics.isEnabled()).toBe(true);
+      const registry = metrics.get();
+      registry.counter('relayed_total', { side: 'worker' }).inc(3);
+      request();
 
-    expect(sent).toHaveLength(2);
-    expect(sent.every((s) => s.to === MAIN.toString())).toBe(true);
-    const second = sent[1]!.message as unknown as WorkerMeshMetricsMessage;
-    expect(second.kind).toBe('worker-mesh-metrics');
-    expect(second.collectable).toBe(true);
-    expect(second.samples).toEqual(registry.collect());
-    expect(second.samples.some((s) => s.name === 'relayed_total' && s.value === 3)).toBe(true);
-    // The same registry every time — the enable is idempotent.
-    expect(metrics.get()).toBe(registry);
-  }));
+      expect(sent).toHaveLength(2);
+      expect(sent.every((s) => s.to === MAIN.toString())).toBe(true);
+      const second = sent[1]!.message as unknown as WorkerMeshMetricsMessage;
+      expect(second.kind).toBe('worker-mesh-metrics');
+      expect(second.collectable).toBe(true);
+      expect(second.samples).toEqual(registry.collect());
+      expect(second.samples.some((s) => s.name === 'relayed_total' && s.value === 3)).toBe(true);
+      // The same registry every time — the enable is idempotent.
+      expect(metrics.get()).toBe(registry);
+    }));
 
-  test('a worker whose module plugged in a write-through registry answers collectable: false', () => withService(async ({ system, sent, request }) => {
-    const foreign = new WriteThroughRegistry();
-    system.extension(MetricsExtensionId).useRegistry(foreign);
-    request();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.message).toEqual({ kind: 'worker-mesh-metrics', samples: [], collectable: false });
-    // Left alone: a real registry is not replaced by the enable.
-    expect(system.extension(MetricsExtensionId).get()).toBe(foreign);
-  }));
+  test('a worker whose module plugged in a write-through registry answers collectable: false', () =>
+    withService(async ({ system, sent, request }) => {
+      const foreign = new WriteThroughRegistry();
+      system.extension(MetricsExtensionId).useRegistry(foreign);
+      request();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]!.message).toEqual({ kind: 'worker-mesh-metrics', samples: [], collectable: false });
+      // Left alone: a real registry is not replaced by the enable.
+      expect(system.extension(MetricsExtensionId).get()).toBe(foreign);
+    }));
 });
 
 /* -------------------------------- main side ------------------------------ */
@@ -213,7 +227,10 @@ function rig(enableMetrics = true): Rig {
     scheduler,
     logger,
     stub,
-    workers: [{ id: 0, address: WORKER_0 }, { id: 1, address: WORKER_1 }],
+    workers: [
+      { id: 0, address: WORKER_0 },
+      { id: 1, address: WORKER_1 },
+    ],
     relay: null as unknown as MetricsRelay,
     snapshot: (message, from) => stub.handlers.get('worker-mesh-metrics')!(message as WireMessage, from),
     warnings: () => logger.records.filter((record) => record.level === 'warn').map((record) => record.message),
@@ -232,7 +249,12 @@ function snapshotOf(...samples: Partial<MetricSample>[]): WorkerMeshMetricsMessa
     kind: 'worker-mesh-metrics',
     collectable: true,
     samples: samples.map((sample) => ({
-      name: 'relayed_total', help: 'relayed', kind: 'counter', labels: {}, value: 1, ...sample,
+      name: 'relayed_total',
+      help: 'relayed',
+      kind: 'counter',
+      labels: {},
+      value: 1,
+      ...sample,
     })),
   };
 }
@@ -240,11 +262,14 @@ function snapshotOf(...samples: Partial<MetricSample>[]): WorkerMeshMetricsMessa
 const requestsSent = (r: Rig): string[] =>
   r.stub.sent.filter((s) => s.message.kind === 'worker-mesh-metrics-request').map((s) => s.to);
 
-const threadsIn = (samples: ReadonlyArray<MetricSample>): string[] =>
-  samples.map((s) => String(s.labels.thread));
+const threadsIn = (samples: ReadonlyArray<MetricSample>): string[] => samples.map((s) => String(s.labels.thread));
 
 const ageSeries = (r: Rig): MetricSample[] =>
-  r.system.extension(MetricsExtensionId).get().collect().filter((s) => s.name === 'worker_mesh_snapshot_age_seconds');
+  r.system
+    .extension(MetricsExtensionId)
+    .get()
+    .collect()
+    .filter((s) => s.name === 'worker_mesh_snapshot_age_seconds');
 
 describe('the main side of the metrics relay — asking', () => {
   test('start() asks every live worker at once and on every tick, and registers itself with the extension', async () => {
@@ -443,18 +468,26 @@ describe('the main side of the metrics relay — refusing', () => {
     ['a non-object frame', null, 'is not an object'],
     ['a missing collectable flag', { kind: 'worker-mesh-metrics', samples: [] }, 'collectable flag'],
     ['samples that are not an array', { kind: 'worker-mesh-metrics', collectable: true, samples: {} }, 'not an array'],
-    ['a sample that is not an object', snapshotOf() && { kind: 'worker-mesh-metrics', collectable: true, samples: [42] }, 'not an object'],
+    [
+      'a sample that is not an object',
+      snapshotOf() && { kind: 'worker-mesh-metrics', collectable: true, samples: [42] },
+      'not an object',
+    ],
     ['a forged metric name', snapshotOf({ name: 'evil{x="1"} 1\nforged_total' }), 'metric-name grammar'],
     ['a metric name with a space', snapshotOf({ name: 'not valid' }), 'metric-name grammar'],
     ['a forged label key', snapshotOf({ labels: { 'k"} 1\nforged': 'v' } }), 'label-name grammar'],
-    ['a label key outside ASCII', snapshotOf({ labels: { 'schlüssel': 'v' } }), 'label-name grammar'],
+    ['a label key outside ASCII', snapshotOf({ labels: { schlüssel: 'v' } }), 'label-name grammar'],
     ['a label key with a leading digit', snapshotOf({ labels: { '1st': 'v' } }), 'label-name grammar'],
     ['a numeric metric name', snapshotOf({ name: 42 as never }), 'metric-name grammar'],
     ['a metric name with a trailing newline', snapshotOf({ name: 'ok_total\n' }), 'metric-name grammar'],
     ['the reserved thread label', snapshotOf({ labels: { thread: 'worker-7' } }), 'reserved label "thread"'],
     ['a `__name__` label key', snapshotOf({ labels: { __name__: 'forged_series' } }), 'reserved label "__name__"'],
     ['a `__` label key on its own', snapshotOf({ labels: { __: 'v' } }), 'reserved label "__"'],
-    ['a label value that is an object', snapshotOf({ labels: { class: { nested: true } as never } }), 'not a string, number or boolean'],
+    [
+      'a label value that is an object',
+      snapshotOf({ labels: { class: { nested: true } as never } }),
+      'not a string, number or boolean',
+    ],
     ['a missing help string', snapshotOf({ help: undefined as never }), 'no help string'],
     ['an unknown kind', snapshotOf({ kind: 'summary' as never }), 'not counter, gauge or histogram'],
     ['labels that are an array', snapshotOf({ labels: [] as never }), 'no labels object'],
@@ -470,9 +503,13 @@ describe('the main side of the metrics relay — refusing', () => {
       r.relay.start();
       // A good sample rides in the same frame where the frame has samples: it
       // must not be merged either — the good rows are the cover.
-      const carried = frame !== null && typeof frame === 'object' && Array.isArray((frame as WorkerMeshMetricsMessage).samples)
-        ? { ...(frame as WorkerMeshMetricsMessage), samples: [...(frame as WorkerMeshMetricsMessage).samples, ...snapshotOf({ name: 'good_total' }).samples] }
-        : frame;
+      const carried =
+        frame !== null && typeof frame === 'object' && Array.isArray((frame as WorkerMeshMetricsMessage).samples)
+          ? {
+              ...(frame as WorkerMeshMetricsMessage),
+              samples: [...(frame as WorkerMeshMetricsMessage).samples, ...snapshotOf({ name: 'good_total' }).samples],
+            }
+          : frame;
       r.snapshot(carried, WORKER_0);
       r.snapshot(carried, WORKER_0);
       expect(r.relay.samples()).toEqual([]);
@@ -495,7 +532,9 @@ describe('the main side of the metrics relay — refusing', () => {
       r.relay.start();
       const sample: MetricSample = { name: 'bulk_total', help: '', kind: 'counter', labels: {}, value: 1 };
       const atBound: WorkerMeshMetricsMessage = {
-        kind: 'worker-mesh-metrics', collectable: true, samples: Array(MAX_RELAYED_SAMPLES_PER_SNAPSHOT).fill(sample),
+        kind: 'worker-mesh-metrics',
+        collectable: true,
+        samples: Array(MAX_RELAYED_SAMPLES_PER_SNAPSHOT).fill(sample),
       };
       r.snapshot(atBound, WORKER_0);
       expect(r.relay.samples()).toHaveLength(MAX_RELAYED_SAMPLES_PER_SNAPSHOT);
@@ -547,10 +586,7 @@ describe('the main side of the metrics relay — refusing', () => {
     // — `MetricsExtension.collectAll` stamps every sample source's samples,
     // and a source is not a registry of ours.
     const labels = JSON.parse('{"__proto__": "x", "class": "A"}') as Labels;
-    const stamped = withThreadLabel(
-      { name: 'relayed_total', help: 'relayed', kind: 'counter', labels, value: 1 },
-      'worker-0',
-    );
+    const stamped = withThreadLabel({ name: 'relayed_total', help: 'relayed', kind: 'counter', labels, value: 1 }, 'worker-0');
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
     expect(Object.getPrototypeOf(stamped.labels)).toBe(Object.prototype);
     expect(Object.keys(stamped.labels).sort()).toEqual(['__proto__', 'class', 'thread']);
@@ -561,7 +597,10 @@ describe('the main side of the metrics relay — refusing', () => {
     const registry = new DefaultMetricsRegistry();
     registry.histogram('latency_seconds', { route: '/a' }).observe(0.2);
     registry.gauge('ratio').set(0);
-    const samples = [...registry.collect(), { name: 'nan_gauge', help: '', kind: 'gauge' as const, labels: {}, value: Number.NaN }];
+    const samples = [
+      ...registry.collect(),
+      { name: 'nan_gauge', help: '', kind: 'gauge' as const, labels: {}, value: Number.NaN },
+    ];
     expect(samples.some((s) => s.bucket === Number.POSITIVE_INFINITY)).toBe(true);
     expect(describeMetricsSnapshotProblem({ kind: 'worker-mesh-metrics', collectable: true, samples })).toBeNull();
   });
@@ -613,13 +652,29 @@ describe('the main side of the metrics relay — refusing', () => {
 describe('the registry and the relay refuse the same label keys (#1513)', () => {
   const KEYS: ReadonlyArray<string> = [
     // Reserved by prefix.
-    '__name__', '__address__', '__meta_kubernetes_pod_name', '__', '___x', '__proto__',
+    '__name__',
+    '__address__',
+    '__meta_kubernetes_pod_name',
+    '__',
+    '___x',
+    '__proto__',
     // Reserved as a whole key (#1570).
     'thread',
     // Outside the exposition grammar (#784).
-    'ns:route', '1st', 'a b', 'a-b', 'bad"key', '',
+    'ns:route',
+    '1st',
+    'a b',
+    'a-b',
+    'bad"key',
+    '',
     // Ordinary keys, including the ones that only look reserved.
-    'route', '_private', 'a__b', 'x__', '_', 'thread_pool', 'threads',
+    'route',
+    '_private',
+    'a__b',
+    'x__',
+    '_',
+    'thread_pool',
+    'threads',
   ];
 
   /**
@@ -636,8 +691,7 @@ describe('the registry and the relay refuse the same label keys (#1513)', () => 
     }
   };
 
-  const relayRefuses = (key: string): boolean =>
-    describeMetricsSnapshotProblem(snapshotOf({ labels: { [key]: 'v' } })) !== null;
+  const relayRefuses = (key: string): boolean => describeMetricsSnapshotProblem(snapshotOf({ labels: { [key]: 'v' } })) !== null;
 
   for (const key of KEYS) {
     test(`${JSON.stringify(key)} gets the same answer at both doors`, () => {
@@ -653,8 +707,7 @@ describe('the registry and the relay refuse the same label keys (#1513)', () => 
     // every row of the agreement table too (two doors sharing one over-broad
     // helper still agree). This is the relay's own discriminator: a worker
     // whose application labels its series `cache__hits` must keep reporting.
-    expect(describeMetricsSnapshotProblem(snapshotOf({ labels: { a__b: 'v', x__: 'v', _private: 'v' } })))
-      .toBeNull();
+    expect(describeMetricsSnapshotProblem(snapshotOf({ labels: { a__b: 'v', x__: 'v', _private: 'v' } }))).toBeNull();
   });
 
   test('the table holds both answers, so agreement is not agreement on nothing', () => {

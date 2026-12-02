@@ -11,12 +11,7 @@ import { gracefulStop } from '../../pattern/GracefulStop.js';
 import { PersistenceExtensionId } from '../../persistence/PersistenceExtension.js';
 import { StorageLocalityError } from '../../persistence/StorageLocality.js';
 import { mergeOptions } from '../../util/OptionsMerge.js';
-import {
-  SystemGroups,
-  assertSpawnedAt,
-  shardCoordinatorName,
-  shardRegionName,
-} from '../../internal/SystemPaths.js';
+import { SystemGroups, assertSpawnedAt, shardCoordinatorName, shardRegionName } from '../../internal/SystemPaths.js';
 import type { Cluster } from '../Cluster.js';
 import {
   MemberDown,
@@ -29,29 +24,17 @@ import {
 } from '../ClusterEvents.js';
 import type { EnvelopeMessage } from '../Protocol.js';
 import { HashAllocationStrategy } from './AllocationStrategy.js';
-import {
-  JournalRememberEntitiesStore,
-  type RememberEntitiesStore,
-} from './RememberEntitiesStore.js';
+import { JournalRememberEntitiesStore, type RememberEntitiesStore } from './RememberEntitiesStore.js';
 import { JournalCoordinatorStateStore, type CoordinatorStateStore } from './CoordinatorState.js';
 import { EntityRef } from './EntityRef.js';
 import type { ShardMessage } from './Shard.js';
 import type { ShardInfo } from './ShardInfo.js';
 import { shardMapViewOf, type ShardMapView } from './ShardMapView.js';
 import { DEFAULT_NUM_SHARDS } from './ShardingOptions.js';
-import {
-  ShardRegion,
-  coordinatorPath,
-} from './ShardRegion.js';
+import { ShardRegion, coordinatorPath } from './ShardRegion.js';
 import { ShardCoordinator } from './ShardCoordinator.js';
 import { DEFAULT_HAND_OFF_TIMEOUT_MS, ShardCoordinatorOptions } from './ShardCoordinatorOptions.js';
-import {
-  ShardKey,
-  shardKeyOf,
-  type ShardEntityClass,
-  type ShardKeyedClass,
-  type ShardReference,
-} from './ShardKey.js';
+import { ShardKey, shardKeyOf, type ShardEntityClass, type ShardKeyedClass, type ShardReference } from './ShardKey.js';
 import {
   DEFAULT_SHARD_REGION_QUERY_TIMEOUT_MS,
   StartShardingOptionsValidator,
@@ -247,10 +230,7 @@ export class ClusterSharding {
    * );
    * ```
    */
-  start<TMessage>(
-    entityClass: ShardEntityClass<TMessage>,
-    options?: StartShardingOptions<TMessage>,
-  ): ActorRef<TMessage>;
+  start<TMessage>(entityClass: ShardEntityClass<TMessage>, options?: StartShardingOptions<TMessage>): ActorRef<TMessage>;
   start<TMessage>(
     entityClass: ShardKeyedClass<TMessage>,
     factory: () => Actor<TMessage>,
@@ -276,8 +256,8 @@ export class ClusterSharding {
     if (this.shutdownBegun !== null) {
       throw new Error(
         `[sharding] cannot start '${options.typeName}': the cluster this sharding belongs to `
-        + `(${this.cluster.selfAddress}) has left, or is leaving, and its regions and coordinators `
-        + "are stopped.  After a re-join, start the type through the new cluster's `sharding`.",
+          + `(${this.cluster.selfAddress}) has left, or is leaving, and its regions and coordinators `
+          + "are stopped.  After a re-join, start the type through the new cluster's `sharding`.",
       );
     }
 
@@ -294,11 +274,7 @@ export class ClusterSharding {
     // statement ran first.
     const queryTimeoutMs = options.shardRegionQueryTimeoutMs ?? DEFAULT_SHARD_REGION_QUERY_TIMEOUT_MS;
     const config = {
-      ...ShardRegion.settingsToConfig(
-        options,
-        this.cluster,
-        (path: string) => this.regionsByPath.get(path) ?? null,
-      ),
+      ...ShardRegion.settingsToConfig(options, this.cluster, (path: string) => this.regionsByPath.get(path) ?? null),
       // The region keeps a query's caller at least as long as the query waits,
       // so the answer to a long one is not forgotten before it arrives (#1436).
       queryTimeoutMs,
@@ -323,9 +299,9 @@ export class ClusterSharding {
       if (existingProxy !== requestedProxy) {
         throw new Error(
           `[sharding] type '${options.typeName}' is already started on this node as `
-          + `${existingProxy ? 'a proxy region' : 'a hosting region'} — `
-          + `${requestedProxy ? 'startProxy()' : 'start()'} cannot change that. `
-          + `Start each type once per node, as either a hosting region or a proxy.`,
+            + `${existingProxy ? 'a proxy region' : 'a hosting region'} — `
+            + `${requestedProxy ? 'startProxy()' : 'start()'} cannot change that. `
+            + `Start each type once per node, as either a hosting region or a proxy.`,
         );
       }
       return existing as ActorRef<TMessage>;
@@ -360,11 +336,7 @@ export class ClusterSharding {
    * settings).  Each shorthand assembles a COMPLETE options object before
    * validation, so the validator sees one shape whichever door was used.
    */
-  private resolveStartOptions<TMessage>(
-    arg1: unknown,
-    arg2: unknown,
-    arg3: unknown,
-  ): StartShardingOptionsType<TMessage> {
+  private resolveStartOptions<TMessage>(arg1: unknown, arg2: unknown, arg3: unknown): StartShardingOptionsType<TMessage> {
     if (typeof arg1 === 'string') {
       return this.buildOptionsFromShorthand(
         arg1,
@@ -384,8 +356,8 @@ export class ClusterSharding {
       if (!(key instanceof ShardKey)) {
         throw new Error(
           `${(arg1 as { name?: string }).name ?? 'The entity class'} does not declare a shard key — `
-          + 'add `static readonly shard = ShardKey.of<Command>(\'type-name\', (command) => command.id)`, '
-          + 'or pass the typeName explicitly as the first argument',
+            + "add `static readonly shard = ShardKey.of<Command>('type-name', (command) => command.id)`, "
+            + 'or pass the typeName explicitly as the first argument',
         );
       }
       // `start(TheClass, factory, options?)` vs `start(TheClass, options?)`: only
@@ -417,14 +389,8 @@ export class ClusterSharding {
    * coordinator's own defaults), and duplicating them here would give the
    * project two places to disagree about what `64` means.
    */
-  private withConfigDefaults<TMessage>(
-    options: StartShardingOptionsType<TMessage>,
-  ): StartShardingOptionsType<TMessage> {
-    return mergeOptions<StartShardingOptionsType<TMessage>>(
-      {},
-      readShardingOptionsFromConfig(this.system.config),
-      options,
-    );
+  private withConfigDefaults<TMessage>(options: StartShardingOptionsType<TMessage>): StartShardingOptionsType<TMessage> {
+    return mergeOptions<StartShardingOptionsType<TMessage>>({}, readShardingOptionsFromConfig(this.system.config), options);
   }
 
   /** @internal — normalize the shorthand entity arg + assemble full options. */
@@ -455,13 +421,9 @@ export class ClusterSharding {
    * — placeholders stand in for both, which is what lets the key form be a
    * single argument.
    */
-  startProxy<TMessage>(
-    key: ShardKey<TMessage> | ShardKeyedClass<TMessage>,
-  ): ActorRef<TMessage>;
+  startProxy<TMessage>(key: ShardKey<TMessage> | ShardKeyedClass<TMessage>): ActorRef<TMessage>;
   startProxy<TMessage>(options: StartShardingOptions<TMessage>): ActorRef<TMessage>;
-  startProxy<TMessage>(
-    arg: ShardKey<TMessage> | ShardKeyedClass<TMessage> | StartShardingOptions<TMessage>,
-  ): ActorRef<TMessage> {
+  startProxy<TMessage>(arg: ShardKey<TMessage> | ShardKeyedClass<TMessage> | StartShardingOptions<TMessage>): ActorRef<TMessage> {
     const fromKey = arg instanceof ShardKey || typeof (arg as ShardKeyedClass<TMessage>).shard === 'object';
     const base: Partial<StartShardingOptionsType<TMessage>> = fromKey
       ? this.proxyOptionsFor(shardKeyOf(arg as ShardKey<TMessage> | ShardKeyedClass<TMessage>))
@@ -479,12 +441,14 @@ export class ClusterSharding {
       entityActor: (): never => {
         throw new Error(`shard '${key.typeName}' is a proxy region on this node and never hosts entities`);
       },
-      extractEntityId: key.extractEntityId ?? ((): string => {
-        throw new Error(
-          `shard '${key.typeName}' is a proxy region started from a key with no extractEntityId — `
-          + 'address entities through `entityRefFor(key, id)` rather than telling the region directly',
-        );
-      }),
+      extractEntityId:
+        key.extractEntityId
+        ?? ((): string => {
+          throw new Error(
+            `shard '${key.typeName}' is a proxy region started from a key with no extractEntityId — `
+              + 'address entities through `entityRefFor(key, id)` rather than telling the region directly',
+          );
+        }),
     };
   }
 
@@ -511,10 +475,7 @@ export class ClusterSharding {
    * @throws if no region for `typeName` has been started on this node — a
    *   proxy region (`startProxy`) is enough.
    */
-  entityRefFor<TMessage>(
-    key: ShardKey<TMessage> | ShardKeyedClass<TMessage>,
-    entityId: string,
-  ): ActorRef<TMessage>;
+  entityRefFor<TMessage>(key: ShardKey<TMessage> | ShardKeyedClass<TMessage>, entityId: string): ActorRef<TMessage>;
   entityRefFor<TMessage>(typeName: string, entityId: string): ActorRef<TMessage>;
   entityRefFor<TMessage>(reference: ShardReference<TMessage>, entityId: string): ActorRef<TMessage> {
     const { typeName } = shardKeyOf(reference);
@@ -569,10 +530,7 @@ export class ClusterSharding {
    *   which is what a leader election in flight looks like from here — or
    *   answers only after the region stopped waiting (above).
    */
-  async shards<TMessage = unknown>(
-    typeName: string,
-    timeoutMs?: number,
-  ): Promise<ReadonlyArray<ShardInfo<TMessage>>> {
+  async shards<TMessage = unknown>(typeName: string, timeoutMs?: number): Promise<ReadonlyArray<ShardInfo<TMessage>>> {
     const region = this.regionOrThrow(typeName);
     const waitMs = timeoutMs ?? this.queryTimeoutOf(typeName);
     // Leave the coordinator's fan-out a shorter fuse than our own ask, so a
@@ -749,10 +707,7 @@ export class ClusterSharding {
   ): Promise<ActorRef<ShardMessage<TMessage>>> {
     const region = this.regionOrThrow(typeName);
     const query: GetShardLocation = { kind: 'sharding.GetShardLocation', shardId };
-    return await region.ask<ActorRef<ShardMessage<TMessage>>>(
-      query as never,
-      timeoutMs ?? this.queryTimeoutOf(typeName),
-    );
+    return await region.ask<ActorRef<ShardMessage<TMessage>>>(query as never, timeoutMs ?? this.queryTimeoutOf(typeName));
   }
 
   /**
@@ -791,12 +746,15 @@ export class ClusterSharding {
   }
 
   private async stopShardingActors(): Promise<void> {
-    await Promise.all(Array.from(this.regionPathsByType, ([typeName, path]) => {
-      const region = this.regionsByPath.get(path);
-      return region === undefined ? undefined : this.stopReleasingName(region, typeName, 'region');
-    }));
-    await Promise.all(Array.from(this.coordinators, ([typeName, coordinator]) =>
-      this.stopReleasingName(coordinator, typeName, 'coordinator')));
+    await Promise.all(
+      Array.from(this.regionPathsByType, ([typeName, path]) => {
+        const region = this.regionsByPath.get(path);
+        return region === undefined ? undefined : this.stopReleasingName(region, typeName, 'region');
+      }),
+    );
+    await Promise.all(
+      Array.from(this.coordinators, ([typeName, coordinator]) => this.stopReleasingName(coordinator, typeName, 'coordinator')),
+    );
   }
 
   /**
@@ -810,14 +768,12 @@ export class ClusterSharding {
    * the event loop has to reach it, which is all the loop below waits for, with
    * the same budget as a bound.
    */
-  private async stopReleasingName(
-    actor: ActorRef<unknown>,
-    typeName: string,
-    role: 'region' | 'coordinator',
-  ): Promise<void> {
+  private async stopReleasingName(actor: ActorRef<unknown>, typeName: string, role: 'region' | 'coordinator'): Promise<void> {
     const budgetMs = this.handOffTimeoutByType.get(typeName) ?? DEFAULT_HAND_OFF_TIMEOUT_MS;
     let expired = false;
-    const deadline = this.system.scheduler.scheduleOnceFunction(budgetMs, () => { expired = true; });
+    const deadline = this.system.scheduler.scheduleOnceFunction(budgetMs, () => {
+      expired = true;
+    });
     try {
       const stopped = await gracefulStop(actor, budgetMs);
       const segments = parsePathSegments(actor.path.toString());
@@ -827,9 +783,9 @@ export class ClusterSharding {
       if (!stopped || expired) {
         this.system.log.warn(
           `[sharding] the ${role} for '${typeName}' did not stop within its hand-off timeout of `
-          + `${budgetMs} ms while the cluster was leaving; it has been told to stop at once and the leave `
-          + 'goes on without it.  Until it has gone, what it still runs may overlap its new home, and a '
-          + 're-join cannot start the type',
+            + `${budgetMs} ms while the cluster was leaving; it has been told to stop at once and the leave `
+            + 'goes on without it.  Until it has gone, what it still runs may overlap its new home, and a '
+            + 're-join cannot start the type',
         );
       }
     } finally {
@@ -854,7 +810,7 @@ export class ClusterSharding {
     if (!region) {
       throw new Error(
         `[sharding] no region for type '${typeName}' on this node — `
-        + `call sharding.start(...) or sharding.startProxy(...) first`,
+          + `call sharding.start(...) or sharding.startProxy(...) first`,
       );
     }
     return region;
@@ -875,10 +831,7 @@ export class ClusterSharding {
       .with(P.union(P.instanceOf(MemberDown), P.instanceOf(MemberRemoved)), (e) => this.onMemberDownOrRemoved(e))
       .with(P.instanceOf(SelfRemoved), () => this.onSelfRemoved())
       .with(P.instanceOf(ShardRegionRegistered), (e) => this.onShardRegionRegistered(e))
-      .with(
-        P.instanceOf(ShardRegionRegistrationRefused),
-        (e) => this.onShardRegionRegistrationRefused(e),
-      )
+      .with(P.instanceOf(ShardRegionRegistrationRefused), (e) => this.onShardRegionRegistrationRefused(e))
       .otherwise(() => this.onOtherClusterEvent());
   }
 
@@ -929,7 +882,10 @@ export class ClusterSharding {
    * the active one, so the leader at arrival time is the map's author.
    */
   private onShardMapChanged(event: ShardMapChanged): void {
-    const leader = this.cluster.leader().fold(() => '', (member) => member.address.toString());
+    const leader = this.cluster.leader().fold(
+      () => '',
+      (member) => member.address.toString(),
+    );
     this.shardMapsByType.set(event.type, shardMapViewOf(event, leader, Date.now()));
   }
 
@@ -976,15 +932,16 @@ export class ClusterSharding {
       .withCluster(this.cluster)
       .withAllocationStrategy(options.allocationStrategy ?? new HashAllocationStrategy())
       .withNumShards(numShards)
-      .withLocalResolver((path) =>
-        this.regionsByPath.get(path)
-        ?? this.coordinators.get(this.typeNameFromCoordinatorPath(path) ?? '')
-        ?? null);
+      .withLocalResolver(
+        (path) => this.regionsByPath.get(path) ?? this.coordinators.get(this.typeNameFromCoordinatorPath(path) ?? '') ?? null,
+      );
     if (options.role !== undefined) coordinatorOptions.withRole(options.role);
     if (options.rebalanceIntervalMs !== undefined) coordinatorOptions.withRebalanceIntervalMs(options.rebalanceIntervalMs);
     if (options.handOffTimeoutMs !== undefined) coordinatorOptions.withHandOffTimeoutMs(options.handOffTimeoutMs);
-    if (options.rebalanceAbsoluteLimit !== undefined) coordinatorOptions.withRebalanceAbsoluteLimit(options.rebalanceAbsoluteLimit);
-    if (options.rebalanceRelativeLimit !== undefined) coordinatorOptions.withRebalanceRelativeLimit(options.rebalanceRelativeLimit);
+    if (options.rebalanceAbsoluteLimit !== undefined)
+      coordinatorOptions.withRebalanceAbsoluteLimit(options.rebalanceAbsoluteLimit);
+    if (options.rebalanceRelativeLimit !== undefined)
+      coordinatorOptions.withRebalanceRelativeLimit(options.rebalanceRelativeLimit);
     if (options.rememberEntities !== undefined) coordinatorOptions.withRememberEntities(options.rememberEntities);
     const store = this.resolveRememberEntitiesStore(options);
     if (store !== undefined) coordinatorOptions.withRememberEntitiesStore(store);
@@ -994,7 +951,8 @@ export class ClusterSharding {
       coordinatorOptions.withCoordinatorStateLoadTimeoutMs(options.coordinatorStateLoadTimeoutMs);
     }
     if (lease !== undefined) coordinatorOptions.withLease(lease);
-    if (options.acquireRetryIntervalMs !== undefined) coordinatorOptions.withAcquireRetryIntervalMs(options.acquireRetryIntervalMs);
+    if (options.acquireRetryIntervalMs !== undefined)
+      coordinatorOptions.withAcquireRetryIntervalMs(options.acquireRetryIntervalMs);
     // The coordinator half of stale-region detection (#853).  The region reads
     // the switch too — it is what makes it beat — and `regionHeartbeatIntervalMs`
     // never comes here, the same split `rebalanceIntervalMs` has in reverse.
@@ -1042,9 +1000,7 @@ export class ClusterSharding {
    *     extension so the registry survives cluster cold-starts
    *     without the user wiring anything up.
    */
-  private resolveRememberEntitiesStore(
-    options: StartShardingOptionsType<unknown>,
-  ): RememberEntitiesStore | undefined {
+  private resolveRememberEntitiesStore(options: StartShardingOptionsType<unknown>): RememberEntitiesStore | undefined {
     if (!options.rememberEntities) return undefined;
     if (options.rememberEntitiesStore === null) return undefined;
     if (options.rememberEntitiesStore) return options.rememberEntitiesStore;
@@ -1060,11 +1016,11 @@ export class ClusterSharding {
     if (journal.storageLocality === 'node-local' && this.cluster.expectsRemotePeers()) {
       throw new StorageLocalityError(
         `cluster.sharding: rememberEntities=true auto-wired its registry from this node's journal, `
-        + `but '${journal.constructor.name}' declares node-local storage and the cluster expects remote `
-        + 'peers — on coordinator failover the next leader replays ITS OWN journal and forgets every '
-        + 'remembered entity (#1356). Wire a shared journal, pass an explicit rememberEntitiesStore '
-        + '(e.g. CassandraRememberEntitiesStore), or pass rememberEntitiesStore: null to keep the '
-        + 'registry in memory only.',
+          + `but '${journal.constructor.name}' declares node-local storage and the cluster expects remote `
+          + 'peers — on coordinator failover the next leader replays ITS OWN journal and forgets every '
+          + 'remembered entity (#1356). Wire a shared journal, pass an explicit rememberEntitiesStore '
+          + '(e.g. CassandraRememberEntitiesStore), or pass rememberEntitiesStore: null to keep the '
+          + 'registry in memory only.',
       );
     }
     // Wired while standalone it cannot be un-wired later, so the arrival of
@@ -1091,9 +1047,9 @@ export class ClusterSharding {
     if (journal.storageLocality === 'node-local' && this.cluster.expectsRemotePeers()) {
       throw new StorageLocalityError(
         `cluster.sharding: persistCoordinatorState=true wired the coordinator state of '${options.typeName}' to `
-        + `this node's journal, but '${journal.constructor.name}' declares node-local storage and the cluster `
-        + 'expects remote peers — the next leader would read ITS OWN journal and find a stale or empty map '
-        + '(#1188, #1356). Wire a shared journal, or pass an explicit coordinatorStateStore.',
+          + `this node's journal, but '${journal.constructor.name}' declares node-local storage and the cluster `
+          + 'expects remote peers — the next leader would read ITS OWN journal and find a stale or empty map '
+          + '(#1188, #1356). Wire a shared journal, or pass an explicit coordinatorStateStore.',
       );
     }
     persistenceExtension.noteStoreUse('coordinator-state', journal, 'error');
@@ -1113,7 +1069,7 @@ export class ClusterSharding {
 
   private findRegionByType(typeName: string): ActorRef<unknown> | null {
     const path = this.regionPathsByType.get(typeName);
-    return path === undefined ? null : this.regionsByPath.get(path) ?? null;
+    return path === undefined ? null : (this.regionsByPath.get(path) ?? null);
   }
 
   private dispatchEnvelope(env: EnvelopeMessage): void {
@@ -1132,7 +1088,9 @@ export class ClusterSharding {
  * dispatcher turn, and a virtual scheduler nobody advances would never fire.
  */
 function nextMacrotask(): Promise<void> {
-  return new Promise<void>((resolve) => { setTimeout(resolve, 0); });
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, 0);
+  });
 }
 
 export { isShardingMessage };

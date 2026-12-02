@@ -39,14 +39,21 @@ type State = {
 
 class Roster extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
-  constructor(persistenceId: string, private readonly replyTo?: (state: State) => void) {
+  constructor(
+    persistenceId: string,
+    private readonly replyTo?: (state: State) => void,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
-  initialState(): State { return { members: new Set(), joinedAt: new Map(), lastChange: null }; }
+  initialState(): State {
+    return { members: new Set(), joinedAt: new Map(), lastChange: null };
+  }
   // Snapshot after every 2nd event so a 3-event run proves BOTH paths:
   // recovery folds snapshot(seq 2) + journal event 3.
-  override snapshotPolicy(): SnapshotPolicy<State, Event> { return everyNEvents(2); }
+  override snapshotPolicy(): SnapshotPolicy<State, Event> {
+    return everyNEvents(2);
+  }
   onEvent(s: State, e: Event): State {
     return match(e)
       .with({ kind: 'memberAdded' }, (m) => ({
@@ -56,7 +63,9 @@ class Roster extends PersistentActor<Command, Event, State> {
       }))
       .exhaustive();
   }
-  override onRecoveryComplete(s: State): void { this.replyTo?.(s); }
+  override onRecoveryComplete(s: State): void {
+    this.replyTo?.(s);
+  }
   async onCommand(_state: State, command: Command): Promise<void> {
     await match(command)
       .with({ kind: 'addMember' }, (c) => this.onAddMember(c))
@@ -70,9 +79,7 @@ class Roster extends PersistentActor<Command, Event, State> {
 
 describe('PersistentActor — rich payload types through a real store (#888)', () => {
   test('Set/Map/Date events and snapshots recover as instances after a kill', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('rich-recovery', systemOptions);
     const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
@@ -92,7 +99,8 @@ describe('PersistentActor — rich payload types through a real store (#888)', (
     // snapshot for `sequenceNr === 2` would also accept a transient write
     // from a policy that snapshots on every event (#418).
     await awaitCondition(async () => (await journal.read('roster-1', 1)).length === 3, {
-      timeoutMs: 4_000, label: 'all three member events reached the SQLite journal',
+      timeoutMs: 4_000,
+      label: 'all three member events reached the SQLite journal',
     });
 
     // The snapshot policy fired at seq 2, so recovery must fold the stored
@@ -106,9 +114,16 @@ describe('PersistentActor — rich payload types through a real store (#888)', (
     expect(await gracefulStop(writer, 4_000)).toBe(true);
 
     let recovered: State | undefined;
-    system.spawn(() => new Roster('roster-1', (s) => { recovered = s; }), 'reader');
+    system.spawn(
+      () =>
+        new Roster('roster-1', (s) => {
+          recovered = s;
+        }),
+      'reader',
+    );
     await awaitCondition(() => recovered !== undefined, {
-      timeoutMs: 4_000, label: 'the reader finished recovering from snapshot + journal',
+      timeoutMs: 4_000,
+      label: 'the reader finished recovering from snapshot + journal',
     });
 
     expect(recovered).toBeDefined();

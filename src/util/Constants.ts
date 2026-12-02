@@ -194,8 +194,7 @@ export const MAXIMUM_DRAW_ATTEMPTS = 1_000;
  * ordinary keys read `<redacted>` teaches an operator to stop reading it —
  * which costs more than the word would have bought.
  */
-export const CONFIG_SECRET_PATTERN =
-  /^(?:pass(?:word|phrase|wd)?|secret|token|key|credential|auth(?:orization)?)s?$/i;
+export const CONFIG_SECRET_PATTERN = /^(?:pass(?:word|phrase|wd)?|secret|token|key|credential|auth(?:orization)?)s?$/i;
 
 /**
  * A credential word glued onto another word — `pgpassword`, `clientsecret`,

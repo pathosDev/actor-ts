@@ -66,8 +66,7 @@ export type RegisterDynamoDbPluginsOptionsType = {
  * `registerDynamoDbPlugins`, so a leaf carries only its store-specific fields.
  * Each leaf setter accepts EITHER the leaf builder OR a plain object.
  */
-export class RegisterDynamoDbPluginsOptionsBuilder
-  extends OptionsBuilder<RegisterDynamoDbPluginsOptionsType> {
+export class RegisterDynamoDbPluginsOptionsBuilder extends OptionsBuilder<RegisterDynamoDbPluginsOptionsType> {
   /** Start a fresh builder.  Equivalent to `new RegisterDynamoDbPluginsOptionsBuilder()`. */
   static create(): RegisterDynamoDbPluginsOptionsBuilder {
     return new RegisterDynamoDbPluginsOptionsBuilder();
@@ -139,9 +138,7 @@ export class RegisterDynamoDbPluginsOptionsBuilder
  * {@link RegisterDynamoDbPluginsOptionsBuilder} OR a plain
  * {@link RegisterDynamoDbPluginsOptionsType} object.
  */
-export type RegisterDynamoDbPluginsOptions =
-  | RegisterDynamoDbPluginsOptionsBuilder
-  | Partial<RegisterDynamoDbPluginsOptionsType>;
+export type RegisterDynamoDbPluginsOptions = RegisterDynamoDbPluginsOptionsBuilder | Partial<RegisterDynamoDbPluginsOptionsType>;
 /** Value alias so `RegisterDynamoDbPluginsOptions.create()` resolves to the builder. */
 export const RegisterDynamoDbPluginsOptions = RegisterDynamoDbPluginsOptionsBuilder;
 
@@ -218,8 +215,9 @@ function readDynamoDbProvisioningFromConfig(
  * `DYNAMODB_RETRY_MODES`, the list the validator checks a mode set in code
  * against, so the two cannot drift apart.
  */
-const retryModeLeafValues: Readonly<Record<string, DynamoDbRetryMode>> =
-  Object.fromEntries(DYNAMODB_RETRY_MODES.map((mode) => [mode, mode]));
+const retryModeLeafValues: Readonly<Record<string, DynamoDbRetryMode>> = Object.fromEntries(
+  DYNAMODB_RETRY_MODES.map((mode) => [mode, mode]),
+);
 
 /** The four `ConfigKeys` paths the client half is read through. */
 type DynamoDbClientKeys = {
@@ -307,7 +305,7 @@ export function readDynamoDbSnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.dynamodb;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof DynamoDbSnapshotStoreOptionsType]?: DynamoDbSnapshotStoreOptionsType[K]
+    -readonly [K in keyof DynamoDbSnapshotStoreOptionsType]?: DynamoDbSnapshotStoreOptionsType[K];
   } = { ...readDynamoDbProvisioningFromConfig(config, at, keys), ...readDynamoDbClientSettingsFromConfig(config, at, keys) };
   const region = readStoreString(config, at(keys.region));
   if (region !== undefined) out.region = region;
@@ -329,7 +327,7 @@ export function readDynamoDbDurableStateStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.durableState.dynamodb;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof DynamoDbDurableStateStoreOptionsType]?: DynamoDbDurableStateStoreOptionsType[K]
+    -readonly [K in keyof DynamoDbDurableStateStoreOptionsType]?: DynamoDbDurableStateStoreOptionsType[K];
   } = { ...readDynamoDbProvisioningFromConfig(config, at, keys), ...readDynamoDbClientSettingsFromConfig(config, at, keys) };
   const region = readStoreString(config, at(keys.region));
   if (region !== undefined) out.region = region;

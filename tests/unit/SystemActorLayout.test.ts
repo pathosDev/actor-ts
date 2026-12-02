@@ -37,9 +37,7 @@ class Plain extends Actor<string> {
 const SYSTEM_NAME = 'layout';
 
 async function startEverything(): Promise<{ system: ActorSystem; cluster: Cluster }> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(SYSTEM_NAME, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -58,16 +56,22 @@ async function startEverything(): Promise<{ system: ActorSystem; cluster: Cluste
     .withNumShards(4);
   cluster.sharding.start<EntityCommand>(shardingOptions);
 
-  const singletonOptions = StartSingletonOptions.create<string>()
-    .withTypeName('cron')
-    .withActor(Plain);
+  const singletonOptions = StartSingletonOptions.create<string>().withTypeName('cron').withActor(Plain);
   cluster.singleton.start(singletonOptions);
 
   // Named explicitly: the auto-generated `consumer-N` counter is module-global,
   // so it would differ between the two tests in this file.
   // `handler`, not `handle` — the misspelling type-checked nowhere and was
   // silently dropped, so the controller under test had no handler at all.
-  ReliableDelivery.consumer<string>(system, { handler: () => { /* no-op */ } }, 'orders');
+  ReliableDelivery.consumer<string>(
+    system,
+    {
+      handler: () => {
+        /* no-op */
+      },
+    },
+    'orders',
+  );
 
   return { system, cluster };
 }
@@ -80,7 +84,8 @@ describe('framework actors live under /system', () => {
       // an empty `/user`.
       system.spawn(Plain, 'my-actor');
 
-      const userChildren = system._inspectTree()
+      const userChildren = system
+        ._inspectTree()
         .filter((cell) => cell.parentPath === `actor-ts://${SYSTEM_NAME}/user`)
         .map((cell) => cell.name);
 
@@ -95,8 +100,7 @@ describe('framework actors live under /system', () => {
     const { system, cluster } = await startEverything();
     try {
       const paths = new Set(system._inspectTree().map((cell) => cell.path));
-      const at = (group: string, name: string): string =>
-        `actor-ts://${SYSTEM_NAME}/system/${group}/${name}`;
+      const at = (group: string, name: string): string => `actor-ts://${SYSTEM_NAME}/system/${group}/${name}`;
 
       expect(paths).toContain(at(SystemGroups.cluster, 'receptionist'));
       expect(paths).toContain(at(SystemGroups.clusterPubSub, 'mediator'));
@@ -114,9 +118,7 @@ describe('framework actors live under /system', () => {
 
 describe('freeActorName', () => {
   test('sees the siblings inside the group it is asked about', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('free-name', systemOptions);
     try {
       expect(freeActorName(system, SystemGroups.devtools, 'hub')).toBe('hub');

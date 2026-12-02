@@ -41,9 +41,7 @@ function bucketBoundaries(registry: MetricsRegistry): ReadonlyArray<number> {
 }
 
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, options);
 }
 
@@ -61,8 +59,14 @@ class Sluggish extends Actor<string> {
 class Stasher extends Actor<string> {
   private accepting = false;
   override onReceive(message: string): void {
-    if (message === 'stash-me' && !this.accepting) { this.context.stash(); return; }
-    if (message === 'unstash') { this.accepting = true; this.context.unstashAll(); }
+    if (message === 'stash-me' && !this.accepting) {
+      this.context.stash();
+      return;
+    }
+    if (message === 'unstash') {
+      this.accepting = true;
+      this.context.unstashAll();
+    }
   }
 }
 
@@ -144,13 +148,17 @@ describe('actor_mailbox_wait_seconds', () => {
     const registry = system.extension(MetricsExtensionId).enable();
     try {
       const ref = system.spawn(Stasher, 'a');
-      ref.tell('stash-me');            // fresh — handled (stashes), ~0 wait
-      await sleep(120);                // …and sits in the stash for this long
-      ref.tell('unstash');             // fresh — handled, ~0 wait
+      ref.tell('stash-me'); // fresh — handled (stashes), ~0 wait
+      await sleep(120); // …and sits in the stash for this long
+      ref.tell('unstash'); // fresh — handled, ~0 wait
       // Three handlings happen in total; the third is the replay.
       await awaitCondition(
-        () => (system.extension(MetricsExtensionId).get().collect()
-          .find((s) => s.name === 'actor_messages_delivered_total')?.value ?? 0) >= 3,
+        () =>
+          (system
+            .extension(MetricsExtensionId)
+            .get()
+            .collect()
+            .find((s) => s.name === 'actor_messages_delivered_total')?.value ?? 0) >= 3,
         { timeoutMs: 4_000, label: 'the replay was delivered too' },
       );
 

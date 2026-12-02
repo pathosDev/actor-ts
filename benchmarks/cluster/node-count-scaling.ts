@@ -11,14 +11,7 @@
  */
 import { match } from 'ts-pattern';
 import { spawnSync } from 'node:child_process';
-import {
-  Actor,
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-  type ActorRef,
-} from '../../src/index.js';
+import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, type ActorRef } from '../../src/index.js';
 import {
   Cluster,
   ClusterOptions,
@@ -52,9 +45,7 @@ type Node = {
 };
 
 async function startNode(sysName: string, p: number, seeds: string[] = []): Promise<Node> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(sysName, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -110,7 +101,10 @@ async function runSize(size: number): Promise<void> {
     },
   ]);
 
-  for (const n of nodes) { await n.cluster.leave(); await n.sys.terminate(); }
+  for (const n of nodes) {
+    await n.cluster.leave();
+    await n.sys.terminate();
+  }
 }
 
 async function main(): Promise<void> {
@@ -123,7 +117,7 @@ async function main(): Promise<void> {
 
   console.log(
     '\n  Node-count scaling — 1 / 2 / 3 / 5-node sharded ask throughput\n'
-    + '  (each size runs in its own subprocess for clean state; entity IDs uniform over 256 slots)\n',
+      + '  (each size runs in its own subprocess for clean state; entity IDs uniform over 256 slots)\n',
   );
 
   const self = new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]):/, '$1:');

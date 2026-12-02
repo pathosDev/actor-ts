@@ -101,7 +101,10 @@ async function giveUpAfter(
     const baseOptions = DynamoDbJournalOptions.create().withOperations(operations);
     const journalOptions = configure(baseOptions);
     const journal = new DynamoDbJournal(journalOptions);
-    const failure = await journal.highestSeq('account-1').then(() => undefined, (e: unknown) => e);
+    const failure = await journal.highestSeq('account-1').then(
+      () => undefined,
+      (e: unknown) => e,
+    );
     await journal.close();
     return { message: failure instanceof Error ? failure.message : String(failure), polls: operations.polls };
   } finally {
@@ -129,14 +132,14 @@ describe('DynamoDbStore — the provisioning it applies when the options name no
 
   test('PROVISIONED with no capacity pair creates the table at the named fallback, both halves', async () => {
     const operations = new RecordingDynamoDb();
-    const journalOptions = DynamoDbJournalOptions.create()
-      .withOperations(operations)
-      .withBillingMode('PROVISIONED');
+    const journalOptions = DynamoDbJournalOptions.create().withOperations(operations).withBillingMode('PROVISIONED');
     const created = await createdBy(operations, journalOptions);
-    expect(created.map((input) => input.ProvisionedThroughput)).toEqual([{
-      ReadCapacityUnits: DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS,
-      WriteCapacityUnits: DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS,
-    }]);
+    expect(created.map((input) => input.ProvisionedThroughput)).toEqual([
+      {
+        ReadCapacityUnits: DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS,
+        WriteCapacityUnits: DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS,
+      },
+    ]);
     expect(DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS).toBe(5);
   });
 
@@ -147,8 +150,7 @@ describe('DynamoDbStore — the provisioning it applies when the options name no
       .withBillingMode('PROVISIONED')
       .withProvisionedThroughput(7, 11);
     const created = await createdBy(operations, journalOptions);
-    expect(created.map((input) => input.ProvisionedThroughput))
-      .toEqual([{ ReadCapacityUnits: 7, WriteCapacityUnits: 11 }]);
+    expect(created.map((input) => input.ProvisionedThroughput)).toEqual([{ ReadCapacityUnits: 7, WriteCapacityUnits: 11 }]);
   });
 
   test('no auto-create switch creates the table exactly when the shared default says so', async () => {

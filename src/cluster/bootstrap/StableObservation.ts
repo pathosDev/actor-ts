@@ -9,10 +9,7 @@ import {
   DEFAULT_STABLE_MARGIN_MS,
   StableObservationOptionsValidator,
 } from './StableObservationOptions.js';
-import type {
-  StableObservationOptions,
-  StableObservationOptionsType,
-} from './StableObservationOptions.js';
+import type { StableObservationOptions, StableObservationOptionsType } from './StableObservationOptions.js';
 
 /**
  * The observation ran out of budget without the contact-point set ever
@@ -82,9 +79,8 @@ export type JoinTargets = {
  * tunable is present, only `log` stays genuinely optional.  Internal — the
  * public shape keeps the tunables optional so a caller can omit them.
  */
-type ResolvedStableObservationSettings =
-  Required<Omit<StableObservationOptionsType, 'log'>>
-  & Pick<StableObservationOptionsType, 'log'>;
+type ResolvedStableObservationSettings = Required<Omit<StableObservationOptionsType, 'log'>> &
+  Pick<StableObservationOptionsType, 'log'>;
 
 /**
  * Stable-observation bootstrapping (#148) — the step that decides *who* starts
@@ -213,11 +209,11 @@ export class StableObservation {
       if (Date.now() - startedAt >= maxWaitMs) {
         throw new StableObservationError(
           `cluster bootstrap: the contact-point set did not stay unchanged for `
-          + `${stableMarginMs} ms within the ${maxWaitMs} ms budget (${polls} polls). `
-          + `Last observation: [${lastObserved.map((a) => a.toString()).join(', ') || '<none>'}], `
-          + `requiredContactPoints=${this.settings.requiredContactPoints}. `
-          + `Check that discovery resolves every node and that this node's advertised `
-          + `address (${this.settings.selfAddress.toString()}) is the one peers see.`,
+            + `${stableMarginMs} ms within the ${maxWaitMs} ms budget (${polls} polls). `
+            + `Last observation: [${lastObserved.map((a) => a.toString()).join(', ') || '<none>'}], `
+            + `requiredContactPoints=${this.settings.requiredContactPoints}. `
+            + `Check that discovery resolves every node and that this node's advertised `
+            + `address (${this.settings.selfAddress.toString()}) is the one peers see.`,
           lastObserved.map((address) => address.toString()),
           polls,
         );
@@ -264,10 +260,7 @@ export class StableObservation {
 
     const contactPoints = [...byKey.values()].sort((a, b) => a.compareTo(b));
     if (contactPoints.length < requiredContactPoints) {
-      this.log(
-        `only ${contactPoints.length} contact point(s) so far, need `
-        + `${requiredContactPoints} — waiting`,
-      );
+      this.log(`only ${contactPoints.length} contact point(s) so far, need ` + `${requiredContactPoints} — waiting`);
       return null;
     }
     return contactPoints;
@@ -292,10 +285,9 @@ export class StableObservation {
     this.log(
       isInitialSeed
         ? `elected initial seed (lowest of ${contactPoints.length} contact points); `
-        + `will form a new cluster only if no peer promotes this node within `
-        + `${selfElectionGraceMs} ms`
-        : `not the initial seed — ${contactPoints[0]!.toString()} is; joining through `
-        + `${seeds.length} seed(s)`,
+            + `will form a new cluster only if no peer promotes this node within `
+            + `${selfElectionGraceMs} ms`
+        : `not the initial seed — ${contactPoints[0]!.toString()} is; joining through ` + `${seeds.length} seed(s)`,
     );
     return {
       seeds,
@@ -320,5 +312,7 @@ export class StableObservation {
  * the event loop would let it exit silently in the middle of a bootstrap.
  */
 function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => { setTimeout(resolve, ms); });
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }

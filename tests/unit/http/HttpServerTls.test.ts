@@ -82,9 +82,13 @@ function http2Request(port: number): Promise<{ alpn: string | false | null | und
     request.on('error', reject);
     let body = '';
     let status = 0;
-    request.on('response', (headers) => { status = Number(headers[':status']); });
+    request.on('response', (headers) => {
+      status = Number(headers[':status']);
+    });
     request.setEncoding('utf8');
-    request.on('data', (chunk: string) => { body += chunk; });
+    request.on('data', (chunk: string) => {
+      body += chunk;
+    });
     request.on('end', () => {
       const alpn = session.alpnProtocol;
       session.close();
@@ -110,7 +114,9 @@ function watchTls(port: number, payload: string, withinMs: number): Promise<{ cl
     let received = '';
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const socket = tlsConnect({ host: '127.0.0.1', port, ca: CA, servername: 'localhost' }, () => { socket.write(payload); });
+    const socket = tlsConnect({ host: '127.0.0.1', port, ca: CA, servername: 'localhost' }, () => {
+      socket.write(payload);
+    });
     const finish = (closed: boolean): void => {
       if (settled) return;
       settled = true;
@@ -119,10 +125,18 @@ function watchTls(port: number, payload: string, withinMs: number): Promise<{ cl
       resolve({ closed, received });
     };
     // Draining is not decoration: a paused socket never emits 'close'.
-    socket.on('data', (chunk: Buffer) => { received += chunk.toString('latin1'); });
-    socket.on('error', () => { /* a reset is observed as the 'close' that follows */ });
-    socket.once('close', () => { finish(true); });
-    timer = setTimeout(() => { finish(false); }, withinMs);
+    socket.on('data', (chunk: Buffer) => {
+      received += chunk.toString('latin1');
+    });
+    socket.on('error', () => {
+      /* a reset is observed as the 'close' that follows */
+    });
+    socket.once('close', () => {
+      finish(true);
+    });
+    timer = setTimeout(() => {
+      finish(false);
+    }, withinMs);
   });
 }
 
@@ -149,19 +163,32 @@ function openVerifiedSocket(url: string, timeoutMs = 4_000): Promise<WebSocket> 
       socket.close();
       reject(new Error('timeout opening the wss socket'));
     }, timeoutMs);
-    socket.onopen = () => { clearTimeout(timer); resolve(socket); };
-    socket.onerror = () => { clearTimeout(timer); reject(new Error('the wss socket errored before it opened')); };
-    socket.onclose = (event) => { clearTimeout(timer); reject(new Error(`the wss socket closed before it opened (code ${event.code})`)); };
+    socket.onopen = () => {
+      clearTimeout(timer);
+      resolve(socket);
+    };
+    socket.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error('the wss socket errored before it opened'));
+    };
+    socket.onclose = (event) => {
+      clearTimeout(timer);
+      reject(new Error(`the wss socket closed before it opened (code ${event.code})`));
+    };
   });
 }
 
 function nextMessage<T>(socket: WebSocket, timeoutMs = 4_000): Promise<T> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('timeout waiting for a message')), timeoutMs);
-    socket.addEventListener('message', (event: MessageEvent) => {
-      clearTimeout(timer);
-      resolve(JSON.parse(String(event.data)) as T);
-    }, { once: true });
+    socket.addEventListener(
+      'message',
+      (event: MessageEvent) => {
+        clearTimeout(timer);
+        resolve(JSON.parse(String(event.data)) as T);
+      },
+      { once: true },
+    );
   });
 }
 
@@ -242,23 +269,34 @@ describe('HttpServerOptions — TLS and HTTP/2 validation (#1522)', () => {
   ];
   const demands: ReadonlyArray<boolean | undefined> = [true, false, undefined];
   const emptyAnchorCases = emptyAnchors.flatMap(([label, ca]) =>
-    demands.map((requestClientCert) => [`${label}, requestClientCert ${String(requestClientCert)}`, ca, requestClientCert] as const));
+    demands.map(
+      (requestClientCert) => [`${label}, requestClientCert ${String(requestClientCert)}`, ca, requestClientCert] as const,
+    ),
+  );
 
-  test.each(emptyAnchorCases)('a ca that holds no certificate is refused, naming tls.ca — %s', (_label, ca, requestClientCert) => {
-    const tls = { cert: CERT, key: KEY, ca, ...(requestClientCert === undefined ? {} : { requestClientCert }) } as HttpTlsOptionsType;
-    let thrown: unknown;
-    try {
-      validator.validate({ tls });
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(OptionsError);
-    expect((thrown as OptionsError).field).toBe('tls.ca');
-    expect((thrown as OptionsError).message).toContain('tls.ca holds no certificate');
-    expect((thrown as OptionsError).message).toContain('default trust store');
-    // Like every tls rule, the reason names the field and carries no value.
-    expect((thrown as OptionsError).value).toBeUndefined();
-  });
+  test.each(emptyAnchorCases)(
+    'a ca that holds no certificate is refused, naming tls.ca — %s',
+    (_label, ca, requestClientCert) => {
+      const tls = {
+        cert: CERT,
+        key: KEY,
+        ca,
+        ...(requestClientCert === undefined ? {} : { requestClientCert }),
+      } as HttpTlsOptionsType;
+      let thrown: unknown;
+      try {
+        validator.validate({ tls });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(OptionsError);
+      expect((thrown as OptionsError).field).toBe('tls.ca');
+      expect((thrown as OptionsError).message).toContain('tls.ca holds no certificate');
+      expect((thrown as OptionsError).message).toContain('default trust store');
+      // Like every tls rule, the reason names the field and carries no value.
+      expect((thrown as OptionsError).value).toBeUndefined();
+    },
+  );
 
   test('a ca that holds a certificate passes — as PEM text, as bytes, and as a list of either', () => {
     // The controls for the shapes above: the rule is about holding nothing,
@@ -266,7 +304,12 @@ describe('HttpServerOptions — TLS and HTTP/2 validation (#1522)', () => {
     const pemBytes = new TextEncoder().encode(CA);
     for (const ca of [CA, pemBytes, [CA], [CA, pemBytes]]) {
       for (const requestClientCert of demands) {
-        const tls = { cert: CERT, key: KEY, ca, ...(requestClientCert === undefined ? {} : { requestClientCert }) } as HttpTlsOptionsType;
+        const tls = {
+          cert: CERT,
+          key: KEY,
+          ca,
+          ...(requestClientCert === undefined ? {} : { requestClientCert }),
+        } as HttpTlsOptionsType;
         expect(() => validator.validate({ tls })).not.toThrow();
       }
     }
@@ -315,7 +358,10 @@ describe('Hono runners — the socket terminates TLS and negotiates h2 (#1522)',
     return handle;
   }
 
-  for (const [label, runner] of [['Bun', new BunHonoRunner()], ['Node (under Bun)', new NodeHonoRunner()]] as const) {
+  for (const [label, runner] of [
+    ['Bun', new BunHonoRunner()],
+    ['Node (under Bun)', new NodeHonoRunner()],
+  ] as const) {
     test(`${label}: tls alone serves HTTPS, refuses plain HTTP, and offers no h2`, async () => {
       const handle = await listening(runner, false);
 
@@ -405,19 +451,23 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
   });
 
   function systemWith(name: string, config: ConfigObject = {}): ActorSystem {
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-      .withConfig(config);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
     const system = ActorSystem.create(name, options);
     systems.push(system);
     return system;
   }
 
-  const routes = path('', get(() => completeText(200, 'bound over tls')));
+  const routes = path(
+    '',
+    get(() => completeText(200, 'bound over tls')),
+  );
 
-  async function boundOverTls(system: ActorSystem, serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY })): Promise<ServerBinding> {
-    const binding = await system.extension(HttpExtensionId)
+  async function boundOverTls(
+    system: ActorSystem,
+    serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }),
+  ): Promise<ServerBinding> {
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .withServerOptions(serverOptions)
       .bind(routes);
@@ -434,8 +484,13 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
   });
 
   /** Bind `routes` on a native backend built by hand, under `serverOptions`. */
-  async function boundOnNative(system: ActorSystem, serverOptions: HttpServerOptions, listener: 'runtime' | 'node'): Promise<ServerBinding> {
-    const binding = await system.extension(HttpExtensionId)
+  async function boundOnNative(
+    system: ActorSystem,
+    serverOptions: HttpServerOptions,
+    listener: 'runtime' | 'node',
+  ): Promise<ServerBinding> {
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener(listener)))
       .withServerOptions(serverOptions)
@@ -453,16 +508,23 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     await expect(fetch(`http://127.0.0.1:${binding.port}/`)).rejects.toThrow();
   });
 
-  test.each(['runtime', 'node'] as const)('the native backend on its %s listener negotiates h2 under withHttp2 and keeps HTTP/1.1 beside it', async (listener) => {
-    const system = systemWith(`http-tls-native-h2-${listener}`);
-    const binding = await boundOnNative(system, HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2(), listener);
-    const h2 = await http2Request(binding.port);
-    expect(h2.alpn).toBe('h2');
-    expect(h2.status).toBe(200);
-    expect(h2.body).toBe('bound over tls');
-    const h1 = await verifiedFetch(`https://127.0.0.1:${binding.port}/`);
-    expect(h1.status).toBe(200);
-  });
+  test.each(['runtime', 'node'] as const)(
+    'the native backend on its %s listener negotiates h2 under withHttp2 and keeps HTTP/1.1 beside it',
+    async (listener) => {
+      const system = systemWith(`http-tls-native-h2-${listener}`);
+      const binding = await boundOnNative(
+        system,
+        HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2(),
+        listener,
+      );
+      const h2 = await http2Request(binding.port);
+      expect(h2.alpn).toBe('h2');
+      expect(h2.status).toBe(200);
+      expect(h2.body).toBe('bound over tls');
+      const h1 = await verifiedFetch(`https://127.0.0.1:${binding.port}/`);
+      expect(h1.status).toBe(200);
+    },
+  );
 
   test('the native backend on its node listener terminates TLS alone without offering h2', async () => {
     const system = systemWith('http-tls-native-node');
@@ -477,7 +539,10 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     try {
       const system = systemWith('http-tls-native-node-deno');
       const demanding = HttpServerOptions.create().withTls({ cert: CERT, key: KEY, ca: CA, requestClientCert: true });
-      const outcome = await boundOnNative(system, demanding, 'node').then(() => null, (error: unknown) => error);
+      const outcome = await boundOnNative(system, demanding, 'node').then(
+        () => null,
+        (error: unknown) => error,
+      );
       expect(outcome).toBeInstanceOf(Error);
       expect((outcome as Error).message).toMatch(/requestClientCert is not supported by the node listener on Deno/);
     } finally {
@@ -497,7 +562,8 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
 
   test('a Fastify backend built by hand without TLS refuses rather than serving plain HTTP', async () => {
     const system = systemWith('http-tls-fastify-by-hand');
-    const attempt = system.extension(HttpExtensionId)
+    const attempt = system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new FastifyBackend())
       .withServerOptions(HttpServerOptions.create().withTls({ cert: CERT, key: KEY }))
@@ -510,7 +576,8 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     // HTTP/2 is a construction-time choice in Fastify, like the certificate.
     // Bound, this would be HTTP/1.1 over TLS under a setting that says h2.
     const system = systemWith('http-tls-fastify-h1-under-h2');
-    const attempt = system.extension(HttpExtensionId)
+    const attempt = system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new FastifyBackend({ https: { cert: CERT, key: KEY } }))
       .withServerOptions(HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2())
@@ -518,7 +585,10 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     // Read as a value rather than through `.rejects`, so a binding the
     // refusal fails to prevent is still closed by the teardown.
     const outcome = await attempt.then(
-      (binding) => { bindings.push(binding); return binding; },
+      (binding) => {
+        bindings.push(binding);
+        return binding;
+      },
       (error: unknown) => error,
     );
     expect(outcome).toBeInstanceOf(Error);
@@ -529,7 +599,8 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
   test('a Fastify backend built by hand WITH fastifyFactoryOptions terminates TLS', async () => {
     const system = systemWith('http-tls-fastify-factory');
     const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY });
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new FastifyBackend(fastifyFactoryOptions(serverOptions)))
       .withServerOptions(serverOptions)
@@ -541,7 +612,8 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
 
   /** Bind `route` on an Express backend built by hand, under `serverOptions`. */
   async function boundOnExpress(system: ActorSystem, serverOptions: HttpServerOptions, route = routes): Promise<ServerBinding> {
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new ExpressBackend())
       .withServerOptions(serverOptions)
@@ -568,9 +640,7 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
 
   test('Express refuses withHttp2 at bind(), naming http2 and what was measured — TLS is served, HTTP/2 is not', async () => {
     const system = systemWith('http-tls-express-h2');
-    const serverOptions = HttpServerOptions.create()
-      .withTls({ cert: CERT, key: KEY })
-      .withHttp2();
+    const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
     // Read as a value rather than through `.rejects`, so a binding the
     // refusal fails to prevent is still closed by the teardown.
     const outcome = await boundOnExpress(system, serverOptions).then(
@@ -634,7 +704,13 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     try {
       const refused = await new ExpressBackend()
         .listen('127.0.0.1', 0, { tls: { cert: CERT, key: KEY, ca: CA, requestClientCert: true } })
-        .then(async (binding) => { await binding.unbind(); return binding; }, (error: unknown) => error);
+        .then(
+          async (binding) => {
+            await binding.unbind();
+            return binding;
+          },
+          (error: unknown) => error,
+        );
       expect(refused).toBeInstanceOf(Error);
       expect((refused as Error).message).toContain('tls.requestClientCert');
       expect((refused as Error).message).toContain('Deno');
@@ -657,31 +733,37 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     try {
       const demanding: Partial<HttpServerOptionsType> = { tls: { cert: CERT, key: KEY, ca: CA, requestClientCert: true } };
       const system = systemWith('http-tls-fastify-deno-demand', { 'actor-ts': { http: { backend: 'fastify' } } });
-      const refused = await system.extension(HttpExtensionId)
+      const refused = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .withServerOptions(demanding)
         .bind(routes)
-        .then((binding) => {
-          bindings.push(binding);
-          return binding;
-        }, (error: unknown) => error);
+        .then(
+          (binding) => {
+            bindings.push(binding);
+            return binding;
+          },
+          (error: unknown) => error,
+        );
       expect(refused).toBeInstanceOf(Error);
       expect((refused as Error).message).toContain('FastifyBackend');
       expect((refused as Error).message).toContain('tls.requestClientCert');
       expect((refused as Error).message).toContain('Deno');
 
-      const refusedByHand = await new FastifyBackend(fastifyFactoryOptions(demanding))
-        .listen('127.0.0.1', 0, demanding)
-        .then((binding) => {
+      const refusedByHand = await new FastifyBackend(fastifyFactoryOptions(demanding)).listen('127.0.0.1', 0, demanding).then(
+        (binding) => {
           bindings.push(binding);
           return binding;
-        }, (error: unknown) => error);
+        },
+        (error: unknown) => error,
+      );
       expect(refusedByHand).toBeInstanceOf(Error);
       expect((refusedByHand as Error).message).toContain('tls.requestClientCert');
 
       // The same material without the demand binds and serves, so the refusal
       // is the demand and not TLS on Deno.
-      const served = await system.extension(HttpExtensionId)
+      const served = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .withServerOptions({ tls: { cert: CERT, key: KEY, ca: CA } })
         .bind(routes);
@@ -696,19 +778,22 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     // Asserted as "the handler was not reached", never as a status — a refused
     // request may come back as 431 or as a reset.
     let reached = 0;
-    const counted = path('', get(() => {
-      reached += 1;
-      return completeText(200, 'bound over tls');
-    }));
+    const counted = path(
+      '',
+      get(() => {
+        reached += 1;
+        return completeText(200, 'bound over tls');
+      }),
+    );
     const system = systemWith('http-tls-express-header-cap');
-    const serverOptions = HttpServerOptions.create()
-      .withTls({ cert: CERT, key: KEY })
-      .withMaxHeaderBytes(1024);
+    const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withMaxHeaderBytes(1024);
     const binding = await boundOnExpress(system, serverOptions, counted);
 
     expect((await verifiedFetch(`https://127.0.0.1:${binding.port}/`)).status).toBe(200);
     expect(reached).toBe(1);
-    await verifiedFetch(`https://127.0.0.1:${binding.port}/`, { headers: { 'x-oversized': 'a'.repeat(4096) } }).catch(() => undefined);
+    await verifiedFetch(`https://127.0.0.1:${binding.port}/`, { headers: { 'x-oversized': 'a'.repeat(4096) } }).catch(
+      () => undefined,
+    );
     expect(reached, 'a 4 KiB header reached the handler through a 1 KiB max-header-bytes on a TLS Express').toBe(1);
     expect(binding.serverOptionsReport?.maxHeaderBytes).toBe(true);
   });
@@ -733,41 +818,51 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
       return boundOnExpress(systemWith(name), serverOptions);
     }
 
-    test('all four are installed, and a kept-alive HTTPS connection outlives the header deadline', async () => {
-      const binding = await boundWithDeadline('http-tls-express-keep-alive');
-      expect(binding.serverOptionsReport).toMatchObject({
-        headerTimeoutMs: true,
-        requestTimeoutMs: true,
-        idleTimeoutMs: true,
-        maxConnections: true,
-      });
+    test(
+      'all four are installed, and a kept-alive HTTPS connection outlives the header deadline',
+      async () => {
+        const binding = await boundWithDeadline('http-tls-express-keep-alive');
+        expect(binding.serverOptionsReport).toMatchObject({
+          headerTimeoutMs: true,
+          requestTimeoutMs: true,
+          idleTimeoutMs: true,
+          maxConnections: true,
+        });
 
-      const kept = await watchTls(binding.port, COMPLETE_REQUEST, SURVIVAL_WINDOW_MS);
-      expect(kept.received, 'the kept-alive request was never answered').toContain('200 OK');
-      expect(kept.closed, 'a healthy TLS connection was torn down by the header deadline').toBe(false);
-    }, LIVE_TEST_TIMEOUT_MS);
+        const kept = await watchTls(binding.port, COMPLETE_REQUEST, SURVIVAL_WINDOW_MS);
+        expect(kept.received, 'the kept-alive request was never answered').toContain('200 OK');
+        expect(kept.closed, 'a healthy TLS connection was torn down by the header deadline').toBe(false);
+      },
+      LIVE_TEST_TIMEOUT_MS,
+    );
 
-    test('a slow-loris over TLS is cut at the header deadline and answered 408 inside TLS', async () => {
-      const binding = await boundWithDeadline('http-tls-express-slow-loris');
-      const slow = await watchTls(binding.port, PARTIAL_REQUEST, EXPIRY_WINDOW_MS);
-      expect(slow.closed, 'the header deadline never closed a TLS slow-loris on Express').toBe(true);
-      expect(slow.received, 'the 408 did not reach the TLS client').toContain('408 Request Timeout');
-    }, LIVE_TEST_TIMEOUT_MS);
+    test(
+      'a slow-loris over TLS is cut at the header deadline and answered 408 inside TLS',
+      async () => {
+        const binding = await boundWithDeadline('http-tls-express-slow-loris');
+        const slow = await watchTls(binding.port, PARTIAL_REQUEST, EXPIRY_WINDOW_MS);
+        expect(slow.closed, 'the header deadline never closed a TLS slow-loris on Express').toBe(true);
+        expect(slow.received, 'the 408 did not reach the TLS client').toContain('408 Request Timeout');
+      },
+      LIVE_TEST_TIMEOUT_MS,
+    );
 
-    test('idle-timeout closes a kept-alive HTTPS connection once it goes quiet', async () => {
-      // The other half of the first case: there a 30 s idle-timeout kept the
-      // connection open through the window, here a short one has to close it
-      // — `node:http`'s own 5 s would not, so the setting reached the server.
-      const IDLE_TIMEOUT_MS = 300;
-      const serverOptions = HttpServerOptions.create()
-        .withTls({ cert: CERT, key: KEY })
-        .withIdleTimeoutMs(IDLE_TIMEOUT_MS);
-      const binding = await boundOnExpress(systemWith('http-tls-express-idle'), serverOptions);
+    test(
+      'idle-timeout closes a kept-alive HTTPS connection once it goes quiet',
+      async () => {
+        // The other half of the first case: there a 30 s idle-timeout kept the
+        // connection open through the window, here a short one has to close it
+        // — `node:http`'s own 5 s would not, so the setting reached the server.
+        const IDLE_TIMEOUT_MS = 300;
+        const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withIdleTimeoutMs(IDLE_TIMEOUT_MS);
+        const binding = await boundOnExpress(systemWith('http-tls-express-idle'), serverOptions);
 
-      const idle = await watchTls(binding.port, COMPLETE_REQUEST, SURVIVAL_WINDOW_MS);
-      expect(idle.received, 'the kept-alive request was never answered').toContain('200 OK');
-      expect(idle.closed, `a kept-alive TLS connection outlived a ${IDLE_TIMEOUT_MS} ms idle-timeout`).toBe(true);
-    }, LIVE_TEST_TIMEOUT_MS);
+        const idle = await watchTls(binding.port, COMPLETE_REQUEST, SURVIVAL_WINDOW_MS);
+        expect(idle.received, 'the kept-alive request was never answered').toContain('200 OK');
+        expect(idle.closed, `a kept-alive TLS connection outlived a ${IDLE_TIMEOUT_MS} ms idle-timeout`).toBe(true);
+      },
+      LIVE_TEST_TIMEOUT_MS,
+    );
   });
 
   test('a wss handshake through an Express websocket route succeeds, and the socket carries messages', async () => {
@@ -775,7 +870,11 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     // tls it is the https server's 'upgrade' that has to reach the app.
     const system = systemWith('http-tls-express-wss');
     const echo = system.spawn(TlsEcho, 'echo');
-    const binding = await boundOnExpress(system, HttpServerOptions.create().withTls({ cert: CERT, key: KEY }), websocket('/ws', echo));
+    const binding = await boundOnExpress(
+      system,
+      HttpServerOptions.create().withTls({ cert: CERT, key: KEY }),
+      websocket('/ws', echo),
+    );
 
     const socket = await openVerifiedSocket(`wss://127.0.0.1:${binding.port}/ws`);
     try {
@@ -835,12 +934,17 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     const fixturePath = (name: string): string => new URL(name, FIXTURES).pathname.replace(/^\/([A-Za-z]:)/, '$1');
     const cases = (['express', 'fastify', 'hono'] as const).flatMap((backend) =>
       (['', '\n'] as const).flatMap((contents) =>
-        [true, undefined].map((demand) => [
-          `${backend}, ${contents === '' ? 'an empty file' : 'a file holding a newline'}, request-client-cert ${String(demand)}`,
-          backend,
-          contents,
-          demand,
-        ] as const)));
+        [true, undefined].map(
+          (demand) =>
+            [
+              `${backend}, ${contents === '' ? 'an empty file' : 'a file holding a newline'}, request-client-cert ${String(demand)}`,
+              backend,
+              contents,
+              demand,
+            ] as const,
+        ),
+      ),
+    );
 
     test.each(cases)('is refused at bind(), naming tls.ca — %s', async (_label, backend, contents, demand) => {
       const system = systemWith(`http-tls-empty-ca-file-${backend}`, {
@@ -860,13 +964,17 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
       });
       // Read as a value rather than through `.rejects`, so a binding the
       // refusal fails to prevent is still closed by the teardown.
-      const outcome = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes).then(
-        (binding) => {
-          bindings.push(binding);
-          return binding;
-        },
-        (error: unknown) => error,
-      );
+      const outcome = await system
+        .extension(HttpExtensionId)
+        .newServerAt('127.0.0.1', 0)
+        .bind(routes)
+        .then(
+          (binding) => {
+            bindings.push(binding);
+            return binding;
+          },
+          (error: unknown) => error,
+        );
       expect(outcome).toBeInstanceOf(OptionsError);
       expect((outcome as OptionsError).field).toBe('tls.ca');
     });
@@ -880,15 +988,17 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     // not reached", never as a status — a refused request may come back as
     // 431 or as a reset.
     let reached = 0;
-    const counted = path('', get(() => {
-      reached += 1;
-      return completeText(200, 'bound over tls');
-    }));
+    const counted = path(
+      '',
+      get(() => {
+        reached += 1;
+        return completeText(200, 'bound over tls');
+      }),
+    );
     const system = systemWith('http-tls-fastify-header-cap', { 'actor-ts': { http: { backend: 'fastify' } } });
-    const serverOptions = HttpServerOptions.create()
-      .withTls({ cert: CERT, key: KEY })
-      .withMaxHeaderBytes(1024);
-    const binding = await system.extension(HttpExtensionId)
+    const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withMaxHeaderBytes(1024);
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .withServerOptions(serverOptions)
       .bind(counted);
@@ -896,13 +1006,16 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
 
     expect((await verifiedFetch(`https://127.0.0.1:${binding.port}/`)).status).toBe(200);
     expect(reached).toBe(1);
-    await verifiedFetch(`https://127.0.0.1:${binding.port}/`, { headers: { 'x-oversized': 'a'.repeat(4096) } }).catch(() => undefined);
+    await verifiedFetch(`https://127.0.0.1:${binding.port}/`, { headers: { 'x-oversized': 'a'.repeat(4096) } }).catch(
+      () => undefined,
+    );
     expect(reached, 'a 4 KiB header reached the handler through a 1 KiB max-header-bytes on a TLS Fastify').toBe(1);
   });
 
   test('http2 without tls is refused at bind(), naming the field', async () => {
     const system = systemWith('http-tls-h2c', { 'actor-ts': { http: { backend: 'hono' } } });
-    const attempt = system.extension(HttpExtensionId)
+    const attempt = system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .withServerOptions(HttpServerOptions.create().withHttp2())
       .bind(routes);
@@ -924,7 +1037,9 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
 
   test('a tls file that cannot be read is a ConfigError naming the key, at bind()', async () => {
     const system = systemWith('http-tls-hocon-missing', {
-      'actor-ts': { http: { backend: 'hono', server: { tls: { 'cert-file': '/nowhere/cert.pem', 'key-file': '/nowhere/key.pem' } } } },
+      'actor-ts': {
+        http: { backend: 'hono', server: { tls: { 'cert-file': '/nowhere/cert.pem', 'key-file': '/nowhere/key.pem' } } },
+      },
     });
     const attempt = system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
     await expect(attempt).rejects.toThrow(ConfigError);

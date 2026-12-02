@@ -48,9 +48,7 @@ afterEach(async () => {
 
 /** A system whose config layer is the given HOCON, over `reference.conf`. */
 function systemWith(hocon: string, name = 'devtools-config'): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withConfig(Config.parseString(hocon));
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withConfig(Config.parseString(hocon));
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   return system;
@@ -183,8 +181,7 @@ describe('readDevToolsOptionsFromConfig', () => {
     // which is the only thing this test is about.  Measured while checking that
     // these tests bind: a reader written `out.port = hasPath ? read : undefined`
     // passed all twelve assertions in this file under `toEqual`.
-    expect(readDevToolsOptionsFromConfig(Config.parseString('actor-ts.system.name = x')))
-      .toStrictEqual({});
+    expect(readDevToolsOptionsFromConfig(Config.parseString('actor-ts.system.name = x'))).toStrictEqual({});
   });
 
   test('a block naming no panel leaves `panels` absent, not ten undefined switches', () => {
@@ -282,9 +279,11 @@ describe('the devtools block goes through the same security rule as code', () =>
     // someone's machine.  The two lines are the ones `createServer` runs, and
     // the test above proves it runs them.
     const settings = mergeDevToolsOptions(
-      readDevToolsOptionsFromConfig(Config.parseString(`
+      readDevToolsOptionsFromConfig(
+        Config.parseString(`
         actor-ts.devtools { host = "0.0.0.0", allow-remote = true }
-      `)),
+      `),
+      ),
       {},
     );
     expect(settings.host).toBe('0.0.0.0');
@@ -315,13 +314,16 @@ describe('the devtools block goes through the same security rule as code', () =>
 
 describe('DevTools attached without options reflects the config block', () => {
   test('the running tap takes its host, port, UI and panels from the file', async () => {
-    const system = systemWith(`
+    const system = systemWith(
+      `
       actor-ts.devtools {
         port = 0
         serve-ui = false
         panels { profiler = false }
       }
-    `, 'devtools-from-config');
+    `,
+      'devtools-from-config',
+    );
 
     const binding = await DevTools.attach(system);
     expect(binding.host).toBe('127.0.0.1');
@@ -329,7 +331,7 @@ describe('DevTools attached without options reflects the config block', () => {
     // serve-ui = false: the tap answers, the UI does not.
     expect((await fetch(`${binding.url}/`)).status).toBe(404);
 
-    const info = await (await fetch(`${binding.url}/api/info`)).json() as {
+    const info = (await (await fetch(`${binding.url}/api/info`)).json()) as {
       panels: { id: string; status: string; reason?: string }[];
     };
     const profiler = info.panels.find((panel) => panel.id === 'profiler');
@@ -344,16 +346,19 @@ describe('DevTools attached without options reflects the config block', () => {
     // relevant result: replacing `panels` wholesale would switch the
     // operator's disabled panel back on because the caller mentioned an
     // unrelated one.
-    const system = systemWith(`
+    const system = systemWith(
+      `
       actor-ts.devtools {
         port = 0
         serve-ui = false
         panels { profiler = false }
       }
-    `, 'devtools-panel-merge');
+    `,
+      'devtools-panel-merge',
+    );
 
     const binding = await DevTools.attach(system, { panels: { tracing: false } });
-    const info = await (await fetch(`${binding.url}/api/info`)).json() as {
+    const info = (await (await fetch(`${binding.url}/api/info`)).json()) as {
       panels: { id: string; status: string }[];
     };
     expect(info.panels.find((panel) => panel.id === 'profiler')?.status).toBe('disabled');
@@ -406,15 +411,9 @@ describe('each panel leaf reaches its own switch and no other', () => {
       // The `getBoolean` half.  With all ten present a swapped read still
       // finds a value — the wrong one — so only a leaf whose value differs
       // from its neighbours' can tell them apart.
-      const block = PANEL_SWITCHES
-        .map(([name]) => `  ${name} = ${name === leaf ? 'false' : 'true'}`)
-        .join('\n');
-      const expected = Object.fromEntries(
-        PANEL_SWITCHES.map(([, name]) => [name, name !== field]),
-      );
-      const read = readDevToolsOptionsFromConfig(
-        Config.parseString(`actor-ts.devtools.panels {\n${block}\n}`),
-      );
+      const block = PANEL_SWITCHES.map(([name]) => `  ${name} = ${name === leaf ? 'false' : 'true'}`).join('\n');
+      const expected = Object.fromEntries(PANEL_SWITCHES.map(([, name]) => [name, name !== field]));
+      const read = readDevToolsOptionsFromConfig(Config.parseString(`actor-ts.devtools.panels {\n${block}\n}`));
       expect(read.panels).toStrictEqual(expected);
     });
   }
@@ -453,15 +452,9 @@ describe('each boolean leaf of the devtools block reaches its own field', () => 
       // The `getBoolean` half.  With all four present a read pointed at a
       // neighbour still finds a value — the wrong one — so only the leaf
       // whose value differs from the rest can tell them apart.
-      const block = BOOLEAN_LEAVES
-        .map(([name]) => `  ${name} = ${name === leaf ? 'false' : 'true'}`)
-        .join('\n');
-      const expected = Object.fromEntries(
-        BOOLEAN_LEAVES.map(([, name]) => [name, name !== field]),
-      );
-      expect(readDevToolsOptionsFromConfig(
-        Config.parseString(`actor-ts.devtools {\n${block}\n}`),
-      )).toStrictEqual(expected);
+      const block = BOOLEAN_LEAVES.map(([name]) => `  ${name} = ${name === leaf ? 'false' : 'true'}`).join('\n');
+      const expected = Object.fromEntries(BOOLEAN_LEAVES.map(([, name]) => [name, name !== field]));
+      expect(readDevToolsOptionsFromConfig(Config.parseString(`actor-ts.devtools {\n${block}\n}`))).toStrictEqual(expected);
     });
   }
 });
@@ -486,12 +479,15 @@ describe('a payload-surfacing panel switched off in a file serves nothing', () =
     // The positive control the three tests below need: `unavailable`
     // there has to mean "this switch turned it off", not "this method is
     // never registered on a system shaped like the fixture".
-    const system = systemWith(`
+    const system = systemWith(
+      `
       actor-ts.devtools { port = 0, serve-ui = false }
-    `, 'devtools-payload-panels-on');
+    `,
+      'devtools-payload-panels-on',
+    );
     const binding = await DevTools.attach(system);
 
-    const info = await (await fetch(`${binding.url}/api/info`)).json() as {
+    const info = (await (await fetch(`${binding.url}/api/info`)).json()) as {
       streams: string[];
       panels: { id: string; status: string }[];
     };
@@ -505,16 +501,19 @@ describe('a payload-surfacing panel switched off in a file serves nothing', () =
 
   for (const panel of PAYLOAD_PANELS) {
     test(`\`${panel.leaf} = false\` disables ${panel.id} and refuses its data`, async () => {
-      const system = systemWith(`
+      const system = systemWith(
+        `
         actor-ts.devtools {
           port = 0
           serve-ui = false
           panels { ${panel.leaf} = false }
         }
-      `, `devtools-off-${panel.id}`);
+      `,
+        `devtools-off-${panel.id}`,
+      );
       const binding = await DevTools.attach(system);
 
-      const info = await (await fetch(`${binding.url}/api/info`)).json() as {
+      const info = (await (await fetch(`${binding.url}/api/info`)).json()) as {
         streams: string[];
         panels: { id: string; status: string; reason?: string }[];
       };

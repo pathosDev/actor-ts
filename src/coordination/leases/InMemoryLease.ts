@@ -65,12 +65,17 @@ class InMemoryLeaseStore {
   /** @param now The caller's clock reading — see {@link tryAcquire}. */
   peek(name: string, now: number = Date.now()): LeaseRecord | undefined {
     const lease = this.leases.get(name);
-    if (lease && lease.expiresAt <= now) { this.leases.delete(name); return undefined; }
+    if (lease && lease.expiresAt <= now) {
+      this.leases.delete(name);
+      return undefined;
+    }
     return lease;
   }
 
   /** Reset — only for tests. */
-  _clear(): void { this.leases.clear(); }
+  _clear(): void {
+    this.leases.clear();
+  }
 }
 
 /** Singleton store — every InMemoryLease of this isolate competes against it. */
@@ -138,10 +143,9 @@ export class InMemoryLease implements Lease {
     // renewal that only comes round after the record lapsed gives the lease up
     // (#937), so the floor alone would lose any TTL of 100 ms or less on its
     // first tick.  An interval set explicitly is taken as given.
-    this.renewalIntervalMs = this.options.renewalIntervalMs ?? Math.max(
-      1,
-      Math.min(Math.max(100, Math.floor(this.options.ttlMs / 3)), Math.floor(this.options.ttlMs / 2)),
-    );
+    this.renewalIntervalMs =
+      this.options.renewalIntervalMs
+      ?? Math.max(1, Math.min(Math.max(100, Math.floor(this.options.ttlMs / 3)), Math.floor(this.options.ttlMs / 2)));
     this.scheduler = this.options.scheduler ?? null;
     this.clock = this.scheduler ?? systemClock;
   }
@@ -162,9 +166,7 @@ export class InMemoryLease implements Lease {
     for (let i = 0; i < retries; i++) {
       const now = this.clock.now();
       const expiresAt = now + this.options.ttlMs;
-      const version = inMemoryLeaseStore.tryAcquire(
-        this.options.name, this.options.owner, expiresAt, now,
-      );
+      const version = inMemoryLeaseStore.tryAcquire(this.options.name, this.options.owner, expiresAt, now);
       if (version > 0) {
         this.held = true;
         this.expiresAt = expiresAt;
@@ -188,7 +190,9 @@ export class InMemoryLease implements Lease {
    * at the deadline itself — the instant the store lets another owner in —
    * whether or not a renewal has run since to notice (#937).
    */
-  checkAlive(): boolean { return this.held && this.clock.now() < this.expiresAt; }
+  checkAlive(): boolean {
+    return this.held && this.clock.now() < this.expiresAt;
+  }
 
   onLost(handler: (reason: string) => void): () => void {
     this.onLostHandlers.add(handler);
@@ -222,11 +226,10 @@ export class InMemoryLease implements Lease {
       }
       this.lose('lease lost during renewal');
     };
-    this.renewalTimer = this.scheduler === null
-      ? setInterval(renew, this.renewalIntervalMs)
-      : this.scheduler.scheduleAtFixedRateFunction(
-        this.renewalIntervalMs, this.renewalIntervalMs, renew,
-      );
+    this.renewalTimer =
+      this.scheduler === null
+        ? setInterval(renew, this.renewalIntervalMs)
+        : this.scheduler.scheduleAtFixedRateFunction(this.renewalIntervalMs, this.renewalIntervalMs, renew);
   }
 
   /** Give the lease up and tell every `onLost` handler why. */
@@ -234,7 +237,11 @@ export class InMemoryLease implements Lease {
     this.held = false;
     this.stopRenewalLoop();
     for (const handler of this.onLostHandlers) {
-      try { handler(reason); } catch { /* swallow */ }
+      try {
+        handler(reason);
+      } catch {
+        /* swallow */
+      }
     }
   }
 
@@ -252,5 +259,9 @@ export class InMemoryLease implements Lease {
 
 function sleep(ms: number, scheduler: Scheduler | null): Promise<void> {
   if (scheduler === null) return new Promise((r) => setTimeout(r, ms));
-  return new Promise((r) => { scheduler.scheduleOnceFunction(ms, () => { r(); }); });
+  return new Promise((r) => {
+    scheduler.scheduleOnceFunction(ms, () => {
+      r();
+    });
+  });
 }

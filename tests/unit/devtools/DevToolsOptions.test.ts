@@ -22,10 +22,7 @@ const validateMount = (options: Partial<DevToolsOptionsType> = {}): void =>
 
 describe('DevToolsOptions builder', () => {
   test('a builder is structurally its settings', () => {
-    const options = DevToolsOptions.create()
-      .withPort(4444)
-      .withHost('0.0.0.0')
-      .withAllowRemote();
+    const options = DevToolsOptions.create().withPort(4444).withHost('0.0.0.0').withAllowRemote();
     expect({ ...options }).toEqual({ port: 4444, host: '0.0.0.0', allowRemote: true });
   });
 
@@ -36,10 +33,8 @@ describe('DevToolsOptions builder', () => {
   test('the two acknowledgements are separate fields', () => {
     // Naming lockstep, and a reminder that they are not interchangeable:
     // one accepts a routable bind, the other an ungated mount.
-    expect({ ...DevToolsOptions.create().withAllowUngatedMount() })
-      .toEqual({ allowUngatedMount: true });
-    expect({ ...DevToolsOptions.create().withAllowUngatedMount(false) })
-      .toEqual({ allowUngatedMount: false });
+    expect({ ...DevToolsOptions.create().withAllowUngatedMount() }).toEqual({ allowUngatedMount: true });
+    expect({ ...DevToolsOptions.create().withAllowUngatedMount(false) }).toEqual({ allowUngatedMount: false });
   });
 
   test('panels are set as a whole object', () => {
@@ -157,13 +152,11 @@ describe('DevToolsOptionsValidator', () => {
   });
 
   test('accepts a non-loopback bind behind auth', () => {
-    expect(() => validate({ host: '0.0.0.0', auth: BearerTokenAuth({ tokens: ['secret'] }) }))
-      .not.toThrow();
+    expect(() => validate({ host: '0.0.0.0', auth: BearerTokenAuth({ tokens: ['secret'] }) })).not.toThrow();
   });
 
   test('accepts a non-loopback bind behind an IP allowlist', () => {
-    expect(() => validate({ host: '10.0.0.5', ipAllowlist: IpAllowlist({ allow: ['10.0.0.0/8'] }) }))
-      .not.toThrow();
+    expect(() => validate({ host: '10.0.0.5', ipAllowlist: IpAllowlist({ allow: ['10.0.0.0/8'] }) })).not.toThrow();
   });
 
   test('accepts a non-loopback bind when the operator opts in explicitly', () => {
@@ -207,8 +200,7 @@ describe('DevToolsOptionsValidator — the mount path', () => {
     // Both wrap the returned tree itself, so the gate travels with it
     // wherever the caller binds it — no acknowledgement needed.
     expect(() => validateMount({ auth: BearerTokenAuth({ tokens: ['secret'] }) })).not.toThrow();
-    expect(() => validateMount({ ipAllowlist: IpAllowlist({ allow: ['10.0.0.0/8'] }) }))
-      .not.toThrow();
+    expect(() => validateMount({ ipAllowlist: IpAllowlist({ allow: ['10.0.0.0/8'] }) })).not.toThrow();
   });
 
   test('accepts a mount the operator acknowledges', () => {
@@ -219,7 +211,6 @@ describe('DevToolsOptionsValidator — the mount path', () => {
     // The exposure switch must not become an early return that skips the
     // field checks — it sits after them for that reason.
     expect(() => validateMount({ allowUngatedMount: true, port: 70_000 })).toThrow(OptionsError);
-    expect(() => validateMount({ allowUngatedMount: true, mailboxSampleLimit: 0 }))
-      .toThrow(OptionsError);
+    expect(() => validateMount({ allowUngatedMount: true, mailboxSampleLimit: 0 })).toThrow(OptionsError);
   });
 });

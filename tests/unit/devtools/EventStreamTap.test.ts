@@ -5,11 +5,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { EventStreamTap } from '../../../src/devtools/taps/EventStreamTap.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
-import type {
-  BusEventBatchPayload,
-  DevToolsStreamPayload,
-  PubSubTopicsResult,
-} from '../../../src/devtools/protocol/index.js';
+import type { BusEventBatchPayload, DevToolsStreamPayload, PubSubTopicsResult } from '../../../src/devtools/protocol/index.js';
 import type { DevToolsRequestHandler, DevToolsServer } from '../../../src/devtools/DevToolsServer.js';
 
 class QuietActor extends Actor<string> {
@@ -26,9 +22,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   return system;
@@ -101,10 +95,9 @@ describe('EventStreamTap', () => {
     expect(system.eventStream.hasSubscribers).toBe(true);
     system.eventStream.publish(new OrderPlaced('alone'));
 
-    await awaitCondition(
-      () => h.events().some((event) => event.eventType === 'OrderPlaced'),
-      { label: 'the lone event was tailed' },
-    );
+    await awaitCondition(() => h.events().some((event) => event.eventType === 'OrderPlaced'), {
+      label: 'the lone event was tailed',
+    });
     h.tap.uninstall();
   });
 
@@ -145,8 +138,11 @@ describe('EventStreamTap', () => {
     expect(batch.dropped).toBe(5);
     // The newest survive: a tail that falls behind should keep the recent
     // past, which is what the reader is looking at.
-    expect(batch.events.map((event) => event.payload))
-      .toEqual([{ orderId: 'over-5' }, { orderId: 'over-6' }, { orderId: 'over-7' }]);
+    expect(batch.events.map((event) => event.payload)).toEqual([
+      { orderId: 'over-5' },
+      { orderId: 'over-6' },
+      { orderId: 'over-7' },
+    ]);
     h.tap.uninstall();
   });
 
@@ -205,7 +201,9 @@ describe('EventStreamTap', () => {
     const h = harness(system);
     h.tap.subscribersChanged(1);
     // Force the tap's own handler to throw on the next event.
-    system.eventStream._observe(() => { throw new Error('diagnostic exploded'); });
+    system.eventStream._observe(() => {
+      throw new Error('diagnostic exploded');
+    });
 
     // `publish` runs on every actor start and every dead-lettered tell, so an
     // observer that throws would turn `tell` into an API that throws.

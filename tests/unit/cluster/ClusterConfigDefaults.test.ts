@@ -165,10 +165,9 @@ describe('readClusterOptionsFromConfig', () => {
     const configured = Config.parseString('actor-ts.cluster.app-version = "from-file"');
 
     expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).appVersion).toBe('from-file');
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, appVersion: 'from-code' } as ClusterOptionsType,
-    ).appVersion).toBe('from-code');
+    expect(
+      withClusterConfigDefaults(configured, { host: 'h', port: 1, appVersion: 'from-code' } as ClusterOptionsType).appVersion,
+    ).toBe('from-code');
   });
 
   test('omits failureDetector entirely when no threshold is configured', () => {
@@ -252,14 +251,13 @@ describe('readClusterOptionsFromConfig', () => {
   test('an explicit auto-down wins over the file, an unset one falls through (#1426)', () => {
     const configured = Config.parseString('actor-ts.cluster.failure-detector.auto-down = on');
 
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).failureDetectorAutoDown)
-      .toBe(true);
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).failureDetectorAutoDown).toBe(true);
     // `false` is a value, not an absence: a merge that treated it as "unset"
     // would let the file turn eviction back on over a caller who turned it off.
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, failureDetectorAutoDown: false } as ClusterOptionsType,
-    ).failureDetectorAutoDown).toBe(false);
+    expect(
+      withClusterConfigDefaults(configured, { host: 'h', port: 1, failureDetectorAutoDown: false } as ClusterOptionsType)
+        .failureDetectorAutoDown,
+    ).toBe(false);
   });
 
   test('run-coordinated-shutdown-when-down reads through as its own field (#1456)', () => {
@@ -276,14 +274,13 @@ describe('readClusterOptionsFromConfig', () => {
   test('an explicit run-coordinated-shutdown-when-down wins over the file, an unset one falls through (#1456)', () => {
     const configured = Config.parseString('actor-ts.cluster.run-coordinated-shutdown-when-down = off');
 
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).runCoordinatedShutdownWhenDown)
-      .toBe(false);
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).runCoordinatedShutdownWhenDown).toBe(false);
     // An explicit `true` wins over a file that says `off`: code that asks for
     // the stand-down gets it, whatever the deployment's file says.
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, runCoordinatedShutdownWhenDown: true } as ClusterOptionsType,
-    ).runCoordinatedShutdownWhenDown).toBe(true);
+    expect(
+      withClusterConfigDefaults(configured, { host: 'h', port: 1, runCoordinatedShutdownWhenDown: true } as ClusterOptionsType)
+        .runCoordinatedShutdownWhenDown,
+    ).toBe(true);
   });
 
   test('an empty config yields no settings at all', () => {
@@ -291,9 +288,7 @@ describe('readClusterOptionsFromConfig', () => {
   });
 
   test('a named split-brain strategy arrives as a built provider (#838)', () => {
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = keep-majority',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = keep-majority');
 
     const read = readClusterOptionsFromConfig(configured);
 
@@ -309,11 +304,10 @@ describe('readClusterOptionsFromConfig', () => {
     // explicit default must behave like an omitted one, and an explicit
     // `downing: undefined` would still be a key that the merge then has to
     // strip rather than never see.
-    expect(readClusterOptionsFromConfig(
-      Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = off'),
-    )).not.toHaveProperty('downing');
-    expect(readClusterOptionsFromConfig(Config.loadReference()))
-      .not.toHaveProperty('downing');
+    expect(
+      readClusterOptionsFromConfig(Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = off')),
+    ).not.toHaveProperty('downing');
+    expect(readClusterOptionsFromConfig(Config.loadReference())).not.toHaveProperty('downing');
   });
 
   test('the stats cadence reads through with its own value (#842)', () => {
@@ -361,9 +355,7 @@ describe('readClusterOptionsFromConfig', () => {
     // value.  Asserted with the *selector* present, because that is the shape
     // that would tempt a reader into emitting an empty policy object beside
     // the provider it just built.
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = keep-oldest',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = keep-oldest');
 
     expect(readClusterOptionsFromConfig(configured)).not.toHaveProperty('splitBrainResolver');
   });
@@ -373,14 +365,15 @@ describe('readClusterOptionsFromConfig', () => {
     // only the window must keep the file's escalation switch.  The shallow
     // merge would replace the whole object and silently turn the escalation
     // this deployment asked for back off.
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.down-all-when-unstable = on',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.down-all-when-unstable = on');
 
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, splitBrainResolver: { stableAfterMs: 9_000 } } as ClusterOptionsType,
-    ).splitBrainResolver).toEqual({ stableAfterMs: 9_000, downAllWhenUnstable: true });
+    expect(
+      withClusterConfigDefaults(configured, {
+        host: 'h',
+        port: 1,
+        splitBrainResolver: { stableAfterMs: 9_000 },
+      } as ClusterOptionsType).splitBrainResolver,
+    ).toEqual({ stableAfterMs: 9_000, downAllWhenUnstable: true });
   });
 
   test('the reference defaults round-trip to the built-in ones', () => {
@@ -504,10 +497,8 @@ describe('readClusterOptionsFromConfig', () => {
     // talks to its peers, which is the drift aff9d371 collapsed onto one
     // constant.  Asserted on the leaf rather than on the reader, because a
     // leaf nothing reads is exactly what the guard has to catch.
-    expect(Config.loadReference().hasPath('actor-ts.cluster.failure-detector.phi.heartbeat-interval'))
-      .toBe(false);
-    expect(readClusterOptionsFromConfig(Config.loadReference()).phiAccrual)
-      .not.toHaveProperty('heartbeatIntervalMs');
+    expect(Config.loadReference().hasPath('actor-ts.cluster.failure-detector.phi.heartbeat-interval')).toBe(false);
+    expect(readClusterOptionsFromConfig(Config.loadReference()).phiAccrual).not.toHaveProperty('heartbeatIntervalMs');
   });
 
   test('the two wire-trust keys read through, list and all (#877)', () => {
@@ -529,16 +520,16 @@ describe('readClusterOptionsFromConfig', () => {
   });
 
   test('an explicit allow-list wins over the file, an unset one falls through (#877)', () => {
-    const configured = Config.parseString(
-      'actor-ts.remote.trusted-selection-paths = ["/user/from-config"]',
-    );
+    const configured = Config.parseString('actor-ts.remote.trusted-selection-paths = ["/user/from-config"]');
 
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).trustedSelectionPaths)
-      .toEqual(['/user/from-config']);
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, trustedSelectionPaths: ['/user/from-code'] } as ClusterOptionsType,
-    ).trustedSelectionPaths).toEqual(['/user/from-code']);
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).trustedSelectionPaths).toEqual(['/user/from-config']);
+    expect(
+      withClusterConfigDefaults(configured, {
+        host: 'h',
+        port: 1,
+        trustedSelectionPaths: ['/user/from-code'],
+      } as ClusterOptionsType).trustedSelectionPaths,
+    ).toEqual(['/user/from-code']);
   });
 
   test('the four association-lifecycle bounds read through (#846)', () => {
@@ -569,12 +560,11 @@ describe('readClusterOptionsFromConfig', () => {
   test('an explicit lifecycle bound wins over the file, an unset one falls through (#846)', () => {
     const configured = Config.parseString('actor-ts.remote.max-inbound-connections = 64');
 
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).maxInboundConnections)
-      .toBe(64);
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, maxInboundConnections: 8 } as ClusterOptionsType,
-    ).maxInboundConnections).toBe(8);
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).maxInboundConnections).toBe(64);
+    expect(
+      withClusterConfigDefaults(configured, { host: 'h', port: 1, maxInboundConnections: 8 } as ClusterOptionsType)
+        .maxInboundConnections,
+    ).toBe(8);
   });
 
   test('the connect deadline reads through as its own field (#1475)', () => {
@@ -597,10 +587,10 @@ describe('readClusterOptionsFromConfig', () => {
     const configured = Config.parseString('actor-ts.remote.connect-timeout = 2s');
 
     expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).connectTimeoutMs).toBe(2_000);
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, connectTimeoutMs: 1_500 } as ClusterOptionsType,
-    ).connectTimeoutMs).toBe(1_500);
+    expect(
+      withClusterConfigDefaults(configured, { host: 'h', port: 1, connectTimeoutMs: 1_500 } as ClusterOptionsType)
+        .connectTimeoutMs,
+    ).toBe(1_500);
   });
 
   test('the housekeeping block reads through with its own values (#841)', () => {
@@ -659,9 +649,7 @@ describe('readClusterOptionsFromConfig', () => {
     // Two independent keys: "at least two backends, however many nodes there
     // are" is a legitimate configuration, and a reader that only looked at the
     // block when the global leaf was explicitly set would silently drop it.
-    const configured = Config.parseString(
-      'actor-ts.cluster.role.backend.minimum-members-before-up = 2',
-    );
+    const configured = Config.parseString('actor-ts.cluster.role.backend.minimum-members-before-up = 2');
 
     expectExactOptions(readClusterOptionsFromConfig(configured), { minimumMembersBeforeUpPerRole: { backend: 2 } });
   });
@@ -672,27 +660,26 @@ describe('readClusterOptionsFromConfig', () => {
     // which `mergeOptions` does not strip, so it would shadow an explicit
     // `withMinimumMembersBeforeUpPerRole(…)` rather than fall through.
     expect(Config.loadReference().hasPath('actor-ts.cluster.role')).toBe(false);
-    expect(readClusterOptionsFromConfig(Config.loadReference()))
-      .not.toHaveProperty('minimumMembersBeforeUpPerRole');
+    expect(readClusterOptionsFromConfig(Config.loadReference())).not.toHaveProperty('minimumMembersBeforeUpPerRole');
     // A role block that names no threshold at all is the same state: the
     // enumeration finds the role and no leaf under it, and must not turn that
     // into an entry (or into an empty map, which is the same defect).
-    expect(readClusterOptionsFromConfig(
-      Config.parseString('actor-ts.cluster.role.backend.some-other-key = 7'),
-    )).not.toHaveProperty('minimumMembersBeforeUpPerRole');
+    expect(
+      readClusterOptionsFromConfig(Config.parseString('actor-ts.cluster.role.backend.some-other-key = 7')),
+    ).not.toHaveProperty('minimumMembersBeforeUpPerRole');
   });
 
   test('an explicit per-role map wins over the file, an unset one falls through (#837)', () => {
-    const configured = Config.parseString(
-      'actor-ts.cluster.role.backend.minimum-members-before-up = 2',
-    );
+    const configured = Config.parseString('actor-ts.cluster.role.backend.minimum-members-before-up = 2');
 
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType)
-      .minimumMembersBeforeUpPerRole).toEqual({ backend: 2 });
-    expect(withClusterConfigDefaults(
-      configured,
-      { host: 'h', port: 1, minimumMembersBeforeUpPerRole: { backend: 5 } } as ClusterOptionsType,
-    ).minimumMembersBeforeUpPerRole).toEqual({ backend: 5 });
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).minimumMembersBeforeUpPerRole).toEqual({ backend: 2 });
+    expect(
+      withClusterConfigDefaults(configured, {
+        host: 'h',
+        port: 1,
+        minimumMembersBeforeUpPerRole: { backend: 5 },
+      } as ClusterOptionsType).minimumMembersBeforeUpPerRole,
+    ).toEqual({ backend: 5 });
   });
 });
 
@@ -723,10 +710,7 @@ describe('withClusterConfigDefaults', () => {
     // The nested case: a shallow merge would drop heartbeat + unreachable
     // back to the built-in defaults, discarding the file's values for
     // thresholds the caller never mentioned.
-    const merged = withClusterConfigDefaults(
-      config,
-      { failureDetector: { downAfterMs: 1_500 } } as ClusterOptionsType,
-    );
+    const merged = withClusterConfigDefaults(config, { failureDetector: { downAfterMs: 1_500 } } as ClusterOptionsType);
 
     expect(merged.failureDetector).toEqual({
       heartbeatIntervalMs: 100,
@@ -751,10 +735,7 @@ describe('withClusterConfigDefaults', () => {
       }
     `);
 
-    const merged = withClusterConfigDefaults(
-      configured,
-      { phiAccrual: { downThreshold: 20 } } as ClusterOptionsType,
-    );
+    const merged = withClusterConfigDefaults(configured, { phiAccrual: { downThreshold: 20 } } as ClusterOptionsType);
 
     expect(merged.phiAccrual).toEqual({
       unreachableThreshold: 9,
@@ -769,38 +750,29 @@ describe('withClusterConfigDefaults', () => {
   test('an explicit implementation wins over the file, and an unset one falls through', () => {
     const configured = Config.parseString('actor-ts.cluster.failure-detector.implementation = phi');
 
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType)
-      .failureDetectorImplementation).toBe('phi');
-    expect(withClusterConfigDefaults(
-      configured,
-      { failureDetectorImplementation: 'simple' } as ClusterOptionsType,
-    ).failureDetectorImplementation).toBe('simple');
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).failureDetectorImplementation).toBe('phi');
+    expect(
+      withClusterConfigDefaults(configured, { failureDetectorImplementation: 'simple' } as ClusterOptionsType)
+        .failureDetectorImplementation,
+    ).toBe('simple');
   });
 
   test('an explicit withDowning wins over the configured strategy (#838)', () => {
     // The precedence the block needs and does not implement: `mergeOptions`
     // strips `undefined` from the explicit layer, so a caller who named a
     // provider keeps it and a caller who named none inherits the file's.
-    const configured = Config.parseString(
-      'actor-ts.cluster.split-brain-resolver.active-strategy = keep-majority',
-    );
+    const configured = Config.parseString('actor-ts.cluster.split-brain-resolver.active-strategy = keep-majority');
     const inCode = new KeepOldest();
-    const joinOptions = (downing?: KeepOldest): ClusterOptionsType =>
-      ({ host: 'h', port: 1, downing }) as ClusterOptionsType;
+    const joinOptions = (downing?: KeepOldest): ClusterOptionsType => ({ host: 'h', port: 1, downing }) as ClusterOptionsType;
 
     expect(withClusterConfigDefaults(configured, joinOptions(inCode)).downing).toBe(inCode);
-    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).downing)
-      .toBeInstanceOf(KeepMajority);
+    expect(withClusterConfigDefaults(configured, {} as ClusterOptionsType).downing).toBeInstanceOf(KeepMajority);
     // …and an explicit `undefined` is "not set", not "explicitly none".
-    expect(withClusterConfigDefaults(configured, joinOptions()).downing)
-      .toBeInstanceOf(KeepMajority);
+    expect(withClusterConfigDefaults(configured, joinOptions()).downing).toBeInstanceOf(KeepMajority);
   });
 
   test('an explicit undefined threshold does not shadow the file', () => {
-    const merged = withClusterConfigDefaults(
-      config,
-      { failureDetector: { downAfterMs: undefined } } as ClusterOptionsType,
-    );
+    const merged = withClusterConfigDefaults(config, { failureDetector: { downAfterMs: undefined } } as ClusterOptionsType);
 
     expect(merged.failureDetector?.downAfterMs).toBe(900);
   });
@@ -894,8 +866,7 @@ describe('actor-ts.remote.tls (#1854)', () => {
   test('on without a certificate and its key refuses — no fallback to plaintext', () => {
     expect(() => readClusterOptionsFromConfig(hocon('enabled = on'))).toThrow(ConfigError);
     expect(() => readClusterOptionsFromConfig(hocon('enabled = on'))).toThrow(/refuses to fall back to plaintext/);
-    expect(() => readClusterOptionsFromConfig(hocon(`enabled = on, cert-file = ${JSON.stringify(CERT)}`)))
-      .toThrow(/key-file/);
+    expect(() => readClusterOptionsFromConfig(hocon(`enabled = on, cert-file = ${JSON.stringify(CERT)}`))).toThrow(/key-file/);
   });
 
   test('a file that cannot be read is a ConfigError naming it', () => {

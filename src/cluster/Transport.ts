@@ -1,10 +1,5 @@
 import type { Logger } from '../Logger.js';
-import {
-  HANDSHAKE_TIMEOUT_MS,
-  INCOMPLETE_FRAME_IDLE_MS,
-  MAX_INBOUND_CONNECTIONS,
-  MAX_PENDING_FRAMES,
-} from './Constants.js';
+import { HANDSHAKE_TIMEOUT_MS, INCOMPLETE_FRAME_IDLE_MS, MAX_INBOUND_CONNECTIONS, MAX_PENDING_FRAMES } from './Constants.js';
 import {
   assertDialCredentialIsWhole,
   getTcpBackend,
@@ -31,11 +26,7 @@ import {
   type WireMessage,
 } from './Protocol.js';
 import { CLUSTER_WIRE_VERSION, MIN_CLUSTER_WIRE_VERSION, wireVersionRefusal } from './WireVersion.js';
-import {
-  sanitizeNodeAddressForLog,
-  sanitizePeerTextForLog,
-  validateWireFrame,
-} from './WireValidation.js';
+import { sanitizeNodeAddressForLog, sanitizePeerTextForLog, validateWireFrame } from './WireValidation.js';
 
 export type WireHandler = (from: NodeAddress, message: WireMessage) => void;
 export type { TlsTransportOptionsType };
@@ -138,8 +129,8 @@ export function holdsConnectionTo(transport: Transport, peer: NodeAddress): bool
 /* ============================== TCP Transport ============================= */
 
 type Connection = {
-  socket: TcpSocketLike | null;     // populated on `onOpen`
-  peer: NodeAddress | null;         // populated on hello / hello-ack
+  socket: TcpSocketLike | null; // populated on `onOpen`
+  peer: NodeAddress | null; // populated on hello / hello-ack
   decoder: FrameDecoder;
   /** Buffered frames written before the hello handshake completed. */
   pending: WireMessage[];
@@ -330,7 +321,9 @@ export class TcpTransport implements Transport {
   /** This node's address as the handshake announces it — see {@link adoptIdentity}. */
   private identity: NodeAddress;
 
-  get self(): NodeAddress { return this.identity; }
+  get self(): NodeAddress {
+    return this.identity;
+  }
 
   adoptIdentity(self: NodeAddress): void {
     if (self.toString() === this.identity.toString()) this.identity = self;
@@ -394,7 +387,9 @@ export class TcpTransport implements Transport {
     };
   }
 
-  setHandler(handler: WireHandler): void { this.handler = handler; }
+  setHandler(handler: WireHandler): void {
+    this.handler = handler;
+  }
 
   async start(): Promise<void> {
     this.backend = await getTcpBackend();
@@ -447,19 +442,19 @@ export class TcpTransport implements Transport {
     if (current === null) {
       throw new Error(
         'TcpTransport.reloadTls: this transport runs plaintext; TLS is chosen when it starts, '
-        + 'so turning it on needs a restart with tls configured',
+          + 'so turning it on needs a restart with tls configured',
       );
     }
     if (requiresClientCertificate(tls) !== requiresClientCertificate(current)) {
       throw new Error(
         'TcpTransport.reloadTls: the new material changes whether a connecting peer must present a '
-        + 'certificate — a reload replaces material, not that policy; restart to change it',
+          + 'certificate — a reload replaces material, not that policy; restart to change it',
       );
     }
     if ((tls.rejectUnauthorized ?? true) !== (current.rejectUnauthorized ?? true)) {
       throw new Error(
         'TcpTransport.reloadTls: the new material changes rejectUnauthorized — a reload replaces '
-        + 'material, not that policy; restart to change it',
+          + 'material, not that policy; restart to change it',
       );
     }
     assertDialCredentialIsWhole(tls);
@@ -467,7 +462,7 @@ export class TcpTransport implements Transport {
     const listener = this.listener;
     if (listener !== null) {
       if (listener.reloadTls === undefined) {
-        throw new Error('TcpTransport.reloadTls: this runtime\'s listener cannot replace its TLS material');
+        throw new Error("TcpTransport.reloadTls: this runtime's listener cannot replace its TLS material");
       }
       await listener.reloadTls(tls);
     }
@@ -486,7 +481,11 @@ export class TcpTransport implements Transport {
     for (const connection of new Set(this.byPeer.values())) this.closeConnection(connection);
     this.byPeer.clear();
     if (this.listener) {
-      try { await this.listener.close(); } catch { /* ignore */ }
+      try {
+        await this.listener.close();
+      } catch {
+        /* ignore */
+      }
     }
     this.listener = null;
   }
@@ -602,7 +601,7 @@ export class TcpTransport implements Transport {
       if (connection.outboxDropped === 1) {
         this.log.warn(
           `send buffer for ${this.peerForLog(connection)} hit ${this.outboundQueueSize} frames while the `
-          + `peer is not taking them; dropping oldest until it drains`,
+            + `peer is not taking them; dropping oldest until it drains`,
         );
       }
     }
@@ -625,7 +624,7 @@ export class TcpTransport implements Transport {
     if (connection.outbox.length > 0 || connection.outboxDropped === 0) return;
     this.log.warn(
       `send buffer for ${this.peerForLog(connection)} drained; ${connection.outboxDropped} frame(s) were `
-      + `dropped while the peer was not taking them`,
+        + `dropped while the peer was not taking them`,
     );
     connection.outboxDropped = 0;
   }
@@ -654,18 +653,15 @@ export class TcpTransport implements Transport {
     try {
       frame = encodeFrame(message);
     } catch (err) {
-      this.log.error(
-        `dropping a '${message.kind}' frame for ${target}: its payload cannot be serialised`,
-        err as Error,
-      );
+      this.log.error(`dropping a '${message.kind}' frame for ${target}: its payload cannot be serialised`, err as Error);
       return null;
     }
     const payloadBytes = frame.byteLength - HEADER_SIZE;
     if (payloadBytes > this.maxFrameBytes) {
       this.log.error(
         `not sending an '${message.kind}' frame to ${target}: its ${payloadBytes}-byte payload exceeds `
-        + `max-frame-bytes ${this.maxFrameBytes}, and the peer would drop the whole connection on it — `
-        + `the frame is dropped here instead and the connection stays up`,
+          + `max-frame-bytes ${this.maxFrameBytes}, and the peer would drop the whole connection on it — `
+          + `the frame is dropped here instead and the connection stays up`,
       );
       return null;
     }
@@ -752,9 +748,7 @@ export class TcpTransport implements Transport {
     if (this.inboundConnections >= this.maxInboundConnections) {
       if (!this.inboundCapReported) {
         this.inboundCapReported = true;
-        this.log.warn(
-          `refusing inbound connections: ${this.maxInboundConnections} are already open`,
-        );
+        this.log.warn(`refusing inbound connections: ${this.maxInboundConnections} are already open`);
       }
       // Aborted, and remembered as dead.  Half-closed and forgotten, a refused
       // socket stayed with a peer that never answered the FIN, and on Node it
@@ -940,18 +934,13 @@ export class TcpTransport implements Transport {
       // process with it.
       const checked = validateWireFrame(frame);
       if ('problem' in checked) {
-        this.log.warn(
-          `rejecting malformed frame from ${this.peerForLog(connection)}: ${checked.problem}`,
-        );
+        this.log.warn(`rejecting malformed frame from ${this.peerForLog(connection)}: ${checked.problem}`);
         continue;
       }
       try {
         this.onMessage(connection, checked.message);
       } catch (err) {
-        this.log.warn(
-          `wire handler threw on a frame from ${this.peerForLog(connection)}; closing`,
-          err as Error,
-        );
+        this.log.warn(`wire handler threw on a frame from ${this.peerForLog(connection)}; closing`, err as Error);
         this.dropConnection(connection);
         return;
       }
@@ -966,10 +955,7 @@ export class TcpTransport implements Transport {
    */
   private reportRefusals(decoder: FrameDecoder, peer: string): void {
     for (const refusal of decoder.lastRefusals()) {
-      this.log.warn(
-        `refusing a frame from ${peer}: ${refusal.message} `
-        + '(actor-ts.serialization.wire.admitted-tags)',
-      );
+      this.log.warn(`refusing a frame from ${peer}: ${refusal.message} ` + '(actor-ts.serialization.wire.admitted-tags)');
     }
   }
 
@@ -1021,16 +1007,14 @@ export class TcpTransport implements Transport {
             this.log.debug(`crossing dial with ${sanitizeNodeAddressForLog(peer)}: keeping our outbound, refusing theirs`);
           } else {
             this.log.warn(
-              `hello hijack rejected: peer ${sanitizeNodeAddressForLog(peer)} already has an active connection; ` +
-              `closing the new socket`,
+              `hello hijack rejected: peer ${sanitizeNodeAddressForLog(peer)} already has an active connection; `
+                + `closing the new socket`,
             );
           }
           this.dropConnection(connection);
           return;
         }
-        this.log.debug(
-          `crossing dial with ${sanitizeNodeAddressForLog(peer)}: retiring our outbound, keeping theirs`,
-        );
+        this.log.debug(`crossing dial with ${sanitizeNodeAddressForLog(peer)}: retiring our outbound, keeping theirs`);
         this.dropConnection(existing);
       }
       connection.peer = peer;
@@ -1107,7 +1091,11 @@ export class TcpTransport implements Transport {
     // would abort here — the connection has no peer yet, a hello being exactly
     // what it is still waiting for — so the socket is ended directly.
     if (!this.retireConnection(connection)) return;
-    try { socket?.end(); } catch { /* the peer already went */ }
+    try {
+      socket?.end();
+    } catch {
+      /* the peer already went */
+    }
   }
 
   /** The peer turned this node's `hello` away: say why, and give the dial up (#823). */
@@ -1115,7 +1103,7 @@ export class TcpTransport implements Transport {
     const peer = NodeAddress.fromJSON(message.self);
     this.log.warn(
       `cluster handshake with ${sanitizeNodeAddressForLog(peer)} refused by the peer (it speaks cluster wire `
-      + `v${message.minWireVersion}..v${message.wireVersion}): ${sanitizePeerTextForLog(message.reason)}`,
+        + `v${message.minWireVersion}..v${message.wireVersion}): ${sanitizePeerTextForLog(message.reason)}`,
     );
     this.dropConnection(connection);
   }
@@ -1143,17 +1131,13 @@ export class TcpTransport implements Transport {
    * its two legitimate keys: the address it dialled, registered before the
    * handshake, and the identity of its first `hello-ack`.
    */
-  private identityAlreadySettled(
-    connection: Connection,
-    claimed: NodeAddress,
-    frame: 'hello' | 'hello-ack',
-  ): boolean {
+  private identityAlreadySettled(connection: Connection, claimed: NodeAddress, frame: 'hello' | 'hello-ack'): boolean {
     const settled = connection.peer;
     if (settled === null) return false;
     if (claimed.toString() === settled.toString()) return true;
     this.log.warn(
       `${frame} refused: the connection already belongs to ${sanitizeNodeAddressForLog(settled)}, `
-      + `and the peer now claims ${sanitizeNodeAddressForLog(claimed)} — closing the connection`,
+        + `and the peer now claims ${sanitizeNodeAddressForLog(claimed)} — closing the connection`,
     );
     this.dropConnection(connection);
     return true;
@@ -1177,9 +1161,7 @@ export class TcpTransport implements Transport {
    */
   private refuseOwnAddress(connection: Connection, claimed: NodeAddress, frame: 'hello' | 'hello-ack'): boolean {
     if (!claimed.equals(this.self)) return false;
-    this.log.warn(
-      `${frame} refused: the peer claims ${this.self.toString()}, this node's own address — closing the connection`,
-    );
+    this.log.warn(`${frame} refused: the peer claims ${this.self.toString()}, this node's own address — closing the connection`);
     this.dropConnection(connection);
     return true;
   }
@@ -1207,17 +1189,13 @@ export class TcpTransport implements Transport {
    * opposite: the absence is then a refusal, and the options validator has
    * already refused the settings under which no peer could present one.
    */
-  private certificateAdmits(
-    connection: Connection,
-    claimed: NodeAddress,
-    frame: 'hello' | 'hello-ack',
-  ): boolean {
+  private certificateAdmits(connection: Connection, claimed: NodeAddress, frame: 'hello' | 'hello-ack'): boolean {
     const certificate = connection.socket?.peerCertificate?.();
     if (certificate === undefined) {
       if (!this.requirePeerIdentity) return true;
       this.log.warn(
         `${frame} rejected: peer claims ${sanitizeNodeAddressForLog(claimed)} but presented no certificate, `
-        + 'and requirePeerIdentity is set — closing the connection',
+          + 'and requirePeerIdentity is set — closing the connection',
       );
       this.dropConnection(connection);
       return false;
@@ -1230,7 +1208,7 @@ export class TcpTransport implements Transport {
     ].join(', ');
     this.log.warn(
       `${frame} rejected: peer claims ${sanitizeNodeAddressForLog(claimed)} but its certificate names `
-      + `${vouchedFor.length === 0 ? '(nothing)' : sanitizePeerTextForLog(vouchedFor)} — closing the connection`,
+        + `${vouchedFor.length === 0 ? '(nothing)' : sanitizePeerTextForLog(vouchedFor)} — closing the connection`,
     );
     this.dropConnection(connection);
     return false;
@@ -1339,10 +1317,7 @@ export class TcpTransport implements Transport {
    * peer unreachable with nothing in the log that says why.
    */
   private armHandshakeTimer(connection: Connection): void {
-    connection.handshakeTimer = setTimeout(
-      () => this.onHandshakeTimeout(connection),
-      this.handshakeTimeoutMs,
-    );
+    connection.handshakeTimer = setTimeout(() => this.onHandshakeTimeout(connection), this.handshakeTimeoutMs);
     // Don't let a pending handshake hold the process open — the cluster's own
     // lifecycle decides when the runtime may exit, not a handshake in flight.
     (connection.handshakeTimer as { unref?: () => void }).unref?.();
@@ -1368,10 +1343,7 @@ export class TcpTransport implements Transport {
    * never opened — the handshake one then only ever sees dials that did.
    */
   private armConnectTimer(connection: Connection): void {
-    connection.connectTimer = setTimeout(
-      () => this.onConnectTimeout(connection),
-      this.connectTimeoutMs,
-    );
+    connection.connectTimer = setTimeout(() => this.onConnectTimeout(connection), this.connectTimeoutMs);
     // Unreferenced for the handshake timer's reason: a dial in flight is not
     // what decides when the runtime may exit.
     (connection.connectTimer as { unref?: () => void }).unref?.();
@@ -1410,10 +1382,7 @@ export class TcpTransport implements Transport {
   private trackIncompleteFrame(connection: Connection): void {
     this.clearIncompleteFrameTimer(connection);
     if (connection.decoder.pendingBytes() === 0) return;
-    connection.incompleteFrameTimer = setTimeout(
-      () => this.onIncompleteFrameTimeout(connection),
-      this.incompleteFrameIdleMs,
-    );
+    connection.incompleteFrameTimer = setTimeout(() => this.onIncompleteFrameTimeout(connection), this.incompleteFrameIdleMs);
     // Same reasoning as the handshake timer: a half-received frame must not be
     // what keeps the runtime from exiting.
     (connection.incompleteFrameTimer as { unref?: () => void }).unref?.();
@@ -1432,7 +1401,7 @@ export class TcpTransport implements Transport {
     if (pending === 0) return;
     this.log.warn(
       `no data from ${this.peerForLog(connection)} for ${this.incompleteFrameIdleMs} ms `
-      + `while ${pending} byte(s) of an incomplete frame are buffered; closing the connection`,
+        + `while ${pending} byte(s) of an incomplete frame are buffered; closing the connection`,
     );
     this.dropConnection(connection);
   }
@@ -1485,7 +1454,11 @@ export class TcpTransport implements Transport {
     // read must not lose them for it (#931).  Bounded already, and the socket
     // queues them whatever it answers.
     for (const frame of held) socket.write(frame);
-    try { socket.end(); } catch { /* ignore */ }
+    try {
+      socket.end();
+    } catch {
+      /* ignore */
+    }
   }
 
   /**
@@ -1537,7 +1510,9 @@ export class TcpTransport implements Transport {
     try {
       if (socket.destroy) socket.destroy();
       else socket.end();
-    } catch { /* already closing */ }
+    } catch {
+      /* already closing */
+    }
   }
 
   /**
@@ -1569,8 +1544,10 @@ export class TcpTransport implements Transport {
    * same way, by rejecting `connect` (#1475).
    */
   private couldNotConnect(connection: Connection): string {
-    return `could not connect to ${this.peerForLog(connection)} within ${this.connectTimeoutMs} ms; `
-      + `dropping the connection and ${connection.pending.length} buffered frame(s)`;
+    return (
+      `could not connect to ${this.peerForLog(connection)} within ${this.connectTimeoutMs} ms; `
+      + `dropping the connection and ${connection.pending.length} buffered frame(s)`
+    );
   }
 
   /**
@@ -1589,14 +1566,14 @@ export class TcpTransport implements Transport {
    */
   private onHandshakeTimeout(connection: Connection): void {
     connection.handshakeTimer = null;
-    if (connection.peer !== null) return;   // handshake landed after all
+    if (connection.peer !== null) return; // handshake landed after all
     if (connection.outbound) {
       // A `byPeer` slot already taken over by a replacement dial is not ours.
       if (this.byPeer.get(connection.targetKey ?? '') !== connection) return;
       this.log.warn(
         `connected to ${this.peerForLog(connection)}, but no hello-ack came within `
-        + `${this.handshakeTimeoutMs} ms; dropping the connection and `
-        + `${connection.pending.length} buffered frame(s)`,
+          + `${this.handshakeTimeoutMs} ms; dropping the connection and `
+          + `${connection.pending.length} buffered frame(s)`,
       );
     } else if (!this.stopped) {
       // Guarded because `shutdown` cannot reach an un-handshaken inbound
@@ -1604,8 +1581,8 @@ export class TcpTransport implements Transport {
       // deadline is also what finally closes those sockets.  Doing that is
       // right; calling it a timeout in the log is not.
       this.log.warn(
-        `inbound socket from ${connection.socket?.remoteAddress ?? '<unknown address>'} sent no ` +
-        `hello within ${this.handshakeTimeoutMs} ms; closing it and releasing its inbound slot`,
+        `inbound socket from ${connection.socket?.remoteAddress ?? '<unknown address>'} sent no `
+          + `hello within ${this.handshakeTimeoutMs} ms; closing it and releasing its inbound slot`,
       );
     }
     this.dropConnection(connection);
@@ -1627,14 +1604,18 @@ export class InMemoryTransport implements Transport {
 
   constructor(private identity: NodeAddress) {}
 
-  get self(): NodeAddress { return this.identity; }
+  get self(): NodeAddress {
+    return this.identity;
+  }
 
   /** See {@link Transport.adoptIdentity}; the registry key is the address, which does not change. */
   adoptIdentity(self: NodeAddress): void {
     if (self.toString() === this.identity.toString()) this.identity = self;
   }
 
-  setHandler(handler: WireHandler): void { this.handler = handler; }
+  setHandler(handler: WireHandler): void {
+    this.handler = handler;
+  }
 
   async start(): Promise<void> {
     InMemoryTransport.registry.set(this.self.toString(), this);
@@ -1672,12 +1653,14 @@ export class InMemoryTransport implements Transport {
     });
   }
 
-  disconnect(_peer: NodeAddress): void { /* stateless registry */ }
+  disconnect(_peer: NodeAddress): void {
+    /* stateless registry */
+  }
 
   peers(): NodeAddress[] {
     return Array.from(InMemoryTransport.registry.keys())
-      .filter(k => k !== this.self.toString())
-      .map(k => NodeAddress.parse(k));
+      .filter((k) => k !== this.self.toString())
+      .map((k) => NodeAddress.parse(k));
   }
 
   /**

@@ -129,10 +129,18 @@ function restoreNativeGlobals(): void {
 
 afterEach(async () => {
   for (const client of clients.splice(0)) {
-    try { client.close(); } catch { /* already closed */ }
+    try {
+      client.close();
+    } catch {
+      /* already closed */
+    }
   }
   while (bindings.length > 0) {
-    try { await bindings.shift()!.unbind(); } catch { /* already unbound */ }
+    try {
+      await bindings.shift()!.unbind();
+    } catch {
+      /* already unbound */
+    }
   }
   await Promise.all(systems.splice(0).map((system) => system.terminate().catch(() => {})));
   setRuntimeOverride(null);
@@ -141,9 +149,7 @@ afterEach(async () => {
 });
 
 async function bindClosingHub(name: string, backend: HttpServerBackend): Promise<string> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   const hub = system.spawn(ClosingHub, 'hub');
@@ -161,7 +167,9 @@ async function openClient(url: string): Promise<WebSocket> {
   const client = new WebSocket(url);
   clients.push(client);
   let opened = false;
-  client.addEventListener('open', () => { opened = true; });
+  client.addEventListener('open', () => {
+    opened = true;
+  });
   await awaitCondition(() => opened || client.readyState === WebSocket.CLOSED, {
     timeoutMs: CLIENT_BUDGET_MS,
     label: 'the client finished its handshake',
@@ -171,10 +179,15 @@ async function openClient(url: string): Promise<WebSocket> {
 }
 
 /** What the first client saw: the close event's code and reason. */
-async function closeSeenAfter(url: string, request: AbortMessage | CloseMessage): Promise<{ readonly code: number; readonly reason: string }> {
+async function closeSeenAfter(
+  url: string,
+  request: AbortMessage | CloseMessage,
+): Promise<{ readonly code: number; readonly reason: string }> {
   const client = await openClient(url);
   let seen: { readonly code: number; readonly reason: string } | null = null;
-  client.addEventListener('close', (event) => { seen = { code: event.code, reason: event.reason }; });
+  client.addEventListener('close', (event) => {
+    seen = { code: event.code, reason: event.reason };
+  });
   client.send(JSON.stringify(request));
   await awaitCondition(() => seen !== null, {
     timeoutMs: CLIENT_BUDGET_MS,
@@ -211,7 +224,11 @@ const backends: readonly BackendCase[] = [
   { name: 'Express', backend: () => new ExpressBackend(), terminates: true },
   { name: 'Hono on Bun', backend: () => new HonoBackend(), terminates: true },
   { name: 'native on node:http', backend: () => new NativeHttpBackend(), terminates: true },
-  { name: 'native on Bun.serve', backend: () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')), terminates: true },
+  {
+    name: 'native on Bun.serve',
+    backend: () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')),
+    terminates: true,
+  },
   {
     name: 'Hono on Node',
     backend: () => new HonoBackend(),

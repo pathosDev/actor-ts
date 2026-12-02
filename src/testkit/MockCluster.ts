@@ -5,9 +5,18 @@ import { Member } from '../cluster/Member.js';
 import { NodeAddress } from '../cluster/NodeAddress.js';
 import type { MemberStatus } from '../cluster/Protocol.js';
 import {
-  CurrentClusterState, LeaderChanged, MemberDown, MemberJoined, MemberLeft,
-  MemberReachable, MemberRemoved, MemberUnreachable, MemberUp, MemberWeaklyUp,
-  SelfRemoved, SelfUp,
+  CurrentClusterState,
+  LeaderChanged,
+  MemberDown,
+  MemberJoined,
+  MemberLeft,
+  MemberReachable,
+  MemberRemoved,
+  MemberUnreachable,
+  MemberUp,
+  MemberWeaklyUp,
+  SelfRemoved,
+  SelfUp,
   type ClusterEvent,
 } from '../cluster/ClusterEvents.js';
 import type { ClusterSubscriptionReplayMode } from '../cluster/Cluster.js';
@@ -103,7 +112,9 @@ export class MockCluster {
     return Array.from(this.members.values()).filter((member) => member.status === status);
   }
 
-  getLeader(): Option<Member> { return this.leader; }
+  getLeader(): Option<Member> {
+    return this.leader;
+  }
 
   /* ------------------------------ Test driver ------------------------------ */
 
@@ -183,7 +194,9 @@ export class MockCluster {
   }
 
   /** Snapshot of registered listeners — for test introspection. */
-  get listenerCount(): number { return this.listeners.length; }
+  get listenerCount(): number {
+    return this.listeners.length;
+  }
 
   /* ------------------------------ internals ------------------------------ */
 
@@ -215,15 +228,17 @@ export class MockCluster {
       .with('unreachable', () => [new MemberUnreachable(member)])
       .with('down', () => [new MemberDown(member)])
       .with('leaving', () => [new MemberLeft(member)])
-      .with('removed', () => (
-        isSelf ? [new MemberRemoved(member), new SelfRemoved(member)] : [new MemberRemoved(member)]
-      ))
+      .with('removed', () => (isSelf ? [new MemberRemoved(member), new SelfRemoved(member)] : [new MemberRemoved(member)]))
       .with('joining', () => [])
       .exhaustive();
   }
 
   private deliver(listener: (event: ClusterEvent) => void, event: ClusterEvent): void {
-    try { listener(event); } catch { /* a test listener's failure is the test's problem */ }
+    try {
+      listener(event);
+    } catch {
+      /* a test listener's failure is the test's problem */
+    }
   }
 
   private emit(event: ClusterEvent): void {
@@ -232,7 +247,11 @@ export class MockCluster {
     // — the delivery rule `Cluster.subscribe` documents (#1294).
     for (const registration of [...this.listeners]) {
       if (!registration.subscribed) continue;
-      try { registration.listener(event); } catch { /* ignore */ }
+      try {
+        registration.listener(event);
+      } catch {
+        /* ignore */
+      }
     }
   }
 
@@ -251,9 +270,8 @@ export class MockCluster {
     const newLeader = this.computeLeader();
     const prevLeader = this.leader;
     const sameLeader =
-      (prevLeader.isNone() && newLeader.isNone()) ||
-      (prevLeader.isSome() && newLeader.isSome() &&
-        prevLeader.value.address.equals(newLeader.value.address));
+      (prevLeader.isNone() && newLeader.isNone())
+      || (prevLeader.isSome() && newLeader.isSome() && prevLeader.value.address.equals(newLeader.value.address));
     if (!sameLeader) {
       this.leader = newLeader;
       this.emit(new LeaderChanged(newLeader));

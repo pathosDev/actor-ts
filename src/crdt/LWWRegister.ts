@@ -1,8 +1,5 @@
 import type { Crdt, ReplicaId } from './Crdt.js';
-import {
-  assertPlausibleTimestamp,
-  assertString,
-} from './CrdtWireValidation.js';
+import { assertPlausibleTimestamp, assertString } from './CrdtWireValidation.js';
 import { canonicalOrderKey } from '../util/CanonicalOrderKey.js';
 
 /**
@@ -53,10 +50,14 @@ export class LWWRegister<V> implements Crdt<LWWRegister<V>> {
   }
 
   /** Current value, or `null` if no `assign` has been called. */
-  value(): V | null { return this._value; }
+  value(): V | null {
+    return this._value;
+  }
 
   /** Timestamp of the last write — `0` for an empty register. */
-  timestamp(): number { return this._timestamp; }
+  timestamp(): number {
+    return this._timestamp;
+  }
 
   merge(other: LWWRegister<V>): LWWRegister<V> {
     // Empty register loses to any non-empty one.
@@ -114,9 +115,11 @@ export class LWWRegister<V> implements Crdt<LWWRegister<V>> {
    * value and called `{ v: undefined }` equal to `{}` (#1841).
    */
   equals(other: LWWRegister<V>): boolean {
-    return this._timestamp === other._timestamp
+    return (
+      this._timestamp === other._timestamp
       && this._replica === other._replica
-      && canonicalOrderKey(this._value) === canonicalOrderKey(other._value);
+      && canonicalOrderKey(this._value) === canonicalOrderKey(other._value)
+    );
   }
 }
 

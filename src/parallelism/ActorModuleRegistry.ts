@@ -35,7 +35,7 @@ export function collectActorExports(
     if (previous !== undefined && previous !== value) {
       throw new Error(
         `two actor modules export '${exportName}' — ${origins.get(exportName)} and ${href}; `
-        + 'an export name is the actor class\'s identity across the thread boundary, so it has to be unique',
+          + "an export name is the actor class's identity across the thread boundary, so it has to be unique",
       );
     }
     registry.set(exportName, value);
@@ -55,9 +55,11 @@ export function isActorClass(value: unknown): value is WorkerActorClass {
   if (value.prototype instanceof Actor) return true;
   let prototype: unknown = value.prototype;
   while (prototype !== null && typeof prototype === 'object') {
-    if (Object.prototype.hasOwnProperty.call(prototype, 'onReceive')
+    if (
+      Object.prototype.hasOwnProperty.call(prototype, 'onReceive')
       && typeof (prototype as { onReceive?: unknown }).onReceive === 'function'
-      && prototype !== Object.prototype) {
+      && prototype !== Object.prototype
+    ) {
       return true;
     }
     prototype = Object.getPrototypeOf(prototype);

@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  HISTORY_MAXIMUM_SPAN_MS,
-  StatsHistoryStore,
-} from '../../../src/devtools/internal/StatsHistoryStore.js';
+import { HISTORY_MAXIMUM_SPAN_MS, StatsHistoryStore } from '../../../src/devtools/internal/StatsHistoryStore.js';
 import { statsSamplePayload } from '../../../src/devtools/protocol/index.js';
 import type { StatsSamplePayload } from '../../../src/devtools/protocol/index.js';
 

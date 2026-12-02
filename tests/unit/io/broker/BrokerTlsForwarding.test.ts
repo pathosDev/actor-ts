@@ -28,10 +28,7 @@ import type { ActorSystem } from '../../../../src/ActorSystem.js';
 import { createTestActorSystem } from '../../../util/TestActorSystem.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 import type { TlsTransportOptionsType } from '../../../../src/runtime/tcp/TcpBackend.js';
-import {
-  findBrokerTlsProblem,
-  toBrokerDriverTls,
-} from '../../../../src/io/broker/BrokerTls.js';
+import { findBrokerTlsProblem, toBrokerDriverTls } from '../../../../src/io/broker/BrokerTls.js';
 import type { BrokerDriverTlsOptions } from '../../../../src/io/broker/BrokerTls.js';
 import {
   AmqpActor,
@@ -47,17 +44,9 @@ import {
   type IoredisModuleLike,
 } from '../../../../src/io/broker/RedisStreamsActor.js';
 import { RedisStreamsOptions } from '../../../../src/io/broker/RedisStreamsOptions.js';
-import {
-  MqttActor,
-  type MqttClientLike,
-  type MqttModuleLike,
-} from '../../../../src/io/broker/MqttActor.js';
+import { MqttActor, type MqttClientLike, type MqttModuleLike } from '../../../../src/io/broker/MqttActor.js';
 import { MqttOptions } from '../../../../src/io/broker/MqttOptions.js';
-import {
-  NatsActor,
-  type NatsConnectionLike,
-  type NatsModuleLike,
-} from '../../../../src/io/broker/NatsActor.js';
+import { NatsActor, type NatsConnectionLike, type NatsModuleLike } from '../../../../src/io/broker/NatsActor.js';
 import { NatsOptions } from '../../../../src/io/broker/NatsOptions.js';
 import {
   JetStreamActor,
@@ -106,10 +95,18 @@ async function awaitDriverCall(label: string, seen: () => boolean): Promise<void
 
 class FakeAmqpChannel implements AmqpChannelLike {
   async prefetch(): Promise<void> {}
-  async assertQueue(): Promise<unknown> { return undefined; }
-  async bindQueue(): Promise<unknown> { return undefined; }
-  async consume(): Promise<unknown> { return undefined; }
-  publish(): boolean { return true; }
+  async assertQueue(): Promise<unknown> {
+    return undefined;
+  }
+  async bindQueue(): Promise<unknown> {
+    return undefined;
+  }
+  async consume(): Promise<unknown> {
+    return undefined;
+  }
+  publish(): boolean {
+    return true;
+  }
   ack(): void {}
   nack(): void {}
   once(): void {}
@@ -118,7 +115,9 @@ class FakeAmqpChannel implements AmqpChannelLike {
 }
 
 class FakeAmqpConnection implements AmqpConnectionLike {
-  async createChannel(): Promise<AmqpChannelLike> { return new FakeAmqpChannel(); }
+  async createChannel(): Promise<AmqpChannelLike> {
+    return new FakeAmqpChannel();
+  }
   on(): void {}
   async close(): Promise<void> {}
 }
@@ -133,7 +132,9 @@ class RecordingAmqpModule implements AmqpModuleLike {
 
 class RecordingAmqpActor extends AmqpActor {
   readonly module = new RecordingAmqpModule();
-  protected override amqpModule(): Promise<AmqpModuleLike> { return Promise.resolve(this.module); }
+  protected override amqpModule(): Promise<AmqpModuleLike> {
+    return Promise.resolve(this.module);
+  }
 }
 
 /* --------------------------- Redis Streams ------------------------------ */
@@ -141,13 +142,27 @@ class RecordingAmqpActor extends AmqpActor {
 class FakeRedisClient implements IoredisClientLike {
   async connect(): Promise<void> {}
   on(): void {}
-  async xadd(): Promise<string> { return '0-0'; }
-  async xack(): Promise<number> { return 0; }
-  async xgroup(): Promise<unknown> { return undefined; }
-  async xreadgroup(): Promise<unknown> { return undefined; }
-  async xautoclaim(): Promise<unknown> { return ['0-0', []]; }
-  async xpending(): Promise<unknown> { return []; }
-  async quit(): Promise<unknown> { return undefined; }
+  async xadd(): Promise<string> {
+    return '0-0';
+  }
+  async xack(): Promise<number> {
+    return 0;
+  }
+  async xgroup(): Promise<unknown> {
+    return undefined;
+  }
+  async xreadgroup(): Promise<unknown> {
+    return undefined;
+  }
+  async xautoclaim(): Promise<unknown> {
+    return ['0-0', []];
+  }
+  async xpending(): Promise<unknown> {
+    return [];
+  }
+  async quit(): Promise<unknown> {
+    return undefined;
+  }
 }
 
 class RecordingIoredisModule implements IoredisModuleLike {
@@ -190,7 +205,9 @@ class FakeMqttClient implements MqttClientLike {
   publish(): void {}
   subscribe(): void {}
   unsubscribe(): void {}
-  end(_force?: boolean, _options?: object, callback?: () => void): void { callback?.(); }
+  end(_force?: boolean, _options?: object, callback?: () => void): void {
+    callback?.();
+  }
 }
 
 /** The mqtt.js options object, widened to whatever the actor put in it. */
@@ -208,7 +225,9 @@ class RecordingMqttActor extends MqttActor {
   readonly module = new RecordingMqttModule();
   /** `MqttActor` is subclass-first and abstract; nothing is published here. */
   override onMessage(): void {}
-  protected override mqttModule(): Promise<MqttModuleLike> { return Promise.resolve(this.module); }
+  protected override mqttModule(): Promise<MqttModuleLike> {
+    return Promise.resolve(this.module);
+  }
 }
 
 /* ------------------------------- NATS ----------------------------------- */
@@ -218,9 +237,13 @@ type RecordedNatsOptions = { servers: string[]; tls?: BrokerDriverTlsOptions };
 
 class FakeNatsConnection implements NatsConnectionLike {
   publish(): void {}
-  subscribe(): never { throw new Error('not used'); }
+  subscribe(): never {
+    throw new Error('not used');
+  }
   async drain(): Promise<void> {}
-  closed(): Promise<Error | undefined> { return new Promise(() => {}); }
+  closed(): Promise<Error | undefined> {
+    return new Promise(() => {});
+  }
 }
 
 class RecordingNatsModule implements NatsModuleLike {
@@ -233,16 +256,24 @@ class RecordingNatsModule implements NatsModuleLike {
 
 class RecordingNatsActor extends NatsActor {
   readonly module = new RecordingNatsModule();
-  protected override natsModule(): Promise<NatsModuleLike> { return Promise.resolve(this.module); }
+  protected override natsModule(): Promise<NatsModuleLike> {
+    return Promise.resolve(this.module);
+  }
 }
 
 /* ----------------------------- JetStream -------------------------------- */
 
 class FakeJetStreamConnection implements JetStreamConnectionLike {
-  jetstream(): JetStreamClientLike { return {} as JetStreamClientLike; }
-  jetstreamManager(): never { throw new Error('not used'); }
+  jetstream(): JetStreamClientLike {
+    return {} as JetStreamClientLike;
+  }
+  jetstreamManager(): never {
+    throw new Error('not used');
+  }
   async drain(): Promise<void> {}
-  closed(): Promise<Error | undefined> { return new Promise(() => {}); }
+  closed(): Promise<Error | undefined> {
+    return new Promise(() => {});
+  }
 }
 
 class RecordingJetStreamModule implements JetStreamModuleLike {
@@ -267,12 +298,18 @@ type RecordedKafkaConfig = { brokers: string[]; ssl?: boolean | BrokerDriverTlsO
 class FakeKafkaProducer implements KafkaProducerLike {
   async connect(): Promise<void> {}
   async disconnect(): Promise<void> {}
-  async send(): Promise<unknown> { return undefined; }
+  async send(): Promise<unknown> {
+    return undefined;
+  }
 }
 
 class FakeKafkaInstance implements KafkaInstanceLike {
-  producer(): KafkaProducerLike { return new FakeKafkaProducer(); }
-  consumer(): never { throw new Error('not used'); }
+  producer(): KafkaProducerLike {
+    return new FakeKafkaProducer();
+  }
+  consumer(): never {
+    throw new Error('not used');
+  }
 }
 
 /** Captures the kafkajs constructor config; see the ioredis note for `active`. */
@@ -310,8 +347,11 @@ describe('BrokerTls mapping', () => {
 
   test('an empty block is kept as an object — presence is how kafkajs/nats say "TLS on"', () => {
     expect(toBrokerDriverTls({})).toEqual({
-      ca: undefined, cert: undefined, key: undefined,
-      rejectUnauthorized: undefined, servername: undefined,
+      ca: undefined,
+      cert: undefined,
+      key: undefined,
+      rejectUnauthorized: undefined,
+      servername: undefined,
     });
   });
 
@@ -328,19 +368,14 @@ describe('broker actors forward TLS material to their driver', () => {
   test('AmqpActor passes it as amqplib socketOptions', async () => {
     const system: ActorSystem = createTestActorSystem({ name: 'tls-amqp' });
     const reference = { current: null as RecordingAmqpActor | null };
-    const options = AmqpOptions.create()
-      .withUrl('amqps://rabbitmq.internal:5671')
-      .withTls(MATERIAL);
+    const options = AmqpOptions.create().withUrl('amqps://rabbitmq.internal:5671').withTls(MATERIAL);
     system.spawn(() => {
       const actor = new RecordingAmqpActor(options);
       reference.current = actor;
       return actor;
     }, 'amqp');
     try {
-      await awaitDriverCall(
-        'amqplib was asked to connect',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('amqplib was asked to connect', () => (reference.current?.module.calls.length ?? 0) > 0);
       expect(reference.current!.module.calls[0]!.socketOptions).toEqual(EXPECTED_DRIVER_TLS);
     } finally {
       await system.terminate();
@@ -350,19 +385,14 @@ describe('broker actors forward TLS material to their driver', () => {
   test('RedisStreamsActor passes it as ioredis `tls`', async () => {
     const system: ActorSystem = createTestActorSystem({ name: 'tls-redis' });
     const reference = { current: null as RecordingRedisStreamsActor | null };
-    const options = RedisStreamsOptions.create()
-      .withUrl('rediss://redis.internal:6379')
-      .withTls(MATERIAL);
+    const options = RedisStreamsOptions.create().withUrl('rediss://redis.internal:6379').withTls(MATERIAL);
     system.spawn(() => {
       const actor = new RecordingRedisStreamsActor(options);
       reference.current = actor;
       return actor;
     }, 'redis');
     try {
-      await awaitDriverCall(
-        'ioredis was constructed',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('ioredis was constructed', () => (reference.current?.module.calls.length ?? 0) > 0);
       const call = reference.current!.module.calls[0]!;
       expect(call.options.tls).toEqual(EXPECTED_DRIVER_TLS);
       // The lazyConnect contract of #742 has to survive the widening.
@@ -375,20 +405,14 @@ describe('broker actors forward TLS material to their driver', () => {
   test('MqttActor merges it into the mqtt.js connect options', async () => {
     const system: ActorSystem = createTestActorSystem({ name: 'tls-mqtt' });
     const reference = { current: null as RecordingMqttActor | null };
-    const options = MqttOptions.create()
-      .withBrokerUrl('mqtts://mqtt.internal:8883')
-      .withClientId('tls-probe')
-      .withTls(MATERIAL);
+    const options = MqttOptions.create().withBrokerUrl('mqtts://mqtt.internal:8883').withClientId('tls-probe').withTls(MATERIAL);
     system.spawn(() => {
       const actor = new RecordingMqttActor(options);
       reference.current = actor;
       return actor;
     }, 'mqtt');
     try {
-      await awaitDriverCall(
-        'mqtt.js was asked to connect',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('mqtt.js was asked to connect', () => (reference.current?.module.calls.length ?? 0) > 0);
       const recorded = reference.current!.module.calls[0]!.options!;
       expect(recorded).toMatchObject(EXPECTED_DRIVER_TLS as Record<string, unknown>);
       // The protocol fields it is merged beside must survive the merge.
@@ -401,19 +425,14 @@ describe('broker actors forward TLS material to their driver', () => {
   test('NatsActor passes it as the nats.js `tls` option', async () => {
     const system: ActorSystem = createTestActorSystem({ name: 'tls-nats' });
     const reference = { current: null as RecordingNatsActor | null };
-    const options = NatsOptions.create()
-      .withServers('nats://nats.internal:4222')
-      .withTls(MATERIAL);
+    const options = NatsOptions.create().withServers('nats://nats.internal:4222').withTls(MATERIAL);
     system.spawn(() => {
       const actor = new RecordingNatsActor(options);
       reference.current = actor;
       return actor;
     }, 'nats');
     try {
-      await awaitDriverCall(
-        'nats.js was asked to connect',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('nats.js was asked to connect', () => (reference.current?.module.calls.length ?? 0) > 0);
       expect(reference.current!.module.calls[0]!.tls).toEqual(EXPECTED_DRIVER_TLS);
     } finally {
       await system.terminate();
@@ -423,19 +442,14 @@ describe('broker actors forward TLS material to their driver', () => {
   test('JetStreamActor passes it too — a separate copy of the same call', async () => {
     const system: ActorSystem = createTestActorSystem({ name: 'tls-jetstream' });
     const reference = { current: null as RecordingJetStreamActor | null };
-    const options = JetStreamOptions.create()
-      .withServers('nats://nats.internal:4222')
-      .withTls(MATERIAL);
+    const options = JetStreamOptions.create().withServers('nats://nats.internal:4222').withTls(MATERIAL);
     system.spawn(() => {
       const actor = new RecordingJetStreamActor(options);
       reference.current = actor;
       return actor;
     }, 'jetstream');
     try {
-      await awaitDriverCall(
-        'nats.js was asked to connect',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('nats.js was asked to connect', () => (reference.current?.module.calls.length ?? 0) > 0);
       expect(reference.current!.module.calls[0]!.tls).toEqual(EXPECTED_DRIVER_TLS);
     } finally {
       await system.terminate();
@@ -445,19 +459,14 @@ describe('broker actors forward TLS material to their driver', () => {
   test('KafkaActor forwards material given as `ssl`', async () => {
     const system: ActorSystem = createTestActorSystem({ name: 'tls-kafka' });
     const reference = { current: null as RecordingKafkaActor | null };
-    const options = KafkaOptions.create()
-      .withBrokers(['kafka.internal:9093'])
-      .withSsl(MATERIAL);
+    const options = KafkaOptions.create().withBrokers(['kafka.internal:9093']).withSsl(MATERIAL);
     system.spawn(() => {
       const actor = new RecordingKafkaActor(options);
       reference.current = actor;
       return actor;
     }, 'kafka');
     try {
-      await awaitDriverCall(
-        'kafkajs was constructed',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('kafkajs was constructed', () => (reference.current?.module.calls.length ?? 0) > 0);
       expect(reference.current!.module.calls[0]!.ssl).toEqual(EXPECTED_DRIVER_TLS);
     } finally {
       await system.terminate();
@@ -467,19 +476,14 @@ describe('broker actors forward TLS material to their driver', () => {
   test('KafkaActor still forwards the plain boolean form', async () => {
     const system: ActorSystem = createTestActorSystem({ name: 'tls-kafka-boolean' });
     const reference = { current: null as RecordingKafkaActor | null };
-    const options = KafkaOptions.create()
-      .withBrokers(['kafka.internal:9093'])
-      .withSsl(true);
+    const options = KafkaOptions.create().withBrokers(['kafka.internal:9093']).withSsl(true);
     system.spawn(() => {
       const actor = new RecordingKafkaActor(options);
       reference.current = actor;
       return actor;
     }, 'kafka');
     try {
-      await awaitDriverCall(
-        'kafkajs was constructed',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('kafkajs was constructed', () => (reference.current?.module.calls.length ?? 0) > 0);
       expect(reference.current!.module.calls[0]!.ssl).toBe(true);
     } finally {
       await system.terminate();
@@ -499,10 +503,7 @@ describe('broker actors forward TLS material to their driver', () => {
       return actor;
     }, 'kafka');
     try {
-      await awaitDriverCall(
-        'kafkajs was constructed',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('kafkajs was constructed', () => (reference.current?.module.calls.length ?? 0) > 0);
       expect(reference.current!.module.calls[0]!.ssl).toBe(false);
     } finally {
       await system.terminate();
@@ -519,10 +520,7 @@ describe('broker actors forward TLS material to their driver', () => {
       return actor;
     }, 'amqp');
     try {
-      await awaitDriverCall(
-        'amqplib was asked to connect',
-        () => (reference.current?.module.calls.length ?? 0) > 0,
-      );
+      await awaitDriverCall('amqplib was asked to connect', () => (reference.current?.module.calls.length ?? 0) > 0);
       expect(reference.current!.module.calls[0]!.socketOptions).toBeUndefined();
     } finally {
       await system.terminate();

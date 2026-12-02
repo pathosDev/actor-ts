@@ -105,7 +105,10 @@ const DNS_1123_SUBDOMAIN = /^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?(?:\.[a-z0-9](?:[-a-
  */
 export function deriveLeaseName(name: string, maxLength: number): string {
   if (DNS_1123_SUBDOMAIN.test(name)) return truncateLeaseName(name, maxLength);
-  const cleaned = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const cleaned = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
   const hash = hashOf(name);
   return truncateLeaseName(cleaned.length > 0 ? `${cleaned}-${hash}` : hash, maxLength);
 }

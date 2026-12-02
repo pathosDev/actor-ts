@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { LogLevel } from '../../../src/Logger.js';
-import {
-  DEFAULT_SENTRY_MIN_LEVEL,
-  SentrySinkOptions,
-  sentrySink,
-  type SentrySdkLike,
-} from '../../../src/logging/SentrySink.js';
+import { DEFAULT_SENTRY_MIN_LEVEL, SentrySinkOptions, sentrySink, type SentrySdkLike } from '../../../src/logging/SentrySink.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import type { LogRecord } from '../../../src/logging/LogRecord.js';
 
@@ -31,14 +26,28 @@ type Captured = {
 function fakeSdk(withLogger = true): { sdk: SentrySdkLike; captured: Captured } {
   const captured: Captured = { exceptions: [], messages: [], logs: [] };
   const logger = {
-    debug: (message: string, attributes?: Record<string, unknown>) => { captured.logs.push({ method: 'debug', message, attributes }); },
-    info: (message: string, attributes?: Record<string, unknown>) => { captured.logs.push({ method: 'info', message, attributes }); },
-    warn: (message: string, attributes?: Record<string, unknown>) => { captured.logs.push({ method: 'warn', message, attributes }); },
-    error: (message: string, attributes?: Record<string, unknown>) => { captured.logs.push({ method: 'error', message, attributes }); },
+    debug: (message: string, attributes?: Record<string, unknown>) => {
+      captured.logs.push({ method: 'debug', message, attributes });
+    },
+    info: (message: string, attributes?: Record<string, unknown>) => {
+      captured.logs.push({ method: 'info', message, attributes });
+    },
+    warn: (message: string, attributes?: Record<string, unknown>) => {
+      captured.logs.push({ method: 'warn', message, attributes });
+    },
+    error: (message: string, attributes?: Record<string, unknown>) => {
+      captured.logs.push({ method: 'error', message, attributes });
+    },
   };
   const sdk: SentrySdkLike = {
-    captureException: (error, hint) => { captured.exceptions.push({ error, extra: hint?.extra }); return 'id'; },
-    captureMessage: (message, level) => { captured.messages.push({ message, level }); return 'id'; },
+    captureException: (error, hint) => {
+      captured.exceptions.push({ error, extra: hint?.extra });
+      return 'id';
+    },
+    captureMessage: (message, level) => {
+      captured.messages.push({ message, level });
+      return 'id';
+    },
     ...(withLogger ? { logger } : {}),
   };
   return { sdk, captured };
@@ -48,9 +57,13 @@ let consoleErrors: unknown[][] = [];
 const originalError = console.error;
 beforeEach(() => {
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
 });
-afterEach(() => { console.error = originalError; });
+afterEach(() => {
+  console.error = originalError;
+});
 
 describe('sentrySink routing', () => {
   it('captures an Error argument as an exception', () => {
@@ -108,12 +121,14 @@ describe('sentrySink routing', () => {
 describe('sentrySink context', () => {
   it('sends the actor path and fields as extra', () => {
     const { sdk, captured } = fakeSdk();
-    sentrySink({ sdk }).write(record({
-      source: 'actor-ts://app/user/order',
-      displayName: 'Order 42',
-      fields: { tenant: 'acme' },
-      args: [new Error('boom')],
-    }));
+    sentrySink({ sdk }).write(
+      record({
+        source: 'actor-ts://app/user/order',
+        displayName: 'Order 42',
+        fields: { tenant: 'acme' },
+        args: [new Error('boom')],
+      }),
+    );
 
     expect(captured.exceptions[0]!.extra).toEqual({
       tenant: 'acme',
@@ -133,13 +148,25 @@ describe('sentrySink context', () => {
 describe('sentrySink resilience', () => {
   it('never throws when the SDK does', () => {
     const sdk: SentrySdkLike = {
-      captureException: () => { throw new Error('sdk broken'); },
-      captureMessage: () => { throw new Error('sdk broken'); },
+      captureException: () => {
+        throw new Error('sdk broken');
+      },
+      captureMessage: () => {
+        throw new Error('sdk broken');
+      },
       logger: {
-        debug: () => { throw new Error('sdk broken'); },
-        info: () => { throw new Error('sdk broken'); },
-        warn: () => { throw new Error('sdk broken'); },
-        error: () => { throw new Error('sdk broken'); },
+        debug: () => {
+          throw new Error('sdk broken');
+        },
+        info: () => {
+          throw new Error('sdk broken');
+        },
+        warn: () => {
+          throw new Error('sdk broken');
+        },
+        error: () => {
+          throw new Error('sdk broken');
+        },
       },
     };
     const sink = sentrySink({ sdk });
@@ -151,11 +178,19 @@ describe('sentrySink resilience', () => {
   it('still reaches the logs product when captureException throws', () => {
     const { captured } = fakeSdk();
     const sdk: SentrySdkLike = {
-      captureException: () => { throw new Error('sdk broken'); },
-      captureMessage: () => { throw new Error('sdk broken'); },
+      captureException: () => {
+        throw new Error('sdk broken');
+      },
+      captureMessage: () => {
+        throw new Error('sdk broken');
+      },
       logger: {
-        debug: () => {}, info: () => {}, warn: () => {},
-        error: (message, attributes) => { captured.logs.push({ method: 'error', message, attributes }); },
+        debug: () => {},
+        info: () => {},
+        warn: () => {},
+        error: (message, attributes) => {
+          captured.logs.push({ method: 'error', message, attributes });
+        },
       },
     };
     sentrySink({ sdk }).write(record());
@@ -180,8 +215,9 @@ describe('sentrySink options', () => {
 
   it('rejects something that is not a Sentry SDK', () => {
     expect(() => sentrySink({ sdk: {} as SentrySdkLike })).toThrow(OptionsError);
-    expect(() => sentrySink({ sdk: { captureException: () => {} } as unknown as SentrySdkLike }))
-      .toThrow(/captureException and captureMessage/);
+    expect(() => sentrySink({ sdk: { captureException: () => {} } as unknown as SentrySdkLike })).toThrow(
+      /captureException and captureMessage/,
+    );
   });
 
   it('is named sentry', () => {

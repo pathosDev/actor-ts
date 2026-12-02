@@ -49,19 +49,20 @@ export async function run({ actorTs, loadEntry }) {
 
   /** Echoes the raw frame back, so the client sees a binary frame it can check. */
   class BinaryEcho extends WebsocketServerActor {
-    onMessage(frame) { this.reply(frame); }
+    onMessage(frame) {
+      this.reply(frame);
+    }
   }
 
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create('smoke-ws-binary', sysOptions);
   let binding;
   try {
     const server = sys.spawn(BinaryEcho, 'binary-echo');
     const routeOptions = WebsocketRouteOptions.create().withCodec(rawCodec());
     try {
-      binding = await sys.extension(HttpExtensionId)
+      binding = await sys
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .bind(websocket('/ws', server, routeOptions));
     } catch (e) {
@@ -82,13 +83,20 @@ export async function run({ actorTs, loadEntry }) {
           .withReconnect({ maxAttempts: 5, initialDelayMs: 50 });
         super(clientOptions);
       }
-      onConnected() { this.sendRaw({ kind: 'binary', data: PAYLOAD }); }
-      onMessage(frame) { received.push(frame); }
+      onConnected() {
+        this.sendRaw({ kind: 'binary', data: PAYLOAD });
+      }
+      onMessage(frame) {
+        received.push(frame);
+      }
     }
     sys.spawn(BinaryClient, 'client');
 
-    await until(() => received.length > 0, 'a binary frame reached onMessage',
-      '(a Blob payload dropped as unrecognised looks exactly like this)');
+    await until(
+      () => received.length > 0,
+      'a binary frame reached onMessage',
+      '(a Blob payload dropped as unrecognised looks exactly like this)',
+    );
     const frame = received[0];
     if (frame.kind !== 'binary') throw new Error(`expected a binary frame, got kind '${frame.kind}'`);
     const bytes = [...frame.data];
@@ -114,14 +122,23 @@ export async function run({ actorTs, loadEntry }) {
           .withReconnect(false);
         super(clientOptions);
       }
-      onConnected() { this.sendRaw({ kind: 'binary', data: new Uint8Array(4096).fill(0xab) }); }
-      onMessage(f) { capped.frames.push(f); }
-      onDisconnected(cause) { capped.disconnects.push(cause?.message); }
+      onConnected() {
+        this.sendRaw({ kind: 'binary', data: new Uint8Array(4096).fill(0xab) });
+      }
+      onMessage(f) {
+        capped.frames.push(f);
+      }
+      onDisconnected(cause) {
+        capped.disconnects.push(cause?.message);
+      }
     }
     sys.spawn(CappedClient, 'capped');
 
-    await until(() => capped.disconnects.length > 0, 'the oversize binary frame closed the connection',
-      '(before the fix it was dropped as unrecognised and the socket stayed open)');
+    await until(
+      () => capped.disconnects.length > 0,
+      'the oversize binary frame closed the connection',
+      '(before the fix it was dropped as unrecognised and the socket stayed open)',
+    );
     if (capped.disconnects[0] !== 'oversize inbound frame') {
       throw new Error(`oversize binary frame produced the wrong cause: ${capped.disconnects[0]}`);
     }

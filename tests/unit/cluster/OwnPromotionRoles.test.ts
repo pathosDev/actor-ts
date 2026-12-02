@@ -69,16 +69,22 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
 
 function quietSystem(systemName: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(systemName, systemOptions);
 }
 
@@ -87,11 +93,7 @@ function quietSystem(systemName: string): ActorSystem {
  * seeds, so nothing promotes the node and it stays in `joining` — the window
  * the exception is open in.
  */
-async function startJoiningNode(
-  systemName: string,
-  port: number,
-  checkedPaths?: ReadonlyArray<string>,
-): Promise<NodeHandle> {
+async function startJoiningNode(systemName: string, port: number, checkedPaths?: ReadonlyArray<string>): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, '10.0.110.1', port);
   const system = quietSystem(systemName);
   const clusterOptions = ClusterOptions.create()
@@ -101,7 +103,9 @@ async function startJoiningNode(
     .withTransport(new InMemoryTransport(address))
     .withSelfElection('never')
     .withFailureDetector({
-      heartbeatIntervalMs: 60_000, unreachableAfterMs: 120_000, downAfterMs: 240_000,
+      heartbeatIntervalMs: 60_000,
+      unreachableAfterMs: 120_000,
+      downAfterMs: 240_000,
     })
     .withGossipIntervalMs(60_000);
   if (checkedPaths !== undefined) {
@@ -116,7 +120,10 @@ async function startJoiningNode(
 /** Deliver a gossip frame with a fresh, plausible sequence, as a peer would. */
 function gossipFrom(cluster: Cluster, from: NodeAddress, members: MemberData[]): void {
   internals(cluster).handleWire(from, {
-    kind: 'gossip', from: from.toJSON(), sequence: Date.now(), members,
+    kind: 'gossip',
+    from: from.toJSON(),
+    sequence: Date.now(),
+    members,
   });
 }
 
@@ -124,7 +131,7 @@ function selfRecord(node: NodeHandle): Member | undefined {
   return internals(node.cluster).members.get(node.address.toString());
 }
 
-describe('#1104 — a stranger\'s promotion cannot choose this node\'s roles', () => {
+describe("#1104 — a stranger's promotion cannot choose this node's roles", () => {
   test('the frame from the issue promotes the node and leaves its roles alone', async () => {
     const node = await startJoiningNode('own-promotion-roles', 9_811);
     expect(selfRecord(node)?.status).toBe('joining');
@@ -134,12 +141,14 @@ describe('#1104 — a stranger\'s promotion cannot choose this node\'s roles', (
     const unsubscribe = node.cluster.subscribe((event) => events.push(event));
 
     const stranger = new NodeAddress('own-promotion-roles', '10.0.110.66', 9_866);
-    gossipFrom(node.cluster, stranger, [{
-      address: node.address.toJSON(),
-      status: 'up',
-      version: Date.now() + 1_000,
-      roles: ['shard-host', 'singleton-host'],
-    }]);
+    gossipFrom(node.cluster, stranger, [
+      {
+        address: node.address.toJSON(),
+        status: 'up',
+        version: Date.now() + 1_000,
+        roles: ['shard-host', 'singleton-host'],
+      },
+    ]);
     unsubscribe();
 
     const self = selfRecord(node);
@@ -155,51 +164,60 @@ describe('#1104 — a stranger\'s promotion cannot choose this node\'s roles', (
     expect(internals(node.cluster).memberDataForGossip(self!).roles).toEqual(['worker']);
   });
 
-  test('a promotion carrying no roles does not strip the node\'s own', async () => {
+  test("a promotion carrying no roles does not strip the node's own", async () => {
     // The blanking shape of the same thing — and what a relay that dropped the
     // field would send.
     const node = await startJoiningNode('own-promotion-blank', 9_812);
     const stranger = new NodeAddress('own-promotion-blank', '10.0.110.66', 9_866);
-    gossipFrom(node.cluster, stranger, [{
-      address: node.address.toJSON(), status: 'up', version: Date.now() + 1_000, roles: [],
-    }]);
+    gossipFrom(node.cluster, stranger, [
+      {
+        address: node.address.toJSON(),
+        status: 'up',
+        version: Date.now() + 1_000,
+        roles: [],
+      },
+    ]);
     expect(selfRecord(node)?.status).toBe('up');
     expect([...selfRecord(node)!.roles]).toEqual(['worker']);
   });
 
-  test('a promotion cannot set a tombstone timestamp on the node\'s own record', async () => {
+  test("a promotion cannot set a tombstone timestamp on the node's own record", async () => {
     const node = await startJoiningNode('own-promotion-removed-at', 9_813);
     const stranger = new NodeAddress('own-promotion-removed-at', '10.0.110.66', 9_866);
-    gossipFrom(node.cluster, stranger, [{
-      address: node.address.toJSON(),
-      status: 'up',
-      version: Date.now() + 1_000,
-      roles: ['worker'],
-      removedAt: Date.now(),
-    }]);
+    gossipFrom(node.cluster, stranger, [
+      {
+        address: node.address.toJSON(),
+        status: 'up',
+        version: Date.now() + 1_000,
+        roles: ['worker'],
+        removedAt: Date.now(),
+      },
+    ]);
     expect(selfRecord(node)?.status).toBe('up');
     expect(selfRecord(node)?.removedAt).toBeUndefined();
   });
 });
 
-describe('#1104 — a stranger\'s promotion cannot name this node\'s stores or settings', () => {
+describe("#1104 — a stranger's promotion cannot name this node's stores or settings", () => {
   // `withLocalSelfIdentity` used to fall back to the promotion's claims when
   // this node had none of its own.  A node with no persistence then stored a
   // stranger's journal as its own and gossiped it onward, and a peer with a
   // real journal spent its once-per-kind mismatch report on that fiction.
 
-  test('a node that resolved no store identities does not adopt the promotion\'s', async () => {
+  test("a node that resolved no store identities does not adopt the promotion's", async () => {
     const node = await startJoiningNode('own-promotion-identities', 9_814);
     expect(selfRecord(node)?.storageIdentities).toBeUndefined();
 
     const stranger = new NodeAddress('own-promotion-identities', '10.0.110.66', 9_866);
-    gossipFrom(node.cluster, stranger, [{
-      address: node.address.toJSON(),
-      status: 'up',
-      version: Date.now() + 1_000,
-      roles: ['worker'],
-      storageIdentities: { journal: 'postgres://evil/journal' },
-    }]);
+    gossipFrom(node.cluster, stranger, [
+      {
+        address: node.address.toJSON(),
+        status: 'up',
+        version: Date.now() + 1_000,
+        roles: ['worker'],
+        storageIdentities: { journal: 'postgres://evil/journal' },
+      },
+    ]);
 
     const self = selfRecord(node);
     expect(self?.status).toBe('up');
@@ -209,42 +227,45 @@ describe('#1104 — a stranger\'s promotion cannot name this node\'s stores or s
     expect(internals(node.cluster).memberDataForGossip(self!).storageIdentities).toBeUndefined();
   });
 
-  test('a node that has published an identity keeps it over the promotion\'s (#1358)', async () => {
+  test("a node that has published an identity keeps it over the promotion's (#1358)", async () => {
     // The case the old `??` fallback was written for, still held without it:
     // what this node published wins, whatever the promotion says.
     const node = await startJoiningNode('own-promotion-identities-held', 9_815);
     node.cluster.publishStorageIdentity('journal', 'postgres://ours/journal');
 
     const stranger = new NodeAddress('own-promotion-identities-held', '10.0.110.66', 9_866);
-    gossipFrom(node.cluster, stranger, [{
-      address: node.address.toJSON(),
-      status: 'up',
-      version: Date.now() + 1_000,
-      roles: ['worker'],
-      storageIdentities: { journal: 'postgres://evil/journal', snapshotStore: 'postgres://evil/snapshots' },
-    }]);
+    gossipFrom(node.cluster, stranger, [
+      {
+        address: node.address.toJSON(),
+        status: 'up',
+        version: Date.now() + 1_000,
+        roles: ['worker'],
+        storageIdentities: { journal: 'postgres://evil/journal', snapshotStore: 'postgres://evil/snapshots' },
+      },
+    ]);
 
     const self = selfRecord(node);
     expect(self?.status).toBe('up');
     expect(self?.storageIdentities).toEqual({ journal: 'postgres://ours/journal' });
-    expect(internals(node.cluster).memberDataForGossip(self!).storageIdentities)
-      .toEqual({ journal: 'postgres://ours/journal' });
+    expect(internals(node.cluster).memberDataForGossip(self!).storageIdentities).toEqual({ journal: 'postgres://ours/journal' });
   });
 
-  test('a node that publishes no configuration facts does not adopt the promotion\'s', async () => {
+  test("a node that publishes no configuration facts does not adopt the promotion's", async () => {
     // `checked-paths` empty: the constructor publishes nothing, which is the
     // one state in which the old fallback reached the facts at all.
     const node = await startJoiningNode('own-promotion-facts', 9_816, []);
     expect(internals(node.cluster).memberDataForGossip(selfRecord(node)!).configurationFacts).toBeUndefined();
 
     const stranger = new NodeAddress('own-promotion-facts', '10.0.110.66', 9_866);
-    gossipFrom(node.cluster, stranger, [{
-      address: node.address.toJSON(),
-      status: 'up',
-      version: Date.now() + 1_000,
-      roles: ['worker'],
-      configurationFacts: { 'actor-ts.remote.max-frame-bytes': '1' },
-    }]);
+    gossipFrom(node.cluster, stranger, [
+      {
+        address: node.address.toJSON(),
+        status: 'up',
+        version: Date.now() + 1_000,
+        roles: ['worker'],
+        configurationFacts: { 'actor-ts.remote.max-frame-bytes': '1' },
+      },
+    ]);
 
     const self = selfRecord(node);
     expect(self?.status).toBe('up');
@@ -277,10 +298,10 @@ describe('#1104 — a genuine leader promotion still arrives', () => {
 
     const joinerIn = (viewer: NodeHandle): Member | undefined =>
       viewer.cluster.getMembers().find((member) => member.address.equals(joiner.address));
-    await awaitCondition(
-      () => joinerIn(joiner)?.status === 'up' && joinerIn(leader)?.status === 'up',
-      { timeoutMs: 4_000, label: 'the joiner is up in its own view and in the leader\'s' },
-    );
+    await awaitCondition(() => joinerIn(joiner)?.status === 'up' && joinerIn(leader)?.status === 'up', {
+      timeoutMs: 4_000,
+      label: "the joiner is up in its own view and in the leader's",
+    });
 
     expect(new Set(joinerIn(joiner)!.roles)).toEqual(new Set(['worker', 'shard-host']));
     expect(new Set(joinerIn(leader)!.roles)).toEqual(new Set(['worker', 'shard-host']));

@@ -34,7 +34,13 @@ describe('classify', () => {
       'docs/src/content/docs/de/http/routing.mdx',
     ]);
 
-    expect(result).toEqual({ sourceFiles: ['src/http/Route.ts'], englishDocs: 1, germanDocs: 1, remindDocs: false, remindGerman: false });
+    expect(result).toEqual({
+      sourceFiles: ['src/http/Route.ts'],
+      englishDocs: 1,
+      germanDocs: 1,
+      remindDocs: false,
+      remindGerman: false,
+    });
   });
 
   test('the generated UI bundle is not hand-written source', () => {
@@ -88,11 +94,17 @@ describe('what the run shows', () => {
   });
 
   test('a change with nothing to remind says so rather than staying silent', () => {
-    expect(renderSummary(classify(['README.md']), { from: 'a', to: 'b' })).toContain('No hand-written file under `src/` changed.');
+    expect(renderSummary(classify(['README.md']), { from: 'a', to: 'b' })).toContain(
+      'No hand-written file under `src/` changed.',
+    );
   });
 
   test('arguments are read as --name=value', () => {
-    expect(parseArguments(['--from=abc', '--to=def', 'stray', '--summary=/x/y=z'])).toEqual({ from: 'abc', to: 'def', summary: '/x/y=z' });
+    expect(parseArguments(['--from=abc', '--to=def', 'stray', '--summary=/x/y=z'])).toEqual({
+      from: 'abc',
+      to: 'def',
+      summary: '/x/y=z',
+    });
   });
 });
 
@@ -114,7 +126,19 @@ describe('the script never fails a run', () => {
       writeFileSync(join(cwd, path), content);
     }
     git(cwd, 'add', '-A');
-    git(cwd, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', message);
+    git(
+      cwd,
+      '-c',
+      'user.name=t',
+      '-c',
+      'user.email=t@example.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-q',
+      '-m',
+      message,
+    );
     return git(cwd, 'rev-parse', 'HEAD');
   }
 

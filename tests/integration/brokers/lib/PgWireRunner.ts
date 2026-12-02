@@ -57,8 +57,7 @@ export async function runPgWireSuite(options: PgWireSuiteOptions): Promise<void>
     env: process.env,
     label,
     async makeJournal() {
-      const journalOptions = PostgresJournalOptions.create()
-        .withUrl(url);
+      const journalOptions = PostgresJournalOptions.create().withUrl(url);
       return new PostgresJournal(journalOptions);
     },
     // The one place the tags-table JOIN meets a real server.  The in-process
@@ -73,8 +72,7 @@ export async function runPgWireSuite(options: PgWireSuiteOptions): Promise<void>
       return new PostgresSnapshotStore(snapshotStoreOptions);
     },
     async makeDurableStateStore() {
-      const durableStateOptions = PostgresDurableStateStoreOptions.create()
-        .withUrl(url);
+      const durableStateOptions = PostgresDurableStateStoreOptions.create().withUrl(url);
       return new PostgresDurableStateStore(durableStateOptions);
     },
   };

@@ -37,11 +37,8 @@ export class TestKit {
     this.manualScheduler = manualScheduler;
   }
 
-  static create(
-    name: string = 'test-kit',
-    options: TestKitOptions = {},
-  ): TestKit {
-    const resolvedOptions = (options as Partial<TestKitOptionsType>);
+  static create(name: string = 'test-kit', options: TestKitOptions = {}): TestKit {
+    const resolvedOptions = options as Partial<TestKitOptionsType>;
     const quiet = resolvedOptions.quiet ?? true;
     // Quiet default: install a NoopLogger + LogLevel.Off unless the caller
     // already set a logger / level.  The extra `quiet` field is ignored by
@@ -61,10 +58,7 @@ export class TestKit {
         ...(resolvedOptions.messageBoundary as Partial<MessageBoundaryOptionsType> | undefined),
       },
     });
-    return new TestKit(
-      system,
-      resolvedOptions.scheduler instanceof ManualScheduler ? resolvedOptions.scheduler : null,
-    );
+    return new TestKit(system, resolvedOptions.scheduler instanceof ManualScheduler ? resolvedOptions.scheduler : null);
   }
 
   /**
@@ -95,8 +89,8 @@ export class TestKit {
     if (!quiet) {
       throw new Error(
         'TestKit.settle: the /user tree was still busy after the turn budget. '
-        + 'That is an exchange with no end rather than one that needed longer — '
-        + 'two actors volleying, or a handler that re-sends to itself every turn.',
+          + 'That is an exchange with no end rather than one that needed longer — '
+          + 'two actors volleying, or a handler that re-sends to itself every turn.',
       );
     }
   }
@@ -117,8 +111,8 @@ export class TestKit {
     if (this.manualScheduler === null) {
       throw new Error(
         'TestKit.advance: this kit has no ManualScheduler, so there is no virtual '
-        + 'time to advance. Build it with TestKit.withManualScheduler(...), or pass '
-        + 'a ManualScheduler as the `scheduler` option.',
+          + 'time to advance. Build it with TestKit.withManualScheduler(...), or pass '
+          + 'a ManualScheduler as the `scheduler` option.',
       );
     }
     this.manualScheduler.advance(ms);

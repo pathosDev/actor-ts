@@ -17,11 +17,7 @@ import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
-import {
-  ClusterRouter,
-  ClusterRouterOptions,
-  pickRendezvous,
-} from '../../../../../src/cluster/router/index.js';
+import { ClusterRouter, ClusterRouterOptions, pickRendezvous } from '../../../../../src/cluster/router/index.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
 import { Broadcast } from '../../../../../src/Router.js';
 import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
@@ -36,7 +32,8 @@ import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
  */
 function awaitSelfUp(cluster: Cluster, what: string): Promise<void> {
   return awaitCondition(() => cluster.upMembers().length === 1, {
-    timeoutMs: 4_000, label: `${what}: self reached Up`,
+    timeoutMs: 4_000,
+    label: `${what}: self reached Up`,
   });
 }
 
@@ -80,15 +77,13 @@ describe('ClusterRouter — single node', () => {
         .withRouterType('round-robin')
         .withRouteePath('/user/worker');
       await awaitSelfUp(cluster, 'round-robin');
-      const router = sys.spawn(
-        ClusterRouter.factory<ReceivedMessage>(routerOptions),
-        'compute-router',
-      );
+      const router = sys.spawn(ClusterRouter.factory<ReceivedMessage>(routerOptions), 'compute-router');
       router.tell({ kind: 'work', id: '1' });
       router.tell({ kind: 'work', id: '2' });
       router.tell({ kind: 'work', id: '3' });
       await awaitCondition(() => received.length === 3, {
-        timeoutMs: 4_000, label: 'all three work messages reached the routee',
+        timeoutMs: 4_000,
+        label: 'all three work messages reached the routee',
       });
       expect(received).toEqual(['1', '2', '3']);
     } finally {
@@ -104,16 +99,13 @@ describe('ClusterRouter — single node', () => {
       sys.spawn(Worker, 'worker');
       const routerOptions = ClusterRouterOptions.create<ReceivedMessage>()
         .withCluster(cluster)
-        .withRole('compute')                       // filters out 'frontend'-only node
+        .withRole('compute') // filters out 'frontend'-only node
         .withRouterType('round-robin')
         .withRouteePath('/user/worker');
       // Self must be Up before the router builds its set, or "no routee
       // matched the role" is indistinguishable from "no member was Up yet".
       await awaitSelfUp(cluster, 'role filter');
-      const router = sys.spawn(
-        ClusterRouter.factory<ReceivedMessage>(routerOptions),
-        'role-router',
-      );
+      const router = sys.spawn(ClusterRouter.factory<ReceivedMessage>(routerOptions), 'role-router');
       router.tell({ kind: 'work', id: 'lost' });
       // Fixed wait on purpose: the claim is that nothing is delivered, and an
       // absence has nothing to poll for.
@@ -137,10 +129,7 @@ describe('ClusterRouter — single node', () => {
         .withRouteePath('/user/worker')
         .withExtractKey((m) => m.id);
       await awaitSelfUp(cluster, 'consistent-hashing');
-      const router = sys.spawn(
-        ClusterRouter.factory<ReceivedMessage>(routerOptions),
-        'ch-router',
-      );
+      const router = sys.spawn(ClusterRouter.factory<ReceivedMessage>(routerOptions), 'ch-router');
       // With a single routee everything pins to it; the consistency
       // property is more interesting in the multi-node test.  Here we
       // verify the message arrives intact and `extractKey` is invoked
@@ -148,7 +137,8 @@ describe('ClusterRouter — single node', () => {
       router.tell({ kind: 'work', id: 'order-42' });
       router.tell({ kind: 'work', id: 'order-43' });
       await awaitCondition(() => received.length === 2, {
-        timeoutMs: 4_000, label: 'both hashed messages reached the routee',
+        timeoutMs: 4_000,
+        label: 'both hashed messages reached the routee',
       });
       expect(received.sort()).toEqual(['order-42', 'order-43']);
     } finally {
@@ -167,13 +157,11 @@ describe('ClusterRouter — single node', () => {
         .withRouterType('broadcast')
         .withRouteePath('/user/worker');
       await awaitSelfUp(cluster, 'broadcast routerType');
-      const router = sys.spawn(
-        ClusterRouter.factory<ReceivedMessage>(routerOptions),
-        'bc-router',
-      );
+      const router = sys.spawn(ClusterRouter.factory<ReceivedMessage>(routerOptions), 'bc-router');
       router.tell({ kind: 'work', id: 'hello' });
       await awaitCondition(() => received.length === 1, {
-        timeoutMs: 4_000, label: 'the broadcast reached the routee',
+        timeoutMs: 4_000,
+        label: 'the broadcast reached the routee',
       });
       expect(received).toEqual(['hello']);
     } finally {
@@ -189,16 +177,14 @@ describe('ClusterRouter — single node', () => {
       sys.spawn(Worker, 'worker');
       const routerOptions = ClusterRouterOptions.create<ReceivedMessage>()
         .withCluster(cluster)
-        .withRouterType('round-robin')             // not broadcast type
+        .withRouterType('round-robin') // not broadcast type
         .withRouteePath('/user/worker');
       await awaitSelfUp(cluster, 'Broadcast<T> wrapping');
-      const router = sys.spawn(
-        ClusterRouter.factory<ReceivedMessage>(routerOptions),
-        'bc-msg-router',
-      );
+      const router = sys.spawn(ClusterRouter.factory<ReceivedMessage>(routerOptions), 'bc-msg-router');
       router.tell(new Broadcast({ kind: 'work', id: 'announce' }));
       await awaitCondition(() => received.length === 1, {
-        timeoutMs: 4_000, label: 'the wrapped broadcast reached the routee',
+        timeoutMs: 4_000,
+        label: 'the wrapped broadcast reached the routee',
       });
       // Single routee → seen once.  In a 3-node cluster this would land
       // 3× — the multi-node test covers that.

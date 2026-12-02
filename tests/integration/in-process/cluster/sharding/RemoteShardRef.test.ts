@@ -34,7 +34,9 @@ const ENTITY_ID = 'user-1';
 let created = 0;
 
 class Entity extends Actor<Command> {
-  override preStart(): void { created++; }
+  override preStart(): void {
+    created++;
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -66,9 +68,7 @@ type Node = {
 let running: Node[] = [];
 
 async function startNode(systemName: string, port: number, seeds: string[] = []): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -94,19 +94,24 @@ async function startNode(systemName: string, port: number, seeds: string[] = [])
 
 /** Which node currently has a live shard actor for `entityId`'s shard. */
 function nodesHostingShard(nodes: Node[], entityId: string): Node[] {
-  return nodes.filter((node) => node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${hashShardId(entityId, NUM_SHARDS)}`,
-  ]).isSome());
+  return nodes.filter((node) =>
+    node.system
+      ._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${hashShardId(entityId, NUM_SHARDS)}`])
+      .isSome(),
+  );
 }
 
 /** Which node currently has the entity actor itself. */
 function nodesHostingEntity(nodes: Node[], entityId: string): Node[] {
-  return nodes.filter((node) => node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${hashShardId(entityId, NUM_SHARDS)}`,
-    `entity-${entityId}`,
-  ]).isSome());
+  return nodes.filter((node) =>
+    node.system
+      ._resolvePath([
+        ...regionSegments(node.system.name, TYPE_NAME),
+        `shard-${hashShardId(entityId, NUM_SHARDS)}`,
+        `entity-${entityId}`,
+      ])
+      .isSome(),
+  );
 }
 
 afterEach(async () => {

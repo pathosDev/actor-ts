@@ -30,11 +30,7 @@ import type { LogContextData } from '../../../../../src/LogContext.js';
 import { LogLevel, NoopLogger, type Logger } from '../../../../../src/Logger.js';
 import { gracefulStop } from '../../../../../src/pattern/GracefulStop.js';
 import type { Journal } from '../../../../../src/persistence/Journal.js';
-import {
-  JournalConcurrencyError,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../../../../../src/persistence/JournalTypes.js';
+import { JournalConcurrencyError, type JournalEntry, type PersistentEvent } from '../../../../../src/persistence/JournalTypes.js';
 import { InMemoryJournal } from '../../../../../src/persistence/journals/InMemoryJournal.js';
 import { PersistenceExtensionId, type PersistenceExtension } from '../../../../../src/persistence/PersistenceExtension.js';
 import {
@@ -66,19 +62,30 @@ type Observations = {
 class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly observations: Observations) {
+  constructor(
+    persistenceId: string,
+    private readonly observations: Observations,
+  ) {
     super();
     this.persistenceId = persistenceId;
     observations.current = this;
   }
 
-  get value(): number { return this.state.value; }
+  get value(): number {
+    return this.state.value;
+  }
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { value: state.value + event.amount }; }
+  onEvent(state: State, event: Event): State {
+    return { value: state.value + event.amount };
+  }
 
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
 
   async onCommand(_state: State, command: Command): Promise<void> {
     await this.persist({ kind: 'added', amount: command.amount });
@@ -96,7 +103,9 @@ class SlowHeadJournal implements Journal {
   async highestSeq(persistenceId: string): Promise<number> {
     const head = await this.inner.highestSeq(persistenceId);
     // The delay is the fixture: a head probe that answers a round trip later.
-    await new Promise((resolve) => { setTimeout(resolve, 5); });
+    await new Promise((resolve) => {
+      setTimeout(resolve, 5);
+    });
     return head;
   }
 
@@ -112,15 +121,22 @@ class SlowHeadJournal implements Journal {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 /** Every append fails with a `JournalConcurrencyError` until `losses` have been spent. */
 class LosesFirstAppendsJournal implements Journal {
   appendCalls = 0;
 
-  constructor(private readonly inner: Journal, private losses: number) {}
+  constructor(
+    private readonly inner: Journal,
+    private losses: number,
+  ) {}
 
   async append<E = unknown>(
     persistenceId: string,
@@ -139,33 +155,59 @@ class LosesFirstAppendsJournal implements Journal {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 /** Keeps every line at every level, so a test can tell the escalation's ERROR from silence. */
 class RecordingLogger implements Logger {
   readonly records: Array<{ readonly level: string; readonly message: string }> = [];
 
-  constructor(readonly level: LogLevel = LogLevel.Debug, private readonly root: RecordingLogger | null = null) {}
+  constructor(
+    readonly level: LogLevel = LogLevel.Debug,
+    private readonly root: RecordingLogger | null = null,
+  ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
-  debug(message: string): void { this.sink.records.push({ level: 'debug', message }); }
-  info(message: string): void { this.sink.records.push({ level: 'info', message }); }
-  warn(message: string): void { this.sink.records.push({ level: 'warn', message }); }
-  error(message: string): void { this.sink.records.push({ level: 'error', message }); }
+  debug(message: string): void {
+    this.sink.records.push({ level: 'debug', message });
+  }
+  info(message: string): void {
+    this.sink.records.push({ level: 'info', message });
+  }
+  warn(message: string): void {
+    this.sink.records.push({ level: 'warn', message });
+  }
+  error(message: string): void {
+    this.sink.records.push({ level: 'error', message });
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 
   /** The escalation line `_escalateRemoteAppend` writes — not the supervisor's echo of the failure it causes. */
   escalations(): string[] {
     return this.records
-      .filter((record) => record.level === 'error'
-        && record.message.startsWith('replicated-es ')
-        && record.message.includes('could not be written to the local journal'))
+      .filter(
+        (record) =>
+          record.level === 'error'
+          && record.message.startsWith('replicated-es ')
+          && record.message.includes('could not be written to the local journal'),
+      )
       .map((record) => record.message);
   }
 }
@@ -187,9 +229,10 @@ async function startReplica(
   config?: ConfigObject,
   logger?: RecordingLogger,
 ): Promise<Replica> {
-  let options = logger === undefined
-    ? ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off)
-    : ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
+  let options =
+    logger === undefined
+      ? ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off)
+      : ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
   if (config) options = options.withConfig(config);
   const system = ActorSystem.create(name, options);
   const extension = system.extension(PersistenceExtensionId);
@@ -208,7 +251,11 @@ async function startReplica(
 
 async function stopReplica(replica: Replica): Promise<void> {
   await assertCompletesWithin(replica.cluster.leave(), TEARDOWN_BUDGET_MS, `${replica.system.name}: cluster.leave() settled`);
-  await assertCompletesWithin(replica.system.terminate(), TEARDOWN_BUDGET_MS, `${replica.system.name}: system.terminate() settled`);
+  await assertCompletesWithin(
+    replica.system.terminate(),
+    TEARDOWN_BUDGET_MS,
+    `${replica.system.name}: system.terminate() settled`,
+  );
 }
 
 function peerEnvelope(persistenceId: string, seqAtReplica: number, amount: number): ReplicatedEventEnvelope<Event> {
@@ -233,7 +280,7 @@ async function storedEventIds(journal: Journal, persistenceId: string): Promise<
   return events.map((persisted) => persisted.event.eventId);
 }
 
-describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a serialized chain (#958)', () => {
+describe("ReplicatedEventSourcedActor — a peer's event is appended in a serialized chain (#958)", () => {
   test('a burst of envelopes delivered back to back lands in the local journal, each exactly once', async () => {
     const journal = new SlowHeadJournal(new InMemoryJournal());
     const replica = await startReplica('remote-append-burst', 85_101, journal, 'ra-burst');
@@ -241,10 +288,13 @@ describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a seria
       const burst = Array.from({ length: 10 }, (_, i) => peerEnvelope(replica.persistenceId, i + 1, i + 1));
       for (const envelope of burst) deliver(replica, envelope);
       await awaitCondition(async () => (await journal.highestSeq(replica.persistenceId)) === burst.length, {
-        ...WAIT, label: 'every envelope reached the local journal',
+        ...WAIT,
+        label: 'every envelope reached the local journal',
       });
       // Give a straggler the chance to land twice before counting.
-      await new Promise((resolve) => { setTimeout(resolve, 50); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 50);
+      });
       expect(await storedEventIds(journal, replica.persistenceId)).toEqual(burst.map((e) => e.eventId));
       expect(replica.observations.current!.value).toBe(55);
 
@@ -253,7 +303,8 @@ describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a seria
       const recoveriesBefore = replica.observations.recovered.length;
       replica.system.spawn(() => new Counter(replica.persistenceId, replica.observations), 'counter-restarted');
       await awaitCondition(() => replica.observations.recovered.length === recoveriesBefore + 1, {
-        ...WAIT, label: 'the restarted replica recovered',
+        ...WAIT,
+        label: 'the restarted replica recovered',
       });
       expect(replica.observations.recovered.at(-1)).toEqual({ value: 55 });
     } finally {
@@ -268,7 +319,8 @@ describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a seria
       const envelope = peerEnvelope(replica.persistenceId, 1, 7);
       deliver(replica, envelope);
       await awaitCondition(async () => (await storedEventIds(journal, replica.persistenceId)).length === 1, {
-        ...WAIT, label: 'the third attempt wrote the event',
+        ...WAIT,
+        label: 'the third attempt wrote the event',
       });
       expect(journal.appendCalls).toBe(3);
       expect(await storedEventIds(journal, replica.persistenceId)).toEqual([envelope.eventId]);
@@ -291,7 +343,8 @@ describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a seria
 
       replica.extension.journalBreaker!.setState('closed');
       await awaitCondition(async () => (await journal.highestSeq(replica.persistenceId)) === 1, {
-        ...WAIT, label: 'a retry wrote the event after the breaker closed',
+        ...WAIT,
+        label: 'a retry wrote the event after the breaker closed',
       });
       expect(await storedEventIds(journal, replica.persistenceId)).toEqual([envelope.eventId]);
     } finally {
@@ -300,10 +353,7 @@ describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a seria
   });
 
   test('a spent retry budget fails the actor, so its supervisor sees the incomplete journal', async () => {
-    const journal = new AppendRejectsJournal(
-      new InMemoryJournal(),
-      () => new JournalUnavailableError('append'),
-    );
+    const journal = new AppendRejectsJournal(new InMemoryJournal(), () => new JournalUnavailableError('append'));
     const replica = await startReplica('remote-append-exhausted', 85_104, journal, 'ra-exhausted', {
       'actor-ts': { 'circuit-breaker': { 'persistence-journal': { 'max-failures': 100 } } },
     });
@@ -313,7 +363,8 @@ describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a seria
       // Default supervision restarts the actor; the new instance recovers from
       // a journal that does not hold the event.
       await awaitCondition(() => replica.observations.recovered.length === 2, {
-        ...WAIT, label: 'the actor failed and was restarted',
+        ...WAIT,
+        label: 'the actor failed and was restarted',
       });
       expect(journal.appendCalls).toBe(3);
       expect(replica.observations.recovered[1]).toEqual({ value: 0 });
@@ -341,10 +392,13 @@ describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a seria
       const next = peerEnvelope(replica.persistenceId, 2, 6);
       deliver(replica, next);
       await awaitCondition(async () => (await storedEventIds(journal, replica.persistenceId)).includes(next.eventId), {
-        ...WAIT, label: 'the second envelope was stored',
+        ...WAIT,
+        label: 'the second envelope was stored',
       });
       // An absence: a retry of the first one would come after its 100 ms backoff.
-      await new Promise((resolve) => { setTimeout(resolve, 300); });
+      await new Promise((resolve) => {
+        setTimeout(resolve, 300);
+      });
 
       expect(await storedEventIds(journal, replica.persistenceId)).toEqual([landed.eventId, next.eventId]);
       expect(journal.callsTo('append')).toBe(2);
@@ -359,14 +413,19 @@ describe('ReplicatedEventSourcedActor — a peer\'s event is appended in a seria
   test('an outcome the journal cannot be read to settle is not retried — it escalates after one append', async () => {
     // The recovery's replay is the one scripted call that passes; from then on
     // the append fails before reaching the store and every read-back fails.
-    const journalFaults = FaultInjectingJournalOptions.create()
-      .withFailOn('append', 'read')
-      .withFailAfterCalls(1);
+    const journalFaults = FaultInjectingJournalOptions.create().withFailOn('append', 'read').withFailAfterCalls(1);
     const journal = new FaultInjectingJournal(new InMemoryJournal(), journalFaults);
     const logger = new RecordingLogger();
-    const replica = await startReplica('remote-append-unsettled', 85_106, journal, 'ra-unsettled', {
-      'actor-ts': { 'circuit-breaker': { 'persistence-journal': { 'max-failures': 100 } } },
-    }, logger);
+    const replica = await startReplica(
+      'remote-append-unsettled',
+      85_106,
+      journal,
+      'ra-unsettled',
+      {
+        'actor-ts': { 'circuit-breaker': { 'persistence-journal': { 'max-failures': 100 } } },
+      },
+      logger,
+    );
     try {
       deliver(replica, peerEnvelope(replica.persistenceId, 1, 3));
       await awaitCondition(() => logger.escalations().length === 1, { ...WAIT, label: 'the unsettled append escalated' });

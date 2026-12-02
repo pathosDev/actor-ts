@@ -64,8 +64,12 @@ function systemWith(name: string, actorTs: ConfigObject): ActorSystem {
 
 /** A gate the test may open; the hook above opens it otherwise. */
 function newGate(): Promise<void> {
-  let open = (): void => { /* replaced below */ };
-  const opened = new Promise<void>((resolve) => { open = resolve; });
+  let open = (): void => {
+    /* replaced below */
+  };
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
   shutGates.push(open);
   return opened;
 }
@@ -101,7 +105,9 @@ const aNumber = (index: number): number => index + 1;
 
 /** Parks on message 0 so that everything after it has to queue. */
 class Latched extends Actor<number> {
-  constructor(private readonly gate: Promise<void>) { super(); }
+  constructor(private readonly gate: Promise<void>) {
+    super();
+  }
 
   override async onReceive(message: number): Promise<void> {
     if (message === 0) await this.gate;
@@ -141,11 +147,15 @@ describe('a deployment entry bounds the actors its key matches (#868)', () => {
       override onReceive(): void {}
     }
     class Connection extends Actor<number> {
-      override preStart(): void { this.context.spawn(() => new Latched(gate), 'session'); }
+      override preStart(): void {
+        this.context.spawn(() => new Latched(gate), 'session');
+      }
       override onReceive(): void {}
     }
     class Hub extends Actor<number> {
-      override preStart(): void { this.context.spawn(Connection, 'connection'); }
+      override preStart(): void {
+        this.context.spawn(Connection, 'connection');
+      }
       override onReceive(): void {}
     }
 
@@ -155,10 +165,9 @@ describe('a deployment entry bounds the actors its key matches (#868)', () => {
     const poolCell = cellOf(pool);
     const hubCell = cellOf(hub);
     await awaitCondition(() => poolCell.children.length === 3, { label: 'the pool spawned its three workers' });
-    await awaitCondition(
-      () => hubCell.children.length === 1 && cellOf(hubCell.children[0]!).children.length === 1,
-      { label: 'the hub spawned its connection, and the connection its session' },
-    );
+    await awaitCondition(() => hubCell.children.length === 1 && cellOf(hubCell.children[0]!).children.length === 1, {
+      label: 'the hub spawned its connection, and the connection its session',
+    });
 
     for (const worker of poolCell.children) {
       expect(worker.path.name).toMatch(/^worker-[123]$/);
@@ -187,21 +196,24 @@ describe('a deployment entry bounds the actors its key matches (#868)', () => {
     const gate = newGate();
 
     class Level extends Actor<number> {
-      override preStart(): void { this.context.spawn(() => new Latched(gate), 'other'); }
+      override preStart(): void {
+        this.context.spawn(() => new Latched(gate), 'other');
+      }
       override onReceive(): void {}
     }
     class Top extends Actor<number> {
-      override preStart(): void { this.context.spawn(Level, 'level'); }
+      override preStart(): void {
+        this.context.spawn(Level, 'level');
+      }
       override onReceive(): void {}
     }
 
     const top = system.spawn(Top, 'top');
     const namesake = system.spawn(() => new Latched(gate), 'other');
     const topCell = cellOf(top);
-    await awaitCondition(
-      () => topCell.children.length === 1 && cellOf(topCell.children[0]!).children.length === 1,
-      { label: 'top spawned level, and level spawned other' },
-    );
+    await awaitCondition(() => topCell.children.length === 1 && cellOf(topCell.children[0]!).children.length === 1, {
+      label: 'top spawned level, and level spawned other',
+    });
     const nested = cellOf(topCell.children[0]!).children[0] as ActorRef<number>;
     expect(nested.path.toString()).toEndWith('/user/top/level/other');
 
@@ -278,15 +290,24 @@ class CountingDispatcher implements Dispatcher {
 
   execute(task: () => void | Promise<void>): void {
     this.turns += 1;
-    setImmediate(() => { void task(); });
+    setImmediate(() => {
+      void task();
+    });
   }
 }
 
 /** Records the dispatcher turn each message was handled in. */
 class TurnRecorder extends Actor<string> {
-  constructor(private readonly turns: number[], private readonly readTurn: () => number) { super(); }
+  constructor(
+    private readonly turns: number[],
+    private readonly readTurn: () => number,
+  ) {
+    super();
+  }
 
-  override onReceive(): void { this.turns.push(this.readTurn()); }
+  override onReceive(): void {
+    this.turns.push(this.readTurn());
+  }
 }
 
 /** Sizes of consecutive runs of equal turn numbers, in order. */
@@ -295,25 +316,22 @@ function batchSizesOf(turns: ReadonlyArray<number>): number[] {
   let previous: number | null = null;
   for (const turn of turns) {
     if (turn === previous) sizes[sizes.length - 1] += 1;
-    else { sizes.push(1); previous = turn; }
+    else {
+      sizes.push(1);
+      previous = turn;
+    }
   }
   return sizes;
 }
 
 /** The batches `count` messages took on a fresh counting dispatcher, for the actor spawned at `name`. */
-async function batchesAt(
-  system: ActorSystem,
-  name: string,
-  count: number,
-  pinnedThroughput?: number,
-): Promise<number[]> {
+async function batchesAt(system: ActorSystem, name: string, count: number, pinnedThroughput?: number): Promise<number[]> {
   const turns: number[] = [];
   const dispatcher = new CountingDispatcher();
-  const recorderOptions = pinnedThroughput === undefined
-    ? ActorOptions.create<string>().withDispatcher(dispatcher)
-    : ActorOptions.create<string>()
-      .withDispatcher(dispatcher)
-      .withThroughput(pinnedThroughput);
+  const recorderOptions =
+    pinnedThroughput === undefined
+      ? ActorOptions.create<string>().withDispatcher(dispatcher)
+      : ActorOptions.create<string>().withDispatcher(dispatcher).withThroughput(pinnedThroughput);
   const ref = system.spawn(() => new TurnRecorder(turns, () => dispatcher.turns), name, recorderOptions);
   // `tell` is synchronous and the dispatcher runs on the next macrotask, so
   // all of them are queued before the first turn starts.
@@ -361,10 +379,14 @@ class ParkingEntity extends Actor<PingCommand> {
   static gate: Promise<void> = Promise.resolve();
   parked = false;
 
-  override preStart(): void { ParkingEntity.spawned.push(this); }
+  override preStart(): void {
+    ParkingEntity.spawned.push(this);
+  }
 
   /** The cell seam wants a ref, and only the instance can reach its own. */
-  get ref(): ActorRef<PingCommand> { return this.self; }
+  get ref(): ActorRef<PingCommand> {
+    return this.self;
+  }
 
   override async onReceive(_message: PingCommand): Promise<void> {
     if (this.parked) return;
@@ -373,11 +395,12 @@ class ParkingEntity extends Actor<PingCommand> {
   }
 }
 
-const pingEnvelope = (entityId: string): ShardInbox => ({
-  kind: 'sharding.EntityEnvelope',
-  entityId,
-  message: { kind: 'ping' } satisfies PingCommand,
-}) as ShardInbox;
+const pingEnvelope = (entityId: string): ShardInbox =>
+  ({
+    kind: 'sharding.EntityEnvelope',
+    entityId,
+    message: { kind: 'ping' } satisfies PingCommand,
+  }) as ShardInbox;
 
 describe('who wrote the class decides what an entry reaches (#868)', () => {
   test('"/**" and "/system/**" leave a framework actor and the /user guardian unbounded', () => {
@@ -411,11 +434,7 @@ describe('who wrote the class decides what an entry reaches (#868)', () => {
     // Driven directly under `/system`, where `ClusterSharding` puts a region,
     // because the only thing deciding the entity's queue is the tree it lands in.
     const config: ShardConfig = { typeName: 'probe', shardId: 0, entityActor: ParkingEntity };
-    const shard = system._spawnSystemActor<ShardInbox>(
-      () => new Shard(config),
-      SystemGroups.clusterSharding,
-      'shard-0',
-    );
+    const shard = system._spawnSystemActor<ShardInbox>(() => new Shard(config), SystemGroups.clusterSharding, 'shard-0');
     expect(shard.path.toString()).toEndWith('/system/cluster/sharding/shard-0');
     shard.tell(pingEnvelope('e-1'));
     await awaitCondition(() => ParkingEntity.spawned.length === 1 && ParkingEntity.spawned[0]!.parked, {
@@ -439,9 +458,13 @@ const isNegative = (message: unknown): boolean => typeof message === 'number' &&
 class DeclaringLatched extends Latched {
   started = false;
 
-  override preStart(): void { this.started = true; }
+  override preStart(): void {
+    this.started = true;
+  }
 
-  override _controlMessages(): (message: unknown) => boolean { return isNegative; }
+  override _controlMessages(): (message: unknown) => boolean {
+    return isNegative;
+  }
 }
 
 describe('a declaring actor keeps its entry bound on the control-aware queue (#868)', () => {
@@ -526,11 +549,13 @@ describe('the lookup costs nothing without a block, and renders no path (#868)',
     ['a block whose keys match nothing', { deployment: { '/user/elsewhere': { throughput: 2 }, '/user/x-*': {} } }],
   ];
 
-  test.each(renderCases)('with %s, a plain actor\'s path is still unrendered after spawn and start', async (_label, actorTs) => {
+  test.each(renderCases)("with %s, a plain actor's path is still unrendered after spawn and start", async (_label, actorTs) => {
     const system = systemWith('deployment-render', actorTs);
     let started = false;
     class Plain extends Actor<number> {
-      override preStart(): void { started = true; }
+      override preStart(): void {
+        started = true;
+      }
       override onReceive(): void {}
     }
     const plain = system.spawn(Plain, 'plain');

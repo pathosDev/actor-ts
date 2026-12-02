@@ -99,7 +99,9 @@ export const PostgresJournalOptions = PostgresJournalOptionsBuilder;
 
 /** The connection rules every Postgres store shares — see `PostgresOptionsValidatorBase`. */
 export class PostgresJournalOptionsValidator extends PostgresOptionsValidatorBase<PostgresJournalOptionsType> {
-  constructor() { super('PostgresJournalOptions'); }
+  constructor() {
+    super('PostgresJournalOptions');
+  }
 
   protected rules(s: Partial<PostgresJournalOptionsType>): void {
     this.checkConnection(s);

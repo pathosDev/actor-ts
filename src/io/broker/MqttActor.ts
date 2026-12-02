@@ -124,9 +124,11 @@ type SubscriptionEntry<T> = {
  * message enters the mailbox.  See {@link MqttQos} for what each level then
  * guarantees.
  */
-export abstract class MqttActor<T = unknown, TSelf = never>
-  extends BrokerActor<MqttOptionsType, MqttActorMessage<T, TSelf>, MqttPublish> {
-
+export abstract class MqttActor<T = unknown, TSelf = never> extends BrokerActor<
+  MqttOptionsType,
+  MqttActorMessage<T, TSelf>,
+  MqttPublish
+> {
   private client: MqttClientLike | null = null;
   private _codec: MqttCodec<unknown> | null = null;
   /** False until `preStart` — before that `subscribe()` only records. */
@@ -171,9 +173,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
    * supervisor.
    */
   protected onInvalidMessage(error: MqttDecodeError, _message: MqttMessage<T>): void | Promise<void> {
-    this.log.warn(
-      `MqttActor: dropping undecodable payload on '${error.topic ?? '<unknown>'}': ${error.message}`,
-    );
+    this.log.warn(`MqttActor: dropping undecodable payload on '${error.topic ?? '<unknown>'}': ${error.message}`);
   }
 
   /**
@@ -247,9 +247,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
       try {
         bytes = this.codec().encode(payload);
       } catch (err) {
-        this.log.error(
-          `MqttActor: encode failed, dropping publish to '${topic}': ${(err as Error).message}`,
-        );
+        this.log.error(`MqttActor: encode failed, dropping publish to '${topic}': ${(err as Error).message}`);
         return false;
       }
     }
@@ -289,9 +287,21 @@ export abstract class MqttActor<T = unknown, TSelf = never>
     // actor's public protocol, open to anyone who holds the ref.
     const envelope = command as MqttCommand<T> | MqttSignal<T>;
     return match(envelope)
-      .with({ kind: 'mqtt-inbound' }, (m) => isMqttSignal(m), (m) => this.onMqttInbound(m))
-      .with({ kind: 'mqtt-connected' }, (m) => isMqttSignal(m), () => this.onMqttConnected())
-      .with({ kind: 'mqtt-disconnected' }, (m) => isMqttSignal(m), (m) => this.onMqttDisconnected(m))
+      .with(
+        { kind: 'mqtt-inbound' },
+        (m) => isMqttSignal(m),
+        (m) => this.onMqttInbound(m),
+      )
+      .with(
+        { kind: 'mqtt-connected' },
+        (m) => isMqttSignal(m),
+        () => this.onMqttConnected(),
+      )
+      .with(
+        { kind: 'mqtt-disconnected' },
+        (m) => isMqttSignal(m),
+        (m) => this.onMqttDisconnected(m),
+      )
       .with({ kind: 'publish' }, (m) => this.onPublish(m))
       .with({ kind: 'subscribe' }, (m) => this.onSubscribe(m))
       .with({ kind: 'unsubscribe' }, (m) => this.onUnsubscribe(m))
@@ -356,7 +366,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
       } catch (err) {
         if (!(err instanceof MqttDecodeError)) {
           acknowledgment?.fail(err instanceof Error ? err : new Error(String(err)));
-          throw err;  // ordinary supervision
+          throw err; // ordinary supervision
         }
         try {
           await this.onInvalidMessage(err, message);
@@ -367,7 +377,10 @@ export abstract class MqttActor<T = unknown, TSelf = never>
       }
     }
     if (acknowledgment === undefined) return;
-    if (replies.length === 0) { acknowledgment.acknowledge(); return; }
+    if (replies.length === 0) {
+      acknowledgment.acknowledge();
+      return;
+    }
     void Promise.all(replies).then(
       () => acknowledgment.acknowledge(),
       (error: unknown) => acknowledgment.fail(error instanceof Error ? error : new Error(String(error))),
@@ -401,7 +414,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
       entry = { qos: options.qos, deliverToSelf: false, targets: new Map() };
       this.registry.set(topic, entry);
     } else if (options.qos !== undefined && !fromExternal) {
-      entry.qos = options.qos;  // last-writer-wins among the actor's own calls
+      entry.qos = options.qos; // last-writer-wins among the actor's own calls
     }
     if (options.target) {
       this.attachTarget(entry, options.target, fromExternal ? 'external' : 'own');
@@ -411,11 +424,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
     }
     if (fromExternal && introduced) {
       this.announceIntroducedFilter(topic, entry.qos, options.target);
-    } else if (
-      fromExternal
-      && options.qos !== undefined
-      && this.effectiveQos(options.qos) !== this.effectiveQos(entry.qos)
-    ) {
+    } else if (fromExternal && options.qos !== undefined && this.effectiveQos(options.qos) !== this.effectiveQos(entry.qos)) {
       this.announceKeptQos(topic, options.qos, entry.qos);
     }
     if (this.connectionState === 'connected' && this.client) {
@@ -433,11 +442,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
    * second time.  The reverse — the subclass declaring a ref a controller
    * attached earlier — is the subclass adopting it, which it may do.
    */
-  private attachTarget(
-    entry: SubscriptionEntry<T>,
-    target: ActorRef<MqttMessage<T>>,
-    origin: TargetOrigin,
-  ): void {
+  private attachTarget(entry: SubscriptionEntry<T>, target: ActorRef<MqttMessage<T>>, origin: TargetOrigin): void {
     if (origin === 'own' || !entry.targets.has(target)) entry.targets.set(target, origin);
   }
 
@@ -487,18 +492,12 @@ export abstract class MqttActor<T = unknown, TSelf = never>
    * new is that a sender can now drive a log line on a success path at will,
    * which is what {@link sanitizeForSubscribeLog} answers.
    */
-  private announceIntroducedFilter(
-    topic: string,
-    qos: MqttQos | undefined,
-    target?: ActorRef<MqttMessage<T>>,
-  ): void {
-    const destination = target
-      ? `actor '${sanitizeForSubscribeLog(target.path.toString())}'`
-      : "this actor's own onMessage";
+  private announceIntroducedFilter(topic: string, qos: MqttQos | undefined, target?: ActorRef<MqttMessage<T>>): void {
+    const destination = target ? `actor '${sanitizeForSubscribeLog(target.path.toString())}'` : "this actor's own onMessage";
     this.log.info(
       'MqttActor: external subscribe introduced broker filter '
-      + `'${sanitizeForSubscribeLog(topic)}' at QoS ${this.effectiveQos(qos)}, `
-      + `delivering to ${destination}`,
+        + `'${sanitizeForSubscribeLog(topic)}' at QoS ${this.effectiveQos(qos)}, `
+        + `delivering to ${destination}`,
     );
   }
 
@@ -526,8 +525,8 @@ export abstract class MqttActor<T = unknown, TSelf = never>
   private announceKeptQos(topic: string, asked: MqttQos, kept: MqttQos | undefined): void {
     this.log.info(
       `MqttActor: external subscribe asked QoS ${this.effectiveQos(asked)} for filter `
-      + `'${sanitizeForSubscribeLog(topic)}', which the actor already holds at QoS `
-      + `${this.effectiveQos(kept)}; kept QoS ${this.effectiveQos(kept)}`,
+        + `'${sanitizeForSubscribeLog(topic)}', which the actor already holds at QoS `
+        + `${this.effectiveQos(kept)}; kept QoS ${this.effectiveQos(kept)}`,
     );
   }
 
@@ -546,11 +545,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
    *   `unsubscribe` — it owns the registry, so it drops the named target
    *   whatever its origin, or the own delivery when none is named.  #1510.
    */
-  private removeSubscription(
-    topic: string,
-    target: ActorRef<MqttMessage<T>> | undefined,
-    fromExternal: boolean,
-  ): void {
+  private removeSubscription(topic: string, target: ActorRef<MqttMessage<T>> | undefined, fromExternal: boolean): void {
     const entry = this.registry.get(topic);
     if (!entry) return;
     if (target) {
@@ -593,7 +588,10 @@ export abstract class MqttActor<T = unknown, TSelf = never>
       const entry = this.registry.get(pattern);
       if (!entry) continue;
       for (const target of entry.targets.keys()) {
-        if (target.path.toString() === key) { entry.targets.delete(target); break; }
+        if (target.path.toString() === key) {
+          entry.targets.delete(target);
+          break;
+        }
       }
       if (!entry.deliverToSelf && entry.targets.size === 0) {
         this.registry.delete(pattern);
@@ -662,7 +660,9 @@ export abstract class MqttActor<T = unknown, TSelf = never>
     await super.preStart();
   }
 
-  protected configKey(): string { return ConfigKeys.io.broker.mqtt.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.mqtt.root;
+  }
 
   protected builtInDefaultOptions(): Partial<MqttOptionsType> {
     return {
@@ -678,14 +678,24 @@ export abstract class MqttActor<T = unknown, TSelf = never>
     return readMqttOptionsFromConfig(config);
   }
 
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_MQTT_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_MQTT_LEAVES;
+  }
 
-  protected requiredOptions(): ReadonlyArray<keyof MqttOptionsType> { return ['brokerUrl']; }
-  protected override optionsValidator(): MqttOptionsValidator { return new MqttOptionsValidator(); }
-  protected endpointLabel(): string { return this.options.brokerUrl ?? '<unknown>'; }
+  protected requiredOptions(): ReadonlyArray<keyof MqttOptionsType> {
+    return ['brokerUrl'];
+  }
+  protected override optionsValidator(): MqttOptionsValidator {
+    return new MqttOptionsValidator();
+  }
+  protected endpointLabel(): string {
+    return this.options.brokerUrl ?? '<unknown>';
+  }
 
   /** @internal Test seam — override to inject a fake mqtt module. */
-  protected mqttModule(): Promise<MqttModuleLike> { return mqttLazy.get(); }
+  protected mqttModule(): Promise<MqttModuleLike> {
+    return mqttLazy.get();
+  }
 
   protected async connectImplementation(): Promise<void> {
     const mqtt = await this.mqttModule();
@@ -727,9 +737,13 @@ export abstract class MqttActor<T = unknown, TSelf = never>
       const abandonForRedelivery = (cause: Error): void => {
         this.log.warn(
           `MqttActor: an inbound message was not processed (${cause.message}) — dropping the connection `
-          + 'without acknowledging it, so the broker redelivers it',
+            + 'without acknowledging it, so the broker redelivers it',
         );
-        try { client.end(true); } catch { /* already closing */ }
+        try {
+          client.end(true);
+        } catch {
+          /* already closing */
+        }
         onDown(cause);
       };
       client.once('connect', () => {
@@ -739,9 +753,7 @@ export abstract class MqttActor<T = unknown, TSelf = never>
         this.client = client;
         const acknowledgment = this.options.acknowledgment ?? DEFAULT_BROKER_ACKNOWLEDGMENT_MODE;
         const acknowledgmentTimeoutMs = this.options.acknowledgmentTimeoutMs ?? DEFAULT_BROKER_ACKNOWLEDGMENT_TIMEOUT_MS;
-        this.acknowledgments = new BrokerAcknowledgmentTracker(
-          acknowledgment, acknowledgmentTimeoutMs, this.silentTargets,
-        );
+        this.acknowledgments = new BrokerAcknowledgmentTracker(acknowledgment, acknowledgmentTimeoutMs, this.silentTargets);
         const awaitsProcessing = acknowledgment === 'on-reply';
         // mqtt.js emits `message` and then hands the same packet object to
         // `handleMessage` in the same synchronous turn, so the packet is the
@@ -754,23 +766,32 @@ export abstract class MqttActor<T = unknown, TSelf = never>
           let inboundAcknowledgment: PendingInboundAcknowledgment | undefined;
           if (awaitsProcessing) {
             inboundAcknowledgment = new PendingInboundAcknowledgment(
-              qos, topic, acknowledgmentTimeoutMs, this.system.scheduler, this.inboundAcknowledgments,
+              qos,
+              topic,
+              acknowledgmentTimeoutMs,
+              this.system.scheduler,
+              this.inboundAcknowledgments,
               (cause) => abandonForRedelivery(cause),
-              (cause) => this.log.warn(
-                `MqttActor: a QoS 0 message on '${topic}' was not processed (${cause.message}) — `
-                + 'QoS 0 has no redelivery',
-              ),
+              (cause) =>
+                this.log.warn(
+                  `MqttActor: a QoS 0 message on '${topic}' was not processed (${cause.message}) — ` + 'QoS 0 has no redelivery',
+                ),
             );
             if (packet) acknowledgmentsByPacket.set(packet, inboundAcknowledgment);
           }
-          this.self.tell(mqttInboundSignal<T>({
-            topic,
-            payload: new MqttPayload<T>(payload, this.codec(), topic),
-            qos,
-            retain: packet?.retain ?? false,
-            userProperties: packet?.properties?.userProperties,
-            reasonCode: packet?.properties?.reasonCode,
-          }, inboundAcknowledgment));
+          this.self.tell(
+            mqttInboundSignal<T>(
+              {
+                topic,
+                payload: new MqttPayload<T>(payload, this.codec(), topic),
+                qos,
+                retain: packet?.retain ?? false,
+                userProperties: packet?.properties?.userProperties,
+                reasonCode: packet?.properties?.reasonCode,
+              },
+              inboundAcknowledgment,
+            ),
+          );
         });
         if (awaitsProcessing) {
           // mqtt.js sends the PUBACK (QoS 1) / PUBCOMP (QoS 2) only once this
@@ -779,7 +800,10 @@ export abstract class MqttActor<T = unknown, TSelf = never>
           // no acknowledgment of ours is released at once.
           client.handleMessage = (packet, callback): void => {
             const pending = acknowledgmentsByPacket.get(packet);
-            if (pending === undefined) { callback(); return; }
+            if (pending === undefined) {
+              callback();
+              return;
+            }
             pending.attach(() => callback());
           };
         }
@@ -797,7 +821,11 @@ export abstract class MqttActor<T = unknown, TSelf = never>
       client.once('error', (e: Error) => {
         if (done) return;
         done = true;
-        try { client.end(true); } catch { /* ignore */ }
+        try {
+          client.end(true);
+        } catch {
+          /* ignore */
+        }
         reject(e);
       });
     });
@@ -894,8 +922,8 @@ function readWholeSeconds(config: Config, path: string): number {
   if (milliseconds % 1000 !== 0) {
     throw new ConfigError(
       `${path} = ${milliseconds} ms is not a whole number of seconds — MQTT carries its keep-alive in `
-      + 'seconds, so write a duration of whole seconds (keep-alive = 30s).  A bare number is read as '
-      + 'milliseconds.',
+        + 'seconds, so write a duration of whole seconds (keep-alive = 30s).  A bare number is read as '
+        + 'milliseconds.',
     );
   }
   return milliseconds / 1000;
@@ -1002,13 +1030,11 @@ const LOG_UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f\u0085\u2028\u2029]/g;
  * extracting once a third subsystem needs one — two is not yet a pattern.
  */
 function sanitizeForSubscribeLog(value: string): string {
-  const clipped = value.length > MQTT_LOGGED_SUBSCRIBE_FIELD_MAX_CHARACTERS
-    ? `${value.slice(0, MQTT_LOGGED_SUBSCRIBE_FIELD_MAX_CHARACTERS)}…`
-    : value;
-  return clipped.replace(
-    LOG_UNSAFE_CHARACTERS,
-    (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`,
-  );
+  const clipped =
+    value.length > MQTT_LOGGED_SUBSCRIBE_FIELD_MAX_CHARACTERS
+      ? `${value.slice(0, MQTT_LOGGED_SUBSCRIBE_FIELD_MAX_CHARACTERS)}…`
+      : value;
+  return clipped.replace(LOG_UNSAFE_CHARACTERS, (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 /* --------------------------- MQTT topic match -------------------------- */
@@ -1055,9 +1081,9 @@ class PendingInboundAcknowledgment implements MqttInboundAcknowledgment {
     private readonly onUnrecoverableFailure: (cause: Error) => void,
   ) {
     registry.add(this);
-    this.deadline = scheduler.scheduleOnceFunction(timeoutMs, () => this.fail(new Error(
-      `the message on '${topic}' was not processed within ${timeoutMs} ms`,
-    )));
+    this.deadline = scheduler.scheduleOnceFunction(timeoutMs, () =>
+      this.fail(new Error(`the message on '${topic}' was not processed within ${timeoutMs} ms`)),
+    );
   }
 
   /** Hand over mqtt.js's callback; run now if the outcome already allows it. */
@@ -1168,6 +1194,4 @@ export interface MqttModuleLike {
   connect(url: string, options?: MqttConnectOptions): MqttClientLike;
 }
 
-const mqttLazy: Lazy<Promise<MqttModuleLike>> = Lazy.of(
-  () => lazyImportModule<MqttModuleLike>('mqtt', { context: 'MqttActor' }),
-);
+const mqttLazy: Lazy<Promise<MqttModuleLike>> = Lazy.of(() => lazyImportModule<MqttModuleLike>('mqtt', { context: 'MqttActor' }));

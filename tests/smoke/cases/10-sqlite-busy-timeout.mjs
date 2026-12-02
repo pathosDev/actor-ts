@@ -17,7 +17,8 @@ export const name = 'sqlite busy timeout';
 export const description = 'identical busy_timeout on Bun, Node and Deno';
 
 export async function run({ actorTs, loadEntry }) {
-  const { buildSqliteDatabase, DEFAULT_SQLITE_BUSY_TIMEOUT_MS, SqliteJournal, SqliteJournalOptions } = await loadEntry('persistence');
+  const { buildSqliteDatabase, DEFAULT_SQLITE_BUSY_TIMEOUT_MS, SqliteJournal, SqliteJournalOptions } =
+    await loadEntry('persistence');
 
   const readTimeout = (db) => db.prepare('PRAGMA busy_timeout').get().timeout;
 
@@ -71,9 +72,7 @@ export async function run({ actorTs, loadEntry }) {
   // 5. The journal still works end to end with a configured budget — the
   //    append path changed to `BEGIN IMMEDIATE` for this fix, so the round
   //    trip is worth re-proving per runtime.
-  const journalOptions = SqliteJournalOptions.create()
-    .withPath(':memory:')
-    .withBusyTimeoutMs(500);
+  const journalOptions = SqliteJournalOptions.create().withPath(':memory:').withBusyTimeoutMs(500);
   const journal = new SqliteJournal(journalOptions);
   try {
     const written = await journal.append('account-1', [{ event: 'created' }, { event: 'deposited:10' }], 0);

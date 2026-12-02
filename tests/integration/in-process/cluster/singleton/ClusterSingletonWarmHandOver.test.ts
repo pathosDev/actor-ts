@@ -25,10 +25,7 @@ import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../../../../src/Actor.js';
 import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
-import {
-  StartSingletonOptions,
-  type WarmHandOverActor,
-} from '../../../../../src/cluster/singleton/index.js';
+import { StartSingletonOptions, type WarmHandOverActor } from '../../../../../src/cluster/singleton/index.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import type { LogContextData } from '../../../../../src/LogContext.js';
@@ -51,12 +48,24 @@ class WarningCollector implements Logger {
   readonly level = LogLevel.Debug;
   readonly warnings: string[] = [];
 
-  debug(): void { /* discarded */ }
-  info(): void { /* discarded */ }
-  error(): void { /* discarded */ }
-  warn(message: string): void { this.warnings.push(message); }
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  debug(): void {
+    /* discarded */
+  }
+  info(): void {
+    /* discarded */
+  }
+  error(): void {
+    /* discarded */
+  }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   saw(fragment: string): boolean {
     return this.warnings.some((warning) => warning.includes(fragment));
@@ -84,8 +93,12 @@ async function startNode(systemName: string, port: number, seeds: readonly strin
 }
 
 async function stopNode(node: Node): Promise<void> {
-  await node.cluster.leave().catch(() => { /* best effort */ });
-  await node.kit.system.terminate().catch(() => { /* best effort */ });
+  await node.cluster.leave().catch(() => {
+    /* best effort */
+  });
+  await node.kit.system.terminate().catch(() => {
+    /* best effort */
+  });
 }
 
 /** What each instance recorded about how it started, in start order. */
@@ -131,7 +144,9 @@ class CountingSingleton extends Actor<string> implements WarmHandOverActor {
   constructor(
     private readonly where: string,
     private readonly seen: Observations,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     // The shape every warm-hand-over actor has to have: recovery is conditional
@@ -170,7 +185,9 @@ class ColdOnlySingleton extends Actor<string> {
   constructor(
     private readonly where: string,
     private readonly seen: Observations,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     this.seen.recoveries.push({ where: this.where, how: 'cold', count: this.count });
@@ -187,7 +204,11 @@ class ColdOnlySingleton extends Actor<string> {
 
 /** Serializes a snapshot of a chosen size, to exercise the byte caps. */
 class OversizedSingleton extends CountingSingleton {
-  constructor(where: string, seen: Observations, private readonly bytes: number) {
+  constructor(
+    where: string,
+    seen: Observations,
+    private readonly bytes: number,
+  ) {
     super(where, seen);
   }
 
@@ -267,10 +288,10 @@ async function handOverFromBToA(
   // therefore no state, however well the feature works.  It would also run two
   // instances for a moment, which is #949's staleness gap and not this file's
   // subject.
-  await awaitCondition(
-    () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-    { timeoutMs: 10_000, label: 'both nodes see a two-member cluster' },
-  );
+  await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+    timeoutMs: 10_000,
+    label: 'both nodes see a two-member cluster',
+  });
   startOn(nodeA, 'a');
 
   await awaitCondition(() => seen.recoveries.some((entry) => entry.where === 'a'), {
@@ -281,7 +302,7 @@ async function handOverFromBToA(
 }
 
 describe('ClusterSingleton — warm hand-over (#194)', () => {
-  test('the successor starts from its predecessor\'s state instead of recovering', async () => {
+  test("the successor starts from its predecessor's state instead of recovering", async () => {
     const { seen, nodeA, nodeB } = await handOverFromBToA(
       'warm-happy',
       { a: 53010, b: 53020 },
@@ -297,7 +318,8 @@ describe('ClusterSingleton — warm hand-over (#194)', () => {
     // arrived empty.
     expect(seen.recoveries[1]).toEqual({ where: 'a', how: 'warm', count: 3 });
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   }, 40_000);
 
   test('an actor without the hooks is untouched and starts cold', async () => {
@@ -315,7 +337,8 @@ describe('ClusterSingleton — warm hand-over (#194)', () => {
     expect(seen.recoveries[1]).toEqual({ where: 'a', how: 'cold', count: 0 });
     expect(nodeA.log.warnings.filter((w) => w.includes('hand-over state'))).toEqual([]);
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   }, 40_000);
 
   test('a snapshot over maxHandOverStateBytes is not shipped, and says so', async () => {
@@ -335,7 +358,8 @@ describe('ClusterSingleton — warm hand-over (#194)', () => {
     expect(nodeB.log.saw('maxHandOverStateBytes')).toBe(true);
     expect(nodeB.log.saw('4096 bytes')).toBe(true);
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   }, 40_000);
 
   test('a serializer that throws costs the warm start and nothing else', async () => {
@@ -351,7 +375,8 @@ describe('ClusterSingleton — warm hand-over (#194)', () => {
     expect(seen.recoveries[1]).toEqual({ where: 'a', how: 'cold', count: 0 });
     expect(nodeB.log.saw('serializeForHandOver threw')).toBe(true);
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   }, 40_000);
 
   test('a restore that throws leaves a running instance, not a failed spawn', async () => {
@@ -369,7 +394,8 @@ describe('ClusterSingleton — warm hand-over (#194)', () => {
     expect(seen.recoveries[1]?.count).toBe(0);
     expect(nodeA.log.saw('restoreFromHandOver threw')).toBe(true);
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   }, 40_000);
 
   test('a forced-down predecessor hands nothing over, and the successor still starts', async () => {
@@ -404,10 +430,10 @@ describe('ClusterSingleton — warm hand-over (#194)', () => {
     });
 
     const nodeA = await startNode(systemName, 53130, seeds);
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 10_000, label: 'both nodes see a two-member cluster' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 10_000,
+      label: 'both nodes see a two-member cluster',
+    });
 
     // Downed in A's view, which is the view that decides who A asks.
     expect(nodeA.cluster.down(nodeB.cluster.selfAddress)).toBe(true);
@@ -423,35 +449,36 @@ describe('ClusterSingleton — warm hand-over (#194)', () => {
     // would cost the full `handOverTimeoutMs` before the singleton came back.
     expect(successor).toEqual({ where: 'a', how: 'cold', count: 0 });
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   }, 40_000);
 
-  test('the snapshot is taken after postStop, so a late message is not silently lost from it',
-    async () => {
-      // The timing property, and the one that would be easiest to get subtly
-      // wrong: reading the state when the `PoisonPill` is *enqueued* rather than
-      // when the instance has finished would ship a snapshot from before the
-      // rest of the mailbox was processed.  The successor would then come up
-      // holding a count that disagrees with what its predecessor actually did,
-      // and nothing anywhere would say so.
-      //
-      // Three increments are sent, then the take-over is triggered.  Whatever
-      // the outgoing instance processed is in the snapshot; whatever it did not
-      // went to dead letters, visibly.  So `count` and "increments the
-      // predecessor applied" must be the same number — asserted by reading the
-      // predecessor's own final count back out of the successor.
-      const { seen, nodeA, nodeB } = await handOverFromBToA(
-        'warm-after-poststop',
-        { a: 53110, b: 53120 },
-        (where, observations) => new CountingSingleton(where, observations),
-      );
+  test('the snapshot is taken after postStop, so a late message is not silently lost from it', async () => {
+    // The timing property, and the one that would be easiest to get subtly
+    // wrong: reading the state when the `PoisonPill` is *enqueued* rather than
+    // when the instance has finished would ship a snapshot from before the
+    // rest of the mailbox was processed.  The successor would then come up
+    // holding a count that disagrees with what its predecessor actually did,
+    // and nothing anywhere would say so.
+    //
+    // Three increments are sent, then the take-over is triggered.  Whatever
+    // the outgoing instance processed is in the snapshot; whatever it did not
+    // went to dead letters, visibly.  So `count` and "increments the
+    // predecessor applied" must be the same number — asserted by reading the
+    // predecessor's own final count back out of the successor.
+    const { seen, nodeA, nodeB } = await handOverFromBToA(
+      'warm-after-poststop',
+      { a: 53110, b: 53120 },
+      (where, observations) => new CountingSingleton(where, observations),
+    );
 
-      expect(seen.recoveries[1]?.how).toBe('warm');
-      // All three, not a prefix: the increments were enqueued before the
-      // hand-over request could arrive, so `postStop` ran after all three were
-      // applied and the snapshot has to contain all three.
-      expect(seen.recoveries[1]?.count).toBe(3);
+    expect(seen.recoveries[1]?.how).toBe('warm');
+    // All three, not a prefix: the increments were enqueued before the
+    // hand-over request could arrive, so `postStop` ran after all three were
+    // applied and the snapshot has to contain all three.
+    expect(seen.recoveries[1]?.count).toBe(3);
 
-      await stopNode(nodeA); await stopNode(nodeB);
-    }, 40_000);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
+  }, 40_000);
 });

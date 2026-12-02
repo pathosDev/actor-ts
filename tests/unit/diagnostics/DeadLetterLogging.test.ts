@@ -24,9 +24,11 @@ import { RecordingLogger, type RecordedLog } from '../../util/RecordingLogger.js
  */
 
 /** A ref whose clock and settings the test owns outright. */
-function refUnderTest(
-  overrides: Partial<DeadLetterLogging> = {},
-): { ref: DeadLetterRef; log: RecordingLogger; clock: { ms: number } } {
+function refUnderTest(overrides: Partial<DeadLetterLogging> = {}): {
+  ref: DeadLetterRef;
+  log: RecordingLogger;
+  clock: { ms: number };
+} {
   const log = new RecordingLogger();
   const clock = { ms: 1_000 };
   const ref = new DeadLetterRef('diag', new EventStream(), {
@@ -41,10 +43,8 @@ function refUnderTest(
   return { ref, log, clock };
 }
 
-const infos = (log: RecordingLogger): RecordedLog[] =>
-  log.records.filter((r) => r.level === 'info');
-const warns = (log: RecordingLogger): RecordedLog[] =>
-  log.records.filter((r) => r.level === 'warn');
+const infos = (log: RecordingLogger): RecordedLog[] => log.records.filter((r) => r.level === 'info');
+const warns = (log: RecordingLogger): RecordedLog[] => log.records.filter((r) => r.level === 'warn');
 
 /** A ref that only collects, standing in for a real actor at a real path. */
 class CollectingRef extends ActorRef<unknown> {
@@ -56,12 +56,16 @@ class CollectingRef extends ActorRef<unknown> {
     this.path = new ActorPath('', null, 'diag').child('user').child(name);
   }
 
-  override tell(message: unknown): void { this.received.push(message); }
+  override tell(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 describe('the dead-letter record', () => {
   test('names the recipient path and the message class', () => {
-    class OrderPlaced { constructor(readonly orderId: string) {} }
+    class OrderPlaced {
+      constructor(readonly orderId: string) {}
+    }
     const { ref, log } = refUnderTest();
     const worker = new CollectingRef('worker');
 
@@ -80,7 +84,9 @@ describe('the dead-letter record', () => {
     // The whole reason the record names a class and not a value: an
     // undeliverable message is untrusted application data, and printing it is
     // the same data-protection decision that makes the queue's store `off`.
-    class Credentials { constructor(readonly password: string) {} }
+    class Credentials {
+      constructor(readonly password: string) {}
+    }
     const { ref, log } = refUnderTest();
 
     ref.tell(new Credentials('hunter2'));
@@ -200,7 +206,6 @@ describe('shutdown silence', () => {
 
     expect(infos(log)).toHaveLength(1);
   });
-
 });
 
 describe('the gate covers the log and nothing else', () => {
@@ -230,7 +235,9 @@ describe('the gate covers the log and nothing else', () => {
       nowMs: () => 1_000,
       ...overrides,
     });
-    ref._setSink((deadLetter) => { captured.push(deadLetter); });
+    ref._setSink((deadLetter) => {
+      captured.push(deadLetter);
+    });
 
     for (let i = 0; i < 5; i += 1) ref.tell(`unlogged-${i}`);
 

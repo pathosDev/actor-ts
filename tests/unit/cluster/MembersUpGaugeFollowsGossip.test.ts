@@ -45,8 +45,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -127,11 +135,13 @@ describe('cluster_members_up follows a deleted member', () => {
 });
 
 /** Every `cluster_members` series, by its `status` label. */
-const membersByStatus = (node: NodeHandle): Record<string, number> => Object.fromEntries(
-  node.registry.collect()
-    .filter((sample) => sample.name === 'cluster_members')
-    .map((sample) => [sample.labels.status!, sample.value!]),
-);
+const membersByStatus = (node: NodeHandle): Record<string, number> =>
+  Object.fromEntries(
+    node.registry
+      .collect()
+      .filter((sample) => sample.name === 'cluster_members')
+      .map((sample) => [sample.labels.status!, sample.value!]),
+  );
 
 describe('cluster_members{status} (#1855)', () => {
   test('one series per status, moved by an unreachable round trip and by a removal', async () => {
@@ -143,7 +153,13 @@ describe('cluster_members{status} (#1855)', () => {
     gossip(node, peer, subject, 'up', version);
     // Every status is present, at zero where nobody is in it.
     expect(membersByStatus(node)).toEqual({
-      joining: 0, 'weakly-up': 0, up: 3, leaving: 0, unreachable: 0, down: 0, removed: 0,
+      joining: 0,
+      'weakly-up': 0,
+      up: 3,
+      leaving: 0,
+      unreachable: 0,
+      down: 0,
+      removed: 0,
     });
 
     gossip(node, peer, subject, 'unreachable', version + 1);

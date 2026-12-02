@@ -21,7 +21,9 @@ const SETTLE_MS = 20;
 
 class CollectActor extends Actor<unknown> {
   received: unknown[] = [];
-  override onReceive(m: unknown): void { this.received.push(m); }
+  override onReceive(m: unknown): void {
+    this.received.push(m);
+  }
 }
 
 /**
@@ -33,9 +35,14 @@ class CollectActor extends Actor<unknown> {
 function connectionWatcher(sys: ActorSystem): { connected: boolean } {
   const link = { connected: false };
   sys.eventStream.subscribe(
-    sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(_: unknown): void { link.connected = true; }
-    })()),
+    sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(_: unknown): void {
+            link.connected = true;
+          }
+        })(),
+    ),
     BrokerConnected,
   );
   return link;
@@ -43,13 +50,15 @@ function connectionWatcher(sys: ActorSystem): { connected: boolean } {
 
 function awaitConnected(link: { connected: boolean }, what: string): Promise<void> {
   return awaitCondition(() => link.connected, {
-    timeoutMs: 4_000, label: `${what}: the socket reported BrokerConnected`,
+    timeoutMs: 4_000,
+    label: `${what}: the socket reported BrokerConnected`,
   });
 }
 
 function awaitFrames(collector: CollectActor, count: number, what: string): Promise<void> {
   return awaitCondition(() => collector.received.length >= count, {
-    timeoutMs: 4_000, label: `${what}: ${count} frame(s) delivered to the target`,
+    timeoutMs: 4_000,
+    label: `${what}: ${count} frame(s) delivered to the target`,
   });
 }
 
@@ -64,7 +73,9 @@ async function startEchoServer(transform?: (chunk: Buffer) => Buffer): Promise<E
     sock.on('data', (chunk: Buffer) => {
       sock.write(transform ? transform(chunk) : chunk);
     });
-    sock.on('error', () => { /* ignore client disconnects */ });
+    sock.on('error', () => {
+      /* ignore client disconnects */
+    });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
   const addr = server.address();
@@ -76,24 +87,23 @@ async function startEchoServer(transform?: (chunk: Buffer) => Buffer): Promise<E
 }
 
 let server: EchoServer;
-beforeEach(async () => { server = await startEchoServer(); });
-afterEach(async () => { await server.close(); });
+beforeEach(async () => {
+  server = await startEchoServer();
+});
+afterEach(async () => {
+  await server.close();
+});
 
 describe('TcpSocketActor — bytes framing (default)', () => {
   test('connects, sends bytes, receives echo', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tcp-1', sysOptions);
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
 
     const link = connectionWatcher(sys);
 
-    const tcpOptions = TcpSocketOptions.create()
-      .withHost('127.0.0.1')
-      .withPort(server.port)
-      .withTarget(target);
+    const tcpOptions = TcpSocketOptions.create().withHost('127.0.0.1').withPort(server.port).withTarget(target);
     const ref = sys.spawnAnonymous(() => new TcpSocketActor(tcpOptions));
     await awaitConnected(link, 'bytes framing');
     expect(link.connected).toBe(true);
@@ -110,9 +120,7 @@ describe('TcpSocketActor — bytes framing (default)', () => {
 
 describe('TcpSocketActor — line framing', () => {
   test('extracts newline-delimited frames', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tcp-2', sysOptions);
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
@@ -140,10 +148,8 @@ describe('TcpSocketActor — line framing', () => {
     // Custom server: echoes byte by byte with a small delay so the
     // line crosses chunk boundaries.
     await server.close();
-    server = await startEchoServer((chunk) => chunk);  // identity echo
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    server = await startEchoServer((chunk) => chunk); // identity echo
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tcp-3', sysOptions);
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
@@ -167,9 +173,7 @@ describe('TcpSocketActor — line framing', () => {
 
 describe('TcpSocketActor — length-prefixed framing', () => {
   test('extracts u32-prefixed frames', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tcp-4', sysOptions);
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
@@ -185,7 +189,7 @@ describe('TcpSocketActor — length-prefixed framing', () => {
     // Build a 5-byte frame with a 4-byte length prefix.
     const payload = new TextEncoder().encode('hello');
     const out = new Uint8Array(4 + payload.length);
-    new DataView(out.buffer).setUint32(0, payload.length, false);  // big-endian
+    new DataView(out.buffer).setUint32(0, payload.length, false); // big-endian
     out.set(payload, 4);
     ref.tell({ kind: 'send', payload: out });
     await awaitFrames(collector, 1, 'length-prefixed framing');
@@ -209,10 +213,15 @@ describe('TcpSocketActor — a breached framing cap (#578)', () => {
     // harness has none.
     let peerSawClose = false;
     const flooder: Server = createServer((sock) => {
-      const flood = (): boolean => sock.write('x'.repeat(4096));  // never a '\n'
+      const flood = (): boolean => sock.write('x'.repeat(4096)); // never a '\n'
       const timer = setInterval(flood, 5);
-      sock.on('close', () => { peerSawClose = true; clearInterval(timer); });
-      sock.on('error', () => { clearInterval(timer); });  // the client aborting us
+      sock.on('close', () => {
+        peerSawClose = true;
+        clearInterval(timer);
+      });
+      sock.on('error', () => {
+        clearInterval(timer);
+      }); // the client aborting us
       flood();
     });
     await new Promise<void>((resolve) => flooder.listen(0, '127.0.0.1', () => resolve()));
@@ -220,9 +229,7 @@ describe('TcpSocketActor — a breached framing cap (#578)', () => {
     if (typeof address === 'string' || !address) throw new Error('no port assigned');
 
     try {
-      const sysOptions = ActorSystemOptions.create()
-        .withLogger(new NoopLogger())
-        .withLogLevel(LogLevel.Off);
+      const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
       const sys = ActorSystem.create('tcp-6', sysOptions);
       const collector = new CollectActor();
       const target = sys.spawnAnonymous(() => collector);
@@ -237,7 +244,8 @@ describe('TcpSocketActor — a breached framing cap (#578)', () => {
       await awaitConnected(link, 'cap breach');
 
       await awaitCondition(() => peerSawClose, {
-        timeoutMs: 4_000, label: 'the client dropped the socket after the cap breach',
+        timeoutMs: 4_000,
+        label: 'the client dropped the socket after the cap breach',
       });
       // Nothing over the cap reaches the target — the frames are the other
       // half of the claim, and a settle window is what can see a surplus.
@@ -252,23 +260,27 @@ describe('TcpSocketActor — a breached framing cap (#578)', () => {
 
 describe('TcpSocketActor — options validation', () => {
   test('missing host/port throws BrokerOptionsError', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tcp-5', sysOptions);
     const collector = new CollectActor();
     const target = sys.spawnAnonymous(() => collector);
     let captured: Error | null = null;
-    const tcpOptions = TcpSocketOptions.create()
-      .withTarget(target);  // host, port missing
+    const tcpOptions = TcpSocketOptions.create().withTarget(target); // host, port missing
     sys.spawnAnonymous(() => {
       const actor = new TcpSocketActor(tcpOptions);
       const orig = actor.preStart.bind(actor);
-      actor.preStart = async () => { try { await orig(); } catch (e) { captured = e as Error; } };
+      actor.preStart = async () => {
+        try {
+          await orig();
+        } catch (e) {
+          captured = e as Error;
+        }
+      };
       return actor as unknown as Actor<unknown>;
     });
     await awaitCondition(() => captured !== null, {
-      timeoutMs: 4_000, label: 'preStart rejected the incomplete options',
+      timeoutMs: 4_000,
+      label: 'preStart rejected the incomplete options',
     });
     expect(captured).not.toBeNull();
     expect((captured as unknown as Error).message).toContain('host');
@@ -287,7 +299,9 @@ describe('TcpSocketActor — options validation', () => {
  */
 async function startSilentServer(): Promise<EchoServer> {
   const silent: Server = createServer((sock) => {
-    sock.on('error', () => { /* ignore client disconnects */ });
+    sock.on('error', () => {
+      /* ignore client disconnects */
+    });
   });
   await new Promise<void>((resolve) => silent.listen(0, '127.0.0.1', () => resolve()));
   const addr = silent.address();
@@ -302,11 +316,14 @@ async function startSilentServer(): Promise<EchoServer> {
 function disconnectCauses(sys: ActorSystem): string[] {
   const causes: string[] = [];
   sys.eventStream.subscribe(
-    sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(m: unknown): void {
-        causes.push((m as BrokerDisconnected).cause?.message ?? '<no cause>');
-      }
-    })()),
+    sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(m: unknown): void {
+            causes.push((m as BrokerDisconnected).cause?.message ?? '<no cause>');
+          }
+        })(),
+    ),
     BrokerDisconnected,
   );
   return causes;
@@ -315,9 +332,7 @@ function disconnectCauses(sys: ActorSystem): string[] {
 describe('TcpSocketActor — read-idle timeout (#753)', () => {
   test('a peer that accepts and then goes silent is reported as lost', async () => {
     const silent = await startSilentServer();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tcp-idle-1', sysOptions);
     try {
       const target = sys.spawnAnonymous(() => new CollectActor());
@@ -331,7 +346,8 @@ describe('TcpSocketActor — read-idle timeout (#753)', () => {
       sys.spawnAnonymous(() => new TcpSocketActor(tcpOptions));
 
       await awaitCondition(() => causes.length > 0, {
-        timeoutMs: 4_000, label: 'the idle deadline reported the silent peer as lost',
+        timeoutMs: 4_000,
+        label: 'the idle deadline reported the silent peer as lost',
       });
       expect(causes[0]).toContain('idle timeout');
     } finally {
@@ -342,9 +358,7 @@ describe('TcpSocketActor — read-idle timeout (#753)', () => {
 
   test('idleTimeoutMs 0 leaves a quiet connection alone', async () => {
     const silent = await startSilentServer();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tcp-idle-2', sysOptions);
     try {
       const target = sys.spawnAnonymous(() => new CollectActor());
@@ -370,9 +384,7 @@ describe('TcpSocketActor — read-idle timeout (#753)', () => {
   });
 
   test('inbound bytes keep the deadline from firing', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('tcp-idle-3', sysOptions);
     try {
       const collector = new CollectActor();
@@ -381,7 +393,7 @@ describe('TcpSocketActor — read-idle timeout (#753)', () => {
       const link = connectionWatcher(sys);
       const tcpOptions = TcpSocketOptions.create()
         .withHost('127.0.0.1')
-        .withPort(server.port)  // the module-level echo server
+        .withPort(server.port) // the module-level echo server
         .withTarget(target)
         .withIdleTimeoutMs(500)
         .withReconnect(false);
@@ -394,7 +406,7 @@ describe('TcpSocketActor — read-idle timeout (#753)', () => {
       // absence of a disconnect mean something.
       for (let round = 1; round <= 24; round++) {
         ref.tell({ kind: 'send', payload: `tick-${round}` });
-        await sleep(50);  // the elapsed time IS the assertion: two deadline windows of traffic
+        await sleep(50); // the elapsed time IS the assertion: two deadline windows of traffic
       }
       expect(collector.received.length).toBeGreaterThan(0);
       expect(causes).toEqual([]);
@@ -436,7 +448,9 @@ async function recordLivenessCalls(body: () => Promise<void>): Promise<SocketLiv
   // `@types/node` 24.19 added an options-object overload, so the patch takes
   // both call shapes and forwards whichever one the caller used.
   Socket.prototype.setKeepAlive = function patched(
-    this: Socket, enableOrOptions?: boolean | SetKeepAliveOptions, ...rest: number[]
+    this: Socket,
+    enableOrOptions?: boolean | SetKeepAliveOptions,
+    ...rest: number[]
   ): Socket {
     if (typeof enableOrOptions === 'object') {
       keepAlive.push([enableOrOptions.enable ?? false, enableOrOptions.initialDelay ?? 0]);
@@ -445,13 +459,13 @@ async function recordLivenessCalls(body: () => Promise<void>): Promise<SocketLiv
     }
     return Reflect.apply(originalKeepAlive, this, [enableOrOptions, ...rest]) as Socket;
   } as typeof Socket.prototype.setKeepAlive;
-  Socket.prototype.setTimeout = function patched(
-    this: Socket, timeout: number, callback?: () => void,
-  ): Socket {
+  Socket.prototype.setTimeout = function patched(this: Socket, timeout: number, callback?: () => void): Socket {
     socketTimeout.push(timeout);
     return originalSetTimeout.call(this, timeout, callback);
   };
-  try { await body(); } finally {
+  try {
+    await body();
+  } finally {
     Socket.prototype.setKeepAlive = originalKeepAlive;
     Socket.prototype.setTimeout = originalSetTimeout;
   }
@@ -461,16 +475,11 @@ async function recordLivenessCalls(body: () => Promise<void>): Promise<SocketLiv
 describe('TcpSocketActor — TCP keepalive (#753)', () => {
   test('enables OS keepalive on the connected socket by default', async () => {
     const calls = await recordLivenessCalls(async () => {
-      const sysOptions = ActorSystemOptions.create()
-        .withLogger(new NoopLogger())
-        .withLogLevel(LogLevel.Off);
+      const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
       const sys = ActorSystem.create('tcp-keepalive-1', sysOptions);
       const target = sys.spawnAnonymous(() => new CollectActor());
       const link = connectionWatcher(sys);
-      const tcpOptions = TcpSocketOptions.create()
-        .withHost('127.0.0.1')
-        .withPort(server.port)
-        .withTarget(target);
+      const tcpOptions = TcpSocketOptions.create().withHost('127.0.0.1').withPort(server.port).withTarget(target);
       sys.spawnAnonymous(() => new TcpSocketActor(tcpOptions));
       await awaitConnected(link, 'keepalive default');
       await sys.terminate();
@@ -483,9 +492,7 @@ describe('TcpSocketActor — TCP keepalive (#753)', () => {
 
   test('keepAliveMs 0 leaves keepalive off', async () => {
     const calls = await recordLivenessCalls(async () => {
-      const sysOptions = ActorSystemOptions.create()
-        .withLogger(new NoopLogger())
-        .withLogLevel(LogLevel.Off);
+      const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
       const sys = ActorSystem.create('tcp-keepalive-2', sysOptions);
       const target = sys.spawnAnonymous(() => new CollectActor());
       const link = connectionWatcher(sys);
@@ -523,9 +530,7 @@ describe('TcpSocketActor — no socket inactivity timeout is armed (#1510)', () 
     const silent = await startSilentServer();
     const causes: string[][] = [];
     const calls = await recordLivenessCalls(async () => {
-      const sysOptions = ActorSystemOptions.create()
-        .withLogger(new NoopLogger())
-        .withLogLevel(LogLevel.Off);
+      const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
       const sys = ActorSystem.create('tcp-no-socket-timeout', sysOptions);
       try {
         const target = sys.spawnAnonymous(() => new CollectActor());
@@ -542,7 +547,8 @@ describe('TcpSocketActor — no socket inactivity timeout is armed (#1510)', () 
         // Drive the deadline to completion, so the assertion below is about a
         // mechanism that demonstrably works rather than one that never ran.
         await awaitCondition(() => reported.length > 0, {
-          timeoutMs: 4_000, label: 'the idle deadline reported the silent peer as lost',
+          timeoutMs: 4_000,
+          label: 'the idle deadline reported the silent peer as lost',
         });
       } finally {
         await sys.terminate();

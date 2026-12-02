@@ -38,9 +38,16 @@ describe('withErrorHandler — bind guard', () => {
     const stub: HttpServerBackend = {
       name: 'stub',
       registerRoute() {},
-      async listen(host, port) { return { host, port, async unbind() {} }; },
+      async listen(host, port) {
+        return { host, port, async unbind() {} };
+      },
     };
-    await expect(start(() => stub, get(() => complete(Status.OK, '')), () => complete(Status.OK, '')))
-      .rejects.toThrow(/does not support withErrorHandler/);
+    await expect(
+      start(
+        () => stub,
+        get(() => complete(Status.OK, '')),
+        () => complete(Status.OK, ''),
+      ),
+    ).rejects.toThrow(/does not support withErrorHandler/);
   });
 });

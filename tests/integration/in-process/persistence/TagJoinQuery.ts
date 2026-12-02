@@ -90,8 +90,7 @@ export function runTagJoinQuery(
   for (const tagRow of tagRowsOf(tagsTable)) {
     if (!wanted.has(tagRow.tag)) continue;
     if (tagRow.timestamp < fromTimestamp) continue;
-    const event = events.find((row) =>
-      row.persistence_id === tagRow.persistence_id && row.sequence_nr === tagRow.sequence_nr);
+    const event = events.find((row) => row.persistence_id === tagRow.persistence_id && row.sequence_nr === tagRow.sequence_nr);
     // An inner join drops a tag row whose event is gone.  `RelationalJournal`
     // deletes tags before events precisely so this window cannot lose an event.
     if (event === undefined) continue;
@@ -110,9 +109,11 @@ export function runTagJoinQuery(
     joined.push({ ...event });
   }
 
-  joined.sort((a, b) =>
-    a.timestamp - b.timestamp
-    || (a.persistence_id < b.persistence_id ? -1 : a.persistence_id > b.persistence_id ? 1 : 0)
-    || a.sequence_nr - b.sequence_nr);
+  joined.sort(
+    (a, b) =>
+      a.timestamp - b.timestamp
+      || (a.persistence_id < b.persistence_id ? -1 : a.persistence_id > b.persistence_id ? 1 : 0)
+      || a.sequence_nr - b.sequence_nr,
+  );
   return joined;
 }

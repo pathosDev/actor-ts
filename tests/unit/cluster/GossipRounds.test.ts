@@ -69,8 +69,7 @@ describe('GossipRoundAssembler (#1305, #1261)', () => {
     const assembler = new GossipRoundAssembler<string>();
     expect(assembler.offer('a', { round: 1, part: 1, parts: 3 }, ['b'])).toEqual({ kind: 'pending' });
     expect(assembler.offer('a', { round: 1, part: 0, parts: 3 }, ['a'])).toEqual({ kind: 'pending' });
-    expect(assembler.offer('a', { round: 1, part: 2, parts: 3 }, ['c']))
-      .toEqual({ kind: 'complete', entries: ['a', 'b', 'c'] });
+    expect(assembler.offer('a', { round: 1, part: 2, parts: 3 }, ['c'])).toEqual({ kind: 'complete', entries: ['a', 'b', 'c'] });
   });
 
   test('a round that lost a part is superseded by the next, never applied half', () => {
@@ -78,16 +77,17 @@ describe('GossipRoundAssembler (#1305, #1261)', () => {
     assembler.offer('a', { round: 1, part: 0, parts: 2 }, ['old']);
     // Part 1 of round 1 never arrives.
     expect(assembler.offer('a', { round: 2, part: 0, parts: 2 }, ['new-0'])).toEqual({ kind: 'pending' });
-    expect(assembler.offer('a', { round: 2, part: 1, parts: 2 }, ['new-1']))
-      .toEqual({ kind: 'complete', entries: ['new-0', 'new-1'] });
+    expect(assembler.offer('a', { round: 2, part: 1, parts: 2 }, ['new-1'])).toEqual({
+      kind: 'complete',
+      entries: ['new-0', 'new-1'],
+    });
   });
 
   test('senders are buffered apart', () => {
     const assembler = new GossipRoundAssembler<string>();
     assembler.offer('a', { round: 1, part: 0, parts: 2 }, ['a0']);
     assembler.offer('b', { round: 1, part: 0, parts: 2 }, ['b0']);
-    expect(assembler.offer('a', { round: 1, part: 1, parts: 2 }, ['a1']))
-      .toEqual({ kind: 'complete', entries: ['a0', 'a1'] });
+    expect(assembler.offer('a', { round: 1, part: 1, parts: 2 }, ['a1'])).toEqual({ kind: 'complete', entries: ['a0', 'a1'] });
   });
 
   test('a single-frame registry discards a round left half-buffered', () => {

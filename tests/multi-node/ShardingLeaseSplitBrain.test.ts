@@ -32,10 +32,7 @@ import { ClusterSharding } from '../../src/cluster/sharding/ClusterSharding.js';
 import { StartShardingOptions } from '../../src/cluster/sharding/StartShardingOptions.js';
 import { ShardCoordinator } from '../../src/cluster/sharding/ShardCoordinator.js';
 import { coordinatorSegments } from '../util/SystemPaths.js';
-import {
-  InMemoryLease,
-  inMemoryLeaseStore,
-} from '../../src/coordination/leases/InMemoryLease.js';
+import { InMemoryLease, inMemoryLeaseStore } from '../../src/coordination/leases/InMemoryLease.js';
 import { LeaseOptions } from '../../src/coordination/LeaseOptions.js';
 import { MultiNodeSpec } from '../../src/testkit/MultiNodeSpec.js';
 import { MultiNodeTransport } from '../../src/testkit/internal/MultiNodeTransport.js';
@@ -74,9 +71,7 @@ function leaseStateOf(coord: ShardCoordinator): 'none' | 'acquiring' | 'held' {
 }
 
 /** Ferret out the local ShardCoordinator instance from a system + typeName. */
-function findCoordinator(
-  spec: MultiNodeSpec, role: string, typeName: string,
-): ShardCoordinator | null {
+function findCoordinator(spec: MultiNodeSpec, role: string, typeName: string): ShardCoordinator | null {
   const sys = spec.systemFor(role);
   const refOption = sys._resolvePath(coordinatorSegments(sys.name, typeName));
   if (refOption.isNone()) return null;
@@ -96,11 +91,7 @@ describe('multi-node sharding lease — split-brain protection', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       // Each role gets its own InMemoryLease binding, but they all
       // share the same underlying store (`inMemoryLeaseStore`),
@@ -163,14 +154,16 @@ describe('multi-node sharding lease — split-brain protection', () => {
       // assertion then reads `held: 0` — a state the system has not reached
       // yet rather than one it violated.  Polling also removes the wait
       // entirely on the (usual) fast path.
-      const leaseStates = (): string[] => ['a', 'b', 'c'].map((r) => {
-        const coordinator = findCoordinator(spec, r, 'entity');
-        return coordinator ? leaseStateOf(coordinator) : 'unknown';
+      const leaseStates = (): string[] =>
+        ['a', 'b', 'c'].map((r) => {
+          const coordinator = findCoordinator(spec, r, 'entity');
+          return coordinator ? leaseStateOf(coordinator) : 'unknown';
+        });
+      await awaitCondition(() => leaseStates().filter((s) => s === 'held').length === 1, {
+        timeoutMs: 10_000,
+        intervalMs: 25,
+        label: 'exactly one coordinator holds the shard lease',
       });
-      await awaitCondition(
-        () => leaseStates().filter((s) => s === 'held').length === 1,
-        { timeoutMs: 10_000, intervalMs: 25, label: 'exactly one coordinator holds the shard lease' },
-      );
       const states = leaseStates();
       expect(states.filter((s) => s === 'held').length).toBe(1);
 

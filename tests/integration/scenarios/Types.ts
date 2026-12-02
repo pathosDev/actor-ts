@@ -19,8 +19,7 @@ export interface Scenario {
 }
 
 /** Sleep N ms — `Bun.sleep` is bun-only, this works on Node too. */
-export const sleep = (ms: number): Promise<void> =>
-  new Promise((r) => setTimeout(r, ms));
+export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Poll `check()` until it returns true or `deadlineMs` elapses.
@@ -54,13 +53,10 @@ export async function waitFor(
  * Fetch /test/members from one node and parse it.  Used to
  * answer "from node X's perspective, which peers are up?".
  */
-export async function membersFrom(
-  host: string,
-  controlPort: number,
-): Promise<Array<{ address: string; status: string }>> {
+export async function membersFrom(host: string, controlPort: number): Promise<Array<{ address: string; status: string }>> {
   const response = await fetch(`http://${host}:${controlPort}/test/members`);
   if (!response.ok) throw new Error(`/test/members on ${host} returned ${response.status}`);
-  const body = await response.json() as {
+  const body = (await response.json()) as {
     members: Array<{ address: string; status: string }>;
   };
   return body.members;
@@ -73,11 +69,7 @@ export async function upCountFrom(host: string, controlPort: number): Promise<nu
 }
 
 /** POST to a node's test-control endpoint with no body. */
-export async function controlPost(
-  host: string,
-  controlPort: number,
-  path: string,
-): Promise<unknown> {
+export async function controlPost(host: string, controlPort: number, path: string): Promise<unknown> {
   const response = await fetch(`http://${host}:${controlPort}${path}`, { method: 'POST' });
   if (!response.ok) {
     throw new Error(`POST http://${host}:${controlPort}${path} returned ${response.status}`);
@@ -100,30 +92,29 @@ export async function controlPost(
  * filters out both unreachable processes AND processes that have
  * gracefully left their cluster.
  */
-export async function clusterLiveNodes(
-  allNodes: ReadonlyArray<string>,
-  controlPort: number,
-): Promise<string[]> {
-  const checks = await Promise.all(allNodes.map(async (h) => {
-    try {
-      const response = await fetch(`http://${h}:${controlPort}/test/members`, {
-        signal: AbortSignal.timeout(1_500),
-      });
-      if (!response.ok) return null;
-      const body = await response.json() as {
-        self: string;
-        members: ReadonlyArray<{ address: string; status: string }>;
-      };
-      // The node sees itself as `up` and at least one other peer is
-      // `up`.  An isolated post-leave node would have an empty
-      // members list (or self marked `leaving`/`removed`).
-      const self = body.members.find((m) => m.address === body.self);
-      const upPeers = body.members.filter((m) => m.address !== body.self && m.status === 'up').length;
-      if (self && self.status === 'up' && upPeers >= 1) return h;
-      return null;
-    } catch {
-      return null;
-    }
-  }));
+export async function clusterLiveNodes(allNodes: ReadonlyArray<string>, controlPort: number): Promise<string[]> {
+  const checks = await Promise.all(
+    allNodes.map(async (h) => {
+      try {
+        const response = await fetch(`http://${h}:${controlPort}/test/members`, {
+          signal: AbortSignal.timeout(1_500),
+        });
+        if (!response.ok) return null;
+        const body = (await response.json()) as {
+          self: string;
+          members: ReadonlyArray<{ address: string; status: string }>;
+        };
+        // The node sees itself as `up` and at least one other peer is
+        // `up`.  An isolated post-leave node would have an empty
+        // members list (or self marked `leaving`/`removed`).
+        const self = body.members.find((m) => m.address === body.self);
+        const upPeers = body.members.filter((m) => m.address !== body.self && m.status === 'up').length;
+        if (self && self.status === 'up' && upPeers >= 1) return h;
+        return null;
+      } catch {
+        return null;
+      }
+    }),
+  );
   return checks.filter((h): h is string => h !== null);
 }

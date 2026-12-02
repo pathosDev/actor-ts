@@ -49,11 +49,7 @@ type GracefulCheckoutCommand = { id: string; kind: 'graceful-checkout' };
  */
 type IgnoredStopCommand = { id: string; kind: 'ignored-stop' };
 
-type Command =
-  | WorkCommand
-  | CheckoutCommand
-  | GracefulCheckoutCommand
-  | IgnoredStopCommand;
+type Command = WorkCommand | CheckoutCommand | GracefulCheckoutCommand | IgnoredStopCommand;
 
 const TYPE_NAME = 'entity';
 /**
@@ -105,8 +101,7 @@ class Entity extends Actor<Command> {
    * never asked to be stopped.
    */
   private onGracefulCheckout(): void {
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(PoisonPill.instance, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(PoisonPill.instance, this.self) as never, this.self));
   }
 
   /**
@@ -117,8 +112,7 @@ class Entity extends Actor<Command> {
    */
   private onCheckout(): void {
     const stopMessage: IgnoredStopCommand = { id: this.entityId, kind: 'ignored-stop' };
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(stopMessage, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(stopMessage, this.self) as never, this.self));
   }
 
   private onIgnoredStop(): void {}
@@ -145,10 +139,7 @@ async function startNode(
   config: ConfigObject,
   options?: (builder: StartShardingOptionsBuilder<Command>) => void,
 ): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -220,9 +211,9 @@ async function runScan(node: Node): Promise<void> {
   for (const id of COLD) node.region.tell({ id, kind: 'work' });
 
   await waitFor(
-    () => new Set(started).size === HOT.length + COLD.length
-      && stopped.length >= EXPECTED_EVICTIONS,
-    8_000, 10,
+    () => new Set(started).size === HOT.length + COLD.length && stopped.length >= EXPECTED_EVICTIONS,
+    8_000,
+    10,
     'every entity started and the cap-driven evictions completed',
   );
 }
@@ -235,10 +226,14 @@ describe('entity replacement policies under a scan (#848)', () => {
     // acceptance comparison: it has to fail for the passing arm to mean
     // anything.  Recency cannot tell "touched once, ever" from "touched
     // constantly until a moment ago", so each cold arrival takes a hot entity.
-    return startNode('passivation-lru', 47_700, passivationConfig({
-      replacement: 'least-recently-used',
-      'admission-filter': 'off',
-    })).then(async (node) => {
+    return startNode(
+      'passivation-lru',
+      47_700,
+      passivationConfig({
+        replacement: 'least-recently-used',
+        'admission-filter': 'off',
+      }),
+    ).then(async (node) => {
       await runScan(node);
 
       expect(survivingHotEntities()).toEqual([]);
@@ -248,12 +243,16 @@ describe('entity replacement policies under a scan (#848)', () => {
   test('segmented least-recently-used with a frequency sketch keeps all six', async () => {
     // The acceptance criterion: same cap, same hot set, same scan, same
     // assertions — only the two keys differ.
-    const node = await startNode('passivation-segmented-sketch', 47_701, passivationConfig({
-      replacement: 'segmented-least-recently-used',
-      'segmented-protected-proportion': 0.8,
-      'admission-window-proportion': 0.1,
-      'admission-filter': 'frequency-sketch',
-    }));
+    const node = await startNode(
+      'passivation-segmented-sketch',
+      47_701,
+      passivationConfig({
+        replacement: 'segmented-least-recently-used',
+        'segmented-protected-proportion': 0.8,
+        'admission-window-proportion': 0.1,
+        'admission-filter': 'frequency-sketch',
+      }),
+    );
 
     await runScan(node);
 
@@ -269,12 +268,16 @@ describe('entity replacement policies under a scan (#848)', () => {
     // the admission window when the scan starts, so it reaches probation with
     // the cold ids and a policy with nothing judging admissions evicts it there.
     // The filter is what recognises it as an entity that has been used before.
-    const node = await startNode('passivation-segmented-only', 47_702, passivationConfig({
-      replacement: 'segmented-least-recently-used',
-      'segmented-protected-proportion': 0.8,
-      'admission-window-proportion': 0.1,
-      'admission-filter': 'off',
-    }));
+    const node = await startNode(
+      'passivation-segmented-only',
+      47_702,
+      passivationConfig({
+        replacement: 'segmented-least-recently-used',
+        'segmented-protected-proportion': 0.8,
+        'admission-window-proportion': 0.1,
+        'admission-filter': 'off',
+      }),
+    );
 
     await runScan(node);
 
@@ -303,9 +306,13 @@ describe('entity replacement policies under a scan (#848)', () => {
 
 describe('passivation.stop-timeout (#848)', () => {
   test('an entity that ignores its stop-message is stopped anyway', async () => {
-    const node = await startNode('passivation-stop-timeout', 47_704, passivationConfig({
-      'stop-timeout': '150ms',
-    }));
+    const node = await startNode(
+      'passivation-stop-timeout',
+      47_704,
+      passivationConfig({
+        'stop-timeout': '150ms',
+      }),
+    );
 
     node.region.tell({ id: 'e-1', kind: 'work' });
     await waitFor(() => started.includes('e-1'));
@@ -362,9 +369,13 @@ describe('passivation.stop-timeout (#848)', () => {
     // Kept expressible on purpose: an entity whose graceful shutdown genuinely
     // has no bound — draining a long-running job — is a real shape, and there a
     // forced stop would be the bug rather than the fix.
-    const node = await startNode('passivation-stop-forever', 47_706, passivationConfig({
-      'stop-timeout': '0ms',
-    }));
+    const node = await startNode(
+      'passivation-stop-forever',
+      47_706,
+      passivationConfig({
+        'stop-timeout': '0ms',
+      }),
+    );
 
     node.region.tell({ id: 'e-1', kind: 'work' });
     await waitFor(() => started.includes('e-1'));
@@ -396,10 +407,7 @@ describe('the cap sees every admission point (#848)', () => {
     // `StartEntities` is the exact frame `onRememberedEntities` sends a shard
     // when the coordinator ships it a registry, so this is the recovery path's
     // own message rather than a stand-in for it.
-    const shard = node.system._resolvePath([
-      ...regionSegments(node.system.name, TYPE_NAME),
-      'shard-0',
-    ]);
+    const shard = node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), 'shard-0']);
     if (shard.isNone()) throw new Error('shard actor not found');
     const startEntities: StartEntities = {
       kind: 'sharding.StartEntities',
@@ -493,7 +501,8 @@ describe('a departing entity releases its slot of the cap (#848)', () => {
     // can actually stop.
     await waitFor(
       () => stopped.includes('cold-1') && stopped.includes('cold-2'),
-      6_000, 10,
+      6_000,
+      10,
       'the idle sweep stopped both cold entities',
     );
 
@@ -516,9 +525,14 @@ describe('a departing entity releases its slot of the cap (#848)', () => {
     //
     // Two shards, so the loss is partial.  A whole-region loss hides the defect:
     // every ghost is then older than every newcomer and drains harmlessly.
-    const node = await startNode('passivation-release-shard', 47_710, {
-      'actor-ts': { sharding: { 'max-entities': 3, 'passivation-idle': '0ms' } },
-    }, (builder) => builder.withNumShards(2));
+    const node = await startNode(
+      'passivation-release-shard',
+      47_710,
+      {
+        'actor-ts': { sharding: { 'max-entities': 3, 'passivation-idle': '0ms' } },
+      },
+      (builder) => builder.withNumShards(2),
+    );
 
     // `keeper` hashes to shard 1 and the two doomed ids to shard 0; the newcomers
     // land on shard 1 as well, so nothing re-creates the shard that died.
@@ -527,15 +541,13 @@ describe('a departing entity releases its slot of the cap (#848)', () => {
       await waitFor(() => started.includes(id));
     }
 
-    const shard = node.system._resolvePath([
-      ...regionSegments(node.system.name, TYPE_NAME),
-      'shard-0',
-    ]);
+    const shard = node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), 'shard-0']);
     if (shard.isNone()) throw new Error('shard actor not found');
     (shard.value as ActorRef<unknown>).stop();
     await waitFor(
       () => stopped.includes('doomed-2') && stopped.includes('doomed-4'),
-      4_000, 10,
+      4_000,
+      10,
       'the shard took its entities with it',
     );
 

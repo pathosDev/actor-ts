@@ -80,11 +80,17 @@ let mostLiveAtOnce = 0;
 const recoveredPlaced = new Map<string, number>();
 
 class Order extends PersistentActor<Command, Event, State> {
-  override get persistenceId(): string { return `${TYPE_NAME}-${this.entityId}`; }
+  override get persistenceId(): string {
+    return `${TYPE_NAME}-${this.entityId}`;
+  }
 
-  initialState(): State { return { placed: 0 }; }
+  initialState(): State {
+    return { placed: 0 };
+  }
 
-  onEvent(state: State): State { return { placed: state.placed + 1 }; }
+  onEvent(state: State): State {
+    return { placed: state.placed + 1 };
+  }
 
   onCommand(_state: State, command: Command): Promise<void> {
     return match(command)
@@ -111,7 +117,9 @@ class Order extends PersistentActor<Command, Event, State> {
     await this.persist({ kind: 'placed', note: command.note });
   }
 
-  private nodeName(): string { return nodeNames.get(this.system) ?? 'unknown'; }
+  private nodeName(): string {
+    return nodeNames.get(this.system) ?? 'unknown';
+  }
 }
 
 /**
@@ -124,9 +132,13 @@ class HoldableJournal implements Journal {
   private readonly held: Array<() => void> = [];
 
   /** Appends waiting to be let through. */
-  get heldAppends(): number { return this.held.length; }
+  get heldAppends(): number {
+    return this.held.length;
+  }
 
-  hold(): void { this.holding = true; }
+  hold(): void {
+    this.holding = true;
+  }
 
   release(): void {
     this.holding = false;
@@ -138,7 +150,10 @@ class HoldableJournal implements Journal {
     entries: ReadonlyArray<JournalEntry<E>>,
     expectedSeq: number,
   ): Promise<PersistentEvent<E>[]> {
-    if (this.holding) await new Promise<void>((resume) => { this.held.push(resume); });
+    if (this.holding)
+      await new Promise<void>((resume) => {
+        this.held.push(resume);
+      });
     return this.inner.append(persistenceId, entries, expectedSeq);
   }
 
@@ -146,11 +161,17 @@ class HoldableJournal implements Journal {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
 
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
 
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 type Node = {
@@ -166,8 +187,12 @@ let journal = new HoldableJournal();
 afterEach(async () => {
   journal.release();
   for (const node of running.splice(0)) {
-    await node.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await node.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
   }
   timeline.length = 0;
   nodeNames.clear();
@@ -251,7 +276,8 @@ async function firstWriteLanded(): Promise<void> {
 
 /** Whether `node`'s region for the type has begun to stop. */
 function regionStopping(node: Node): boolean {
-  return node.system._resolvePath(regionSegments(SYSTEM_NAME, TYPE_NAME))
+  return node.system
+    ._resolvePath(regionSegments(SYSTEM_NAME, TYPE_NAME))
     .exists((region) => region instanceof LocalActorRef && region.getCell().isStopping());
 }
 
@@ -286,10 +312,13 @@ async function leaveMidWriteAndRehome(leaving: Node, staying: Node): Promise<voi
   // Every message before the entity runs on `staying` may still land on the
   // leaving region and be lost; the case is about where the entity runs.
   const startedOnStaying = `started ${staying.name} ${ENTITY_ID}`;
-  await awaitCondition(() => {
-    if (!timeline.includes(startedOnStaying)) staying.region.tell(place(`through ${staying.name}`));
-    return timeline.includes(startedOnStaying);
-  }, { timeoutMs: 4_000, label: `the entity runs on ${staying.name}` });
+  await awaitCondition(
+    () => {
+      if (!timeline.includes(startedOnStaying)) staying.region.tell(place(`through ${staying.name}`));
+      return timeline.includes(startedOnStaying);
+    },
+    { timeoutMs: 4_000, label: `the entity runs on ${staying.name}` },
+  );
   await left;
 
   expect(mostLiveAtOnce).toBe(1);
@@ -368,7 +397,9 @@ describe('a leave hands the shards off before the peers re-home them (#1465)', (
     });
 
     let settled = false;
-    const left = nodeA.cluster.leave().then(() => { settled = true; });
+    const left = nodeA.cluster.leave().then(() => {
+      settled = true;
+    });
     await awaitCondition(() => settled, {
       timeoutMs: 3_000,
       label: "the leave went on once the type's hand-off timeout ran out",
@@ -377,8 +408,11 @@ describe('a leave hands the shards off before the peers re-home them (#1465)', (
     expect(journal.heldAppends).toBe(1);
     // And the warning says what that leaves behind, rather than calling the
     // region stopped: its entity is still mid-write.
-    const overrun = logger.records.find((record) => record.level === 'warn'
-      && record.message.includes(`the region for '${TYPE_NAME}' did not stop within its hand-off timeout of 300 ms`));
+    const overrun = logger.records.find(
+      (record) =>
+        record.level === 'warn'
+        && record.message.includes(`the region for '${TYPE_NAME}' did not stop within its hand-off timeout of 300 ms`),
+    );
     expect(overrun?.message).toContain('the leave goes on without it');
     expect(overrun?.message).toContain('may overlap its new home');
     journal.release();

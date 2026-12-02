@@ -4,11 +4,7 @@ import type { WorkerBackend } from '../runtime/worker/index.js';
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { mergeOptions } from '../util/OptionsMerge.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
-import {
-  checkWorkerModuleUrl,
-  DEFAULT_MAX_RESTARTS,
-  DEFAULT_RESTART_WINDOW_MS,
-} from './WorkerClusterOptions.js';
+import { checkWorkerModuleUrl, DEFAULT_MAX_RESTARTS, DEFAULT_RESTART_WINDOW_MS } from './WorkerClusterOptions.js';
 
 /**
  * `'auto'` is the machine's available parallelism **minus one**, for the
@@ -61,17 +57,39 @@ export class OffloadPoolOptionsBuilder extends OptionsBuilder<OffloadPoolOptions
     return new OffloadPoolOptionsBuilder();
   }
 
-  withSize(size: number | 'auto'): this { return this.set('size', size); }
-  withMinSize(minSize: number): this { return this.set('minSize', minSize); }
-  withMaxQueue(maxQueue: number): this { return this.set('maxQueue', maxQueue); }
-  withOverflow(overflow: OffloadOverflow): this { return this.set('overflow', overflow); }
-  withIdleTimeoutMs(idleTimeoutMs: number): this { return this.set('idleTimeoutMs', idleTimeoutMs); }
-  withTaskTimeoutMs(taskTimeoutMs: number): this { return this.set('taskTimeoutMs', taskTimeoutMs); }
-  withMaxRestarts(maxRestarts: number): this { return this.set('maxRestarts', maxRestarts); }
-  withRestartWindowMs(restartWindowMs: number): this { return this.set('restartWindowMs', restartWindowMs); }
-  withWarmUp(warmUp = true): this { return this.set('warmUp', warmUp); }
-  withBootstrap(bootstrap: URL | string): this { return this.set('bootstrap', bootstrap); }
-  withBackend(backend: WorkerBackend): this { return this.set('backend', backend); }
+  withSize(size: number | 'auto'): this {
+    return this.set('size', size);
+  }
+  withMinSize(minSize: number): this {
+    return this.set('minSize', minSize);
+  }
+  withMaxQueue(maxQueue: number): this {
+    return this.set('maxQueue', maxQueue);
+  }
+  withOverflow(overflow: OffloadOverflow): this {
+    return this.set('overflow', overflow);
+  }
+  withIdleTimeoutMs(idleTimeoutMs: number): this {
+    return this.set('idleTimeoutMs', idleTimeoutMs);
+  }
+  withTaskTimeoutMs(taskTimeoutMs: number): this {
+    return this.set('taskTimeoutMs', taskTimeoutMs);
+  }
+  withMaxRestarts(maxRestarts: number): this {
+    return this.set('maxRestarts', maxRestarts);
+  }
+  withRestartWindowMs(restartWindowMs: number): this {
+    return this.set('restartWindowMs', restartWindowMs);
+  }
+  withWarmUp(warmUp = true): this {
+    return this.set('warmUp', warmUp);
+  }
+  withBootstrap(bootstrap: URL | string): this {
+    return this.set('bootstrap', bootstrap);
+  }
+  withBackend(backend: WorkerBackend): this {
+    return this.set('backend', backend);
+  }
 }
 
 export class OffloadPoolOptionsValidator extends OptionsValidator<OffloadPoolOptionsType> {
@@ -131,10 +149,7 @@ export function readOffloadPoolOptionsFromConfig(config: Config = Config.load())
 }
 
 /** Layer explicit options over the HOCON block: explicit > HOCON > built-in defaults. */
-export function withOffloadPoolConfigDefaults(
-  options: OffloadPoolOptions | undefined,
-  config: Config,
-): OffloadPoolOptionsType {
+export function withOffloadPoolConfigDefaults(options: OffloadPoolOptions | undefined, config: Config): OffloadPoolOptionsType {
   return mergeOptions<OffloadPoolOptionsType>(
     {},
     readOffloadPoolOptionsFromConfig(config),

@@ -27,25 +27,21 @@ const KEY = 'integration-gcounter';
 const INCREMENTS_PER_NODE = 50;
 
 async function incOnce(host: string, controlPort: number): Promise<void> {
-  const response = await fetch(
-    `http://${host}:${controlPort}/test/ddata/gcounter/inc?key=${KEY}&delta=1&consistency=majority`,
-    { method: 'POST' },
-  );
+  const response = await fetch(`http://${host}:${controlPort}/test/ddata/gcounter/inc?key=${KEY}&delta=1&consistency=majority`, {
+    method: 'POST',
+  });
   if (!response.ok) {
     throw new Error(`/test/ddata/gcounter/inc on ${host} → ${response.status}: ${await response.text()}`);
   }
 }
 
 async function readValue(host: string, controlPort: number): Promise<number | null> {
-  const response = await fetch(
-    `http://${host}:${controlPort}/test/ddata/gcounter/value?key=${KEY}&consistency=majority`,
-  );
+  const response = await fetch(`http://${host}:${controlPort}/test/ddata/gcounter/value?key=${KEY}&consistency=majority`);
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`/test/ddata/gcounter/value on ${host} → ${response.status}: ${await response.text()}`);
-  const body = await response.json() as { value: number };
+  const body = (await response.json()) as { value: number };
   return body.value;
 }
-
 
 export const scenario: Scenario = {
   name: '07-gcounter-concurrent',
@@ -56,20 +52,24 @@ export const scenario: Scenario = {
       return;
     }
     const expected = live.length * INCREMENTS_PER_NODE;
-    console.log(`[07] firing ${INCREMENTS_PER_NODE} concurrent increments from each of ${live.length} nodes → expected total ${expected}`);
+    console.log(
+      `[07] firing ${INCREMENTS_PER_NODE} concurrent increments from each of ${live.length} nodes → expected total ${expected}`,
+    );
 
     // Pipeline N increments from EVERY live node, all concurrently.
     // Each node makes its own outbound HTTP request batch in
     // parallel via Promise.all of the inner loops, then the outer
     // Promise.all races all nodes' batches together.
     const startedAt = Date.now();
-    await Promise.all(live.map(async (host) => {
-      const localBatch: Promise<void>[] = [];
-      for (let i = 0; i < INCREMENTS_PER_NODE; i++) {
-        localBatch.push(incOnce(host, context.controlPort));
-      }
-      await Promise.all(localBatch);
-    }));
+    await Promise.all(
+      live.map(async (host) => {
+        const localBatch: Promise<void>[] = [];
+        for (let i = 0; i < INCREMENTS_PER_NODE; i++) {
+          localBatch.push(incOnce(host, context.controlPort));
+        }
+        await Promise.all(localBatch);
+      }),
+    );
     console.log(`[07] all ${live.length * INCREMENTS_PER_NODE} increments fired in ${Date.now() - startedAt}ms`);
 
     // Convergence: every live node must converge on the SAME total
@@ -87,17 +87,21 @@ export const scenario: Scenario = {
             lastSnap = line;
           }
         })
-        .catch(() => { /* ignore */ });
+        .catch(() => {
+          /* ignore */
+        });
     }, 2_000);
     try {
-      await Promise.all(live.map(async (host) => {
-        await waitFor(
-          `${host} reads ${expected}`,
-          async () => (await readValue(host, context.controlPort)) === expected,
-          25_000,
-          400,
-        );
-      }));
+      await Promise.all(
+        live.map(async (host) => {
+          await waitFor(
+            `${host} reads ${expected}`,
+            async () => (await readValue(host, context.controlPort)) === expected,
+            25_000,
+            400,
+          );
+        }),
+      );
     } finally {
       clearInterval(snapTimer);
     }

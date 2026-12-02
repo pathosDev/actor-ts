@@ -6,9 +6,7 @@ import { LogLevel, NoopLogger } from '../../src/Logger.js';
 import { awaitCondition } from '../util/AwaitCondition.js';
 
 const newSystem = (name = 'become-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -18,12 +16,16 @@ describe('become / unbecome', () => {
     class A extends Actor<string> {
       override onReceive(m: string): void {
         out.push(`initial:${m}`);
-        this.context.become((next: string) => { out.push(`next:${next}`); });
+        this.context.become((next: string) => {
+          out.push(`next:${next}`);
+        });
       }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
-    ref.tell('1'); ref.tell('2'); ref.tell('3');
+    ref.tell('1');
+    ref.tell('2');
+    ref.tell('3');
     await awaitCondition(() => out.length === 3, {
       timeoutMs: 4_000,
       label: 'all three messages were handled',
@@ -38,15 +40,17 @@ describe('become / unbecome', () => {
       override onReceive(m: string): void {
         out.push(`base:${m}`);
         if (m === 'push-top') {
-          this.context.become((n: string) => { out.push(`top:${n}`); }, false);
+          this.context.become((n: string) => {
+            out.push(`top:${n}`);
+          }, false);
         }
       }
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
-    ref.tell('x');            // base
-    ref.tell('push-top');     // base
-    ref.tell('y');            // top
+    ref.tell('x'); // base
+    ref.tell('push-top'); // base
+    ref.tell('y'); // top
     await awaitCondition(() => out.length === 3, {
       timeoutMs: 4_000,
       label: 'all three messages were handled',
@@ -76,11 +80,11 @@ describe('become / unbecome', () => {
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
-    ref.tell('x');           // base
-    ref.tell('enter-top');   // base (pushes top)
-    ref.tell('y');           // top
-    ref.tell('leave');       // top (pops)
-    ref.tell('z');           // base
+    ref.tell('x'); // base
+    ref.tell('enter-top'); // base (pushes top)
+    ref.tell('y'); // top
+    ref.tell('leave'); // top (pops)
+    ref.tell('z'); // base
     await awaitCondition(() => out.length === 5, {
       timeoutMs: 4_000,
       label: 'all five messages were handled',
@@ -103,7 +107,9 @@ describe('become / unbecome', () => {
     }
     const sys = newSystem();
     const ref = sys.spawn(A, 'a');
-    ref.tell('first'); ref.tell('try-pop'); ref.tell('after');
+    ref.tell('first');
+    ref.tell('try-pop');
+    ref.tell('after');
     // `try-pop` records nothing, so two entries means `after` came back to the
     // base behaviour — exactly the property under test.
     await awaitCondition(() => out.length === 2, {

@@ -8,17 +8,8 @@
  * Expected output: the "HostedOn..." log line appears exactly once (on the
  * leader), and every "tell from nodeX" arrives at the same node.
  */
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterBootstrapOptions,
-  InMemoryTransport,
-  NodeAddress,
-  SingletonKey,
-} from '../../src/cluster/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { Cluster, ClusterBootstrapOptions, InMemoryTransport, NodeAddress, SingletonKey } from '../../src/cluster/index.js';
 
 class Echo extends Actor<string> {
   /**
@@ -28,10 +19,18 @@ class Echo extends Actor<string> {
    */
   static readonly singleton = SingletonKey.of<string>('echo');
 
-  constructor(private readonly where: string) { super(); }
-  override preStart(): void { console.log(`[${this.where}] HostedOn=${this.where} — singleton started here`); }
-  override onReceive(message: string): void { console.log(`[${this.where}] received '${message}'`); }
-  override postStop(): void { console.log(`[${this.where}] singleton stopped here`); }
+  constructor(private readonly where: string) {
+    super();
+  }
+  override preStart(): void {
+    console.log(`[${this.where}] HostedOn=${this.where} — singleton started here`);
+  }
+  override onReceive(message: string): void {
+    console.log(`[${this.where}] received '${message}'`);
+  }
+  override postStop(): void {
+    console.log(`[${this.where}] singleton stopped here`);
+  }
 }
 
 // `Cluster.bootstrap` builds the ActorSystem + Cluster + Receptionist
@@ -39,7 +38,11 @@ class Echo extends Actor<string> {
 // still hand it an `InMemoryTransport` (so the three "nodes" can
 // talk without real TCP) and disable signal handlers (so the demo
 // shuts down on its own).
-async function startNode(host: string, port: number, seeds: string[] = []): Promise<{ sys: ActorSystem; cluster: Cluster; name: string }> {
+async function startNode(
+  host: string,
+  port: number,
+  seeds: string[] = [],
+): Promise<{ sys: ActorSystem; cluster: Cluster; name: string }> {
   const { system, cluster } = await Cluster.bootstrap(
     ClusterBootstrapOptions.create('cluster')
       .withHost(host)
@@ -48,7 +51,8 @@ async function startNode(host: string, port: number, seeds: string[] = []): Prom
       .withTransport(new InMemoryTransport(new NodeAddress('cluster', host, port)))
       .withGossipIntervalMs(80)
       .withReceptionist(false)
-      .withShutdownOnSignals(false));
+      .withShutdownOnSignals(false),
+  );
   return { sys: system, cluster, name: host };
 }
 

@@ -84,8 +84,7 @@ describe('TeeTracer', () => {
     const { tracer, observed } = tee();
     tracer.startSpan('work').end();
     expect(observed[0]!.startHighResolutionMs).toBeGreaterThan(0);
-    expect(observed[0]!.endHighResolutionMs)
-      .toBeGreaterThanOrEqual(observed[0]!.startHighResolutionMs!);
+    expect(observed[0]!.endHighResolutionMs).toBeGreaterThanOrEqual(observed[0]!.startHighResolutionMs!);
   });
 
   test('omits high-resolution timestamps when the caller supplied its own', () => {
@@ -108,7 +107,9 @@ describe('TeeTracer', () => {
 
   test('an observer that throws does not break the traced code', () => {
     const inner = new RecordingTracer();
-    const tracer = new TeeTracer(inner, () => { throw new Error('observer bug'); });
+    const tracer = new TeeTracer(inner, () => {
+      throw new Error('observer bug');
+    });
     expect(() => tracer.startSpan('work').end()).not.toThrow();
     expect(inner.recorded()).toHaveLength(1);
   });

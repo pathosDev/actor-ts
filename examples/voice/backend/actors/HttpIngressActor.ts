@@ -15,19 +15,10 @@
  * the frontend selector at `GET /` can route to per-framework
  * builds the same way the chat sample does.
  */
-import {
-  Actor,
-  type ActorFactory,
-  type ActorRef,
-  type ActorSystem,
-} from '../../../../src/index.js';
+import { Actor, type ActorFactory, type ActorRef, type ActorSystem } from '../../../../src/index.js';
 import { FastifyBackend } from '../../../../src/http/backend/FastifyBackend.js';
 import type { ServerBinding } from '../../../../src/http/backend/HttpServerBackend.js';
-import type {
-  Publish,
-  Subscribe,
-  Unsubscribe,
-} from '../../../../src/cluster/pubsub/Messages.js';
+import type { Publish, Subscribe, Unsubscribe } from '../../../../src/cluster/pubsub/Messages.js';
 import { registerStaticFiles } from '../plugins/staticFilesPlugin.js';
 import { WebsocketIngressActor } from './WebsocketIngressActor.js';
 import { buildRoutes } from '../routes.js';
@@ -48,13 +39,13 @@ export type HttpIngressDeps = {
 export class HttpIngressActor extends Actor<never> {
   private binding: ServerBinding | null = null;
 
-  constructor(private readonly deps: HttpIngressDeps) { super(); }
+  constructor(private readonly deps: HttpIngressDeps) {
+    super();
+  }
 
   override async preStart(): Promise<void> {
     const { host, httpPort, staticDir, system } = this.deps;
-    this.log.info(
-      `[ingress] this node won the singleton — binding ${host}:${httpPort}`,
-    );
+    this.log.info(`[ingress] this node won the singleton — binding ${host}:${httpPort}`);
 
     const backend = new FastifyBackend();
     await registerStaticFiles(backend, {
@@ -67,26 +58,23 @@ export class HttpIngressActor extends Actor<never> {
     // @fastify/websocket plugin is registered automatically by the
     // backend when it sees a websocket() route.
     const ingress = system.spawn(
-      () => new WebsocketIngressActor({
-        receptionist: this.deps.receptionist,
-        mediator: this.deps.mediator,
-        voicePresence: this.deps.voicePresence,
-        sessions: this.deps.sessions,
-      }),
+      () =>
+        new WebsocketIngressActor({
+          receptionist: this.deps.receptionist,
+          mediator: this.deps.mediator,
+          voicePresence: this.deps.voicePresence,
+          sessions: this.deps.sessions,
+        }),
       'ws-ingress',
     );
 
     this.binding = await system.http(httpPort, { host, backend }).bind(buildRoutes(ingress));
-    this.log.info(
-      `[ingress] HTTP server listening on http://${this.binding.host}:${this.binding.port}/`,
-    );
+    this.log.info(`[ingress] HTTP server listening on http://${this.binding.host}:${this.binding.port}/`);
   }
 
   override async postStop(): Promise<void> {
     if (!this.binding) return;
-    this.log.info(
-      `[ingress] giving up HTTP port ${this.binding.port} (failover or shutdown)`,
-    );
+    this.log.info(`[ingress] giving up HTTP port ${this.binding.port} (failover or shutdown)`);
     try {
       await this.binding.unbind();
     } catch (e) {
@@ -95,7 +83,9 @@ export class HttpIngressActor extends Actor<never> {
     this.binding = null;
   }
 
-  override onReceive(_msg: never): void { /* no protocol */ }
+  override onReceive(_msg: never): void {
+    /* no protocol */
+  }
 }
 
 export function httpIngressFactory(deps: HttpIngressDeps): ActorFactory<never> {

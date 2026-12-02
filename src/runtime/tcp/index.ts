@@ -2,7 +2,12 @@ import { detectRuntime, type RuntimeKind } from '../Detect.js';
 import type { TcpBackend } from './TcpBackend.js';
 
 export type {
-  PeerCertificate, TcpBackend, TcpListener, TcpSocketLike, TcpSocketHandlers, TlsTransportOptionsType,
+  PeerCertificate,
+  TcpBackend,
+  TcpListener,
+  TcpSocketLike,
+  TcpSocketHandlers,
+  TlsTransportOptionsType,
 } from './TcpBackend.js';
 export { assertDialCredentialIsWhole, requiresClientCertificate, toPeerCertificate } from './TcpBackend.js';
 export { BunTcpBackend } from './BunTcpBackend.js';

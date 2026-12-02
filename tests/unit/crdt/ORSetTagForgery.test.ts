@@ -163,10 +163,14 @@ describe('DistributedData ORSet over the wire (#722)', () => {
     await waitFor(() => data.keys().includes('cart-42'), 'the hostile frame installed the key');
 
     // An honest local write, which used to report success and then vanish.
-    data.update('cart-42', () => ORSet.empty<string>(), (set) => set.add(replica, 'apple'));
+    data.update(
+      'cart-42',
+      () => ORSet.empty<string>(),
+      (set) => set.add(replica, 'apple'),
+    );
     await waitFor(
       () => data.get<ORSet<string>>('cart-42')?.has('apple') === true,
-      'the honest write is visible in the victim\'s own view',
+      "the honest write is visible in the victim's own view",
     );
 
     // The same tombstones again — one more merge is all it took.

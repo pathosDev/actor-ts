@@ -57,16 +57,22 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { /* never routed to: no shard is placed */ }
+  private onWork(): void {
+    /* never routed to: no shard is placed */
+  }
 }
 
 /** Every `GetShardHome` the system gave up as a dead letter. */
 const deadShardHomeRequests: GetShardHome[] = [];
 
 class DeadLetterWatcher extends Actor<DeadLetter> {
-  override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
+  override preStart(): void {
+    this.system.eventStream.subscribe(this.self, DeadLetter);
+  }
 
-  override onReceive(letter: DeadLetter): void { this.onDeadLetter(letter); }
+  override onReceive(letter: DeadLetter): void {
+    this.onDeadLetter(letter);
+  }
 
   private onDeadLetter(letter: DeadLetter): void {
     const message = letter.message as { kind?: unknown };
@@ -91,10 +97,20 @@ let running: Victim | null = null;
 const transports: InMemoryTransport[] = [];
 
 afterEach(async () => {
-  await Promise.all(transports.splice(0).map((t) => t.shutdown().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    transports.splice(0).map((t) =>
+      t.shutdown().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   deadShardHomeRequests.length = 0;
@@ -137,15 +153,24 @@ async function startVictim(systemName: string, port: number): Promise<Victim> {
   };
   running = victim;
   region.tell({ id: 'warm-up', kind: 'work' });
-  await awaitCondition(() => {
-    try { return coordinator().regions.size > 0; } catch { return false; }
-  }, { timeoutMs: 4_000, label: 'the coordinator is live and the local region registered' });
+  await awaitCondition(
+    () => {
+      try {
+        return coordinator().regions.size > 0;
+      } catch {
+        return false;
+      }
+    },
+    { timeoutMs: 4_000, label: 'the coordinator is live and the local region registered' },
+  );
   return victim;
 }
 
 async function attacker(name: string, port: number, host = 'h'): Promise<InMemoryTransport> {
   const transport = new InMemoryTransport(new NodeAddress(name, host, port));
-  transport.setHandler(() => { /* replies are not read */ });
+  transport.setHandler(() => {
+    /* replies are not read */
+  });
   await transport.start();
   transports.push(transport);
   return transport;
@@ -178,7 +203,11 @@ describe('the coordinator bounds the GetShardHome requests waiting on a shard (#
     // been handled once it is in the queue.
     askForHome(evil, victim, '/system/sharding/fence');
     await awaitCondition(
-      () => victim.coordinator().pending.get(SHARD)?.some((r) => r.requester === '/system/sharding/fence') ?? false,
+      () =>
+        victim
+          .coordinator()
+          .pending.get(SHARD)
+          ?.some((r) => r.requester === '/system/sharding/fence') ?? false,
       { timeoutMs: 4_000, label: 'the coordinator handled every request' },
     );
 
@@ -202,16 +231,19 @@ describe('the coordinator bounds the GetShardHome requests waiting on a shard (#
     askForHome(otherPort, victim, regionPath);
     askForHome(first, victim, '/system/sharding/fence');
     await awaitCondition(
-      () => victim.coordinator().pending.get(SHARD)?.some((r) => r.requester === '/system/sharding/fence') ?? false,
+      () =>
+        victim
+          .coordinator()
+          .pending.get(SHARD)
+          ?.some((r) => r.requester === '/system/sharding/fence') ?? false,
       { timeoutMs: 4_000, label: 'the coordinator handled every request' },
     );
 
-    const waiting = victim.coordinator().pending.get(SHARD)!.filter((r) => r.requester === regionPath);
-    expect(waiting.map((r) => `${r.requesterNode.host}:${r.requesterNode.port}`)).toEqual([
-      'h:44225',
-      'h2:44225',
-      'h:44226',
-    ]);
+    const waiting = victim
+      .coordinator()
+      .pending.get(SHARD)!
+      .filter((r) => r.requester === regionPath);
+    expect(waiting.map((r) => `${r.requesterNode.host}:${r.requesterNode.port}`)).toEqual(['h:44225', 'h2:44225', 'h:44226']);
   }, 20_000);
 
   test('past the cap the newest request goes to dead letters, with one warning', async () => {
@@ -231,9 +263,7 @@ describe('the coordinator bounds the GetShardHome requests waiting on a shard (#
     // The oldest requests are the ones kept: an honest region that asked
     // before the flood is not displaced by it.
     expect(victim.coordinator().pending.get(SHARD)?.[0]?.requester).toBe('/system/sharding/region-0');
-    expect(deadShardHomeRequests.map((r) => r.requester)).toContain(
-      `/system/sharding/region-${MAX_PENDING_SHARD_HOME_REQUESTS}`,
-    );
+    expect(deadShardHomeRequests.map((r) => r.requester)).toContain(`/system/sharding/region-${MAX_PENDING_SHARD_HOME_REQUESTS}`);
     const warnings = victim.log.records.filter((r) => r.level === 'warn' && r.message.includes('GetShardHome'));
     expect(warnings).toHaveLength(1);
   }, 20_000);

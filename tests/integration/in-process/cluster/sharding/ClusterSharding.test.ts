@@ -73,7 +73,10 @@ async function startNode(sysName: string, p: number, seeds: string[] = []): Prom
 }
 
 async function stopAll(nodes: Node[]): Promise<void> {
-  for (const node of nodes) { await node.cluster.leave(); await node.sys.terminate(); }
+  for (const node of nodes) {
+    await node.cluster.leave();
+    await node.sys.terminate();
+  }
 }
 
 describe('ClusterSharding — initialization after convergence', () => {
@@ -124,9 +127,7 @@ describe('ClusterSharding — initialization after convergence', () => {
     // 16 shards, HashAllocationStrategy splits ~50/50.  All asks must succeed
     // regardless of whether the shard is local or remote relative to the asker.
     const replies = await Promise.all(
-      Array.from({ length: 16 }, (_, i) =>
-        seed.region.ask<string>({ id: `e-${i}`, kind: 'echo', payload: `reply-${i}` }, 3_000),
-      ),
+      Array.from({ length: 16 }, (_, i) => seed.region.ask<string>({ id: `e-${i}`, kind: 'echo', payload: `reply-${i}` }, 3_000)),
     );
     expect(replies).toEqual(Array.from({ length: 16 }, (_, i) => `reply-${i}`));
 
@@ -275,9 +276,7 @@ async function residentEntities(node: LruNode): Promise<number> {
   return shards.reduce((sum, shard) => sum + shard.entityCount, 0);
 }
 
-async function startLruNode(
-  sysName: string, p: number, maxEntities: number,
-): Promise<LruNode> {
+async function startLruNode(sysName: string, p: number, maxEntities: number): Promise<LruNode> {
   const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(sysName, sysOptions);
   const clusterOptions = ClusterOptions.create()
@@ -309,7 +308,7 @@ describe('ClusterSharding — LRU passivation (#82)', () => {
       const ids = ['a', 'b', 'c', 'd', 'e'];
       const firstTags = new Map<string, string>();
       for (const id of ids) {
-        const tag = await node.region.ask<string>({ id, kind: 'ping' }, 3_000,);
+        const tag = await node.region.ask<string>({ id, kind: 'ping' }, 3_000);
         firstTags.set(id, tag);
         // Tiny gap so each entity's `lastActivity` is distinguishable.
         await sleep(5);
@@ -318,19 +317,21 @@ describe('ClusterSharding — LRU passivation (#82)', () => {
 
       // Let any outstanding Terminated messages drain.
       await awaitCondition(async () => (await residentEntities(node)) <= 3, {
-        timeoutMs: 4_000, intervalMs: 20, label: 'the LRU evicted back down to the cap of 3',
+        timeoutMs: 4_000,
+        intervalMs: 20,
+        label: 'the LRU evicted back down to the cap of 3',
       });
 
       // 'a' and 'b' were the oldest — eviction should have replaced
       // them with fresh instances on subsequent activity.  We re-ping
       // them and assert the tag is *different* (fresh instance).
-      const aAgain = await node.region.ask<string>({ id: 'a', kind: 'ping' }, 3_000,);
+      const aAgain = await node.region.ask<string>({ id: 'a', kind: 'ping' }, 3_000);
       expect(aAgain).not.toBe(firstTags.get('a'));
 
       // 'd' and 'e' are recent and must NOT have been evicted —
       // their tag stays stable.  (We DON'T check 'c' because the
       // exact eviction count depends on serialised mailbox timing.)
-      const eAgain = await node.region.ask<string>({ id: 'e', kind: 'ping' }, 3_000,);
+      const eAgain = await node.region.ask<string>({ id: 'e', kind: 'ping' }, 3_000);
       expect(eAgain).toBe(firstTags.get('e')!);
     } finally {
       await stopAll([node]);
@@ -349,16 +350,18 @@ describe('ClusterSharding — LRU passivation (#82)', () => {
       const ids = ['p', 'q', 'r', 's', 't'];
       const firstTags = new Map<string, string>();
       for (const id of ids) {
-        const tag = await node.region.ask<string>({ id, kind: 'ping' }, 3_000,);
+        const tag = await node.region.ask<string>({ id, kind: 'ping' }, 3_000);
         firstTags.set(id, tag);
       }
       // The claim is that nothing was evicted, so the observable is the full
       // set still being resident — not a wall-clock margin.
       await awaitCondition(async () => (await residentEntities(node)) === 5, {
-        timeoutMs: 4_000, intervalMs: 20, label: 'all five entities stayed resident',
+        timeoutMs: 4_000,
+        intervalMs: 20,
+        label: 'all five entities stayed resident',
       });
       for (const id of ids) {
-        const same = await node.region.ask<string>({ id, kind: 'ping' }, 3_000,);
+        const same = await node.region.ask<string>({ id, kind: 'ping' }, 3_000);
         expect(same).toBe(firstTags.get(id)!);
       }
     } finally {
@@ -375,18 +378,20 @@ describe('ClusterSharding — LRU passivation (#82)', () => {
       // Settle the single-node convergence; the asks below carry their own
       // 3 s budget.
       await sleep(60);
-      const t1 = await node.region.ask<string>({ id: 'evictee', kind: 'ping' }, 3_000,);
+      const t1 = await node.region.ask<string>({ id: 'evictee', kind: 'ping' }, 3_000);
       // Drive enough fresh ids to push 'evictee' out of the cap.
       for (const id of ['f1', 'f2', 'f3']) {
         // Tiny gap so each entity's `lastActivity` is distinguishable — the
         // elapsed time IS what the LRU order is computed from.
         await sleep(5);
-        await node.region.ask<string>({ id, kind: 'ping' }, 3_000,);
+        await node.region.ask<string>({ id, kind: 'ping' }, 3_000);
       }
       await awaitCondition(async () => (await residentEntities(node)) <= 2, {
-        timeoutMs: 4_000, intervalMs: 20, label: 'the LRU evicted back down to the cap of 2',
+        timeoutMs: 4_000,
+        intervalMs: 20,
+        label: 'the LRU evicted back down to the cap of 2',
       });
-      const t2 = await node.region.ask<string>({ id: 'evictee', kind: 'ping' }, 3_000,);
+      const t2 = await node.region.ask<string>({ id: 'evictee', kind: 'ping' }, 3_000);
       // Different tag confirms re-creation; second ask succeeding at
       // all confirms re-spawn went through cleanly.
       expect(t2).not.toBe(t1);

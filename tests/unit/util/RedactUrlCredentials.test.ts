@@ -170,13 +170,13 @@ describe('redactUrlCredentials', () => {
      */
     const URL_USERINFO = new RegExp(
       '([A-Za-z][A-Za-z0-9+.-]*:\\/\\/)'
-      + '(?:'
-      + '(?:(?!:\\/\\/)[^\\r\\n@])*[\\r\\n]+(?![\\r\\n@])'
-      + '(?:(?!:\\/\\/)[^\\r\\n@ \\t]|[\\r\\n]+(?![\\r\\n@]))*'
-      + '(?:(?!:\\/\\/)[^\\r\\n \\t]|[\\r\\n]+(?=@))*'
-      + '|'
-      + '(?:(?!:\\/\\/)[^\\r\\n]|[\\r\\n]+(?=@))*'
-      + ')@',
+        + '(?:'
+        + '(?:(?!:\\/\\/)[^\\r\\n@])*[\\r\\n]+(?![\\r\\n@])'
+        + '(?:(?!:\\/\\/)[^\\r\\n@ \\t]|[\\r\\n]+(?![\\r\\n@]))*'
+        + '(?:(?!:\\/\\/)[^\\r\\n \\t]|[\\r\\n]+(?=@))*'
+        + '|'
+        + '(?:(?!:\\/\\/)[^\\r\\n]|[\\r\\n]+(?=@))*'
+        + ')@',
       'g',
     );
 
@@ -252,12 +252,9 @@ describe('redactUrlCredentials', () => {
       // Each slot is filled from its own legal pool most of the time and from
       // the full one otherwise, so the corpus holds both URLs that redact and
       // URLs one stray `/` away from not redacting.
-      const scheme = next() < 0.75
-        ? `a${draw(SCHEME_TOKENS, Math.floor(next() * 3))}`
-        : draw(TOKENS, 1 + Math.floor(next() * 2));
-      const userinfo = next() < 0.75
-        ? draw(USERINFO_TOKENS, 1 + Math.floor(next() * 3))
-        : draw(TOKENS, 1 + Math.floor(next() * 3));
+      const scheme = next() < 0.75 ? `a${draw(SCHEME_TOKENS, Math.floor(next() * 3))}` : draw(TOKENS, 1 + Math.floor(next() * 2));
+      const userinfo =
+        next() < 0.75 ? draw(USERINFO_TOKENS, 1 + Math.floor(next() * 3)) : draw(TOKENS, 1 + Math.floor(next() * 3));
       return `${scheme}://${userinfo}@${draw(TOKENS, 1 + Math.floor(next() * 3))}`;
     }
 
@@ -415,8 +412,7 @@ describe('redactParsedUrlCredentials (found while #1458)', () => {
     // Not what an operator typed but what the runtime sends — which is why the
     // scan, which keeps the typed string, stays the rendering for a value that
     // has not been parsed for use.
-    expect(redactParsedUrlCredentials(new URL('HTTPS://U:P@Host.Example:443/A?b#c')))
-      .toBe('https://***@host.example/A?b#c');
+    expect(redactParsedUrlCredentials(new URL('HTTPS://U:P@Host.Example:443/A?b#c'))).toBe('https://***@host.example/A?b#c');
   });
 
   /**
@@ -434,25 +430,28 @@ describe('redactParsedUrlCredentials (found while #1458)', () => {
       unit: fc.constantFrom('a', 'Z', '0', '@', ':', '/', '?', '#', '%', '.', ' '),
       maxLength: 6,
     });
-    const nestedUrl = fc.tuple(fc.constantFrom('http', 'amqp'), text, text)
+    const nestedUrl = fc
+      .tuple(fc.constantFrom('http', 'amqp'), text, text)
       .map(([scheme, userinfo, host]) => `${scheme}://${userinfo}@${host}`);
     const part = fc.oneof(text, nestedUrl);
     const origin = fc.constantFrom('https://h.example', 'http://10.0.0.4:8080', 'amqp://rabbit:5672', 'wss://[::1]');
-    fc.assert(fc.property(origin, text, text, part, part, part, (base, username, password, path, query, fragment) => {
-      const url = new URL(base);
-      url.username = username;
-      url.password = password;
-      url.pathname = `/${path}`;
-      url.search = query;
-      url.hash = fragment;
-      const bare = new URL(url.href);
-      bare.username = '';
-      bare.password = '';
-      const authority = `${bare.protocol}//${bare.host}`;
-      const credential = url.username === '' && url.password === '' ? '' : '***@';
-      const rest = redactUrlCredentials(bare.href.slice(authority.length));
-      expect(redactParsedUrlCredentials(url)).toBe(`${bare.protocol}//${credential}${bare.host}${rest}`);
-    }));
+    fc.assert(
+      fc.property(origin, text, text, part, part, part, (base, username, password, path, query, fragment) => {
+        const url = new URL(base);
+        url.username = username;
+        url.password = password;
+        url.pathname = `/${path}`;
+        url.search = query;
+        url.hash = fragment;
+        const bare = new URL(url.href);
+        bare.username = '';
+        bare.password = '';
+        const authority = `${bare.protocol}//${bare.host}`;
+        const credential = url.username === '' && url.password === '' ? '' : '***@';
+        const rest = redactUrlCredentials(bare.href.slice(authority.length));
+        expect(redactParsedUrlCredentials(url)).toBe(`${bare.protocol}//${credential}${bare.host}${rest}`);
+      }),
+    );
   });
 });
 
@@ -536,16 +535,16 @@ describe('redactedUrlLabel', () => {
     // -- what the JetStream actors build: `nats://` in front of that list
     ['nats://nats://u:SECRET1@h1:4222', 'nats://nats://***@h1:4222'],
     ['nats://nats://u:SECRET1@h1:4222,nats://u:SECRET2@h2:4222', 'nats://nats://***@h1:4222,nats://***@h2:4222'],
-    ['nats://nats://u:SECRET1@h1:4222,nats://u:SECRET2@h2:4222/kv/orders', 'nats://nats://***@h1:4222,nats://***@h2:4222/kv/orders'],
+    [
+      'nats://nats://u:SECRET1@h1:4222,nats://u:SECRET2@h2:4222/kv/orders',
+      'nats://nats://***@h1:4222,nats://***@h2:4222/kv/orders',
+    ],
     // The property below, on the unfixed tree: its first counterexample
     // (seed 1424, unshrunk because the suite ends on the first failure).  The
     // first entry's userinfo runs to the last `@` — a comma is no bound, or a
     // password with an `@` in front of one prints the rest — and in front of
     // its `/` lies a valid authority, so no host is named (#1458).
-    [
-      'nats://redis://TOKEN0@10.0.0.4:39378/kv/orders,:SECRET1@10.0.0.4?token=QUERYSECRET',
-      'nats://redis://***',
-    ],
+    ['nats://redis://TOKEN0@10.0.0.4:39378/kv/orders,:SECRET1@10.0.0.4?token=QUERYSECRET', 'nats://redis://***'],
     // -- a secret with an unescaped `/`, `?` or `#` in it (found while
     //    #1458).  The parse fails on all of these, and the scan behind it
     //    ended the userinfo at the delimiter: the first two printed the whole
@@ -571,10 +570,7 @@ describe('redactedUrlLabel', () => {
     // The property below, extended over that alphabet, on the unfixed tree:
     // its first counterexample (seed 1424, unshrunk).  The label came back as
     // `nats://redis://TOKEN0` — the token, and not the second server.
-    [
-      'nats://redis://TOKEN0?TAIL0N0?TAIL0N1@10.0.0.4:39378/kv/orders,tls://TOKEN1@[::1]:29713',
-      'nats://redis://***',
-    ],
+    ['nats://redis://TOKEN0?TAIL0N0?TAIL0N1@10.0.0.4:39378/kv/orders,tls://TOKEN1@[::1]:29713', 'nats://redis://***'],
   ];
 
   test.each([...leakedBefore])('masks every credential in %p', (input, expected) => {
@@ -586,10 +582,7 @@ describe('redactedUrlLabel', () => {
   });
 
   test('a joined list of two credentialed URLs keeps neither password, with or without ports', () => {
-    for (const list of [
-      'nats://u:PASSWORD1@h1:4222,nats://u:PASSWORD2@h2:4222',
-      'nats://u:PASSWORD1@h1,nats://u:PASSWORD2@h2',
-    ]) {
+    for (const list of ['nats://u:PASSWORD1@h1:4222,nats://u:PASSWORD2@h2:4222', 'nats://u:PASSWORD1@h1,nats://u:PASSWORD2@h2']) {
       const label = redactedUrlLabel(list);
       expect(label).not.toContain('PASSWORD1');
       expect(label).not.toContain('PASSWORD2');
@@ -599,13 +592,11 @@ describe('redactedUrlLabel', () => {
   test('a joined list keeps its shape — each entry masked, none flattened away', () => {
     // The shape the broker lifecycle events document (#741): an operator
     // still sees how many servers there are and which ones.
-    expect(redactedUrlLabel('nats://u:p1@h1:4222,nats://u:p2@h2:4222'))
-      .toBe('nats://***@h1:4222,nats://***@h2:4222');
+    expect(redactedUrlLabel('nats://u:p1@h1:4222,nats://u:p2@h2:4222')).toBe('nats://***@h1:4222,nats://***@h2:4222');
   });
 
   test('the query is cut from the list as a whole, so a comma inside it starts no entry', () => {
-    expect(redactedUrlLabel('nats://h1:4222,nats://h2:4222?token=QUERYSECRET,QUERYTAIL'))
-      .toBe('nats://h1:4222,nats://h2:4222');
+    expect(redactedUrlLabel('nats://h1:4222,nats://h2:4222?token=QUERYSECRET,QUERYTAIL')).toBe('nats://h1:4222,nats://h2:4222');
   });
 
   /**
@@ -672,40 +663,45 @@ describe('redactedUrlLabel', () => {
       separator: fc.constantFrom(',', ', '),
       query: fc.boolean(),
     });
-    fc.assert(fc.property(listArbitrary, (list) => {
-      // Whether a `://` opens entry `index`: its own scheme, or the one the
-      // JetStream actors put in front of the first entry.
-      const opened = (index: number): boolean =>
-        list.entries[index]!.scheme !== '' || (index === 0 && list.jetStreamPrefix);
-      const markers = ['QUERYSECRET', 'QUERYTAIL'];
-      const rendered = list.entries.map((entry, index) => {
-        const delimiters = opened(index) ? entry.secretDelimiters : entry.secretDelimiters.filter((d) => d !== ',');
-        // `TAIL0N1` is what follows the second delimiter of entry 0's secret.
-        const tails = delimiters.map((delimiter, position) => `${delimiter}TAIL${index}N${position}`);
-        markers.push(`TOKEN${index}`, `USER${index}`, `SECRET${index}`, ...tails.map((tail) => tail.slice(1)));
-        const secret = (marker: string): string => `${entry.numericFront ? '12' : marker}${tails.join('')}`;
-        const credential = entry.credential === 'token' ? `${secret(`TOKEN${index}`)}@`
-          : entry.credential === 'user-and-password' ? `USER${index}:${secret(`SECRET${index}`)}@`
-            : entry.credential === 'password-only' ? `:${secret(`SECRET${index}`)}@`
-              : '';
-        const port = entry.port === null ? '' : `:${entry.port}`;
-        return `${entry.scheme}${credential}${entry.host}${port}${entry.path}`;
-      });
-      const prefix = list.jetStreamPrefix ? 'nats://' : '';
-      // A comma inside the query too: the query is cut from the list as a
-      // whole, or its tail comes back as one more "entry".
-      const query = list.query ? '?token=QUERYSECRET,QUERYTAIL' : '';
-      const label = redactedUrlLabel(`${prefix}${rendered.join(list.separator)}${query}`);
-      for (const marker of markers) expect(label).not.toContain(marker);
-      const hosts = list.entries.map((entry) => `${entry.host}${entry.port === null ? '' : `:${entry.port}`}`);
-      for (const host of presentedHosts(label)) expect(hosts).toContain(host);
-      const plain = list.entries.every((entry) => entry.secretDelimiters.length === 0);
-      const allOpened = list.entries.every((entry) => entry.scheme !== '');
-      const noneOpened = !list.jetStreamPrefix && list.entries.every((entry) => entry.scheme === '');
-      if (plain && (allOpened || noneOpened)) {
-        for (const entry of list.entries) expect(label).toContain(entry.host);
-      }
-    }));
+    fc.assert(
+      fc.property(listArbitrary, (list) => {
+        // Whether a `://` opens entry `index`: its own scheme, or the one the
+        // JetStream actors put in front of the first entry.
+        const opened = (index: number): boolean => list.entries[index]!.scheme !== '' || (index === 0 && list.jetStreamPrefix);
+        const markers = ['QUERYSECRET', 'QUERYTAIL'];
+        const rendered = list.entries.map((entry, index) => {
+          const delimiters = opened(index) ? entry.secretDelimiters : entry.secretDelimiters.filter((d) => d !== ',');
+          // `TAIL0N1` is what follows the second delimiter of entry 0's secret.
+          const tails = delimiters.map((delimiter, position) => `${delimiter}TAIL${index}N${position}`);
+          markers.push(`TOKEN${index}`, `USER${index}`, `SECRET${index}`, ...tails.map((tail) => tail.slice(1)));
+          const secret = (marker: string): string => `${entry.numericFront ? '12' : marker}${tails.join('')}`;
+          const credential =
+            entry.credential === 'token'
+              ? `${secret(`TOKEN${index}`)}@`
+              : entry.credential === 'user-and-password'
+                ? `USER${index}:${secret(`SECRET${index}`)}@`
+                : entry.credential === 'password-only'
+                  ? `:${secret(`SECRET${index}`)}@`
+                  : '';
+          const port = entry.port === null ? '' : `:${entry.port}`;
+          return `${entry.scheme}${credential}${entry.host}${port}${entry.path}`;
+        });
+        const prefix = list.jetStreamPrefix ? 'nats://' : '';
+        // A comma inside the query too: the query is cut from the list as a
+        // whole, or its tail comes back as one more "entry".
+        const query = list.query ? '?token=QUERYSECRET,QUERYTAIL' : '';
+        const label = redactedUrlLabel(`${prefix}${rendered.join(list.separator)}${query}`);
+        for (const marker of markers) expect(label).not.toContain(marker);
+        const hosts = list.entries.map((entry) => `${entry.host}${entry.port === null ? '' : `:${entry.port}`}`);
+        for (const host of presentedHosts(label)) expect(hosts).toContain(host);
+        const plain = list.entries.every((entry) => entry.secretDelimiters.length === 0);
+        const allOpened = list.entries.every((entry) => entry.scheme !== '');
+        const noneOpened = !list.jetStreamPrefix && list.entries.every((entry) => entry.scheme === '');
+        if (plain && (allOpened || noneOpened)) {
+          for (const entry of list.entries) expect(label).toContain(entry.host);
+        }
+      }),
+    );
   });
 });
 
@@ -762,7 +758,7 @@ describe('redactedUrlLabel prints no credential v0.17.0 hid (#1458)', () => {
     expect(redactedUrlLabel(input)).toBe(expected);
   });
 
-  test('the frozen v0.17.0 label is the release\'s — it hid these, and printed this one whole', () => {
+  test("the frozen v0.17.0 label is the release's — it hid these, and printed this one whole", () => {
     // The oracle only proves something while it is the release: a copy that
     // drifted towards the current label would agree with it for free.
     expect(releasedRedactedUrlLabel('amqp://user:a@b,c@host')).toBe('amqp://host');
@@ -817,8 +813,11 @@ describe('redactedUrlLabel prints no credential v0.17.0 hid (#1458)', () => {
       if (shown.some((marker) => !shownByRelease.includes(marker))) regressions.push(value);
     }
     // Sliced: five reproducible counterexamples are a diagnosis.
-    expect({ releaseCleanLabelLeaks, regressions: regressions.length, first: regressions.slice(0, 5) })
-      .toEqual({ releaseCleanLabelLeaks: 0, regressions: 0, first: [] });
+    expect({ releaseCleanLabelLeaks, regressions: regressions.length, first: regressions.slice(0, 5) }).toEqual({
+      releaseCleanLabelLeaks: 0,
+      regressions: 0,
+      first: [],
+    });
     // The comparison proves something only where the release hid a credential.
     expect(releaseHidSome).toBeGreaterThan(50_000);
   }, 30_000);
@@ -890,8 +889,9 @@ describe('an "@" past the host never names another host (#1458)', () => {
     // A password with an `@` in it, the way memjs takes a server entry.  Ending
     // the userinfo at the first `@` would print the rest of it as the host.
     expect(redactedUrlLabel('user:pa@SECRET@host')).toBe('***@host');
-    expect(redactedUrlLabel('memuser:p@SECRET@cache:11211,memuser:q@SECRET2@cache2:11211'))
-      .toBe('***@cache:11211,***@cache2:11211');
+    expect(redactedUrlLabel('memuser:p@SECRET@cache:11211,memuser:q@SECRET2@cache2:11211')).toBe(
+      '***@cache:11211,***@cache2:11211',
+    );
   });
 
   /**
@@ -936,8 +936,7 @@ describe('an "@" past the host never names another host (#1458)', () => {
             secret += (piece === 0 ? '' : pick(delimiters)) + marker;
           }
           markers.push(`U${entry}Q`);
-          credential = kind === 'user-and-password' ? `U${entry}Q:${secret}@`
-            : kind === 'token' ? `${secret}@` : `:${secret}@`;
+          credential = kind === 'user-and-password' ? `U${entry}Q:${secret}@` : kind === 'token' ? `${secret}@` : `:${secret}@`;
         }
         const host = pick(['h1', 'n1.example', '10.0.0.4', '[::1]']);
         const port = random() < 0.5 ? `:${4000 + entry}` : '';
@@ -965,8 +964,11 @@ describe('an "@" past the host never names another host (#1458)', () => {
         if (presented.length !== 1 || !hosts.has(presented[0]!)) unnamed.push(`${value} -> ${label}`);
       }
     }
-    expect({ leaks: leaks.slice(0, 5), invented: invented.slice(0, 5), unnamed: unnamed.slice(0, 5) })
-      .toEqual({ leaks: [], invented: [], unnamed: [] });
+    expect({ leaks: leaks.slice(0, 5), invented: invented.slice(0, 5), unnamed: unnamed.slice(0, 5) }).toEqual({
+      leaks: [],
+      invented: [],
+      unnamed: [],
+    });
     // The third law proves something only over enough single URLs (3 253 of
     // the 100 000 draws under this seed).
     expect(plainSingles).toBeGreaterThan(3_000);
@@ -1008,7 +1010,7 @@ describe('redactErrorCredentials (#1388)', () => {
     expect((redacted as unknown as { code: string }).code).toBe('ECONNREFUSED');
   });
 
-  test('leaves the caller\'s error untouched', () => {
+  test("leaves the caller's error untouched", () => {
     // The `Error` belongs to the driver that threw it, which may still hold the
     // reference and may have handed it to listeners of its own — so the
     // redaction has to be a copy, not a scrub.
@@ -1022,7 +1024,10 @@ describe('redactErrorCredentials (#1388)', () => {
     // the type is what a subscriber switches on, and losing it would trade one
     // defect for another.
     class DriverError extends Error {
-      constructor(message: string) { super(message); this.name = 'DriverError'; }
+      constructor(message: string) {
+        super(message);
+        this.name = 'DriverError';
+      }
     }
     const redacted = redactErrorCredentials(new DriverError('redis://:s3cr3t@cache:6379 is down'));
     expect(redacted).toBeInstanceOf(DriverError);
@@ -1053,8 +1058,10 @@ describe('redactErrorCredentials (#1388)', () => {
     // fails, so a broker dialling a DNS name hits it on the ordinary path —
     // and each nested error names the same target the outer one would have.
     const aggregate = new AggregateError(
-      [new Error('connect ECONNREFUSED amqp://u:hunter2@10.0.0.1:5672'),
-       new Error('connect ECONNREFUSED amqp://u:hunter2@10.0.0.2:5672')],
+      [
+        new Error('connect ECONNREFUSED amqp://u:hunter2@10.0.0.1:5672'),
+        new Error('connect ECONNREFUSED amqp://u:hunter2@10.0.0.2:5672'),
+      ],
       'all connection attempts failed',
     );
     const redacted = redactErrorCredentials(aggregate);
@@ -1159,10 +1166,10 @@ describe('a userinfo ends on its own line (#1458)', () => {
   test('a line of prose after the URL is no part of it, with CRLF line endings too', () => {
     for (const lineBreak of ['\n', '\r\n']) {
       const message = `connect ECONNREFUSED amqp://svc:hunter2@rabbit:5672${lineBreak}retrying as ops@backup`;
-      expect(redactUrlCredentials(message))
-        .toBe(`connect ECONNREFUSED amqp://***@rabbit:5672${lineBreak}retrying as ops@backup`);
-      expect(redactUrlCredentials(`connect nats://h1:4222${lineBreak}retrying as ops@backup`))
-        .toBe(`connect nats://h1:4222${lineBreak}retrying as ops@backup`);
+      expect(redactUrlCredentials(message)).toBe(`connect ECONNREFUSED amqp://***@rabbit:5672${lineBreak}retrying as ops@backup`);
+      expect(redactUrlCredentials(`connect nats://h1:4222${lineBreak}retrying as ops@backup`)).toBe(
+        `connect nats://h1:4222${lineBreak}retrying as ops@backup`,
+      );
     }
   });
 
@@ -1194,10 +1201,12 @@ describe('a userinfo ends on its own line (#1458)', () => {
     // line, so a line break behind it ends the scan — an unindented line of
     // prose or a second JSON record with an `@` in it is no part of it.
     for (const lineBreak of ['\n', '\r\n']) {
-      expect(redactUrlCredentials(`amqp://svc:hunter2@rabbit:5672${lineBreak}ops@example.com is not authorized`))
-        .toBe(`amqp://***@rabbit:5672${lineBreak}ops@example.com is not authorized`);
-      expect(redactUrlCredentials(`{"url":"amqp://u:hunter2@h"}${lineBreak}{"email":"ops@x"}`))
-        .toBe(`{"url":"amqp://***@h"}${lineBreak}{"email":"ops@x"}`);
+      expect(redactUrlCredentials(`amqp://svc:hunter2@rabbit:5672${lineBreak}ops@example.com is not authorized`)).toBe(
+        `amqp://***@rabbit:5672${lineBreak}ops@example.com is not authorized`,
+      );
+      expect(redactUrlCredentials(`{"url":"amqp://u:hunter2@h"}${lineBreak}{"email":"ops@x"}`)).toBe(
+        `{"url":"amqp://***@h"}${lineBreak}{"email":"ops@x"}`,
+      );
     }
   });
 
@@ -1282,13 +1291,15 @@ describe('a password with an unescaped "/", "?" or "#" in it (found while #1458)
     expect(label).toBe(delimiter === '/' ? 'nats://***@h2:4222,nats://***@h3:4222' : 'nats://***');
     // The scan has no list in mind, and needs none: the next `://` ends one
     // entry's userinfo.
-    expect(redactUrlCredentials(`nats://u:${password}@h1:4222,nats://v:${password}@h2:4222`))
-      .toBe('nats://***@h1:4222,nats://***@h2:4222');
+    expect(redactUrlCredentials(`nats://u:${password}@h1:4222,nats://v:${password}@h2:4222`)).toBe(
+      'nats://***@h1:4222,nats://***@h2:4222',
+    );
   });
 
   test.each(delimiters)('a scheme-less user:password@host with %p in the password reaches no label', (delimiter) => {
-    expect(redactedUrlLabel(`USER:FRONT${delimiter}BACK@cache.example:11211`))
-      .toBe(delimiter === '/' ? '***@cache.example:11211' : '***');
+    expect(redactedUrlLabel(`USER:FRONT${delimiter}BACK@cache.example:11211`)).toBe(
+      delimiter === '/' ? '***@cache.example:11211' : '***',
+    );
   });
 });
 
@@ -1325,10 +1336,7 @@ describe('a password with a comma in it (found while #1458)', () => {
     // its first counterexample (the pinned seed, unshrunk).  The label came
     // back with `TOKEN0/TAIL0N0` in it.  In front of the `/` lies a valid
     // authority, so no host is named.
-    [
-      'nats://redis://TOKEN0/TAIL0N0,TAIL0N1@10.0.0.4:39378/kv/orders,tls://TOKEN1@[::1]:29713',
-      'nats://redis://***',
-    ],
+    ['nats://redis://TOKEN0/TAIL0N0,TAIL0N1@10.0.0.4:39378/kv/orders,tls://TOKEN1@[::1]:29713', 'nats://redis://***'],
   ];
 
   test.each([...labelled])('redactedUrlLabel masks the whole password in %p', (input, expected) => {
@@ -1349,8 +1357,9 @@ describe('a password with a comma in it (found while #1458)', () => {
   // front of it, back to the last `://`, into its userinfo — exactly as
   // `amqp://user:a@b,c@host` takes `b`, which has to stay hidden.
   test('a credentialed list without a scheme on every entry keeps only the hosts the last "@" leaves', () => {
-    expect(redactedUrlLabel('nats://u:P1@h1:4222,v:P2@h2:4222,nats://w:P3@h3:4222'))
-      .toBe('nats://***@h2:4222,nats://***@h3:4222');
+    expect(redactedUrlLabel('nats://u:P1@h1:4222,v:P2@h2:4222,nats://w:P3@h3:4222')).toBe(
+      'nats://***@h2:4222,nats://***@h3:4222',
+    );
     expect(redactedUrlLabel('nats://h1:4222,u:SECRET2@h2:4222')).toBe('nats://***@h2:4222');
   });
 

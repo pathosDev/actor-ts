@@ -1,6 +1,10 @@
 export type { SeedProvider } from './SeedProvider.js';
 export { ConfigSeedProvider, seedsFromEnv } from './ConfigSeedProvider.js';
-export { ConfigSeedProviderOptions, ConfigSeedProviderOptionsBuilder, ConfigSeedProviderOptionsValidator } from './ConfigSeedProviderOptions.js';
+export {
+  ConfigSeedProviderOptions,
+  ConfigSeedProviderOptionsBuilder,
+  ConfigSeedProviderOptionsValidator,
+} from './ConfigSeedProviderOptions.js';
 export type { ConfigSeedProviderOptionsType } from './ConfigSeedProviderOptions.js';
 export { DnsSeedProvider } from './DnsSeedProvider.js';
 export {

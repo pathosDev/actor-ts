@@ -63,8 +63,12 @@ describe('CoordinatorStateStore', () => {
     // the DD machinery.  Mirrors the contract.
     const records = new Map<string, CoordinatorStateData>();
     const store: CoordinatorStateStore = {
-      async load(typeName) { return records.get(typeName) ?? null; },
-      async save(typeName, state) { records.set(typeName, state); },
+      async load(typeName) {
+        return records.get(typeName) ?? null;
+      },
+      async save(typeName, state) {
+        records.set(typeName, state);
+      },
     };
 
     await store.save('entity', sample);
@@ -74,8 +78,12 @@ describe('CoordinatorStateStore', () => {
 
   test('2. empty store returns null on load', async () => {
     const store: CoordinatorStateStore = {
-      async load() { return null; },
-      async save() { /* no-op */ },
+      async load() {
+        return null;
+      },
+      async save() {
+        /* no-op */
+      },
     };
     expect(await store.load('whatever')).toBeNull();
   });
@@ -92,9 +100,7 @@ describe('CoordinatorStateStore', () => {
     const ddOptions = DistributedDataOptions.create().withGossipInterval(80);
     const dd = sys.extension(DistributedDataId).start(cluster, ddOptions);
 
-    const store = new DistributedDataCoordinatorStateStore(
-      dd, cluster.selfAddress.toString(),
-    );
+    const store = new DistributedDataCoordinatorStateStore(dd, cluster.selfAddress.toString());
 
     expect(await store.load('entity')).toBeNull();
 

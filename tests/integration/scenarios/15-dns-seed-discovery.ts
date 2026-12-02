@@ -34,18 +34,13 @@ type DnsLookupResponse = {
   readonly elapsedMs: number;
 };
 
-async function dnsLookup(
-  via: string,
-  controlPort: number,
-  hostname: string,
-  port: number,
-): Promise<DnsLookupResponse> {
+async function dnsLookup(via: string, controlPort: number, hostname: string, port: number): Promise<DnsLookupResponse> {
   const response = await fetch(
-    `http://${via}:${controlPort}/test/discovery/dns-lookup`
-    + `?hostname=${encodeURIComponent(hostname)}&port=${port}`,
+    `http://${via}:${controlPort}/test/discovery/dns-lookup` + `?hostname=${encodeURIComponent(hostname)}&port=${port}`,
   );
-  if (!response.ok) throw new Error(`/test/discovery/dns-lookup on ${via} for ${hostname} → ${response.status}: ${await response.text()}`);
-  return await response.json() as DnsLookupResponse;
+  if (!response.ok)
+    throw new Error(`/test/discovery/dns-lookup on ${via} for ${hostname} → ${response.status}: ${await response.text()}`);
+  return (await response.json()) as DnsLookupResponse;
 }
 
 const IPV4_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -70,7 +65,9 @@ export const scenario: Scenario = {
         throw new Error(`[15] DNS lookup for ${r.hostname} returned empty addresses`);
       }
       if (r.addresses.length !== r.ips.length) {
-        throw new Error(`[15] DNS lookup for ${r.hostname}: addresses/ips length mismatch (${r.addresses.length}/${r.ips.length})`);
+        throw new Error(
+          `[15] DNS lookup for ${r.hostname}: addresses/ips length mismatch (${r.addresses.length}/${r.ips.length})`,
+        );
       }
       for (const ip of r.ips) {
         if (!IPV4_RE.test(ip)) {

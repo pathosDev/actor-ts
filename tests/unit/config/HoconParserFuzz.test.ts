@@ -47,27 +47,33 @@ function nestedDocument(shape: 'list' | 'object' | 'path', depth: number): strin
 
 describe('parseHocon over arbitrary text', () => {
   test('property: arbitrary text parses or throws a HOCON parse error', () => {
-    fc.assert(fc.property(fc.oneof(hoconish, fc.string({ unit: 'binary', maxLength: 40 })), (text) => {
-      expect(hoconViolations(text)).toEqual([]);
-    }));
+    fc.assert(
+      fc.property(fc.oneof(hoconish, fc.string({ unit: 'binary', maxLength: 40 })), (text) => {
+        expect(hoconViolations(text)).toEqual([]);
+      }),
+    );
   });
 
   test('property: a valid document with characters inserted, deleted or replaced parses or throws a HOCON parse error', () => {
-    fc.assert(fc.property(hoconDocumentArbitrary(), fc.array(edit, { minLength: 1, maxLength: 3 }), (text, edits) => {
-      expect(hoconViolations(text)).toEqual([]);
-      expect(outcomeOf(() => parseHocon(text)).kind).toBe('decoded');
-      expect(hoconViolations(edited(text, edits))).toEqual([]);
-    }));
+    fc.assert(
+      fc.property(hoconDocumentArbitrary(), fc.array(edit, { minLength: 1, maxLength: 3 }), (text, edits) => {
+        expect(hoconViolations(text)).toEqual([]);
+        expect(outcomeOf(() => parseHocon(text)).kind).toBe('decoded');
+        expect(hoconViolations(edited(text, edits))).toEqual([]);
+      }),
+    );
   });
 
   test('property: every prefix of a valid document parses or throws a HOCON parse error', () => {
-    fc.assert(fc.property(hoconDocumentArbitrary(), (text) => {
-      const wrong: string[] = [];
-      for (let end = 0; end < text.length; end++) {
-        wrong.push(...hoconViolations(text.slice(0, end)).map((violation) => `prefix of ${end}: ${violation}`));
-      }
-      expect(wrong).toEqual([]);
-    }));
+    fc.assert(
+      fc.property(hoconDocumentArbitrary(), (text) => {
+        const wrong: string[] = [];
+        for (let end = 0; end < text.length; end++) {
+          wrong.push(...hoconViolations(text.slice(0, end)).map((violation) => `prefix of ${end}: ${violation}`));
+        }
+        expect(wrong).toEqual([]);
+      }),
+    );
   });
 });
 
@@ -83,17 +89,20 @@ describe('parseHocon nesting', () => {
   });
 
   test('property: nesting up to the ceiling parses, and past it is refused, however deep', () => {
-    fc.assert(fc.property(
-      fc.constantFrom('list', 'object', 'path'),
-      fc.oneof(fc.integer({ min: 1, max: MAX_HOCON_NESTING_DEPTH + 2 }), fc.integer({ min: 1, max: 60_000 })),
-      (shape, depth) => {
-        const text = nestedDocument(shape, depth);
-        expect(hoconViolations(text)).toEqual([]);
-        // `depth` containers under the root key `a` (or `depth` path segments
-        // before `b`) put the innermost value at level depth + 1.
-        expect(outcomeOf(() => parseHocon(text)).kind).toBe(depth + 1 > MAX_HOCON_NESTING_DEPTH ? 'threw' : 'decoded');
-      },
-    ), { numRuns: 60 });
+    fc.assert(
+      fc.property(
+        fc.constantFrom('list', 'object', 'path'),
+        fc.oneof(fc.integer({ min: 1, max: MAX_HOCON_NESTING_DEPTH + 2 }), fc.integer({ min: 1, max: 60_000 })),
+        (shape, depth) => {
+          const text = nestedDocument(shape, depth);
+          expect(hoconViolations(text)).toEqual([]);
+          // `depth` containers under the root key `a` (or `depth` path segments
+          // before `b`) put the innermost value at level depth + 1.
+          expect(outcomeOf(() => parseHocon(text)).kind).toBe(depth + 1 > MAX_HOCON_NESTING_DEPTH ? 'threw' : 'decoded');
+        },
+      ),
+      { numRuns: 60 },
+    );
   });
 
   /**

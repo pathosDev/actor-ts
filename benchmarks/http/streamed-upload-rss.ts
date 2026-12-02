@@ -33,24 +33,31 @@ type Rss = { readonly baseline: number; readonly peak: number };
 function generatedBody(total: number): ReadableStream<Uint8Array> {
   const chunk = new Uint8Array(CHUNK_BYTES).fill(0x5a);
   let sent = 0;
-  return new ReadableStream<Uint8Array>({
-    pull(controller) {
-      if (sent >= total) {
-        controller.close();
-        return;
-      }
-      const piece = sent + chunk.byteLength > total ? chunk.subarray(0, total - sent) : chunk;
-      sent += piece.byteLength;
-      controller.enqueue(piece);
+  return new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        if (sent >= total) {
+          controller.close();
+          return;
+        }
+        const piece = sent + chunk.byteLength > total ? chunk.subarray(0, total - sent) : chunk;
+        sent += piece.byteLength;
+        controller.enqueue(piece);
+      },
     },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
 }
 
 async function measure(backend: string): Promise<{ growthMiB: number; seconds: number }> {
-  const child = spawn(process.execPath, [join(import.meta.dirname, '_streamed-upload-server.ts'), backend], { stdio: ['pipe', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, [join(import.meta.dirname, '_streamed-upload-server.ts'), backend], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
   try {
     let errors = '';
-    child.stderr.on('data', (data: Buffer) => { errors += data.toString(); });
+    child.stderr.on('data', (data: Buffer) => {
+      errors += data.toString();
+    });
     const port = await new Promise<number>((resolve, reject) => {
       let out = '';
       child.stdout.on('data', (data: Buffer) => {
@@ -58,7 +65,9 @@ async function measure(backend: string): Promise<{ growthMiB: number; seconds: n
         const found = /PORT (\d+)/.exec(out);
         if (found) resolve(Number(found[1]));
       });
-      child.once('exit', (code) => reject(new Error(`server for ${backend} exited with ${code} before binding: ${errors.trim()}`)));
+      child.once('exit', (code) =>
+        reject(new Error(`server for ${backend} exited with ${code} before binding: ${errors.trim()}`)),
+      );
     });
     const base = `http://127.0.0.1:${port}`;
     await (await fetch(`${base}/rss`)).json();
@@ -75,7 +84,7 @@ async function measure(backend: string): Promise<{ growthMiB: number; seconds: n
     if (response.status !== 200 || result.length !== BODY_BYTES) {
       throw new Error(`${backend}: the upload came back ${response.status} with ${result.length} bytes ${result.text ?? ''}`);
     }
-    const rss = await (await fetch(`${base}/rss`)).json() as Rss;
+    const rss = (await (await fetch(`${base}/rss`)).json()) as Rss;
     return { growthMiB: (rss.peak - rss.baseline) / MiB, seconds };
   } finally {
     child.stdin.end();
@@ -90,7 +99,9 @@ async function main(): Promise<void> {
     const { growthMiB, seconds } = await measure(backend);
     const verdict = growthMiB < GROWTH_LIMIT_MIB ? ansi.green('ok') : ansi.red(`over ${GROWTH_LIMIT_MIB} MiB`);
     if (growthMiB >= GROWTH_LIMIT_MIB && !SMOKE) over += 1;
-    console.log(`  ${backend.padEnd(8)} +${growthMiB.toFixed(1).padStart(6)} MiB   ${(BODY_BYTES / MiB / seconds).toFixed(0).padStart(5)} MiB/s   ${verdict}`);
+    console.log(
+      `  ${backend.padEnd(8)} +${growthMiB.toFixed(1).padStart(6)} MiB   ${(BODY_BYTES / MiB / seconds).toFixed(0).padStart(5)} MiB/s   ${verdict}`,
+    );
   }
   if (over > 0) process.exit(1);
 }

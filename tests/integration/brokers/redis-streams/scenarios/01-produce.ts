@@ -26,14 +26,16 @@ export const scenario: BrokerScenario<RedisContext> = {
       // Verify via a direct XLEN on a side connection.
       const ioredis = await import('ioredis');
       const Redis = (ioredis as { default?: typeof ioredis.default }).default ?? ioredis;
-      const client = new (Redis as unknown as new (url: string) => {
-        xlen(s: string): Promise<number>; quit(): Promise<unknown>;
-      })(context.url);
+      const client = new (
+        Redis as unknown as new (
+          url: string,
+        ) => {
+          xlen(s: string): Promise<number>;
+          quit(): Promise<unknown>;
+        }
+      )(context.url);
       try {
-        await waitFor(`XLEN ${tag} == ${N}`,
-          async () => (await client.xlen(tag)) === N,
-          5_000,
-        );
+        await waitFor(`XLEN ${tag} == ${N}`, async () => (await client.xlen(tag)) === N, 5_000);
       } finally {
         await client.quit();
       }

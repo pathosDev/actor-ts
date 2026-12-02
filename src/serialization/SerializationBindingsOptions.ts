@@ -106,9 +106,7 @@ function referenceOf(path: string, value: unknown): SerializerReference {
  * `bindings` is an open map — its keys are class names the application chose —
  * so a key holding dots must be quoted (`"com.example.Order" = cbor`).
  */
-export function readSerializationBindingsOptionsFromConfig(
-  config: Config,
-): Partial<SerializationBindingsOptionsType> {
+export function readSerializationBindingsOptionsFromConfig(config: Config): Partial<SerializationBindingsOptionsType> {
   const keys = ConfigKeys.serialization;
   const out: { -readonly [K in keyof SerializationBindingsOptionsType]?: SerializationBindingsOptionsType[K] } = {};
   if (config.hasPath(keys.defaultSerializer)) {

@@ -71,23 +71,34 @@ class Register extends ReplicatedEventSourcedActor<Command, Event, State> {
 
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly choice: ResolverChoice) {
+  constructor(
+    persistenceId: string,
+    private readonly choice: ResolverChoice,
+  ) {
     super();
     this.persistenceId = persistenceId;
     Register.instances.set(persistenceId, this);
   }
 
-  get current(): State { return this.state; }
+  get current(): State {
+    return this.state;
+  }
 
-  snapshotNow(): Promise<void> { return this.saveSnapshot(); }
+  snapshotNow(): Promise<void> {
+    return this.saveSnapshot();
+  }
 
   protected override resolver(): ConflictResolver<Event> | null {
     return this.choice === undefined ? super.resolver() : this.choice();
   }
 
-  initialState(): State { return { value: 0, applied: 0 }; }
+  initialState(): State {
+    return { value: 0, applied: 0 };
+  }
 
-  onEvent(state: State, event: Event): State { return { value: event.value, applied: state.applied + 1 }; }
+  onEvent(state: State, event: Event): State {
+    return { value: event.value, applied: state.applied + 1 };
+  }
 
   async onCommand(_state: State, command: Command): Promise<void> {
     await this.persist({ kind: 'set', value: command.value });
@@ -102,12 +113,11 @@ let system: ActorSystem;
 let cluster: Cluster;
 
 beforeAll(async () => {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   system = ActorSystem.create('resolver-wiring', options);
   system.extension(PersistenceExtensionId).configure({
-    journal: new InMemoryJournal(), snapshotStore: new InMemorySnapshotStore(),
+    journal: new InMemoryJournal(),
+    snapshotStore: new InMemorySnapshotStore(),
   });
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -143,7 +153,10 @@ function envelope(
 const references = new Map<string, ActorRef<Command | ReplicatedEventEnvelope<Event>>>();
 
 async function spawnRegister(persistenceId: string, choice: ResolverChoice, name = persistenceId): Promise<Register> {
-  references.set(persistenceId, system.spawn(() => new Register(persistenceId, choice), name));
+  references.set(
+    persistenceId,
+    system.spawn(() => new Register(persistenceId, choice), name),
+  );
   await awaitCondition(() => Register.instances.has(persistenceId), { ...WAIT, label: `${persistenceId} constructed` });
   return Register.instances.get(persistenceId)!;
 }
@@ -157,7 +170,8 @@ async function deliver(persistenceId: string, envelopes: ReadonlyArray<Replicate
     ref.tell(delivery as unknown as Command);
   }
   await awaitCondition(() => seenAll(register, envelopes), {
-    ...WAIT, label: `${persistenceId}: every envelope absorbed`,
+    ...WAIT,
+    label: `${persistenceId}: every envelope absorbed`,
   });
   return register.current;
 }

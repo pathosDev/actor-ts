@@ -18,7 +18,10 @@ const run = (mw: Middleware, handlerHeaders?: Record<string, string>): Promise<H
   Promise.resolve(mw(request, async () => ({ status: Status.OK, body: 'x', headers: handlerHeaders })));
 /** Drive the middleware over a `next` that throws — the idiomatic short-circuit. */
 const rethrownBy = (mw: Middleware, error: unknown): Promise<unknown> =>
-  Promise.resolve(mw(request, () => Promise.reject(error))).then(() => null, (rethrown: unknown) => rethrown);
+  Promise.resolve(mw(request, () => Promise.reject(error))).then(
+    () => null,
+    (rethrown: unknown) => rethrown,
+  );
 
 describe('strictTransportSecurity', () => {
   test('default header value', async () => {
@@ -38,8 +41,11 @@ describe('strictTransportSecurity', () => {
       includeSubDomains: DEFAULT_HSTS_INCLUDE_SUB_DOMAINS,
       preload: DEFAULT_HSTS_PRELOAD,
     });
-    expect([DEFAULT_HSTS_MAX_AGE_SECONDS, DEFAULT_HSTS_INCLUDE_SUB_DOMAINS, DEFAULT_HSTS_PRELOAD])
-      .toEqual([15_552_000, true, false]);
+    expect([DEFAULT_HSTS_MAX_AGE_SECONDS, DEFAULT_HSTS_INCLUDE_SUB_DOMAINS, DEFAULT_HSTS_PRELOAD]).toEqual([
+      15_552_000,
+      true,
+      false,
+    ]);
   });
 
   test('honours maxAge and includeSubDomains=false', async () => {

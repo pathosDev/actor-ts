@@ -159,10 +159,12 @@ describe('readDistributedDataOptionsFromConfig', () => {
 
 describe('DistributedDataOptionsValidator over config-sourced values', () => {
   test('accepts 0 for both caps — that is how they are switched off', () => {
-    expect(() => new DistributedDataOptionsValidator().validate({
-      maxPendingQuorumRequests: 0,
-      maxQuorumTimeout: 0,
-    })).not.toThrow();
+    expect(() =>
+      new DistributedDataOptionsValidator().validate({
+        maxPendingQuorumRequests: 0,
+        maxQuorumTimeout: 0,
+      }),
+    ).not.toThrow();
   });
 
   test('rejects a negative or fractional pending cap', () => {
@@ -173,8 +175,7 @@ describe('DistributedDataOptionsValidator over config-sourced values', () => {
   });
 
   test('rejects a negative quorum-timeout ceiling', () => {
-    expect(() => new DistributedDataOptionsValidator().validate({ maxQuorumTimeout: -5 }))
-      .toThrow(OptionsError);
+    expect(() => new DistributedDataOptionsValidator().validate({ maxQuorumTimeout: -5 })).toThrow(OptionsError);
   });
 
   test('takes a positive default quorum deadline and refuses 0 — unlike the ceiling, 0 is not "off" here', () => {
@@ -295,7 +296,6 @@ describe('DistributedDataOptions — each withX sets its own field and nothing e
   });
 
   test('the table names every setter the builder has', () => {
-    expect(setterNamesOf(DistributedDataOptions.create()))
-      .toEqual(DISTRIBUTED_DATA_SETTERS.map(([setter]) => setter).sort());
+    expect(setterNamesOf(DistributedDataOptions.create())).toEqual(DISTRIBUTED_DATA_SETTERS.map(([setter]) => setter).sort());
   });
 });

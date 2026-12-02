@@ -13,10 +13,7 @@ import {
 } from '../StoreConfig.js';
 import type { D1ClientLike } from './D1Client.js';
 import type { D1JournalOptions, D1JournalOptionsType } from './D1JournalOptions.js';
-import type {
-  D1SnapshotStoreOptions,
-  D1SnapshotStoreOptionsType,
-} from '../snapshot-stores/D1SnapshotStoreOptions.js';
+import type { D1SnapshotStoreOptions, D1SnapshotStoreOptionsType } from '../snapshot-stores/D1SnapshotStoreOptions.js';
 import type {
   D1DurableStateStoreOptions,
   D1DurableStateStoreOptionsType,
@@ -115,9 +112,7 @@ export class RegisterD1PluginsOptionsBuilder extends OptionsBuilder<RegisterD1Pl
  * {@link RegisterD1PluginsOptionsBuilder} OR a plain
  * {@link RegisterD1PluginsOptionsType} object.
  */
-export type RegisterD1PluginsOptions =
-  | RegisterD1PluginsOptionsBuilder
-  | Partial<RegisterD1PluginsOptionsType>;
+export type RegisterD1PluginsOptions = RegisterD1PluginsOptionsBuilder | Partial<RegisterD1PluginsOptionsType>;
 /** Value alias so `RegisterD1PluginsOptions.create()` resolves to the builder. */
 export const RegisterD1PluginsOptions = RegisterD1PluginsOptionsBuilder;
 
@@ -181,7 +176,7 @@ export function readD1SnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.cloudflareD1;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof D1SnapshotStoreOptionsType]?: D1SnapshotStoreOptionsType[K]
+    -readonly [K in keyof D1SnapshotStoreOptionsType]?: D1SnapshotStoreOptionsType[K];
   } = {};
   const accountId = readStoreString(config, at(keys.accountId));
   if (accountId !== undefined) out.accountId = accountId;
@@ -213,7 +208,7 @@ export function readD1DurableStateStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.durableState.cloudflareD1;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof D1DurableStateStoreOptionsType]?: D1DurableStateStoreOptionsType[K]
+    -readonly [K in keyof D1DurableStateStoreOptionsType]?: D1DurableStateStoreOptionsType[K];
   } = {};
   const accountId = readStoreString(config, at(keys.accountId));
   if (accountId !== undefined) out.accountId = accountId;

@@ -15,7 +15,12 @@ import {
 describe('WorkerMeshOptionsBuilder', () => {
   test('every withX lands in field x', () => {
     const onDown = (): void => {};
-    const backend = { containsWorkerErrors: true, spawn: () => { throw new Error('unused'); } };
+    const backend = {
+      containsWorkerErrors: true,
+      spawn: () => {
+        throw new Error('unused');
+      },
+    };
     const options = WorkerMeshOptions.create()
       .withModule(['file:///a.js', new URL('file:///b.js')])
       .withBootstrap('file:///boot.js')
@@ -97,8 +102,9 @@ describe('WorkerMeshOptionsValidator', () => {
   });
 
   test('refuses equal hostnames — the two sides are told apart by hostname', () => {
-    expect(() => check({ mainHostname: 'same', workerHostname: 'same' }))
-      .toThrow(/workerHostname must differ from mainHostname \('same'\)/);
+    expect(() => check({ mainHostname: 'same', workerHostname: 'same' })).toThrow(
+      /workerHostname must differ from mainHostname \('same'\)/,
+    );
     expect(() => check({ mainHostname: '' })).toThrow(OptionsError);
     expect(() => check({ workerHostname: '' })).toThrow(OptionsError);
   });
@@ -117,7 +123,8 @@ describe('WorkerMeshOptionsValidator', () => {
     expect(() => check({ restartRandomFactor: 2 })).toThrow(OptionsError);
     expect(() => check({ restartWindowMs: -1 })).toThrow(OptionsError);
     expect(() => check({ maxRestarts: -2 })).toThrow(OptionsError);
-    expect(() => check({ restartMinBackoffMs: 500, restartMaxBackoffMs: 100 }))
-      .toThrow(/restartMaxBackoffMs must be >= restartMinBackoffMs \(500\)/);
+    expect(() => check({ restartMinBackoffMs: 500, restartMaxBackoffMs: 100 })).toThrow(
+      /restartMaxBackoffMs must be >= restartMinBackoffMs \(500\)/,
+    );
   });
 });

@@ -18,12 +18,22 @@ class RecordingLogger implements Logger {
   ) {}
 
   /** Every derived logger reports back to the one the test holds. */
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
-  debug(message: string): void { this.sink.records.push({ level: 'debug', message }); }
-  info(message: string): void { this.sink.records.push({ level: 'info', message }); }
-  warn(message: string): void { this.sink.records.push({ level: 'warn', message }); }
-  error(message: string): void { this.sink.records.push({ level: 'error', message }); }
+  debug(message: string): void {
+    this.sink.records.push({ level: 'debug', message });
+  }
+  info(message: string): void {
+    this.sink.records.push({ level: 'info', message });
+  }
+  warn(message: string): void {
+    this.sink.records.push({ level: 'warn', message });
+  }
+  error(message: string): void {
+    this.sink.records.push({ level: 'error', message });
+  }
 
   withSource(source: string): Logger {
     return new RecordingLogger(this.level, { ...this.fields, source }, this.sink);
@@ -39,7 +49,10 @@ class RecordingLogger implements Logger {
 function countingResolver(name: string | (() => string)): { resolve: () => string; calls: () => number } {
   let calls = 0;
   return {
-    resolve: () => { calls++; return typeof name === 'function' ? name() : name; },
+    resolve: () => {
+      calls++;
+      return typeof name === 'function' ? name() : name;
+    },
     calls: () => calls,
   };
 }
@@ -72,7 +85,9 @@ describe('DisplayNameLogger', () => {
   test('memoises on the last name — a stable name derives once', () => {
     const base = new RecordingLogger();
     const log = new DisplayNameLogger(base, () => 'Order(42)');
-    log.info('a'); log.info('b'); log.warn('c');
+    log.info('a');
+    log.info('b');
+    log.warn('c');
     expect(base.derivations).toHaveLength(1);
     expect(base.records).toHaveLength(3);
   });
@@ -93,7 +108,10 @@ describe('DisplayNameLogger', () => {
     // not pay for a feature they never observe.
     const resolver = countingResolver('Order(42)');
     const log = new DisplayNameLogger(new NoopLogger(), resolver.resolve);
-    log.debug('d'); log.info('i'); log.warn('w'); log.error('e');
+    log.debug('d');
+    log.info('i');
+    log.warn('w');
+    log.error('e');
     expect(resolver.calls()).toBe(0);
   });
 
@@ -109,7 +127,9 @@ describe('DisplayNameLogger', () => {
     // Silently, because `ActorCell` owns the warning — warning here too
     // would turn one broken override into one warning per record.
     const base = new RecordingLogger();
-    const log = new DisplayNameLogger(base, () => { throw new Error('boom'); });
+    const log = new DisplayNameLogger(base, () => {
+      throw new Error('boom');
+    });
     expect(() => log.info('persisted')).not.toThrow();
     expect(base.derivations).toHaveLength(0);
     expect(base.records).toHaveLength(1);

@@ -43,7 +43,11 @@ import type {
 import type { HttpServerOptions, HttpServerOptionsType, HttpTlsOptionsType } from '../HttpServerOptions.js';
 import { detectRuntime } from '../../runtime/Detect.js';
 import { refuseClientCertificateDemand } from '../../runtime/http/DenoHonoRunner.js';
-import { closeIdleConnectionsWhileDraining, nodeTlsServerOptions, type NodeTlsServerFields } from '../../runtime/http/NodeHonoRunner.js';
+import {
+  closeIdleConnectionsWhileDraining,
+  nodeTlsServerOptions,
+  type NodeTlsServerFields,
+} from '../../runtime/http/NodeHonoRunner.js';
 import { Lazy } from '../../util/Lazy.js';
 import { websocketPackageAdapter, type WebsocketPackageSocket } from '../websocket/SocketAdapter.js';
 import { reportingSourceFailure } from './StreamBodyFailure.js';
@@ -114,8 +118,14 @@ interface FastifyInstanceLike {
   register(plugin: unknown, options?: object): PromiseLike<unknown>;
   setNotFoundHandler(handler: FastifyRouteHandler): unknown;
   setErrorHandler(handler: (err: unknown, req: FastifyRequestLike, reply: FastifyReplyLike) => unknown): unknown;
-  addHook(name: 'preParsing', hook: (req: FastifyRequestLike, reply: FastifyReplyLike, payload: unknown) => Promise<unknown>): unknown;
-  addContentTypeParser(contentType: string | string[], ...parser: [FastifyContentTypeParser] | [object, FastifyContentTypeParser]): unknown;
+  addHook(
+    name: 'preParsing',
+    hook: (req: FastifyRequestLike, reply: FastifyReplyLike, payload: unknown) => Promise<unknown>,
+  ): unknown;
+  addContentTypeParser(
+    contentType: string | string[],
+    ...parser: [FastifyContentTypeParser] | [object, FastifyContentTypeParser]
+  ): unknown;
   removeContentTypeParser(contentType: string | string[]): unknown;
   removeAllContentTypeParsers(): unknown;
   listen(options: { host: string; port: number }): Promise<string>;
@@ -156,9 +166,7 @@ const fastifyLazy: Lazy<Promise<FastifyFactory>> = Lazy.of(async () => {
  * @internal — exported for testing.
  */
 export function isBodyTooLargeError(err: unknown): boolean {
-  return typeof err === 'object'
-    && err !== null
-    && (err as { code?: unknown }).code === 'FST_ERR_CTP_BODY_TOO_LARGE';
+  return typeof err === 'object' && err !== null && (err as { code?: unknown }).code === 'FST_ERR_CTP_BODY_TOO_LARGE';
 }
 
 /**
@@ -244,9 +252,11 @@ function verifiesClientsAlike(asked: ClientVerificationFields, held: ClientVerif
   const askedDemand = asked.requestCert ?? false;
   const heldDemand = held.requestCert ?? false;
   if (!askedDemand && !heldDemand) return true;
-  return askedDemand === heldDemand
+  return (
+    askedDemand === heldDemand
     && (asked.rejectUnauthorized ?? true) === (held.rejectUnauthorized ?? true)
-    && sameAuthority(asked.ca, held.ca);
+    && sameAuthority(asked.ca, held.ca)
+  );
 }
 
 /**
@@ -268,9 +278,9 @@ function refuseUnenforcedClientCertificate(tls: HttpTlsOptionsType): void {
   refuseClientCertificateDemand(
     tls,
     'FastifyBackend: tls.requestClientCert is not supported on Deno — Fastify serves through its node:https, which '
-    + 'accepts requestCert and enforces nothing (deno 2.6.8 answered a client that presented no certificate), so the '
-    + 'demand could only be ignored.  Terminate TLS in front of the process, or run on Node or Bun, where it is '
-    + 'enforced.',
+      + 'accepts requestCert and enforces nothing (deno 2.6.8 answered a client that presented no certificate), so the '
+      + 'demand could only be ignored.  Terminate TLS in front of the process, or run on Node or Bun, where it is '
+      + 'enforced.',
   );
 }
 
@@ -314,9 +324,7 @@ export class FastifyBackend implements HttpServerBackend {
   private readonly constructedClientVerification: ClientVerificationFields | undefined;
   private readonly registered: RouteRegistration[] = [];
   private readonly wsRegistered: WebsocketRouteRegistration[] = [];
-  private userErrorHandler:
-    | ((err: unknown, request: HttpRequest) => Promise<HttpResponse> | HttpResponse)
-    | null = null;
+  private userErrorHandler: ((err: unknown, request: HttpRequest) => Promise<HttpResponse> | HttpResponse) | null = null;
   private streamFailureHandler: ((err: unknown, request: HttpRequest | undefined) => void) | null = null;
   /** Whether a not-found handler reached Fastify; `listen` installs the default otherwise. */
   private notFoundSet = false;
@@ -335,9 +343,10 @@ export class FastifyBackend implements HttpServerBackend {
     this.terminatesTls = 'https' in options && (options as { https?: unknown }).https !== undefined;
     this.servesHttp2 = (options as { http2?: unknown }).http2 === true;
     const https = (options as { https?: NodeTlsServerFields }).https;
-    this.constructedClientVerification = https === undefined
-      ? undefined
-      : { ca: https.ca, requestCert: https.requestCert, rejectUnauthorized: https.rejectUnauthorized };
+    this.constructedClientVerification =
+      https === undefined
+        ? undefined
+        : { ca: https.ca, requestCert: https.requestCert, rejectUnauthorized: https.rejectUnauthorized };
   }
 
   /**
@@ -434,20 +443,22 @@ export class FastifyBackend implements HttpServerBackend {
       this.registerStreamedRoute(route, route.streamedBody.maxBytes);
       return;
     }
-    this.onInstance((app) => app.route({
-      method: route.method,
-      url: route.pattern,
-      handler: async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
-        const adapted = this.adaptRequest(req);
-        try {
-          const out = await route.handler(adapted);
-          this.writeResponse(reply, out, adapted);
-        } catch (err) {
-          await this.emitError(reply, adapted, err);
-        }
-        return reply;
-      },
-    }));
+    this.onInstance((app) =>
+      app.route({
+        method: route.method,
+        url: route.pattern,
+        handler: async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
+          const adapted = this.adaptRequest(req);
+          try {
+            const out = await route.handler(adapted);
+            this.writeResponse(reply, out, adapted);
+          } catch (err) {
+            await this.emitError(reply, adapted, err);
+          }
+          return reply;
+        },
+      }),
+    );
   }
 
   /**
@@ -462,19 +473,25 @@ export class FastifyBackend implements HttpServerBackend {
    * like every plugin.
    */
   private registerStreamedRoute(route: RouteRegistration, maxBytes: number): void {
-    this.onInstance((app) => void app.register(async (scope: FastifyInstanceLike) => {
-      scope.removeAllContentTypeParsers();
-      scope.addContentTypeParser('*', (_request: unknown, _payload: unknown, done: (err: Error | null, body?: unknown) => void) => done(null));
-      scope.route({
-        method: route.method,
-        url: route.pattern,
-        config: { [STREAMED_ROUTE_CONFIG_FLAG]: true },
-        handler: async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
-          await this.serveStreamed(req, reply, route, maxBytes);
-          return reply;
-        },
-      });
-    }));
+    this.onInstance(
+      (app) =>
+        void app.register(async (scope: FastifyInstanceLike) => {
+          scope.removeAllContentTypeParsers();
+          scope.addContentTypeParser(
+            '*',
+            (_request: unknown, _payload: unknown, done: (err: Error | null, body?: unknown) => void) => done(null),
+          );
+          scope.route({
+            method: route.method,
+            url: route.pattern,
+            config: { [STREAMED_ROUTE_CONFIG_FLAG]: true },
+            handler: async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
+              await this.serveStreamed(req, reply, route, maxBytes);
+              return reply;
+            },
+          });
+        }),
+    );
   }
 
   /**
@@ -483,7 +500,12 @@ export class FastifyBackend implements HttpServerBackend {
    * unread, and after it answered — or threw — the connection is closed
    * rather than the remainder read where `remainderForcesClose` says so.
    */
-  private async serveStreamed(req: FastifyRequestLike, reply: FastifyReplyLike, route: RouteRegistration, maxBytes: number): Promise<void> {
+  private async serveStreamed(
+    req: FastifyRequestLike,
+    reply: FastifyReplyLike,
+    route: RouteRegistration,
+    maxBytes: number,
+  ): Promise<void> {
     const raw = req.raw as unknown as NodeExchangeRequest;
     const rawReply = reply.raw as unknown as NodeExchangeResponse;
     const headers = req.headers as Record<string, string | undefined>;
@@ -528,12 +550,14 @@ export class FastifyBackend implements HttpServerBackend {
    *  not-found handler serving an SPA fallback is a streaming body too. */
   setNotFound(handler: (request: HttpRequest) => Promise<HttpResponse> | HttpResponse): void {
     this.notFoundSet = true;
-    this.onInstance((app) => app.setNotFoundHandler(async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
-      const adapted = this.adaptRequest(req);
-      const response = await handler(adapted);
-      this.writeResponse(reply, response, adapted);
-      return reply;
-    }));
+    this.onInstance((app) =>
+      app.setNotFoundHandler(async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
+        const adapted = this.adaptRequest(req);
+        const response = await handler(adapted);
+        this.writeResponse(reply, response, adapted);
+        return reply;
+      }),
+    );
   }
 
   setDefaultResponseHeaders(headers: Readonly<Record<string, string>>): void {
@@ -563,9 +587,9 @@ export class FastifyBackend implements HttpServerBackend {
     if (serverOptions?.tls !== undefined && !this.terminatesTls) {
       throw new Error(
         'FastifyBackend: HttpServerOptions.tls is set, but this backend was constructed without TLS.  '
-        + 'Fastify takes its certificate at construction: pass `fastifyFactoryOptions(serverOptions)` — or '
-        + '`{ https: { cert, key }, http2 }` yourself — to `new FastifyBackend(...)`, or let the framework '
-        + 'build the backend (leave useBackend unset), which does exactly that.',
+          + 'Fastify takes its certificate at construction: pass `fastifyFactoryOptions(serverOptions)` — or '
+          + '`{ https: { cert, key }, http2 }` yourself — to `new FastifyBackend(...)`, or let the framework '
+          + 'build the backend (leave useBackend unset), which does exactly that.',
       );
     }
     // So was the client-certificate half: an instance built without the demand
@@ -578,10 +602,10 @@ export class FastifyBackend implements HttpServerBackend {
     ) {
       throw new Error(
         'FastifyBackend: HttpServerOptions.tls verifies client certificates differently from the `https` this backend '
-        + 'was constructed with — requestClientCert, rejectUnauthorized and ca have to match its requestCert, '
-        + 'rejectUnauthorized and ca.  Fastify takes TLS at construction: pass `fastifyFactoryOptions(serverOptions)` '
-        + 'to `new FastifyBackend(...)`, or let the framework build the backend (leave useBackend unset), which does '
-        + 'exactly that.',
+          + 'was constructed with — requestClientCert, rejectUnauthorized and ca have to match its requestCert, '
+          + 'rejectUnauthorized and ca.  Fastify takes TLS at construction: pass `fastifyFactoryOptions(serverOptions)` '
+          + 'to `new FastifyBackend(...)`, or let the framework build the backend (leave useBackend unset), which does '
+          + 'exactly that.',
       );
     }
     // HTTP/2 is chosen at construction too.  The validator already refuses
@@ -591,9 +615,9 @@ export class FastifyBackend implements HttpServerBackend {
     if (serverOptions?.http2 === true && !this.servesHttp2) {
       throw new Error(
         'FastifyBackend: HttpServerOptions.http2 is set, but this backend was constructed without HTTP/2.  '
-        + 'Fastify chooses HTTP/2 at construction: pass `fastifyFactoryOptions(serverOptions)` — or '
-        + '`{ https: { cert, key }, http2: true }` yourself — to `new FastifyBackend(...)`, or let the framework '
-        + 'build the backend (leave useBackend unset), which does exactly that.',
+          + 'Fastify chooses HTTP/2 at construction: pass `fastifyFactoryOptions(serverOptions)` — or '
+          + '`{ https: { cert, key }, http2: true }` yourself — to `new FastifyBackend(...)`, or let the framework '
+          + 'build the backend (leave useBackend unset), which does exactly that.',
       );
     }
     // Everything below reads the instance, so it is built here at the latest.
@@ -607,10 +631,10 @@ export class FastifyBackend implements HttpServerBackend {
     if (serverOptions?.maxContentLength !== undefined && serverOptions.maxContentLength !== bodyLimit) {
       throw new Error(
         `FastifyBackend: the server's max-content-length is ${serverOptions.maxContentLength} bytes `
-        + `(${ConfigKeys.http.server.maxContentLength}, or withMaxContentLength in code), but this backend was `
-        + `constructed with bodyLimit ${bodyLimit}.  Fastify takes its body limit at construction: pass `
-        + '`fastifyFactoryOptions(serverOptions)` — or `{ bodyLimit }` yourself — to `new FastifyBackend(...)`, '
-        + 'or let the framework build the backend (leave useBackend unset), which does exactly that.',
+          + `(${ConfigKeys.http.server.maxContentLength}, or withMaxContentLength in code), but this backend was `
+          + `constructed with bodyLimit ${bodyLimit}.  Fastify takes its body limit at construction: pass `
+          + '`fastifyFactoryOptions(serverOptions)` — or `{ bodyLimit }` yourself — to `new FastifyBackend(...)`, '
+          + 'or let the framework build the backend (leave useBackend unset), which does exactly that.',
       );
     }
     // The header cap the same way, checked against what the server holds
@@ -623,11 +647,11 @@ export class FastifyBackend implements HttpServerBackend {
     if (serverOptions?.maxHeaderBytes !== undefined && serverOptions.maxHeaderBytes !== heldHeaderCap) {
       throw new Error(
         `FastifyBackend: the server's max-header-bytes is ${serverOptions.maxHeaderBytes} bytes `
-        + `(${ConfigKeys.http.server.maxHeaderBytes}, or withMaxHeaderBytes in code), but the server this backend `
-        + `built holds ${heldHeaderCap === undefined ? 'no header cap of its own' : `maxHeaderSize ${heldHeaderCap}`}.  `
-        + 'Fastify takes it at construction: pass `fastifyFactoryOptions(serverOptions)` to `new FastifyBackend(...)` '
-        + '— it puts maxHeaderSize in the `https` bag when TLS is on, the only one Fastify reads then — or let the '
-        + 'framework build the backend (leave useBackend unset), which does exactly that.',
+          + `(${ConfigKeys.http.server.maxHeaderBytes}, or withMaxHeaderBytes in code), but the server this backend `
+          + `built holds ${heldHeaderCap === undefined ? 'no header cap of its own' : `maxHeaderSize ${heldHeaderCap}`}.  `
+          + 'Fastify takes it at construction: pass `fastifyFactoryOptions(serverOptions)` to `new FastifyBackend(...)` '
+          + '— it puts maxHeaderSize in the `https` bag when TLS is on, the only one Fastify reads then — or let the '
+          + 'framework build the backend (leave useBackend unset), which does exactly that.',
       );
     }
     if (this.wsRegistered.length > 0) {
@@ -643,8 +667,7 @@ export class FastifyBackend implements HttpServerBackend {
       // application configured — per route or in HOCON — is the one the
       // transport enforces (#373); the plugin is registered once for the whole
       // instance, so every route shares that single limit.
-      await this.app
-        .register(plugin, { options: { maxPayload: transportFrameCapOf(this.wsRegistered) } });
+      await this.app.register(plugin, { options: { maxPayload: transportFrameCapOf(this.wsRegistered) } });
       for (const reg of this.wsRegistered) this.attachWebsocketRoute(reg);
     }
     // No not-found hook set: the framework's own 404 goes through the same
@@ -706,7 +729,11 @@ export class FastifyBackend implements HttpServerBackend {
         const closing = this.app.close();
         if (grace > 0) {
           let timer: ReturnType<typeof setTimeout> | null = null;
-          const stopSweep = server ? closeIdleConnectionsWhileDraining(server) : () => { /* no server to sweep */ };
+          const stopSweep = server
+            ? closeIdleConnectionsWhileDraining(server)
+            : () => {
+                /* no server to sweep */
+              };
           await Promise.race([
             closing,
             new Promise<void>((resolve) => {
@@ -717,10 +744,18 @@ export class FastifyBackend implements HttpServerBackend {
           stopSweep();
           if (timer) clearTimeout(timer);
         }
-        try { server?.closeAllConnections?.(); } catch { /* best-effort */ }
+        try {
+          server?.closeAllConnections?.();
+        } catch {
+          /* best-effort */
+        }
         if (wss?.clients) {
           for (const client of wss.clients) {
-            try { client.terminate?.(); } catch { /* best-effort */ }
+            try {
+              client.terminate?.();
+            } catch {
+              /* best-effort */
+            }
           }
         }
         // The listening socket is already closed (close() stops accepting
@@ -744,7 +779,9 @@ export class FastifyBackend implements HttpServerBackend {
    * before either, it throws rather than build one synchronously, since
    * `fastify` is imported on demand.
    */
-  get fastify(): FastifyLike { return this.app; }
+  get fastify(): FastifyLike {
+    return this.app;
+  }
 
   private attachWebsocketRoute(reg: WebsocketRouteRegistration): void {
     // Use the `.get(url, { websocket: true }, handler)` shorthand: it is
@@ -752,9 +789,11 @@ export class FastifyBackend implements HttpServerBackend {
     // route-object `wsHandler` variant is not picked up on Bun).  The
     // handler receives the ws socket + request; preValidation replying
     // cancels the upgrade (auth-at-upgrade).
-    (this.app as unknown as {
-      get: (url: string, opts: unknown, handler: (socket: WebsocketPackageSocket, req: FastifyRequestLike) => void) => unknown;
-    }).get(
+    (
+      this.app as unknown as {
+        get: (url: string, opts: unknown, handler: (socket: WebsocketPackageSocket, req: FastifyRequestLike) => void) => unknown;
+      }
+    ).get(
       reg.pattern,
       {
         websocket: true,
@@ -765,10 +804,13 @@ export class FastifyBackend implements HttpServerBackend {
       },
       (socket: WebsocketPackageSocket, req: FastifyRequestLike) => {
         const adapted = this.adaptRequest(req);
-        reg.onConnection(adapted, websocketPackageAdapter(socket, {
-          remoteAddress: adapted.remoteAddress,
-          preAttachBuffer: reg.preAttachBuffer,
-        }));
+        reg.onConnection(
+          adapted,
+          websocketPackageAdapter(socket, {
+            remoteAddress: adapted.remoteAddress,
+            preAttachBuffer: reg.preAttachBuffer,
+          }),
+        );
       },
     );
   }
@@ -821,7 +863,8 @@ export class FastifyBackend implements HttpServerBackend {
     // peer if `req.ip` isn't populated (e.g. inside a unit-test mock).
     // The cast is necessary because `FastifyRequestLike.ip` is typed as
     // `string` but can be missing in non-standard test doubles.
-    const remoteAddress = (req as unknown as { ip?: string; socket?: { remoteAddress?: string } }).ip
+    const remoteAddress =
+      (req as unknown as { ip?: string; socket?: { remoteAddress?: string } }).ip
       ?? (req as unknown as { socket?: { remoteAddress?: string } }).socket?.remoteAddress;
     // `req.url` is Fastify's RAW request target — query string included.
     // `HttpRequest.path` is contractually the bare pathname (see
@@ -835,7 +878,7 @@ export class FastifyBackend implements HttpServerBackend {
     const queryStart = req.url.indexOf('?');
     const pathname = queryStart === -1 ? req.url : req.url.slice(0, queryStart);
     return {
-      method: (req.method as HttpRequest['method']),
+      method: req.method as HttpRequest['method'],
       path: pathname,
       headers,
       query: (req.query as Record<string, string | string[] | undefined>) ?? {},

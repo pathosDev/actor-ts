@@ -17,11 +17,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { BunTcpBackend } from '../../../../src/runtime/tcp/BunTcpBackend.js';
 import { NodeTcpBackend } from '../../../../src/runtime/tcp/NodeTcpBackend.js';
-import type {
-  TcpListener,
-  TcpSocketLike,
-  TlsTransportOptionsType,
-} from '../../../../src/runtime/tcp/TcpBackend.js';
+import type { TcpListener, TcpSocketLike, TlsTransportOptionsType } from '../../../../src/runtime/tcp/TcpBackend.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 import { mintTlsMaterial } from '../../cluster/TcpTransportTlsIpLiteralPeer.fixture.js';
 
@@ -36,7 +32,11 @@ const sockets: TcpSocketLike[] = [];
 
 afterEach(async () => {
   for (const socket of sockets.splice(0)) {
-    try { socket.destroy?.(); } catch { /* already gone */ }
+    try {
+      socket.destroy?.();
+    } catch {
+      /* already gone */
+    }
   }
   for (const listener of listeners.splice(0)) await listener.close();
 });
@@ -55,8 +55,12 @@ async function answeringListener(tls?: TlsTransportOptionsType): Promise<TcpList
     port: 0,
     ...(tls === undefined ? {} : { tls }),
     handlers: {
-      onOpen: (socket) => { sockets.push(socket); },
-      onData: (socket) => { socket.write(Uint8Array.of(0x79)); },
+      onOpen: (socket) => {
+        sockets.push(socket);
+      },
+      onData: (socket) => {
+        socket.write(Uint8Array.of(0x79));
+      },
       onClose: () => {},
       onError: () => {},
     },
@@ -79,8 +83,13 @@ describe('a dial opens exactly once (#1475)', () => {
       port: listener.port,
       tls: { ca: CA, serverName: 'localhost' },
       handlers: {
-        onOpen: (socket) => { opened += 1; socket.write(Uint8Array.of(0x78)); },
-        onData: () => { answered = true; },
+        onOpen: (socket) => {
+          opened += 1;
+          socket.write(Uint8Array.of(0x78));
+        },
+        onData: () => {
+          answered = true;
+        },
         onClose: () => {},
         onError: () => {},
       },
@@ -101,8 +110,13 @@ describe('a dial opens exactly once (#1475)', () => {
       host: '127.0.0.1',
       port: listener.port,
       handlers: {
-        onOpen: (socket) => { opened += 1; socket.write(Uint8Array.of(0x78)); },
-        onData: () => { answered = true; },
+        onOpen: (socket) => {
+          opened += 1;
+          socket.write(Uint8Array.of(0x78));
+        },
+        onData: () => {
+          answered = true;
+        },
         onClose: () => {},
         onError: () => {},
       },
@@ -130,17 +144,28 @@ async function refusingPort(): Promise<number> {
 function countingHandlers(): {
   readonly calls: string[];
   readonly handlers: {
-    onOpen(): void; onData(): void; onClose(): void; onError(): void;
+    onOpen(): void;
+    onData(): void;
+    onClose(): void;
+    onError(): void;
   };
 } {
   const calls: string[] = [];
   return {
     calls,
     handlers: {
-      onOpen: () => { calls.push('open'); },
-      onData: () => { calls.push('data'); },
-      onClose: () => { calls.push('close'); },
-      onError: () => { calls.push('error'); },
+      onOpen: () => {
+        calls.push('open');
+      },
+      onData: () => {
+        calls.push('data');
+      },
+      onClose: () => {
+        calls.push('close');
+      },
+      onError: () => {
+        calls.push('error');
+      },
     },
   };
 }
@@ -167,15 +192,22 @@ describe('a dial settles when it is decided (#1475)', () => {
     const port = await refusingPort();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = await new NodeTcpBackend()
-      .connect({ host: '127.0.0.1', port, handlers })
-      .then((socket) => { sockets.push(socket); return 'resolved'; }, () => 'rejected');
+    const outcome = await new NodeTcpBackend().connect({ host: '127.0.0.1', port, handlers }).then(
+      (socket) => {
+        sockets.push(socket);
+        return 'resolved';
+      },
+      () => 'rejected',
+    );
 
     // A second refused dial is the clock: the first socket's own `close`
     // follows its `error` in the same turn, long before another dial fails.
-    await new NodeTcpBackend()
-      .connect({ host: '127.0.0.1', port, handlers: countingHandlers().handlers })
-      .then((socket) => { sockets.push(socket); }, () => {});
+    await new NodeTcpBackend().connect({ host: '127.0.0.1', port, handlers: countingHandlers().handlers }).then(
+      (socket) => {
+        sockets.push(socket);
+      },
+      () => {},
+    );
 
     expect(outcome).toBe('rejected');
     expect(calls).toEqual([]);
@@ -206,7 +238,14 @@ describe('native Bun.connect keeps the dial contract (#1475)', () => {
       host: '127.0.0.1',
       port,
       tls: { ca: material.ca },
-      handlers: { onOpen: () => {}, onData: () => { answered = true; }, onClose: () => {}, onError: () => {} },
+      handlers: {
+        onOpen: () => {},
+        onData: () => {
+          answered = true;
+        },
+        onClose: () => {},
+        onError: () => {},
+      },
     });
     sockets.push(control);
     control.write(Uint8Array.of(0x78));
@@ -222,7 +261,12 @@ describe('native Bun.connect keeps the dial contract (#1475)', () => {
       host: '127.0.0.1',
       port: listener.port,
       tls: { ca: material.ca },
-      handlers: { ...handlers, onData: () => { answered = true; } },
+      handlers: {
+        ...handlers,
+        onData: () => {
+          answered = true;
+        },
+      },
     });
     sockets.push(client);
     expect(calls).toEqual(['open']);
@@ -237,7 +281,13 @@ describe('native Bun.connect keeps the dial contract (#1475)', () => {
 
     const outcome = await new BunTcpBackend()
       .connect({ host: '127.0.0.1', port: listener.port, tls: { ca: stranger.ca }, handlers })
-      .then((socket) => { sockets.push(socket); return 'resolved'; }, (error: unknown) => error);
+      .then(
+        (socket) => {
+          sockets.push(socket);
+          return 'resolved';
+        },
+        (error: unknown) => error,
+      );
 
     expect(outcome).toBeInstanceOf(Error);
     expect((outcome as { code?: string }).code).toBe('UNABLE_TO_VERIFY_LEAF_SIGNATURE');
@@ -256,7 +306,12 @@ describe('native Bun.connect keeps the dial contract (#1475)', () => {
       host: '127.0.0.1',
       port: listener.port,
       tls: { ca: stranger.ca, rejectUnauthorized: false },
-      handlers: { ...handlers, onData: () => { answered = true; } },
+      handlers: {
+        ...handlers,
+        onData: () => {
+          answered = true;
+        },
+      },
     });
     sockets.push(client);
     expect(calls).toEqual(['open']);
@@ -281,13 +336,20 @@ describe('native Bun.connect keeps the dial contract (#1475)', () => {
     const port = await refusingPort();
     const { calls, handlers } = countingHandlers();
 
-    const outcome = await new BunTcpBackend()
-      .connect({ host: '127.0.0.1', port, handlers })
-      .then((socket) => { sockets.push(socket); return 'resolved'; }, () => 'rejected');
+    const outcome = await new BunTcpBackend().connect({ host: '127.0.0.1', port, handlers }).then(
+      (socket) => {
+        sockets.push(socket);
+        return 'resolved';
+      },
+      () => 'rejected',
+    );
     // As above, a second refused dial is the clock.
-    await new BunTcpBackend()
-      .connect({ host: '127.0.0.1', port, handlers: countingHandlers().handlers })
-      .then((socket) => { sockets.push(socket); }, () => {});
+    await new BunTcpBackend().connect({ host: '127.0.0.1', port, handlers: countingHandlers().handlers }).then(
+      (socket) => {
+        sockets.push(socket);
+      },
+      () => {},
+    );
 
     expect(outcome).toBe('rejected');
     expect(calls).toEqual([]);

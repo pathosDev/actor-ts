@@ -108,7 +108,11 @@ export function adaptSqliteDatabase(db: SqliteDb, ownsDatabase: boolean = true):
           // Best-effort: SQLite may have rolled back already (e.g. on a
           // constraint failure with ON CONFLICT ROLLBACK), and that must not
           // mask the original error.
-          try { db.exec('ROLLBACK'); } catch { /* already rolled back */ }
+          try {
+            db.exec('ROLLBACK');
+          } catch {
+            /* already rolled back */
+          }
           throw e;
         }
       };
@@ -116,7 +120,7 @@ export function adaptSqliteDatabase(db: SqliteDb, ownsDatabase: boolean = true):
       // Keep the chain alive regardless of outcome, without an unhandled
       // rejection from the queue itself.
       transactionQueue = settled.catch(() => undefined);
-      return await settled as never;
+      return (await settled) as never;
     },
 
     async end() {

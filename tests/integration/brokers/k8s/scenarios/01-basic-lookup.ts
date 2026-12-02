@@ -15,7 +15,8 @@ export const scenario: BrokerScenario<K8sContext> = {
 
     // 1. Create the namespace.
     let response = await context.api('POST', '/api/v1/namespaces', {
-      apiVersion: 'v1', kind: 'Namespace',
+      apiVersion: 'v1',
+      kind: 'Namespace',
       metadata: { name: ns },
     });
     if (response.status !== 201 && response.status !== 409) {
@@ -26,7 +27,8 @@ export const scenario: BrokerScenario<K8sContext> = {
       // 2. Create the Service.  Headless (clusterIP: None) so we don't
       //    leak a virtual IP into the test setup.
       response = await context.api('POST', `/api/v1/namespaces/${ns}/services`, {
-        apiVersion: 'v1', kind: 'Service',
+        apiVersion: 'v1',
+        kind: 'Service',
         metadata: { name: svc },
         spec: { clusterIP: 'None', ports: [{ port: 9000 }], selector: {} },
       });
@@ -35,15 +37,12 @@ export const scenario: BrokerScenario<K8sContext> = {
       // 3. Create the Endpoints object directly — no real pods backing it,
       //    we hand-craft the subsets so the test is deterministic.
       response = await context.api('POST', `/api/v1/namespaces/${ns}/endpoints`, {
-        apiVersion: 'v1', kind: 'Endpoints',
+        apiVersion: 'v1',
+        kind: 'Endpoints',
         metadata: { name: svc },
         subsets: [
           {
-            addresses: [
-              { ip: '10.0.0.1' },
-              { ip: '10.0.0.2' },
-              { ip: '10.0.0.3' },
-            ],
+            addresses: [{ ip: '10.0.0.1' }, { ip: '10.0.0.2' }, { ip: '10.0.0.3' }],
             ports: [{ port: 9000 }],
           },
         ],
@@ -51,9 +50,11 @@ export const scenario: BrokerScenario<K8sContext> = {
       if (response.status !== 201) throw new Error(`create endpoints: ${response.status} ${response.body.slice(0, 200)}`);
 
       // 4. Build a SeedProvider pointed at this fixture.
-      const buildSeedProvider = (context as unknown as {
-        buildSeedProvider: (ns: string, svc: string) => KubernetesApiSeedProvider;
-      }).buildSeedProvider;
+      const buildSeedProvider = (
+        context as unknown as {
+          buildSeedProvider: (ns: string, svc: string) => KubernetesApiSeedProvider;
+        }
+      ).buildSeedProvider;
       const provider = buildSeedProvider(ns, svc);
 
       // 5. Exercise lookup() — assert IPs come back as NodeAddresses.

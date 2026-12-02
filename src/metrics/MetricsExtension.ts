@@ -6,12 +6,7 @@ import { mergeOptions } from '../util/OptionsMerge.js';
 import { OptionsError } from '../util/OptionsValidator.js';
 import { MAIN_THREAD_LABEL_VALUE, THREAD_LABEL } from './Constants.js';
 import { MailboxDepthSampler } from './MailboxDepthSampler.js';
-import {
-  DefaultMetricsRegistry,
-  NoopMetricsRegistry,
-  type MetricSample,
-  type MetricsRegistry,
-} from './Metrics.js';
+import { DefaultMetricsRegistry, NoopMetricsRegistry, type MetricSample, type MetricsRegistry } from './Metrics.js';
 import {
   readMetricsRegistryOptionsFromConfig,
   type MetricsRegistryOptions,
@@ -76,7 +71,9 @@ export class MetricsExtension implements Extension {
   constructor(private readonly _system: ActorSystem) {}
 
   /** Current registry — noop until `enable()` has been called. */
-  get(): MetricsRegistry { return this.registry; }
+  get(): MetricsRegistry {
+    return this.registry;
+  }
 
   /**
    * Everything an exporter should render: the registry's own samples, then
@@ -124,7 +121,9 @@ export class MetricsExtension implements Extension {
    */
   _addSampleSource(source: MetricSampleSource): () => void {
     this.sampleSources.add(source);
-    return () => { this.sampleSources.delete(source); };
+    return () => {
+      this.sampleSources.delete(source);
+    };
   }
 
   /**
@@ -152,13 +151,13 @@ export class MetricsExtension implements Extension {
   enable(options?: MetricsRegistryOptions): MetricsRegistry {
     if (this.registry instanceof NoopMetricsRegistry) {
       const explicit = (options ?? {}) as Partial<MetricsRegistryOptionsType>;
-      const registry = this.buildFromConfiguredSettings(explicit, () => new DefaultMetricsRegistry(
-        mergeOptions<MetricsRegistryOptionsType>(
-          {},
-          readMetricsRegistryOptionsFromConfig(this._system.config),
-          explicit,
-        ),
-      ));
+      const registry = this.buildFromConfiguredSettings(
+        explicit,
+        () =>
+          new DefaultMetricsRegistry(
+            mergeOptions<MetricsRegistryOptionsType>({}, readMetricsRegistryOptionsFromConfig(this._system.config), explicit),
+          ),
+      );
       this.install(registry);
       this.startMailboxDepthSampler();
     }
@@ -193,13 +192,11 @@ export class MetricsExtension implements Extension {
    */
   enablePromClient(options: PromClientAdapterOptions): MetricsRegistry {
     const explicit = options as Partial<PromClientAdapterOptionsType>;
-    const bridge = this.buildFromConfiguredSettings(explicit, () => promClientRegistry(
-      mergeOptions<PromClientAdapterOptionsType>(
-        {},
-        readPromClientAdapterOptionsFromConfig(this._system.config),
-        explicit,
+    const bridge = this.buildFromConfiguredSettings(explicit, () =>
+      promClientRegistry(
+        mergeOptions<PromClientAdapterOptionsType>({}, readPromClientAdapterOptionsFromConfig(this._system.config), explicit),
       ),
-    ));
+    );
     this.useRegistry(bridge);
     return bridge;
   }
@@ -304,11 +301,10 @@ export class MetricsExtension implements Extension {
   }
 }
 
-export const MetricsExtensionId: ExtensionId<MetricsExtension> =
-  extensionId<MetricsExtension>(
-    'actor-ts/metrics',
-    (system) => new MetricsExtension(system),
-  );
+export const MetricsExtensionId: ExtensionId<MetricsExtension> = extensionId<MetricsExtension>(
+  'actor-ts/metrics',
+  (system) => new MetricsExtension(system),
+);
 
 /**
  * Convenience accessor — `metricsOf(system)` returns the live registry (or the

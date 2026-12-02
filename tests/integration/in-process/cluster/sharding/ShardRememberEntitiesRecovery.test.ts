@@ -40,7 +40,9 @@ const TYPE_NAME = 'entity';
 let created = 0;
 
 class Entity extends Actor<Command> {
-  override preStart(): void { created++; }
+  override preStart(): void {
+    created++;
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -131,27 +133,17 @@ async function startNode(
 
 /** The shard actor itself, so a test can kill it the way a crash would. */
 function shardRef(node: Node): ActorRef<unknown> {
-  const resolved = node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    'shard-0',
-  ]);
+  const resolved = node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), 'shard-0']);
   if (resolved.isNone()) throw new Error('shard actor not found');
   return resolved.value as ActorRef<unknown>;
 }
 
 function shardIsUp(node: Node): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    'shard-0',
-  ]).isSome();
+  return node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), 'shard-0']).isSome();
 }
 
 function entityIsUp(node: Node, entityId: string): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    'shard-0',
-    `entity-${entityId}`,
-  ]).isSome();
+  return node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), 'shard-0', `entity-${entityId}`]).isSome();
 }
 
 afterEach(async () => {
@@ -222,15 +214,20 @@ describe('ClusterSharding — remembered entities after an unexpected shard deat
     // the shard and the entity in it, and the entity failed again — with no
     // traffic at all, 9 297 times in one idle second when it was last measured.
     const log = new RecordingLogger();
-    const node = await startNode('remember-shard-loop', 47_302, (builder) => {
-      const entityOptions = ActorOptions.create<Command>().withSupervisorStrategy(escalatingStrategy);
-      builder
-        .withRememberEntities(true)
-        .withEntityActor(FailingEntity)
-        .withEntityOptions(entityOptions)
-        .withShardFailureBackoffMinMs(100)
-        .withShardFailureBackoffRandomFactor(0);
-    }, log);
+    const node = await startNode(
+      'remember-shard-loop',
+      47_302,
+      (builder) => {
+        const entityOptions = ActorOptions.create<Command>().withSupervisorStrategy(escalatingStrategy);
+        builder
+          .withRememberEntities(true)
+          .withEntityActor(FailingEntity)
+          .withEntityOptions(entityOptions)
+          .withShardFailureBackoffMinMs(100)
+          .withShardFailureBackoffRandomFactor(0);
+      },
+      log,
+    );
     const shardDied = (): boolean =>
       log.records.some((record) => record.level === 'warn' && record.message.includes('stopped unexpectedly'));
 

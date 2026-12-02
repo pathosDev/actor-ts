@@ -22,12 +22,16 @@ import type { ActorRef } from '../../src/ActorRef.js';
 
 class DomainCommand {
   constructor(readonly amount: number) {}
-  doubled(): number { return this.amount * 2; }
+  doubled(): number {
+    return this.amount * 2;
+  }
 }
 
 /** Keeps whatever arrived and answers through the sender slot. */
 class Recorder extends Actor<unknown> {
-  constructor(private readonly received: unknown[]) { super(); }
+  constructor(private readonly received: unknown[]) {
+    super();
+  }
   override onReceive(message: unknown): void {
     this.received.push(message);
     this.sender.forEach((sender) => sender.tell('ok'));
@@ -42,9 +46,7 @@ afterEach(async () => {
 
 /** One recorder, asked once with `message`; resolves to what it received. */
 async function deliveredThroughAsk(message: unknown): Promise<unknown> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   system = ActorSystem.create('ask-identity', systemOptions);
   const received: unknown[] = [];
   const recorder = system.spawn(() => new Recorder(received), 'recorder') as ActorRef<unknown>;
@@ -55,11 +57,17 @@ async function deliveredThroughAsk(message: unknown): Promise<unknown> {
 
 describe('ask() delivers the message it was given (#925)', () => {
   test('a Map arrives as that Map, with its entries', async () => {
-    const sent = new Map([['a', 1], ['b', 2]]);
+    const sent = new Map([
+      ['a', 1],
+      ['b', 2],
+    ]);
     const delivered = await deliveredThroughAsk(sent);
     expect(delivered).toBe(sent);
     expect(delivered).toBeInstanceOf(Map);
-    expect([...(delivered as Map<string, number>).entries()]).toEqual([['a', 1], ['b', 2]]);
+    expect([...(delivered as Map<string, number>).entries()]).toEqual([
+      ['a', 1],
+      ['b', 2],
+    ]);
   });
 
   test('a Set, a Date and a typed array keep their prototypes and contents', async () => {
@@ -96,9 +104,9 @@ describe('ask() delivers the message it was given (#925)', () => {
     expect(matched).toBe(21);
   });
 
-  test('a plain object still carries replyTo, and the caller\'s object is left untouched', async () => {
+  test("a plain object still carries replyTo, and the caller's object is left untouched", async () => {
     const sent = { kind: 'get' };
-    const delivered = await deliveredThroughAsk(sent) as { kind: string; replyTo?: unknown };
+    const delivered = (await deliveredThroughAsk(sent)) as { kind: string; replyTo?: unknown };
     expect(delivered.kind).toBe('get');
     expect(delivered.replyTo).toBeDefined();
     expect(delivered).not.toBe(sent);
@@ -107,7 +115,7 @@ describe('ask() delivers the message it was given (#925)', () => {
 
   test('a null-prototype object counts as plain and carries replyTo', async () => {
     const sent = Object.assign(Object.create(null) as Record<string, unknown>, { kind: 'get' });
-    const delivered = await deliveredThroughAsk(sent) as { kind: string; replyTo?: unknown };
+    const delivered = (await deliveredThroughAsk(sent)) as { kind: string; replyTo?: unknown };
     expect(delivered.kind).toBe('get');
     expect(delivered.replyTo).toBeDefined();
   });

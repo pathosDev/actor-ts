@@ -80,14 +80,8 @@ type Node = {
   readonly binding: ServerBinding;
 };
 
-async function startNode(
-  port: number,
-  seeds: ReadonlyArray<string>,
-  proxy = false,
-): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+async function startNode(port: number, seeds: ReadonlyArray<string>, proxy = false): Promise<Node> {
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(SYSTEM_NAME, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -103,10 +97,9 @@ async function startNode(
     .withEntityActor(Entity)
     .withExtractEntityId((message) => message.id)
     .withNumShards(NUM_SHARDS);
-  const region = proxy
-    ? cluster.sharding.startProxy<Command>(shardingOptions)
-    : cluster.sharding.start<Command>(shardingOptions);
-  const binding = await system.extension(HttpExtensionId)
+  const region = proxy ? cluster.sharding.startProxy<Command>(shardingOptions) : cluster.sharding.start<Command>(shardingOptions);
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .bind(managementRoutes(system, cluster, { enableShardsEndpoint: true }));
   return { system, cluster, region, binding };
@@ -121,9 +114,7 @@ async function stopAll(nodes: ReadonlyArray<Node>): Promise<void> {
 }
 
 async function fetchShardMap(node: Node, typeName = TYPE_NAME): Promise<Response> {
-  return await fetch(
-    `http://127.0.0.1:${node.binding.port}/cluster/shards?type=${encodeURIComponent(typeName)}`,
-  );
+  return await fetch(`http://127.0.0.1:${node.binding.port}/cluster/shards?type=${encodeURIComponent(typeName)}`);
 }
 
 describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
@@ -133,10 +124,10 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
     const second = await startNode(base + 1, [`${SYSTEM_NAME}@h:${base}`]);
     const nodes = [seed, second];
     try {
-      await awaitCondition(
-        () => nodes.every((node) => node.cluster.upMembers().length === 2),
-        { timeoutMs: 4_000, label: 'both nodes see a two-member cluster' },
-      );
+      await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 2), {
+        timeoutMs: 4_000,
+        label: 'both nodes see a two-member cluster',
+      });
 
       // The coordinator allocates a shard when something asks for one, so a
       // map with placements needs traffic first — `regions` fills on
@@ -161,13 +152,14 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
           for (const node of nodes) {
             const response = await fetchShardMap(node);
             if (response.status !== 200) return false;
-            bodies.set(node.binding.port, await response.json() as ShardMapBody);
+            bodies.set(node.binding.port, (await response.json()) as ShardMapBody);
           }
           // `leader` is in here for the same reason: a node stamps the view
           // with the leader it knew when the map arrived, and a registration
           // broadcast can beat local leader election, leaving it ''.
-          return [...bodies.values()].every((body) =>
-            body.regions.length === 2 && body.shardHome.length > 0 && body.leader !== '');
+          return [...bodies.values()].every(
+            (body) => body.regions.length === 2 && body.shardHome.length > 0 && body.leader !== '',
+          );
         },
         {
           timeoutMs: 4_000,
@@ -184,11 +176,17 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
         expect(body.takenAt, where).toBeGreaterThan(0);
         // A real map: both nodes' regions in it, at one address each.
         expect(new Set(body.regions.map((region) => region.address)).size, where).toBe(2);
-        expect(body.regions.every((region) => region.proxy === false), where).toBe(true);
+        expect(
+          body.regions.every((region) => region.proxy === false),
+          where,
+        ).toBe(true);
         // Placed shards, and every one of them on a listed region.
         expect(body.shardHome.length, where).toBeGreaterThan(0);
         const regionKeys = new Set(body.regions.map((region) => region.key));
-        expect(body.shardHome.every((entry) => regionKeys.has(entry.regionKey)), where).toBe(true);
+        expect(
+          body.shardHome.every((entry) => regionKeys.has(entry.regionKey)),
+          where,
+        ).toBe(true);
         expect(
           body.shardHome.every((entry) => entry.shard >= 0 && entry.shard < NUM_SHARDS),
           where,
@@ -202,8 +200,10 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
           grouped.set(entry.regionKey, owned);
         }
         for (const region of body.regions) {
-          expect([...region.shards].sort((a, b) => a - b), `${where} ${region.key}`)
-            .toEqual((grouped.get(region.key) ?? []).sort((a, b) => a - b));
+          expect(
+            [...region.shards].sort((a, b) => a - b),
+            `${where} ${region.key}`,
+          ).toEqual((grouped.get(region.key) ?? []).sort((a, b) => a - b));
         }
       }
 
@@ -223,10 +223,10 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
     const proxy = await startNode(base + 1, [`${SYSTEM_NAME}@h:${base}`], true);
     const nodes = [host, proxy];
     try {
-      await awaitCondition(
-        () => nodes.every((node) => node.cluster.upMembers().length === 2),
-        { timeoutMs: 4_000, label: 'both nodes see a two-member cluster' },
-      );
+      await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 2), {
+        timeoutMs: 4_000,
+        label: 'both nodes see a two-member cluster',
+      });
       // Routed through the proxy on purpose: it has to reach a shard it does
       // not host for the map to be worth anything on this node.
       expect(await proxy.region.ask<string>({ id: ENTITY_IDS[0]!, kind: 'ping' }, 4_000)).toBe('pong');
@@ -236,7 +236,7 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
         async () => {
           const response = await fetchShardMap(proxy);
           if (response.status !== 200) return false;
-          body = await response.json() as ShardMapBody;
+          body = (await response.json()) as ShardMapBody;
           // Both halves, for the same reason as above: registration and
           // allocation arrive as two broadcasts.
           return body.regions.length === 2 && body.shardHome.length > 0;
@@ -279,13 +279,13 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
       expect(seed.cluster.sharding.shardMap('never-started')).toBeNull();
 
       expect(await seed.region.ask<string>({ id: ENTITY_IDS[0]!, kind: 'ping' }, 4_000)).toBe('pong');
-      await awaitCondition(
-        () => seed.cluster.sharding.shardMap(TYPE_NAME) !== null,
-        { timeoutMs: 4_000, label: 'the coordinator published a shard map for the type' },
-      );
+      await awaitCondition(() => seed.cluster.sharding.shardMap(TYPE_NAME) !== null, {
+        timeoutMs: 4_000,
+        label: 'the coordinator published a shard map for the type',
+      });
 
       const view = seed.cluster.sharding.shardMap(TYPE_NAME)!;
-      const body = await (await fetchShardMap(seed)).json() as ShardMapBody;
+      const body = (await (await fetchShardMap(seed)).json()) as ShardMapBody;
       // The route serialises the accessor's value and adds nothing of its own.
       expect(body.typeName).toBe(view.typeName);
       expect(body.regions.map((region) => region.key)).toEqual(view.regions.map((region) => region.key));
@@ -300,10 +300,10 @@ describe('GET /cluster/shards on a default-configured cluster (#682)', () => {
     async function nodeWithMap(port: number): Promise<Node> {
       const node = await startNode(port, []);
       expect(await node.region.ask<string>({ id: ENTITY_IDS[0]!, kind: 'ping' }, 4_000)).toBe('pong');
-      await awaitCondition(
-        () => node.cluster.sharding.shardMap(TYPE_NAME) !== null,
-        { timeoutMs: 4_000, label: 'the coordinator published a shard map for the type' },
-      );
+      await awaitCondition(() => node.cluster.sharding.shardMap(TYPE_NAME) !== null, {
+        timeoutMs: 4_000,
+        label: 'the coordinator published a shard map for the type',
+      });
       expect((await fetchShardMap(node)).status).toBe(200);
       return node;
     }

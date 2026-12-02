@@ -67,12 +67,7 @@ export class NodeSampler {
       (event) => this.onLifecycleEvent(event),
       'stats',
     );
-    this.deadLetterProbe = subscribeToEventStream(
-      this.system,
-      DeadLetter,
-      () => this.onDeadLetter(),
-      'stats-dead-letters',
-    );
+    this.deadLetterProbe = subscribeToEventStream(this.system, DeadLetter, () => this.onDeadLetter(), 'stats-dead-letters');
   }
 
   stop(): void {
@@ -143,10 +138,18 @@ export class NodeSampler {
       .otherwise(() => this.onUnknownEvent());
   }
 
-  private onActorStarted(): void { this.actorsStarted++; }
-  private onActorStopped(): void { this.actorsStopped++; }
-  private onActorRestarted(): void { this.actorsRestarted++; }
-  private onDeadLetter(): void { this.deadLetters++; }
+  private onActorStarted(): void {
+    this.actorsStarted++;
+  }
+  private onActorStopped(): void {
+    this.actorsStopped++;
+  }
+  private onActorRestarted(): void {
+    this.actorsRestarted++;
+  }
+  private onDeadLetter(): void {
+    this.deadLetters++;
+  }
   /** A lifecycle variant added after this build — ignore it. */
   private onUnknownEvent(): void {}
 }

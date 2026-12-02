@@ -53,7 +53,10 @@ export async function run({ actorTs }) {
   let attempts = 0;
   let exhausted = null;
   try {
-    randomUuid(() => { attempts++; return true; });
+    randomUuid(() => {
+      attempts++;
+      return true;
+    });
   } catch (e) {
     exhausted = e.message;
   }
@@ -109,17 +112,23 @@ export async function run({ actorTs }) {
   ]) {
     const actual = redactUrlCredentials(input);
     if (actual !== expected) {
-      throw new Error(`redactUrlCredentials(${JSON.stringify(input)}) = ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+      throw new Error(
+        `redactUrlCredentials(${JSON.stringify(input)}) = ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`,
+      );
     }
   }
 
   // The error copy applies the same scan to what a driver threw; the stack
   // repeats the message, so it has to come out clean too.
   for (const delimiter of ['/', '?', '#']) {
-    const redacted = redactErrorCredentials(new Error(`connect ECONNREFUSED amqp://user:FRONT${delimiter}BACK@rabbit:5672/vhost`));
+    const redacted = redactErrorCredentials(
+      new Error(`connect ECONNREFUSED amqp://user:FRONT${delimiter}BACK@rabbit:5672/vhost`),
+    );
     const expected = 'connect ECONNREFUSED amqp://***@rabbit:5672/vhost';
     if (redacted.message !== expected || /FRONT|BACK/.test(String(redacted.stack))) {
-      throw new Error(`redactErrorCredentials left the password with ${JSON.stringify(delimiter)} in it: ${JSON.stringify(redacted.message)}`);
+      throw new Error(
+        `redactErrorCredentials left the password with ${JSON.stringify(delimiter)} in it: ${JSON.stringify(redacted.message)}`,
+      );
     }
   }
 
@@ -160,11 +169,16 @@ export async function run({ actorTs }) {
     [new URL('amqp://guest:guest@rabbit:5672/vhost'), 'amqp://***@rabbit:5672/vhost'],
     [new URL('https://u:p@ss@host/x'), 'https://***@host/x'],
     [new URL('/@user', 'https://u:p@h.example/a'), 'https://***@h.example/@user'],
-    [new URL('https://proxy.example/fetch?target=http://user:pass@inner/x'), 'https://proxy.example/fetch?target=http://***@inner/x'],
+    [
+      new URL('https://proxy.example/fetch?target=http://user:pass@inner/x'),
+      'https://proxy.example/fetch?target=http://***@inner/x',
+    ],
   ]) {
     const actual = redactParsedUrlCredentials(url);
     if (actual !== expected) {
-      throw new Error(`redactParsedUrlCredentials(${JSON.stringify(url.href)}) = ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+      throw new Error(
+        `redactParsedUrlCredentials(${JSON.stringify(url.href)}) = ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`,
+      );
     }
   }
 
@@ -215,7 +229,9 @@ export async function run({ actorTs }) {
   ]) {
     const actual = redactedUrlLabel(input);
     if (actual !== expected) {
-      throw new Error(`redactedUrlLabel(${JSON.stringify(input)}) = ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+      throw new Error(
+        `redactedUrlLabel(${JSON.stringify(input)}) = ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`,
+      );
     }
   }
 }

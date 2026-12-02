@@ -3,12 +3,7 @@ import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
 import { Config, ConfigError } from '../../src/config/Config.js';
 import { CoordinatedShutdownId, Phases, type Reason } from '../../src/CoordinatedShutdown.js';
-import {
-  CoordinatedStartup,
-  CoordinatedStartupId,
-  StartupFailedReason,
-  StartupPhases,
-} from '../../src/CoordinatedStartup.js';
+import { CoordinatedStartup, CoordinatedStartupId, StartupFailedReason, StartupPhases } from '../../src/CoordinatedStartup.js';
 import {
   CoordinatedStartupOptions,
   DEFAULT_STARTUP_PHASE_TIMEOUT_MS,
@@ -97,11 +92,7 @@ function systemConfiguredWith(
   return ActorSystem.create('startup-configured', systemOptions);
 }
 
-function task(
-  phase: string,
-  name: string,
-  body: (signal: AbortSignal) => Promise<void> | void,
-): StartupTaskRegistration {
+function task(phase: string, name: string, body: (signal: AbortSignal) => Promise<void> | void): StartupTaskRegistration {
   return { phase, name, task: body };
 }
 
@@ -151,8 +142,12 @@ describe('CoordinatedStartup — phases and order', () => {
     // Registered against the phase order on purpose: the order a run follows
     // is the phases', never the list's.
     const startupOptions = CoordinatedStartupOptions.create().withTasks([
-      task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { trace.push('before-system-ready'); }),
-      task(StartupPhases.PersistenceStart, 'open-journal', () => { trace.push('persistence-start'); }),
+      task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+        trace.push('before-system-ready');
+      }),
+      task(StartupPhases.PersistenceStart, 'open-journal', () => {
+        trace.push('persistence-start');
+      }),
     ]);
     const system = systemWith(startupOptions);
     await system.whenReady();
@@ -163,13 +158,17 @@ describe('CoordinatedStartup — phases and order', () => {
   test('a declared phase runs after the phase it depends on', async () => {
     const trace: string[] = [];
     const startupOptions = CoordinatedStartupOptions.create()
-      .withPhases([
-        { name: 'announce', timeoutMs: 1_000, dependsOn: [StartupPhases.BeforeSystemReady], recover: false },
-      ])
+      .withPhases([{ name: 'announce', timeoutMs: 1_000, dependsOn: [StartupPhases.BeforeSystemReady], recover: false }])
       .withTasks([
-        task('announce', 'say-hello', () => { trace.push('announce'); }),
-        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { trace.push('before-system-ready'); }),
-        task(StartupPhases.PersistenceStart, 'open-journal', () => { trace.push('persistence-start'); }),
+        task('announce', 'say-hello', () => {
+          trace.push('announce');
+        }),
+        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+          trace.push('before-system-ready');
+        }),
+        task(StartupPhases.PersistenceStart, 'open-journal', () => {
+          trace.push('persistence-start');
+        }),
       ]);
     const system = systemWith(startupOptions);
     await system.whenReady();
@@ -187,9 +186,15 @@ describe('CoordinatedStartup — phases and order', () => {
         { name: StartupPhases.BeforeSystemReady, timeoutMs: 2_000, dependsOn: ['migrate'], recover: false },
       ])
       .withTasks([
-        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { trace.push('before-system-ready'); }),
-        task('migrate', 'run-migrations', () => { trace.push('migrate'); }),
-        task(StartupPhases.PersistenceStart, 'open-journal', () => { trace.push('persistence-start'); }),
+        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+          trace.push('before-system-ready');
+        }),
+        task('migrate', 'run-migrations', () => {
+          trace.push('migrate');
+        }),
+        task(StartupPhases.PersistenceStart, 'open-journal', () => {
+          trace.push('persistence-start');
+        }),
       ]);
     const system = systemWith(startupOptions);
     await system.whenReady();
@@ -232,7 +237,9 @@ describe('CoordinatedStartup — phases and order', () => {
   test('a task passed through withCoordinatedStartup runs with no call in main', async () => {
     const ran = deferred();
     const startupOptions = CoordinatedStartupOptions.create().withTasks([
-      task(StartupPhases.PersistenceStart, 'open-journal', () => { ran.resolve(); }),
+      task(StartupPhases.PersistenceStart, 'open-journal', () => {
+        ran.resolve();
+      }),
     ]);
     const system = systemWith(startupOptions);
     // Nothing is called between `create` and here: the system started the
@@ -286,9 +293,10 @@ describe('CoordinatedStartup — whenReady', () => {
   });
 
   test('a system created without the option is ready at once too', async () => {
-    const system = ActorSystem.create('startup-plain', ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off));
+    const system = ActorSystem.create(
+      'startup-plain',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     expect(await settledState(system.whenReady())).toBe('resolved');
     expect(system.extension(CoordinatedStartupId)).toBeInstanceOf(CoordinatedStartup);
     await system.terminate();
@@ -319,21 +327,22 @@ describe('CoordinatedStartup — registration and options', () => {
   test('addTask and addPhase on a constructed system throw, naming withCoordinatedStartup', async () => {
     const system = systemWith(CoordinatedStartupOptions.create());
     const startup = system.extension(CoordinatedStartupId);
-    expect(() => startup.addTask(StartupPhases.PersistenceStart, 'late', () => {}))
-      .toThrow(/ActorSystemOptions\.withCoordinatedStartup/);
-    expect(() => startup.addPhase({
-      name: 'late-phase',
-      timeoutMs: 1_000,
-      dependsOn: [StartupPhases.PersistenceStart],
-      recover: false,
-    })).toThrow(/ActorSystemOptions\.withCoordinatedStartup/);
+    expect(() => startup.addTask(StartupPhases.PersistenceStart, 'late', () => {})).toThrow(
+      /ActorSystemOptions\.withCoordinatedStartup/,
+    );
+    expect(() =>
+      startup.addPhase({
+        name: 'late-phase',
+        timeoutMs: 1_000,
+        dependsOn: [StartupPhases.PersistenceStart],
+        recover: false,
+      }),
+    ).toThrow(/ActorSystemOptions\.withCoordinatedStartup/);
     await system.terminate();
   });
 
   test('a task for an unknown phase is refused at ActorSystem.create', () => {
-    const startupOptions = CoordinatedStartupOptions.create().withTasks([
-      task('persistence-starts', 'typo', () => {}),
-    ]);
+    const startupOptions = CoordinatedStartupOptions.create().withTasks([task('persistence-starts', 'typo', () => {})]);
     expect(() => systemWith(startupOptions)).toThrow(OptionsError);
     expect(() => systemWith(startupOptions)).toThrow(/tasks\[0\]\.phase names an unknown phase/);
   });
@@ -376,7 +385,9 @@ describe('CoordinatedStartup — registration and options', () => {
     const startupOptions = CoordinatedStartupOptions.create().withPhases([
       { name: 'after-nothing', timeoutMs: 1_000, dependsOn: ['no-such-phase'], recover: false },
     ]);
-    expect(() => systemWith(startupOptions)).toThrow(/names "no-such-phase", which is neither a startup phase nor one declared here/);
+    expect(() => systemWith(startupOptions)).toThrow(
+      /names "no-such-phase", which is neither a startup phase nor one declared here/,
+    );
   });
 
   test('phases that depend on each other in a cycle are refused', () => {
@@ -390,12 +401,12 @@ describe('CoordinatedStartup — registration and options', () => {
 
   test('the default budget is the one every seeded phase starts with', async () => {
     const plain = systemWith(CoordinatedStartupOptions.create());
-    expect(plain.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.PersistenceStart)?.timeoutMs)
-      .toBe(DEFAULT_STARTUP_PHASE_TIMEOUT_MS);
+    expect(plain.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.PersistenceStart)?.timeoutMs).toBe(
+      DEFAULT_STARTUP_PHASE_TIMEOUT_MS,
+    );
     const plainObject: Partial<CoordinatedStartupOptionsType> = { defaultPhaseTimeoutMs: 1_234 };
     const tuned = systemWith(plainObject);
-    expect(tuned.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.BeforeSystemReady)?.timeoutMs)
-      .toBe(1_234);
+    expect(tuned.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.BeforeSystemReady)?.timeoutMs).toBe(1_234);
     await plain.terminate();
     await tuned.terminate();
   });
@@ -415,8 +426,7 @@ describe('CoordinatedStartup — actor-ts.coordinated-startup', () => {
     try {
       expect(persistenceStartTimeout(builtIn)).toBe(DEFAULT_STARTUP_PHASE_TIMEOUT_MS);
       expect(persistenceStartTimeout(configured)).toBe(12_000);
-      expect(configured.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.BeforeSystemReady)?.timeoutMs)
-        .toBe(12_000);
+      expect(configured.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.BeforeSystemReady)?.timeoutMs).toBe(12_000);
       expect(persistenceStartTimeout(explicit)).toBe(3_456);
     } finally {
       await builtIn.terminate();
@@ -447,8 +457,12 @@ describe('CoordinatedStartup — actor-ts.coordinated-startup', () => {
         dependsOn: [StartupPhases.PersistenceStart],
         recover: false,
       });
-      expect(startup.phaseDefinition(StartupPhases.PersistenceStart))
-        .toEqual({ name: StartupPhases.PersistenceStart, timeoutMs: 7_000, dependsOn: [], recover: true });
+      expect(startup.phaseDefinition(StartupPhases.PersistenceStart)).toEqual({
+        name: StartupPhases.PersistenceStart,
+        timeoutMs: 7_000,
+        dependsOn: [],
+        recover: true,
+      });
       expect(startup.phaseDefinition('warm-caches')).toEqual({
         name: 'warm-caches',
         timeoutMs: DEFAULT_STARTUP_PHASE_TIMEOUT_MS,
@@ -490,16 +504,18 @@ describe('CoordinatedStartup — actor-ts.coordinated-startup', () => {
         return new Promise<void>(() => {});
       }),
     ]);
-    const system = systemConfiguredWith(
-      'actor-ts.coordinated-startup.phases.persistence-start.timeout = 50ms',
-      startupOptions,
-    );
+    const system = systemConfiguredWith('actor-ts.coordinated-startup.phases.persistence-start.timeout = 50ms', startupOptions);
     try {
       // A child that only retimes keeps what the phase was seeded with.
-      expect(system.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.PersistenceStart))
-        .toEqual({ name: StartupPhases.PersistenceStart, timeoutMs: 50, dependsOn: [], recover: false });
-      expect(system.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.BeforeSystemReady)?.timeoutMs)
-        .toBe(DEFAULT_STARTUP_PHASE_TIMEOUT_MS);
+      expect(system.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.PersistenceStart)).toEqual({
+        name: StartupPhases.PersistenceStart,
+        timeoutMs: 50,
+        dependsOn: [],
+        recover: false,
+      });
+      expect(system.extension(CoordinatedStartupId).phaseDefinition(StartupPhases.BeforeSystemReady)?.timeoutMs).toBe(
+        DEFAULT_STARTUP_PHASE_TIMEOUT_MS,
+      );
       const error = await rejectionOf(system.whenReady());
       expect(error.message).toContain('"connect-without-a-timeout"');
       expect((error.cause as Error).message).toContain('50 ms budget ran out');
@@ -521,9 +537,15 @@ describe('CoordinatedStartup — actor-ts.coordinated-startup', () => {
       }
     `;
     const startupOptions = CoordinatedStartupOptions.create().withTasks([
-      task(StartupPhases.BeforeSystemReady, 'last', () => { trace.push('before-system-ready'); }),
-      task('warm-caches', 'prefetch', () => { trace.push('warm-caches'); }),
-      task(StartupPhases.PersistenceStart, 'first', () => { trace.push('persistence-start'); }),
+      task(StartupPhases.BeforeSystemReady, 'last', () => {
+        trace.push('before-system-ready');
+      }),
+      task('warm-caches', 'prefetch', () => {
+        trace.push('warm-caches');
+      }),
+      task(StartupPhases.PersistenceStart, 'first', () => {
+        trace.push('persistence-start');
+      }),
     ]);
     const system = systemConfiguredWith(hocon, startupOptions);
     try {
@@ -531,8 +553,10 @@ describe('CoordinatedStartup — actor-ts.coordinated-startup', () => {
       expect(trace).toEqual(['persistence-start', 'warm-caches', 'before-system-ready']);
       const startup = system.extension(CoordinatedStartupId);
       // Added to the seeded edge, never a replacement.
-      expect(startup.phaseDefinition(StartupPhases.BeforeSystemReady)?.dependsOn)
-        .toEqual([StartupPhases.PersistenceStart, 'warm-caches']);
+      expect(startup.phaseDefinition(StartupPhases.BeforeSystemReady)?.dependsOn).toEqual([
+        StartupPhases.PersistenceStart,
+        'warm-caches',
+      ]);
       expect(startup.phaseDefinition('warm-caches')).toEqual({
         name: 'warm-caches',
         timeoutMs: DEFAULT_STARTUP_PHASE_TIMEOUT_MS,
@@ -545,9 +569,12 @@ describe('CoordinatedStartup — actor-ts.coordinated-startup', () => {
   });
 
   test('a declared phase recovers only when it says so', async () => {
-    const failing = (): CoordinatedStartupOptions => CoordinatedStartupOptions.create().withTasks([
-      task('warm-caches', 'prefetch', () => { throw new Error('cache cold'); }),
-    ]);
+    const failing = (): CoordinatedStartupOptions =>
+      CoordinatedStartupOptions.create().withTasks([
+        task('warm-caches', 'prefetch', () => {
+          throw new Error('cache cold');
+        }),
+      ]);
     const recovering = systemConfiguredWith(
       'actor-ts.coordinated-startup.phases.warm-caches { depends-on = ["persistence-start"], recover = true }',
       failing(),
@@ -600,14 +627,12 @@ describe('CoordinatedStartup — actor-ts.coordinated-startup', () => {
     }
   });
 
-  test('a cycle the options tie through a phase the configuration declares is the options\' mistake', () => {
+  test("a cycle the options tie through a phase the configuration declares is the options' mistake", () => {
     const startupOptions = CoordinatedStartupOptions.create().withPhases([
       { name: StartupPhases.PersistenceStart, timeoutMs: 1_000, dependsOn: ['warm-caches'], recover: false },
     ]);
-    const create = (): ActorSystem => systemConfiguredWith(
-      'actor-ts.coordinated-startup.phases.warm-caches.depends-on = ["persistence-start"]',
-      startupOptions,
-    );
+    const create = (): ActorSystem =>
+      systemConfiguredWith('actor-ts.coordinated-startup.phases.warm-caches.depends-on = ["persistence-start"]', startupOptions);
     expect(create).toThrow(OptionsError);
     expect(create).toThrow(/cycle/);
   });
@@ -619,8 +644,12 @@ describe('CoordinatedStartup — a failed startup', () => {
     const cause = new Error('connection refused');
     let laterPhaseRan = false;
     const startupOptions = CoordinatedStartupOptions.create().withTasks([
-      task(StartupPhases.PersistenceStart, 'open-journal', async () => { throw cause; }),
-      task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { laterPhaseRan = true; }),
+      task(StartupPhases.PersistenceStart, 'open-journal', async () => {
+        throw cause;
+      }),
+      task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+        laterPhaseRan = true;
+      }),
     ]);
     const system = systemWith(startupOptions, logger);
     // Registered before the first phase has had a chance to run: `create`
@@ -658,7 +687,9 @@ describe('CoordinatedStartup — a failed startup', () => {
     const startupCause = new Error('connection refused');
     const shutdownCause = new Error('flush failed');
     const startupOptions = CoordinatedStartupOptions.create().withTasks([
-      task(StartupPhases.PersistenceStart, 'open-journal', async () => { throw startupCause; }),
+      task(StartupPhases.PersistenceStart, 'open-journal', async () => {
+        throw startupCause;
+      }),
     ]);
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
@@ -667,7 +698,9 @@ describe('CoordinatedStartup — a failed startup', () => {
       .withCoordinatedStartup(startupOptions);
     const system = ActorSystem.create('startup-unit', systemOptions);
     const coordinatedShutdown = system.extension(CoordinatedShutdownId);
-    coordinatedShutdown.addTask(Phases.BeforeServiceUnbind, 'flush', () => { throw shutdownCause; });
+    coordinatedShutdown.addTask(Phases.BeforeServiceUnbind, 'flush', () => {
+      throw shutdownCause;
+    });
     const running = system.runUntilTerminated([]);
 
     const startupError = await rejectionOf(system.whenReady());
@@ -682,7 +715,9 @@ describe('CoordinatedStartup — a failed startup', () => {
   test('a task that throws synchronously fails the same way', async () => {
     const cause = new Error('bad connection string');
     const startupOptions = CoordinatedStartupOptions.create().withTasks([
-      task(StartupPhases.BeforeSystemReady, 'parse-settings', () => { throw cause; }),
+      task(StartupPhases.BeforeSystemReady, 'parse-settings', () => {
+        throw cause;
+      }),
     ]);
     const system = systemWith(startupOptions);
     const error = await rejectionOf(system.whenReady());
@@ -703,7 +738,9 @@ describe('CoordinatedStartup — a failed startup', () => {
           observedSignal = signal;
           return new Promise<void>(() => {});
         }),
-        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { laterPhaseRan = true; }),
+        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+          laterPhaseRan = true;
+        }),
       ]);
     const system = systemWith(startupOptions, logger);
     // The same way down as a task that rejects: one pipeline run, with the
@@ -760,8 +797,12 @@ describe('CoordinatedStartup — a failed startup', () => {
         { name: StartupPhases.BeforeSystemReady, timeoutMs: 1_000, dependsOn: ['optional-warmup'], recover: false },
       ])
       .withTasks([
-        task('optional-warmup', 'prefetch', () => { throw new Error('cache cold'); }),
-        task(StartupPhases.BeforeSystemReady, 'later', () => { laterRan = true; }),
+        task('optional-warmup', 'prefetch', () => {
+          throw new Error('cache cold');
+        }),
+        task(StartupPhases.BeforeSystemReady, 'later', () => {
+          laterRan = true;
+        }),
       ]);
     const system = systemWith(startupOptions, logger);
     await system.whenReady();
@@ -786,7 +827,9 @@ describe('CoordinatedStartup — terminate() during startup', () => {
         started.resolve();
         return new Promise<void>(() => {});
       }),
-      task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { laterPhaseRan = true; }),
+      task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+        laterPhaseRan = true;
+      }),
     ]);
     const system = systemWith(startupOptions, logger);
     const shutdownReasons: Reason[] = [];
@@ -814,7 +857,9 @@ describe('CoordinatedStartup — terminate() during startup', () => {
   test('a terminate() before the first phase began means no task runs at all', async () => {
     let ran = false;
     const startupOptions = CoordinatedStartupOptions.create().withTasks([
-      task(StartupPhases.PersistenceStart, 'never', () => { ran = true; }),
+      task(StartupPhases.PersistenceStart, 'never', () => {
+        ran = true;
+      }),
     ]);
     const system = systemWith(startupOptions);
     const terminated = system.terminate();
@@ -883,14 +928,19 @@ class HandDeliveredSignals implements ProcessSignals {
   readonly runtime = 'Bun';
   private readonly handlers = new Map<ProcessSignal, Array<() => void>>();
 
-  supports(): boolean { return true; }
+  supports(): boolean {
+    return true;
+  }
 
   add(signal: ProcessSignal, handler: () => void): void {
     this.handlers.set(signal, [...(this.handlers.get(signal) ?? []), handler]);
   }
 
   remove(signal: ProcessSignal, handler: () => void): void {
-    this.handlers.set(signal, (this.handlers.get(signal) ?? []).filter((installed) => installed !== handler));
+    this.handlers.set(
+      signal,
+      (this.handlers.get(signal) ?? []).filter((installed) => installed !== handler),
+    );
   }
 
   deliver(signal: ProcessSignal): void {
@@ -1037,7 +1087,9 @@ describe('CoordinatedStartup — a shutdown pipeline started during startup, by 
           started.resolve();
           return release.promise;
         }),
-        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { laterPhaseRan = true; }),
+        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+          laterPhaseRan = true;
+        }),
       ]);
       const system = systemWith(startupOptions, logger, 'startup-signal-boundary');
       const unbindStarted = deferred();
@@ -1113,7 +1165,9 @@ describe('CoordinatedStartup — a shutdown pipeline started during startup, by 
         started.resolve();
         return release.promise;
       }),
-      task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { laterPhaseRan = true; }),
+      task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+        laterPhaseRan = true;
+      }),
     ]);
     const system = systemConfiguredWith('actor-ts.coordinated-shutdown.terminate-actor-system = off', startupOptions);
     try {
@@ -1145,7 +1199,12 @@ function startedByHand(system: ActorSystem, startupOptions: CoordinatedStartupOp
   const startup = new CoordinatedStartup(system, startupOptions);
   const shutdown = { begun: false };
   const failures: StartupFailedReason[] = [];
-  startup._start((reason) => { failures.push(reason); }, () => shutdown.begun);
+  startup._start(
+    (reason) => {
+      failures.push(reason);
+    },
+    () => shutdown.begun,
+  );
   return { startup, shutdown, failures };
 }
 
@@ -1186,7 +1245,9 @@ describe('CoordinatedStartup — a shutdown its first line did not reach is met 
           started.resolve();
           return held.promise;
         }),
-        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => { laterPhaseRan = true; }),
+        task(StartupPhases.BeforeSystemReady, 'warm-cache', () => {
+          laterPhaseRan = true;
+        }),
       ]);
       const { startup, shutdown } = startedByHand(system, startupOptions);
       await started.promise;
@@ -1229,10 +1290,15 @@ describe('CoordinatedStartup — a shutdown its first line did not reach is met 
     try {
       let ran = false;
       const startupOptions = CoordinatedStartupOptions.create().withTasks([
-        task(StartupPhases.PersistenceStart, 'connect', () => { ran = true; }),
+        task(StartupPhases.PersistenceStart, 'connect', () => {
+          ran = true;
+        }),
       ]);
       const startup = new CoordinatedStartup(system, startupOptions);
-      startup._start(() => {}, () => true);
+      startup._start(
+        () => {},
+        () => true,
+      );
 
       expect((await rejectionOf(startup.whenReady())).message).toContain('before its first phase began');
       expect(ran).toBe(false);
@@ -1245,17 +1311,23 @@ describe('CoordinatedStartup — a shutdown its first line did not reach is met 
 describe('CoordinatedStartup — a failure nobody awaits', () => {
   test('raises no unhandled rejection: the failure has its own log line and its own shutdown', async () => {
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
     process.on('unhandledRejection', onUnhandled);
     try {
       const startupOptions = CoordinatedStartupOptions.create().withTasks([
-        task(StartupPhases.PersistenceStart, 'open-journal', () => { throw new Error('refused'); }),
+        task(StartupPhases.PersistenceStart, 'open-journal', () => {
+          throw new Error('refused');
+        }),
       ]);
       const system = systemWith(startupOptions);
       await system.whenTerminated();
       // One macrotask turn, because the rejection tracker reports once the
       // microtask queue has drained — not a wait for anything to happen.
-      await new Promise<void>((resolve) => { setImmediate(resolve); });
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
     } finally {
       process.off('unhandledRejection', onUnhandled);
     }

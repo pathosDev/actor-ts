@@ -6,19 +6,14 @@
  *
  *   bun run examples/delivery/lossy-network-sim.ts
  */
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  ReliableDelivery,
-  ProducerControllerOptions,
-  type Delivery,
-} from '../../src/delivery/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { ReliableDelivery, ProducerControllerOptions, type Delivery } from '../../src/delivery/index.js';
 
 /** A relay that forwards only a random half of incoming deliveries. */
 class LossyRelay extends Actor<Delivery<string>> {
-  constructor(private readonly downstream: import('../../src/ActorRef.js').ActorRef<Delivery<string>>) { super(); }
+  constructor(private readonly downstream: import('../../src/ActorRef.js').ActorRef<Delivery<string>>) {
+    super();
+  }
   override onReceive(d: Delivery<string>): void {
     if (Math.random() < 0.5) {
       console.log(`[relay] dropping seq=${d.seq} body="${d.body}"`);
@@ -34,16 +29,17 @@ async function main(): Promise<void> {
 
   const handled: string[] = [];
   const consumer = ReliableDelivery.consumer<string>(system, {
-    handler: (m) => { handled.push(m); console.log(`[consumer] handled "${m}"`); },
+    handler: (m) => {
+      handled.push(m);
+      console.log(`[consumer] handled "${m}"`);
+    },
   });
 
   // Producer talks to the relay, which forwards to the consumer.
-  const relay = system.spawn(
-    () => new LossyRelay(consumer.ref as never),
-    'lossy-relay',
-  );
+  const relay = system.spawn(() => new LossyRelay(consumer.ref as never), 'lossy-relay');
 
-  const producer = ReliableDelivery.producer<string>(system,
+  const producer = ReliableDelivery.producer<string>(
+    system,
     ProducerControllerOptions.create<string>()
       .withConsumer(relay as never)
       .withResendTimeout(60)
@@ -64,7 +60,8 @@ async function main(): Promise<void> {
   while (handled.length < N && Date.now() < deadline) await Bun.sleep(20);
   console.log(`[result] unique handled: ${handled.length} / ${N}`);
 
-  producer.stop(); consumer.stop();
+  producer.stop();
+  consumer.stop();
   await system.terminate();
 }
 

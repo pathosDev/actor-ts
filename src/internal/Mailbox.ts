@@ -281,17 +281,14 @@ export interface DropReportingMailbox<T = unknown> {
  * framework that discards messages was also the only loss path that could
  * not say what it had lost.
  */
-export type MailboxDropObserver<T = unknown> =
-  (reason: MailboxDropReason, envelope: Envelope<T>) => void;
+export type MailboxDropObserver<T = unknown> = (reason: MailboxDropReason, envelope: Envelope<T>) => void;
 
 /**
  * Does this mailbox report its drops?  The structural check that keeps
  * {@link DropReportingMailbox} open to implementations the framework has
  * never heard of.
  */
-export function reportsDrops<T>(
-  mailbox: Mailbox<T>,
-): mailbox is Mailbox<T> & DropReportingMailbox<T> {
+export function reportsDrops<T>(mailbox: Mailbox<T>): mailbox is Mailbox<T> & DropReportingMailbox<T> {
   return typeof (mailbox as Partial<DropReportingMailbox<T>>).observeDrops === 'function';
 }
 
@@ -318,7 +315,9 @@ export class Mailbox<T = unknown> {
   private readonly systemQueue = new RingBuffer<Envelope<unknown>>();
   private _suspended = false;
 
-  get suspended(): boolean { return this._suspended; }
+  get suspended(): boolean {
+    return this._suspended;
+  }
 
   enqueue(env: Envelope<T>): void {
     this.userQueue.push(env);
@@ -597,14 +596,24 @@ export class Mailbox<T = unknown> {
   hasMessages(): boolean {
     return this.systemQueue.length > 0 || (!this._suspended && this.userQueue.length > 0);
   }
-  hasUserMessages(): boolean { return this.userQueue.length > 0; }
-  hasSystemMessages(): boolean { return this.systemQueue.length > 0; }
+  hasUserMessages(): boolean {
+    return this.userQueue.length > 0;
+  }
+  hasSystemMessages(): boolean {
+    return this.systemQueue.length > 0;
+  }
 
   /** Number of pending user messages. */
-  get size(): number { return this.userQueue.length; }
+  get size(): number {
+    return this.userQueue.length;
+  }
 
-  suspend(): void { this._suspended = true; }
-  resume(): void { this._suspended = false; }
+  suspend(): void {
+    this._suspended = true;
+  }
+  resume(): void {
+    this._suspended = false;
+  }
 
   /**
    * Drain all user messages; returns them so the caller can forward to dead

@@ -66,7 +66,10 @@ const backends: Array<[string, () => HttpServerBackend]> = [
   ['express', () => new ExpressBackend(ExpressBackendOptions.create().withMaxBodyBytes(CAP_BYTES))],
   ['hono', () => new HonoBackend(HonoBackendOptions.create().withMaxBodyBytes(CAP_BYTES))],
   ['native', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(CAP_BYTES))],
-  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(CAP_BYTES).withListener('runtime'))],
+  [
+    'native (runtime listener)',
+    () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(CAP_BYTES).withListener('runtime')),
+  ],
 ];
 
 const live: Array<{ binding: ServerBinding; system: ActorSystem }> = [];
@@ -74,26 +77,32 @@ const live: Array<{ binding: ServerBinding; system: ActorSystem }> = [];
 afterEach(async () => {
   while (live.length) {
     const { binding, system } = live.shift()!;
-    try { await binding.unbind(); } catch { /* already down */ }
+    try {
+      await binding.unbind();
+    } catch {
+      /* already down */
+    }
     await system.terminate();
   }
 });
 
 /** Route that records whether the oversized body ever became its problem. */
 function echoLength(seen: { called: boolean }): Route {
-  return path('up', post((request) => {
-    seen.called = true;
-    return completeJson(Status.OK, { length: request.body?.byteLength ?? 0 });
-  }));
+  return path(
+    'up',
+    post((request) => {
+      seen.called = true;
+      return completeJson(Status.OK, { length: request.body?.byteLength ?? 0 });
+    }),
+  );
 }
 
 async function start(backend: HttpServerBackend, routes: Route, serverOptions: HttpServerOptions = {}): Promise<number> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('http-body-streaming-cap', systemOptions);
   try {
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
       .withServerOptions(serverOptions)
@@ -142,9 +151,15 @@ async function connectRaw(port: number): Promise<RawSocketExchange> {
   const socket = net.connect({ host: '127.0.0.1', port });
   let received = '';
   let gone = false;
-  socket.on('data', (data: Buffer) => { received += data.toString('latin1'); });
-  socket.on('error', () => { gone = true; /* the peer hung up — a valid outcome */ });
-  socket.on('close', () => { gone = true; });
+  socket.on('data', (data: Buffer) => {
+    received += data.toString('latin1');
+  });
+  socket.on('error', () => {
+    gone = true; /* the peer hung up — a valid outcome */
+  });
+  socket.on('close', () => {
+    gone = true;
+  });
   await new Promise<void>((resolve, reject) => {
     socket.once('connect', resolve);
     socket.once('error', reject);
@@ -154,7 +169,9 @@ async function connectRaw(port: number): Promise<RawSocketExchange> {
     read: () => received,
     answered: () => received.includes('\r\n\r\n'),
     hungUp: () => gone,
-    write: (data) => { if (!socket.destroyed && socket.writable) socket.write(data); },
+    write: (data) => {
+      if (!socket.destroyed && socket.writable) socket.write(data);
+    },
     close: () => socket.destroy(),
   };
 }
@@ -198,10 +215,10 @@ async function streamChunkedBody(port: number): Promise<ChunkedExchangeOutcome> 
   try {
     exchange.write(
       'POST /up HTTP/1.1\r\n'
-      + `Host: 127.0.0.1:${port}\r\n`
-      + 'Content-Type: application/octet-stream\r\n'
-      + 'Transfer-Encoding: chunked\r\n'
-      + 'Connection: close\r\n\r\n',
+        + `Host: 127.0.0.1:${port}\r\n`
+        + 'Content-Type: application/octet-stream\r\n'
+        + 'Transfer-Encoding: chunked\r\n'
+        + 'Connection: close\r\n\r\n',
     );
 
     // Put the backend past the cap and then stop.  The terminating `0\r\n\r\n`
@@ -247,10 +264,10 @@ describe.each([...backends])('body cap is applied before the body is complete �
       // waits for the bytes it was promised can never answer this.
       exchange.write(
         'POST /up HTTP/1.1\r\n'
-        + `Host: 127.0.0.1:${port}\r\n`
-        + 'Content-Type: application/octet-stream\r\n'
-        + `Content-Length: ${CAP_BYTES * 4}\r\n`
-        + 'Connection: close\r\n\r\n',
+          + `Host: 127.0.0.1:${port}\r\n`
+          + 'Content-Type: application/octet-stream\r\n'
+          + `Content-Length: ${CAP_BYTES * 4}\r\n`
+          + 'Connection: close\r\n\r\n',
       );
 
       // Nothing is written after the head, so the backend's close finds an
@@ -301,17 +318,17 @@ describe.each([
 ] as const)('max-content-length is applied before the body is complete — %s backend', (_name, makeBackend) => {
   const serverOptions = HttpServerOptions.create().withMaxContentLength(CAP_BYTES);
 
-  test('an over-long declared Content-Length is refused at the key\'s cap without a body byte being sent', async () => {
+  test("an over-long declared Content-Length is refused at the key's cap without a body byte being sent", async () => {
     const seen = { called: false };
     const port = await start(makeBackend(), echoLength(seen), serverOptions);
     const exchange = await connectRaw(port);
     try {
       exchange.write(
         'POST /up HTTP/1.1\r\n'
-        + `Host: 127.0.0.1:${port}\r\n`
-        + 'Content-Type: application/octet-stream\r\n'
-        + `Content-Length: ${CAP_BYTES * 4}\r\n`
-        + 'Connection: close\r\n\r\n',
+          + `Host: 127.0.0.1:${port}\r\n`
+          + 'Content-Type: application/octet-stream\r\n'
+          + `Content-Length: ${CAP_BYTES * 4}\r\n`
+          + 'Connection: close\r\n\r\n',
       );
 
       const response = await awaitResponse(exchange, SETTLE_TIMEOUT_MS);
@@ -324,7 +341,7 @@ describe.each([
     }
   });
 
-  test('a chunked body over the key\'s cap is abandoned before its terminating chunk', async () => {
+  test("a chunked body over the key's cap is abandoned before its terminating chunk", async () => {
     const seen = { called: false };
     const port = await start(makeBackend(), echoLength(seen), serverOptions);
 

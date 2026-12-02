@@ -66,40 +66,59 @@ export async function run({ actorTs, loadEntry }) {
     await acceptor.start();
 
     dialler.send(acceptorAddress, envelope(-1));
-    await until(() => acceptor.peers().some((peer) => peer.equals(diallerAddress)), timers,
-      'the acceptor never held the dialler as a peer');
+    await until(
+      () => acceptor.peers().some((peer) => peer.equals(diallerAddress)),
+      timers,
+      'the acceptor never held the dialler as a peer',
+    );
 
     // Accepted side first: on Bun this is the native socket.
     for (let seq = 0; seq < COUNT; seq++) acceptor.send(diallerAddress, envelope(seq));
-    await until(() => atDialler.length >= COUNT, timers,
-      () => `the dialler received ${atDialler.length} of ${COUNT} frames sent over the accepted side`);
+    await until(
+      () => atDialler.length >= COUNT,
+      timers,
+      () => `the dialler received ${atDialler.length} of ${COUNT} frames sent over the accepted side`,
+    );
     check(atDialler, 'over the accepted side');
 
     for (let seq = 0; seq < COUNT; seq++) dialler.send(acceptorAddress, envelope(seq));
-    await until(() => atAcceptor.length >= COUNT, timers,
-      () => `the acceptor received ${atAcceptor.length} of ${COUNT} frames sent over the dialled side`);
+    await until(
+      () => atAcceptor.length >= COUNT,
+      timers,
+      () => `the acceptor received ${atAcceptor.length} of ${COUNT} frames sent over the dialled side`,
+    );
     check(atAcceptor, 'over the dialled side');
   } finally {
     for (const socket of sockets) {
       try {
         if (socket.destroy) socket.destroy();
         else socket.end();
-      } catch { /* already gone */ }
+      } catch {
+        /* already gone */
+      }
     }
     for (const listener of listeners) {
-      try { await listener.close(); } catch { /* already closed */ }
+      try {
+        await listener.close();
+      } catch {
+        /* already closed */
+      }
     }
     for (const timer of timers) clearTimeout(timer);
     for (const transport of transports) {
-      try { await transport.shutdown(); } catch { /* already down */ }
+      try {
+        await transport.shutdown();
+      } catch {
+        /* already down */
+      }
     }
   }
 }
 
 /** This runtime's own TCP backend — runtime plumbing, reached the way the peer-certificate case does. */
 async function tcpBackend() {
-  const fromBuild = globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1'
-    || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
+  const fromBuild =
+    globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1' || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
   const tcpPath = fromBuild ? '../../../dist/runtime/tcp/index.js' : '../../../src/runtime/tcp/index.ts';
   const { getTcpBackend } = await import(new URL(tcpPath, import.meta.url).href);
   return getTcpBackend();
@@ -119,9 +138,16 @@ async function backendReportsBackPressure(sockets, listeners, timers) {
     host: HOST,
     port: 0,
     handlers: {
-      onOpen: (socket) => { accepted = socket; sockets.push(socket); },
-      onData: ignore, onClose: ignore, onError: ignore,
-      onDrain: () => { drains += 1; },
+      onOpen: (socket) => {
+        accepted = socket;
+        sockets.push(socket);
+      },
+      onData: ignore,
+      onClose: ignore,
+      onError: ignore,
+      onDrain: () => {
+        drains += 1;
+      },
     },
   });
   listeners.push(listener);
@@ -129,8 +155,12 @@ async function backendReportsBackPressure(sockets, listeners, timers) {
     host: HOST,
     port: listener.port,
     handlers: {
-      onOpen: ignore, onClose: ignore, onError: ignore,
-      onData: (_socket, chunk) => { receivedBytes += chunk.byteLength; },
+      onOpen: ignore,
+      onClose: ignore,
+      onError: ignore,
+      onData: (_socket, chunk) => {
+        receivedBytes += chunk.byteLength;
+      },
     },
   });
   sockets.push(dialled);
@@ -145,8 +175,11 @@ async function backendReportsBackPressure(sockets, listeners, timers) {
   }
   if (answer) throw new Error(`an accepted socket took ${MAX_CHUNKS} chunks of ${CHUNK_BYTES} bytes and never answered false`);
   await until(() => drains > 0, timers, 'write answered false, and onDrain never followed');
-  await until(() => receivedBytes === written * CHUNK_BYTES, timers,
-    () => `${receivedBytes} of ${written * CHUNK_BYTES} bytes written reached the dialler`);
+  await until(
+    () => receivedBytes === written * CHUNK_BYTES,
+    timers,
+    () => `${receivedBytes} of ${written * CHUNK_BYTES} bytes written reached the dialler`,
+  );
 }
 
 /** A port the OS just handed out, asked of this runtime's own TCP backend. */
@@ -161,7 +194,9 @@ async function freePort(timers) {
   await listener.close();
   // Deno gives the port back once its pending accept has been cancelled, a
   // turn after `close()` returns; binding it at once answers AddrInUse there.
-  await new Promise((resolve) => { timers.push(setTimeout(resolve, PORT_RELEASE_MS)); });
+  await new Promise((resolve) => {
+    timers.push(setTimeout(resolve, PORT_RELEASE_MS));
+  });
   return port;
 }
 
@@ -192,6 +227,8 @@ async function until(predicate, timers, failure) {
   const deadline = Date.now() + DEADLINE_MS;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error(typeof failure === 'function' ? failure() : failure);
-    await new Promise((resolve) => { timers.push(setTimeout(resolve, 10)); });
+    await new Promise((resolve) => {
+      timers.push(setTimeout(resolve, 10));
+    });
   }
 }

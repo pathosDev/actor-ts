@@ -15,7 +15,9 @@ import {
   StaticQuorumOptions,
 } from '../../../src/cluster/index.js';
 
-function addr(port: number): NodeAddress { return new NodeAddress('sys', 'h', port); }
+function addr(port: number): NodeAddress {
+  return new NodeAddress('sys', 'h', port);
+}
 function upMember(port: number, roles: string[] = []): Member {
   return new Member(addr(port), 'up', 1, roles);
 }

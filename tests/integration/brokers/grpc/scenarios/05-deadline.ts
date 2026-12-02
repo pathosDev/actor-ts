@@ -53,10 +53,7 @@ export const scenario: BrokerScenario<GrpcContext> = {
         target: collectorRef as ActorRef<unknown>,
       });
 
-      await waitFor('the unanswered call failed',
-        () => collector.inbound.some((m) => m.kind === 'rpc-error'),
-        5_000,
-      );
+      await waitFor('the unanswered call failed', () => collector.inbound.some((m) => m.kind === 'rpc-error'), 5_000);
       const failure = collector.inbound.find((m) => m.kind === 'rpc-error');
       if (!failure || failure.kind !== 'rpc-error') throw new Error('not an rpc-error');
       if (!/DEADLINE_EXCEEDED/i.test(failure.error.message)) {

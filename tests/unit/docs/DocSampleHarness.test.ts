@@ -140,16 +140,16 @@ describe('fence classification', () => {
 
 describe('binding extraction', () => {
   test('every import form contributes the name it actually binds', () => {
-    const bindings = bindingsOf([
-      "import Fastify from 'fastify';",
-      "import * as path from 'node:path';",
-      "import { ActorSystem, Actor as Base } from 'actor-ts';",
-      "import type { ActorRef } from 'actor-ts';",
-      "import { type Command, jsonCodec as codec } from 'actor-ts/http';",
-    ].join('\n'));
-    expect([...bindings].sort()).toEqual(
-      ['ActorRef', 'ActorSystem', 'Base', 'Command', 'Fastify', 'codec', 'path'],
+    const bindings = bindingsOf(
+      [
+        "import Fastify from 'fastify';",
+        "import * as path from 'node:path';",
+        "import { ActorSystem, Actor as Base } from 'actor-ts';",
+        "import type { ActorRef } from 'actor-ts';",
+        "import { type Command, jsonCodec as codec } from 'actor-ts/http';",
+      ].join('\n'),
     );
+    expect([...bindings].sort()).toEqual(['ActorRef', 'ActorSystem', 'Base', 'Command', 'Fastify', 'codec', 'path']);
   });
 
   test('an aliased import binds the alias, never the original', () => {
@@ -166,24 +166,37 @@ describe('binding extraction', () => {
   });
 
   test('declaration keywords bind their name', () => {
-    const bindings = bindingsOf([
-      'const system = 1;',
-      'let counter = 0;',
-      'var legacy = 0;',
-      'function handle() {}',
-      'async function start() {}',
-      'class Worker {}',
-      'abstract class Base {}',
-      'interface Greeting {}',
-      'type Command = string;',
-      'enum Colour {}',
-      'const enum Flag {}',
-      'export const exported = 1;',
-      'export default class Shipped {}',
-    ].join('\n'));
+    const bindings = bindingsOf(
+      [
+        'const system = 1;',
+        'let counter = 0;',
+        'var legacy = 0;',
+        'function handle() {}',
+        'async function start() {}',
+        'class Worker {}',
+        'abstract class Base {}',
+        'interface Greeting {}',
+        'type Command = string;',
+        'enum Colour {}',
+        'const enum Flag {}',
+        'export const exported = 1;',
+        'export default class Shipped {}',
+      ].join('\n'),
+    );
     expect([...bindings].sort()).toEqual([
-      'Base', 'Colour', 'Command', 'Flag', 'Greeting', 'Shipped', 'Worker',
-      'counter', 'exported', 'handle', 'legacy', 'start', 'system',
+      'Base',
+      'Colour',
+      'Command',
+      'Flag',
+      'Greeting',
+      'Shipped',
+      'Worker',
+      'counter',
+      'exported',
+      'handle',
+      'legacy',
+      'start',
+      'system',
     ]);
   });
 
@@ -193,8 +206,7 @@ describe('binding extraction', () => {
   });
 
   test('a destructuring pattern binds the local, not the key', () => {
-    expect(namesFromPattern('{ store, maxEntries: cap, retentionMs = 0 }').sort())
-      .toEqual(['cap', 'retentionMs', 'store']);
+    expect(namesFromPattern('{ store, maxEntries: cap, retentionMs = 0 }').sort()).toEqual(['cap', 'retentionMs', 'store']);
     expect([...bindingsOf('const { store, maxEntries: cap } = options;')].sort()).toEqual(['cap', 'store']);
     expect([...bindingsOf('const [first, second] = pair;')].sort()).toEqual(['first', 'second']);
   });
@@ -258,22 +270,26 @@ describe('carried imports keep their real type', () => {
   test('only specifiers this program can resolve are recorded', () => {
     // Re-emitting an `ioredis` import would put a TS2307 on the prologue line,
     // which is an error on a line no author wrote.
-    const imports = importsOf([
-      "import { ActorSystem } from 'actor-ts';",
-      "import { readFileSync } from 'node:fs';",
-      "import Redis from 'ioredis';",
-      "import Fastify from 'fastify';",
-    ].join('\n'));
+    const imports = importsOf(
+      [
+        "import { ActorSystem } from 'actor-ts';",
+        "import { readFileSync } from 'node:fs';",
+        "import Redis from 'ioredis';",
+        "import Fastify from 'fastify';",
+      ].join('\n'),
+    );
     expect([...imports.keys()].sort()).toEqual(['ActorSystem', 'readFileSync']);
   });
 
   test('each specifier is recorded with the shape needed to rebuild it alone', () => {
-    const imports = importsOf([
-      "import { ActorSystem, Actor as Base } from 'actor-ts';",
-      "import type { ActorRef } from 'actor-ts';",
-      "import * as path from 'node:path';",
-      "import { type Command } from 'actor-ts/http';",
-    ].join('\n'));
+    const imports = importsOf(
+      [
+        "import { ActorSystem, Actor as Base } from 'actor-ts';",
+        "import type { ActorRef } from 'actor-ts';",
+        "import * as path from 'node:path';",
+        "import { type Command } from 'actor-ts/http';",
+      ].join('\n'),
+    );
     expect(importStatementFor(imports.get('ActorSystem')!)).toBe("import { ActorSystem } from 'actor-ts';");
     expect(importStatementFor(imports.get('Base')!)).toBe("import { Actor as Base } from 'actor-ts';");
     expect(importStatementFor(imports.get('ActorRef')!)).toBe("import type { ActorRef } from 'actor-ts';");
@@ -434,16 +450,27 @@ describe('the vocabulary discriminator', () => {
 
   test('anything that is not a cannot-find-name is a real error', () => {
     expect(verdictOf([{ code: 'TS2345', message: 'Argument of type…' }], vocabulary)).toBe('real-error');
-    expect(verdictOf(
-      [{ code: 'TS2304', message: "Cannot find name 'system'." }, { code: 'TS2339', message: 'Property…' }],
-      vocabulary,
-    )).toBe('real-error');
+    expect(
+      verdictOf(
+        [
+          { code: 'TS2304', message: "Cannot find name 'system'." },
+          { code: 'TS2339', message: 'Property…' },
+        ],
+        vocabulary,
+      ),
+    ).toBe('real-error');
   });
 });
 
 describe('the report', () => {
   const fence = (page: string): CompiledFence => ({
-    file: page, info: 'ts', language: 'ts', bodyStart: 1, body: [], source: '', page,
+    file: page,
+    info: 'ts',
+    language: 'ts',
+    bodyStart: 1,
+    body: [],
+    source: '',
+    page,
   });
   const emitted = new Map<string, CompiledFence>([
     ['clean.ts', fence('clean.mdx')],
@@ -452,8 +479,13 @@ describe('the report', () => {
     ['real.ts', fence('real.mdx')],
     ['broken.ts', fence('broken.mdx')],
   ]);
-  const diagnostic = (file: string, code: string, message: string): Diagnostic =>
-    ({ file, code, message, generatedLine: 2, where: `${file}:2:1` });
+  const diagnostic = (file: string, code: string, message: string): Diagnostic => ({
+    file,
+    code,
+    message,
+    generatedLine: 2,
+    where: `${file}:2:1`,
+  });
   const syntax = [diagnostic('broken.ts', 'TS1005', "';' expected.")];
   const semantic = [
     diagnostic('prose.ts', 'TS2304', "Cannot find name 'system'."),

@@ -36,7 +36,7 @@ async function showProfile(profile: string): Promise<void> {
   try {
     const config = system.config;
     console.log(`profile ${profile}:`);
-    console.log('  GREETING    :', config.getString('my-app.greeting'), '(no profile changes it, so the root\'s)');
+    console.log('  GREETING    :', config.getString('my-app.greeting'), "(no profile changes it, so the root's)");
     console.log('  POOL SIZE   :', config.getInt('my-app.pool-size'));
     console.log('  DB HOST     :', config.getString('my-app.db.host'));
     console.log('  MERCHANT ID :', config.getString('my-app.merchant-id').length, 'characters, never printed');

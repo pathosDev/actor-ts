@@ -3,13 +3,7 @@
  *
  *   tsx examples/supervision.ts
  */
-import {
-  Actor,
-  ActorSystem,
-  OneForOneStrategy,
-  Directive,
-  decideBy,
-} from '../src/index.js';
+import { Actor, ActorSystem, OneForOneStrategy, Directive, decideBy } from '../src/index.js';
 import type { ActorRef } from '../src/index.js';
 
 class FlakyWorker extends Actor<number> {
@@ -38,10 +32,10 @@ class ParentActor extends Actor<number> {
   private worker!: ActorRef<number>;
 
   override supervisorStrategy() {
-    return new OneForOneStrategy(
-      decideBy([{ match: RangeError, then: Directive.Stop }], Directive.Restart),
-      { maxRetries: 10, withinTimeRangeMs: 5_000 },
-    );
+    return new OneForOneStrategy(decideBy([{ match: RangeError, then: Directive.Stop }], Directive.Restart), {
+      maxRetries: 10,
+      withinTimeRangeMs: 5_000,
+    });
   }
 
   override preStart(): void {

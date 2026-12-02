@@ -14,7 +14,9 @@ describe('DnsSeedProvider — pinning in A-record mode', () => {
       .withPort(2552)
       .withCacheTtlMs(0)
       .withPinnedAddresses(['10.0.0.0/8'])
-      .withLog((message) => { dropped.push(message); })
+      .withLog((message) => {
+        dropped.push(message);
+      })
       .withResolve(async () => ['10.0.0.1', '203.0.113.5', '10.0.0.2']);
     const provider = new DnsSeedProvider(dnsOptions);
 
@@ -71,7 +73,10 @@ describe('DnsSeedProvider — pinning in A-record mode', () => {
       .withPort(2552)
       .withCacheTtlMs(60_000)
       .withPinnedAddresses(['10.0.0.0/8'])
-      .withResolve(async () => { calls++; return ['10.0.0.1', '203.0.113.5']; });
+      .withResolve(async () => {
+        calls++;
+        return ['10.0.0.1', '203.0.113.5'];
+      });
     const provider = new DnsSeedProvider(dnsOptions);
 
     expect((await provider.lookup()).map((s) => s.host)).toEqual(['10.0.0.1']);
@@ -90,7 +95,9 @@ describe('DnsSeedProvider — pinning in SRV mode', () => {
       .withUseSrv()
       .withCacheTtlMs(0)
       .withPinnedAddresses(['svc.cluster.local'])
-      .withLog((message) => { dropped.push(message); })
+      .withLog((message) => {
+        dropped.push(message);
+      })
       .withResolveSrv(async () => [
         { name: 'pod-1.svc.cluster.local', port: 2551 },
         { name: 'attacker.example.com', port: 2552 },
@@ -148,10 +155,7 @@ describe('DnsSeedProvider — pinning in SRV mode', () => {
 });
 
 describe('DnsSeedProviderOptionsValidator — pin list', () => {
-  const base = () => DnsSeedProviderOptions.create()
-    .withHostname('cluster.local')
-    .withSystemName('sys')
-    .withPort(2552);
+  const base = () => DnsSeedProviderOptions.create().withHostname('cluster.local').withSystemName('sys').withPort(2552);
 
   test('a suffix-only list is rejected in A-record mode', () => {
     const dnsOptions = base().withPinnedAddresses(['svc.cluster.local']);
@@ -174,27 +178,33 @@ describe('DnsSeedProviderOptionsValidator — pin list', () => {
   });
 
   test('a plain options object is validated the same way as a builder', () => {
-    expect(() => new DnsSeedProvider({
-      hostname: 'cluster.local',
-      systemName: 'sys',
-      port: 2552,
-      pinnedAddresses: ['svc.cluster.local'],
-    })).toThrow(OptionsError);
+    expect(
+      () =>
+        new DnsSeedProvider({
+          hostname: 'cluster.local',
+          systemName: 'sys',
+          port: 2552,
+          pinnedAddresses: ['svc.cluster.local'],
+        }),
+    ).toThrow(OptionsError);
   });
 });
 
 describe('KubernetesApiSeedProvider — pinning', () => {
-  const base = () => KubernetesApiSeedProviderOptions.create()
-    .withNamespace('actors')
-    .withServiceName('actor-ts')
-    .withSystemName('sys')
-    .withPort(2552);
+  const base = () =>
+    KubernetesApiSeedProviderOptions.create()
+      .withNamespace('actors')
+      .withServiceName('actor-ts')
+      .withSystemName('sys')
+      .withPort(2552);
 
   test('keeps pod IPs inside the pod CIDR and drops the rest', async () => {
     const dropped: string[] = [];
     const kubernetesOptions = base()
       .withPinnedAddresses(['10.244.0.0/16'])
-      .withLog((message) => { dropped.push(message); })
+      .withLog((message) => {
+        dropped.push(message);
+      })
       .withFetchEndpoints(async () => ['10.244.1.7', '203.0.113.5']);
     const provider = new KubernetesApiSeedProvider(kubernetesOptions);
 
@@ -203,8 +213,7 @@ describe('KubernetesApiSeedProvider — pinning', () => {
   });
 
   test('an unset pin list accepts every endpoint', async () => {
-    const kubernetesOptions = base()
-      .withFetchEndpoints(async () => ['10.244.1.7', '203.0.113.5']);
+    const kubernetesOptions = base().withFetchEndpoints(async () => ['10.244.1.7', '203.0.113.5']);
     const provider = new KubernetesApiSeedProvider(kubernetesOptions);
 
     expect((await provider.lookup()).map((s) => s.host)).toEqual(['10.244.1.7', '203.0.113.5']);

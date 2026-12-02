@@ -23,16 +23,8 @@
  *   docker run --rm -p 1883:1883 -p 9001:9001 eclipse-mosquitto:2 \
  *     mosquitto -c /mosquitto-no-auth.conf
  */
-import {
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
-import {
-  MqttActor,
-  MqttOptions,
-  MqttOptionsBuilder,
-  type MqttMessage,
-} from '../../src/io/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
+import { MqttActor, MqttOptions, MqttOptionsBuilder, type MqttMessage } from '../../src/io/index.js';
 
 type Reading = { sensor: string; celsius: number };
 
@@ -77,25 +69,22 @@ async function main(): Promise<void> {
   // The broker URL lives in HOCON — typical for prod (per-environment),
   // while clientId + QoS are set per-instance via the builder.
   const systemOptions = ActorSystemOptions.create().withConfig({
-      'actor-ts': {
-        io: {
-          broker: {
-            mqtt: {
-              'broker-url': 'mqtt://localhost:1883',
-              // credentials: { username: "iot", password: ${MQTT_PASSWORD} }
-              // A duration in whole seconds — MQTT's keep-alive unit.
-              'keep-alive': '30s',
-            },
+    'actor-ts': {
+      io: {
+        broker: {
+          mqtt: {
+            'broker-url': 'mqtt://localhost:1883',
+            // credentials: { username: "iot", password: ${MQTT_PASSWORD} }
+            // A duration in whole seconds — MQTT's keep-alive unit.
+            'keep-alive': '30s',
           },
         },
       },
-    });
+    },
+  });
   const system = ActorSystem.create('mqtt-demo', systemOptions);
 
-  system.spawn(
-    () => new TemperatureHub(MqttOptions.create()),
-    'temperature-hub',
-  );
+  system.spawn(() => new TemperatureHub(MqttOptions.create()), 'temperature-hub');
 
   // Not a drain sleep: nothing is told to the hub from here.  Every reading
   // arrives from the broker over the network, so the tree is quiet the whole

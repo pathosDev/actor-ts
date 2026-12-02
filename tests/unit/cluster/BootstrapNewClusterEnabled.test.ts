@@ -79,7 +79,11 @@ beforeEach(() => {
 afterEach(async () => {
   const systems = started.splice(0, started.length);
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const [name, value] of savedVariables) {
     if (value === undefined) delete process.env[name];
@@ -132,9 +136,7 @@ async function expectNeverFounds(bootstrapped: BootstrappedCluster, timeoutMs: n
 }
 
 function warningsNamingTheKey(log: RecordingLogger): string[] {
-  return log.records
-    .filter((record) => record.level === 'warn' && record.message.includes(KEY))
-    .map((record) => record.message);
+  return log.records.filter((record) => record.level === 'warn' && record.message.includes(KEY)).map((record) => record.message);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -144,10 +146,7 @@ function warningsNamingTheKey(log: RecordingLogger): string[] {
 describe('actor-ts.cluster.bootstrap.new-cluster-enabled is read (#860)', () => {
   test('the key reads through, and an absent one stays absent', () => {
     expectExactOptions(readClusterBootstrapDiscoveryFromConfig(OFF), { newClusterEnabled: false });
-    expectExactOptions(
-      readClusterBootstrapDiscoveryFromConfig(Config.parseString(`${KEY} = on`)),
-      { newClusterEnabled: true },
-    );
+    expectExactOptions(readClusterBootstrapDiscoveryFromConfig(Config.parseString(`${KEY} = on`)), { newClusterEnabled: true });
     expectExactOptions(readClusterBootstrapDiscoveryFromConfig(Config.parseString('actor-ts.cluster.bootstrap {}')), {});
   });
 
@@ -163,9 +162,7 @@ describe('actor-ts.cluster.bootstrap.new-cluster-enabled is read (#860)', () => 
 
 describe('new-cluster-enabled = off (#860)', () => {
   test('a node that finds nobody does not form a cluster — the plain path', async () => {
-    const offOptions = lone('formation-off-plain', 58301)
-      .withDiscovery(NOBODY)
-      .withConfig(OFF);
+    const offOptions = lone('formation-off-plain', 58301).withDiscovery(NOBODY).withConfig(OFF);
     const off = await bootstrap(offOptions);
     await expectNeverFounds(off, 400);
   }, 15_000);
@@ -191,9 +188,7 @@ describe('new-cluster-enabled = off (#860)', () => {
   }, 15_000);
 
   test('the control: on, the elected node forms one after its grace', async () => {
-    const onOptions = lone('formation-on-observed', 58304)
-      .withDiscovery(NOBODY)
-      .withStableObservation(FAST_OBSERVATION);
+    const onOptions = lone('formation-on-observed', 58304).withDiscovery(NOBODY).withStableObservation(FAST_OBSERVATION);
     const on = await bootstrap(onOptions);
     await awaitCondition(() => on.formedNewCluster, {
       timeoutMs: 3_000,
@@ -207,10 +202,7 @@ describe('new-cluster-enabled = off (#860)', () => {
     // the guard with one option; ignoring it would turn an explicit answer
     // into silence.  A refusal inside the bootstrap's guard is the third way.
     const log = new ClosingLogger();
-    const options = lone('formation-off-empty-seeds', 58305)
-      .withSeeds([])
-      .withConfig(OFF)
-      .withLogger(log);
+    const options = lone('formation-off-empty-seeds', 58305).withSeeds([]).withConfig(OFF).withLogger(log);
 
     let caught: unknown;
     try {
@@ -232,9 +224,7 @@ describe('new-cluster-enabled = off (#860)', () => {
     const founder = await bootstrap(founderOptions);
     expect(founder.formedNewCluster).toBe(true);
 
-    const joinerOptions = lone('formation-join', 58307)
-      .withSeeds(['formation-join@127.0.0.1:58306'])
-      .withConfig(OFF);
+    const joinerOptions = lone('formation-join', 58307).withSeeds(['formation-join@127.0.0.1:58306']).withConfig(OFF);
     const joiner = await bootstrap(joinerOptions);
     await joiner.cluster.awaitReady({ timeoutMs: 4_000 });
     expect(joiner.formedNewCluster).toBe(false);
@@ -249,9 +239,7 @@ describe('new-cluster-enabled = off (#860)', () => {
     const enabledInCode = await bootstrap(enabledInCodeOptions);
     expect(enabledInCode.formedNewCluster).toBe(true);
 
-    const disabledInCodeOptions = lone('formation-code-off', 58309)
-      .withDiscovery(NOBODY)
-      .withNewClusterEnabled(false);
+    const disabledInCodeOptions = lone('formation-code-off', 58309).withDiscovery(NOBODY).withNewClusterEnabled(false);
     const disabledInCode = await bootstrap(disabledInCodeOptions);
     await expectNeverFounds(disabledInCode, 400);
   }, 15_000);
@@ -261,11 +249,7 @@ describe('new-cluster-enabled = off (#860)', () => {
     // off, the default awaitReady — here with a short budget — and the start
     // rejects instead of resolving a node that founded a cluster of one.
     const log = new ClosingLogger();
-    const options = lone('formation-off-ready', 58310)
-      .withDiscovery(NOBODY)
-      .withConfig(OFF)
-      .withAwaitReady(300)
-      .withLogger(log);
+    const options = lone('formation-off-ready', 58310).withDiscovery(NOBODY).withConfig(OFF).withAwaitReady(300).withLogger(log);
 
     let caught: unknown;
     try {
@@ -286,26 +270,19 @@ describe('new-cluster-enabled = off (#860)', () => {
 describe('new-cluster-enabled = on (#860)', () => {
   test('each start warns once, naming the key and saying to turn it off', async () => {
     const log = new RecordingLogger();
-    const firstOptions = lone('formation-warn-1', 58311)
-      .withSeeds([])
-      .withLogger(log);
+    const firstOptions = lone('formation-warn-1', 58311).withSeeds([]).withLogger(log);
     await bootstrap(firstOptions);
     expect(warningsNamingTheKey(log)).toHaveLength(1);
     expect(warningsNamingTheKey(log)[0]).toMatch(/off/);
 
-    const secondOptions = lone('formation-warn-2', 58312)
-      .withSeeds([])
-      .withLogger(log);
+    const secondOptions = lone('formation-warn-2', 58312).withSeeds([]).withLogger(log);
     await bootstrap(secondOptions);
     expect(warningsNamingTheKey(log)).toHaveLength(2);
   });
 
   test('off, nothing warns about it', async () => {
     const log = new RecordingLogger();
-    const quietOptions = lone('formation-quiet', 58313)
-      .withDiscovery(NOBODY)
-      .withConfig(OFF)
-      .withLogger(log);
+    const quietOptions = lone('formation-quiet', 58313).withDiscovery(NOBODY).withConfig(OFF).withLogger(log);
     await bootstrap(quietOptions);
     expect(warningsNamingTheKey(log)).toEqual([]);
   });

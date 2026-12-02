@@ -72,8 +72,12 @@ interface ClusterInternals {
 
 /** Keeps every message it receives, so a case can read the order they came in. */
 class Observer extends Actor<unknown> {
-  constructor(private readonly received: unknown[]) { super(); }
-  override onReceive(message: unknown): void { this.received.push(message); }
+  constructor(private readonly received: unknown[]) {
+    super();
+  }
+  override onReceive(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 /**
@@ -113,7 +117,11 @@ async function startNode(systemName: string, port: number, hocon?: string): Prom
 }
 
 async function stopNode(node: Node): Promise<void> {
-  try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
+  try {
+    await node.cluster.leave();
+  } catch {
+    /* teardown is best-effort */
+  }
   await node.system.terminate();
 }
 
@@ -188,8 +196,11 @@ function framesOfKind(node: Node, kind: string): RecordedFrame[] {
 
 describe('DistributedPubSub.start applies actor-ts.cluster.pub-sub.* (#857)', () => {
   test('send-to-dead-letters-when-no-subscribers = off silences an unrouted publish', async () => {
-    const node = await startNode('pubsub-config-silenced', 64_711,
-      'actor-ts.cluster.pub-sub.send-to-dead-letters-when-no-subscribers = off');
+    const node = await startNode(
+      'pubsub-config-silenced',
+      64_711,
+      'actor-ts.cluster.pub-sub.send-to-dead-letters-when-no-subscribers = off',
+    );
     const mediator = await startMediator(node);
 
     await publishUnroutedThenSentinel(mediator, 'orphan-silenced');
@@ -200,8 +211,11 @@ describe('DistributedPubSub.start applies actor-ts.cluster.pub-sub.* (#857)', ()
   });
 
   test('an explicit option outranks the HOCON leaf', async () => {
-    const node = await startNode('pubsub-config-explicit', 64_712,
-      'actor-ts.cluster.pub-sub.send-to-dead-letters-when-no-subscribers = off');
+    const node = await startNode(
+      'pubsub-config-explicit',
+      64_712,
+      'actor-ts.cluster.pub-sub.send-to-dead-letters-when-no-subscribers = off',
+    );
     const pubSubOptions = DistributedPubSubOptions.create().withSendToDeadLettersWhenNoSubscribers(true);
     const mediator = await startMediator(node, pubSubOptions);
 
@@ -215,8 +229,7 @@ describe('DistributedPubSub.start applies actor-ts.cluster.pub-sub.* (#857)', ()
   });
 
   test('pub-sub.gossip-interval paces the mediator gossip', async () => {
-    const node = await startNode('pubsub-config-interval', 64_713,
-      'actor-ts.cluster.pub-sub.gossip-interval = 250ms');
+    const node = await startNode('pubsub-config-interval', 64_713, 'actor-ts.cluster.pub-sub.gossip-interval = 250ms');
     introducePeer(node, 64_714);
     await startMediator(node);
     // The eager pushes a subscribe and a member reaching `up` set off share
@@ -238,8 +251,7 @@ describe('DistributedPubSub.start applies actor-ts.cluster.pub-sub.* (#857)', ()
   test('the cluster gossip-interval does not pace it', async () => {
     // The mediator has a timer of its own, at its own key's 1 s default, and
     // does not follow the cluster's cadence.
-    const node = await startNode('pubsub-config-own-timer', 64_715,
-      'actor-ts.cluster.gossip-interval = 100ms');
+    const node = await startNode('pubsub-config-own-timer', 64_715, 'actor-ts.cluster.gossip-interval = 100ms');
     introducePeer(node, 64_716);
     await startMediator(node);
     // Past the coalesced eager push first (#1261), as above.

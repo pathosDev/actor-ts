@@ -51,24 +51,13 @@ import { Member } from '../../../../src/cluster/Member.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { StartShardingOptions } from '../../../../src/cluster/sharding/StartShardingOptions.js';
 import { hashShardId } from '../../../../src/cluster/sharding/ShardAllocator.js';
-import {
-  AuthenticatedShardingMessage,
-  type ShardingMessage,
-} from '../../../../src/cluster/sharding/ShardingProtocol.js';
-import type {
-  CoordinatorStateData,
-  CoordinatorStateStore,
-} from '../../../../src/cluster/sharding/CoordinatorState.js';
+import { AuthenticatedShardingMessage, type ShardingMessage } from '../../../../src/cluster/sharding/ShardingProtocol.js';
+import type { CoordinatorStateData, CoordinatorStateStore } from '../../../../src/cluster/sharding/CoordinatorState.js';
 import { ShardRegionRegistrationRefused } from '../../../../src/cluster/ClusterEvents.js';
 import { MetricsExtensionId, metricsOf } from '../../../../src/metrics/MetricsExtension.js';
 import { Config } from '../../../../src/config/Config.js';
 import { ConfigKeys } from '../../../../src/config/ConfigKeys.js';
-import {
-  healthChecksOf,
-  isHealthy,
-  shardRegionCheckName,
-  type HealthCheckResult,
-} from '../../../../src/management/index.js';
+import { healthChecksOf, isHealthy, shardRegionCheckName, type HealthCheckResult } from '../../../../src/management/index.js';
 import type { ActorRef } from '../../../../src/ActorRef.js';
 import type { LogContextData } from '../../../../src/LogContext.js';
 import { LogLevel, type Logger } from '../../../../src/Logger.js';
@@ -94,7 +83,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type LogRecord = { readonly level: string; readonly message: string };
@@ -112,19 +103,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string): void {
     this.sink.records.push({ level, message });
   }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /**
@@ -146,7 +151,9 @@ class FakeCoordinatorStateStore implements CoordinatorStateStore {
     gated = false,
   ) {
     this.gate = gated
-      ? new Promise<void>((resolve) => { this.openGate = resolve; })
+      ? new Promise<void>((resolve) => {
+          this.openGate = resolve;
+        })
       : Promise.resolve();
   }
 
@@ -161,7 +168,9 @@ class FakeCoordinatorStateStore implements CoordinatorStateStore {
   }
 
   /** Let a gated `load` return. */
-  open(): void { this.openGate?.(); }
+  open(): void {
+    this.openGate?.();
+  }
 }
 
 type Node = {
@@ -187,8 +196,12 @@ let running: Node | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -243,11 +256,13 @@ async function startNode(
     // cannot come up yet.  The region's registration is the proof both actors
     // are live instead: it sets the coordinator's node, the one origin a
     // directive is accepted from, and it proves the matching count passes.
-    await awaitCondition(() => [...coordinatorState(node).regions.values()]
-      .some((info) => info.node.equals(cluster.selfAddress)), {
-      timeoutMs: 5_000,
-      label: 'the local region registered, so region and coordinator are both live',
-    });
+    await awaitCondition(
+      () => [...coordinatorState(node).regions.values()].some((info) => info.node.equals(cluster.selfAddress)),
+      {
+        timeoutMs: 5_000,
+        label: 'the local region registered, so region and coordinator are both live',
+      },
+    );
     return node;
   }
   // One real round trip, so both actors have finished `preStart`: the region's
@@ -269,31 +284,28 @@ function refFor(node: Node, segments: string[]): ActorRef<ShardingMessage | Auth
 
 /** Hand the region a directive the way its own coordinator's local leg would. */
 function tellAsCoordinator(node: Node, message: ShardingMessage): void {
-  refFor(node, regionSegments(node.system.name, TYPE_NAME))
-    .tell(new AuthenticatedShardingMessage(node.cluster.selfAddress, message));
+  refFor(node, regionSegments(node.system.name, TYPE_NAME)).tell(
+    new AuthenticatedShardingMessage(node.cluster.selfAddress, message),
+  );
 }
 
 /** Hand the coordinator a claim the way a region on this node would. */
 function tellAsRegion(node: Node, message: ShardingMessage): void {
-  refFor(node, coordinatorSegments(node.system.name, TYPE_NAME))
-    .tell(new AuthenticatedShardingMessage(node.cluster.selfAddress, message));
+  refFor(node, coordinatorSegments(node.system.name, TYPE_NAME)).tell(
+    new AuthenticatedShardingMessage(node.cluster.selfAddress, message),
+  );
 }
 
 /** Whether the shard actor for `shardId` is alive on `node` right now. */
 function shardPresent(node: Node, shardId: number): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${shardId}`,
-  ]).isSome();
+  return node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${shardId}`]).isSome();
 }
 
 /** Whether the entity beneath that shard is alive on `node` right now. */
 function entityPresent(node: Node, shardId: number): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${shardId}`,
-    `entity-${ENTITY_ID}`,
-  ]).isSome();
+  return node.system
+    ._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${shardId}`, `entity-${ENTITY_ID}`])
+    .isSome();
 }
 
 function coordinatorState(node: Node): CoordinatorState {
@@ -327,11 +339,7 @@ function keyFor(address: NodeAddress, path: string): string {
  * which is the shape already sitting in a `DistributedData` register on any
  * cluster that opted into the store before this change.
  */
-function snapshotNaming(
-  address: NodeAddress,
-  paths: readonly string[],
-  numShards: number | undefined,
-): CoordinatorStateData {
+function snapshotNaming(address: NodeAddress, paths: readonly string[], numShards: number | undefined): CoordinatorStateData {
   // Shard ids the live entity cannot hash to, so adopting the snapshot never
   // collides with the placement the setup round trip made.
   const firstShardId = (hashShardId(ENTITY_ID, NUM_SHARDS) + 1) % NUM_SHARDS;
@@ -366,12 +374,11 @@ describe('a numShards refusal names a key that exists (#633)', () => {
       regionNumShards: NUM_SHARDS + 1,
     });
 
-    await awaitCondition(
-      () => node.log.records.some((record) => record.message.includes('refused to register region')),
-      { timeoutMs: 4_000, label: 'the region logged the refusal' },
-    );
-    const refusal = node.log.records.find((record) =>
-      record.message.includes('refused to register region'))!;
+    await awaitCondition(() => node.log.records.some((record) => record.message.includes('refused to register region')), {
+      timeoutMs: 4_000,
+      label: 'the region logged the refusal',
+    });
+    const refusal = node.log.records.find((record) => record.message.includes('refused to register region'))!;
 
     expect(refusal.level).toBe('error');
     // The point of the whole line: the operator can paste this into a config
@@ -429,10 +436,10 @@ describe('a refused region gives up the shards it already hosts (#633)', () => {
 
 /** Refusals recorded for `TYPE_NAME` on this node, as the metric sees them. */
 function refusalsCounted(node: Node): number {
-  return metricsOf(node.system)
-    .counter('cluster_sharding_registrations_refused_total', {
-      type: TYPE_NAME, reason: 'num-shards-mismatch',
-    }).value;
+  return metricsOf(node.system).counter('cluster_sharding_registrations_refused_total', {
+    type: TYPE_NAME,
+    reason: 'num-shards-mismatch',
+  }).value;
 }
 
 describe('a refusal is observable without scraping the log (#1300)', () => {
@@ -459,7 +466,8 @@ describe('a refusal is observable without scraping the log (#1300)', () => {
     });
 
     await awaitCondition(() => seen.length > 0, {
-      timeoutMs: 4_000, label: 'the refusal was published as a cluster event',
+      timeoutMs: 4_000,
+      label: 'the refusal was published as a cluster event',
     });
 
     expect(refusalsCounted(node)).toBe(1);
@@ -491,7 +499,8 @@ describe('a refusal is observable without scraping the log (#1300)', () => {
     // mean "the registration path ran and refused nothing" rather than "the
     // registration had not happened yet".
     await awaitCondition(() => node.cluster.sharding.isRegistered(TYPE_NAME), {
-      timeoutMs: 4_000, label: 'the region registered with the coordinator',
+      timeoutMs: 4_000,
+      label: 'the region registered with the coordinator',
     });
 
     expect(refusalsCounted(node)).toBe(0);
@@ -514,7 +523,8 @@ describe('a refusal keeps a configured readiness check failing (#1465)', () => {
     const readinessOf = async (): Promise<HealthCheckResult | undefined> =>
       (await healthChecksOf(node.system).checkReadiness()).find((result) => result.name === name);
     await awaitCondition(async () => (await readinessOf())?.status === true, {
-      timeoutMs: 4_000, label: 'the configured check passed once the region registered',
+      timeoutMs: 4_000,
+      label: 'the configured check passed once the region registered',
     });
 
     tellAsCoordinator(node, {
@@ -525,7 +535,8 @@ describe('a refusal keeps a configured readiness check failing (#1465)', () => {
     });
 
     await awaitCondition(async () => (await readinessOf())?.status === false, {
-      timeoutMs: 4_000, label: 'the configured check went red on the refusal',
+      timeoutMs: 4_000,
+      label: 'the configured check went red on the refusal',
     });
     const result = await readinessOf();
     expect(result?.detail).toContain(`refused this node's region for '${TYPE_NAME}'`);
@@ -541,10 +552,7 @@ describe('a coordinator-state snapshot cannot route around the refusal (#633)', 
     // working, or "not adopted" is satisfied by a coordinator that adopts
     // nothing and the reallocation storm the store exists to avoid is back.
     const address = addressOf('snapshot-agreeing', 47_601);
-    const store = new FakeCoordinatorStateStore(
-      snapshotNaming(address, [GHOST_PATH], NUM_SHARDS),
-      true,
-    );
+    const store = new FakeCoordinatorStateStore(snapshotNaming(address, [GHOST_PATH], NUM_SHARDS), true);
     const node = await startNode('snapshot-agreeing', 47_601, store);
 
     store.open();
@@ -561,10 +569,7 @@ describe('a coordinator-state snapshot cannot route around the refusal (#633)', 
     // exists to prevent, established through the load path where the `Register`
     // handshake that compares the counts never runs.
     const address = addressOf('snapshot-disagreeing', 47_602);
-    const store = new FakeCoordinatorStateStore(
-      snapshotNaming(address, [GHOST_PATH], NUM_SHARDS + 1),
-      true,
-    );
+    const store = new FakeCoordinatorStateStore(snapshotNaming(address, [GHOST_PATH], NUM_SHARDS + 1), true);
     const node = await startNode('snapshot-disagreeing', 47_602, store);
 
     store.open();
@@ -572,8 +577,7 @@ describe('a coordinator-state snapshot cannot route around the refusal (#633)', 
     // have adopted the regions, so the line arriving *is* the decision having
     // been taken — no fixed delay needed to know the absence below is settled.
     await awaitCondition(
-      () => node.log.records.some((record) =>
-        record.message.includes('ignoring the coordinator-state snapshot')),
+      () => node.log.records.some((record) => record.message.includes('ignoring the coordinator-state snapshot')),
       { timeoutMs: 4_000, label: 'the coordinator said it dropped the snapshot' },
     );
 
@@ -589,17 +593,14 @@ describe('a coordinator-state snapshot cannot route around the refusal (#633)', 
     // rebuild-from-`Register` path every default configuration already runs, and
     // the next mutation under this leader writes a stamped snapshot.
     const address = addressOf('snapshot-unstamped', 47_603);
-    const store = new FakeCoordinatorStateStore(
-      snapshotNaming(address, [GHOST_PATH], undefined),
-      true,
-    );
+    const store = new FakeCoordinatorStateStore(snapshotNaming(address, [GHOST_PATH], undefined), true);
     const node = await startNode('snapshot-unstamped', 47_603, store);
 
     store.open();
-    await awaitCondition(
-      () => node.log.records.some((record) => record.message.includes('numShards=unstated')),
-      { timeoutMs: 4_000, label: 'the coordinator named the unstated modulus' },
-    );
+    await awaitCondition(() => node.log.records.some((record) => record.message.includes('numShards=unstated')), {
+      timeoutMs: 4_000,
+      label: 'the coordinator named the unstated modulus',
+    });
 
     expect(coordinatorState(node).regions.has(keyFor(address, GHOST_PATH))).toBe(false);
   }, 20_000);
@@ -613,10 +614,7 @@ describe('a coordinator-state snapshot cannot route around the refusal (#633)', 
     const refusedPath = '/system/cluster/sharding/region-refused';
     const keptPath = '/system/cluster/sharding/region-kept';
     const address = addressOf('snapshot-refused-region', 47_604);
-    const store = new FakeCoordinatorStateStore(
-      snapshotNaming(address, [refusedPath, keptPath], NUM_SHARDS),
-      true,
-    );
+    const store = new FakeCoordinatorStateStore(snapshotNaming(address, [refusedPath, keptPath], NUM_SHARDS), true);
     const node = await startNode('snapshot-refused-region', 47_604, store);
 
     tellAsRegion(node, {
@@ -627,10 +625,10 @@ describe('a coordinator-state snapshot cannot route around the refusal (#633)', 
       hostedShards: [],
       numShards: NUM_SHARDS + 1,
     });
-    await awaitCondition(
-      () => coordinatorState(node).refusedRegions.has(keyFor(address, refusedPath)),
-      { timeoutMs: 4_000, label: 'the mismatching region was refused' },
-    );
+    await awaitCondition(() => coordinatorState(node).refusedRegions.has(keyFor(address, refusedPath)), {
+      timeoutMs: 4_000,
+      label: 'the mismatching region was refused',
+    });
 
     store.open();
     // The snapshot's other region is the synchronisation point *and* the
@@ -688,14 +686,16 @@ describe('a coordinator-state snapshot cannot route around the refusal (#633)', 
     // authenticated as the peer — what the envelope route stamps on a frame that
     // arrived over the peer's connection — so it passes the authority gate and
     // reaches the count check, the one place a refusal is decided.
-    refFor(node, coordinatorSegments(systemName, TYPE_NAME)).tell(new AuthenticatedShardingMessage(peer, {
-      kind: 'sharding.Register',
-      region: GHOST_PATH,
-      node: peer.toJSON(),
-      proxy: false,
-      hostedShards: [],
-      numShards: NUM_SHARDS + 1,
-    }));
+    refFor(node, coordinatorSegments(systemName, TYPE_NAME)).tell(
+      new AuthenticatedShardingMessage(peer, {
+        kind: 'sharding.Register',
+        region: GHOST_PATH,
+        node: peer.toJSON(),
+        proxy: false,
+        hostedShards: [],
+        numShards: NUM_SHARDS + 1,
+      }),
+    );
     await awaitCondition(() => coordinatorState(node).refusedRegions.has(peerKey), {
       timeoutMs: 4_000,
       label: 'the peer region was refused',

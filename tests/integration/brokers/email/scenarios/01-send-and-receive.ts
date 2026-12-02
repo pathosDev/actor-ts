@@ -29,10 +29,7 @@ export const scenario: BrokerScenario<EmailContext> = {
         email: { to: context.address, subject: tag, html: body, text: tag },
       });
 
-      await waitFor(`message ${tag} arrived over IMAP`,
-        () => first.inbox.received.some((m) => m.subject === tag),
-        30_000,
-      );
+      await waitFor(`message ${tag} arrived over IMAP`, () => first.inbox.received.some((m) => m.subject === tag), 30_000);
 
       const received = first.inbox.received.find((m) => m.subject === tag)!;
       if (received.html === undefined || !received.html.includes('&lt;script&gt;')) {

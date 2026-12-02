@@ -17,7 +17,11 @@
  *     that stops answering the moment the claim has committed, so the release
  *     the journal attempts is lost too.
  */
-import type { CassandraBatchQuery, CassandraClientLike, CassandraRowResult } from '../../../../../src/persistence/journals/CassandraClient.js';
+import type {
+  CassandraBatchQuery,
+  CassandraClientLike,
+  CassandraRowResult,
+} from '../../../../../src/persistence/journals/CassandraClient.js';
 import { assert, assertEqual } from '../../lib/persistence-contract/Assert.js';
 import type { BrokerScenario } from '../../lib/Scenario.js';
 import { makeClient, makeJournal, type CassandraContext } from '../Runner.js';
@@ -33,8 +37,12 @@ class DiesAfterClaim implements CassandraClientLike {
 
   constructor(private readonly inner: CassandraClientLike) {}
 
-  connect(): Promise<void> { return this.inner.connect(); }
-  shutdown(): Promise<void> { return this.inner.shutdown(); }
+  connect(): Promise<void> {
+    return this.inner.connect();
+  }
+  shutdown(): Promise<void> {
+    return this.inner.shutdown();
+  }
 
   async execute(query: string, params?: ReadonlyArray<unknown>, options?: ExecuteOptions): Promise<CassandraRowResult> {
     if (this.dead) throw new Error('process died after its claim');
@@ -43,7 +51,10 @@ class DiesAfterClaim implements CassandraClientLike {
     return result;
   }
 
-  async batch(queries: ReadonlyArray<CassandraBatchQuery>, options?: { prepare?: boolean; logged?: boolean; consistency?: number }): Promise<void> {
+  async batch(
+    queries: ReadonlyArray<CassandraBatchQuery>,
+    options?: { prepare?: boolean; logged?: boolean; consistency?: number },
+  ): Promise<void> {
     if (this.dead) throw new Error('process died after its claim');
     await this.inner.batch(queries, options);
   }

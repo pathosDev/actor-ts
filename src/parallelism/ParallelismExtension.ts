@@ -12,11 +12,7 @@ import { extensionId, type Extension } from '../Extension.js';
 import { isClassForm } from '../internal/ActorBlueprint.js';
 import { USER_GUARDIAN_NAME } from '../internal/Guardian.js';
 import type { Cancellable } from '../Scheduler.js';
-import {
-  conventionalActorModule,
-  conventionalActorModuleCandidates,
-  entryModuleUrl,
-} from '../runtime/entry/EntryModule.js';
+import { conventionalActorModule, conventionalActorModuleCandidates, entryModuleUrl } from '../runtime/entry/EntryModule.js';
 import { OptionsError } from '../util/OptionsValidator.js';
 import { randomId } from '../util/RandomString.js';
 import type { WorkerMesh } from '../worker/WorkerMesh.js';
@@ -146,11 +142,9 @@ export class ParallelismExtension implements Extension {
     // after the service layer has stopped taking work, before any thread is
     // stopped.  Whichever door comes first runs it; the other joins it.
     this.system._beforeTerminate(() => this.shutdown());
-    this.system.extension(CoordinatedShutdownId).addFrameworkTask(
-      Phases.BeforeClusterShutdown,
-      PARALLELISM_SHUTDOWN_TASK_NAME,
-      () => this.shutdown(),
-    );
+    this.system
+      .extension(CoordinatedShutdownId)
+      .addFrameworkTask(Phases.BeforeClusterShutdown, PARALLELISM_SHUTDOWN_TASK_NAME, () => this.shutdown());
   }
 
   /** Resolves once the mesh is up and the actor modules are registered; rejects with what stopped it. */
@@ -159,7 +153,9 @@ export class ParallelismExtension implements Extension {
   }
 
   /** The mesh, once it is up. */
-  get workerMesh(): WorkerMesh | null { return this.mesh; }
+  get workerMesh(): WorkerMesh | null {
+    return this.mesh;
+  }
 
   /** The export names the main thread will offload, once the modules are loaded. */
   get exportedActors(): ReadonlyArray<string> {
@@ -185,16 +181,15 @@ export class ParallelismExtension implements Extension {
     const actorPath = remoteActorPath(`actor-ts://${this.system.name}${path}`, this.system.name);
     if (nameSource === 'caller') assertUserAssignableName(name, actorPath.parent!);
     if (this.startupError !== null) {
-      throw new Error(
-        `cannot offload ${path}: the worker mesh failed to start — ${this.startupError.message}`,
-        { cause: this.startupError },
-      );
+      throw new Error(`cannot offload ${path}: the worker mesh failed to start — ${this.startupError.message}`, {
+        cause: this.startupError,
+      });
     }
     if (!isClassForm(actor)) {
       throw new Error(
         `cannot offload ${path}: spawn() got a factory, and a factory is a closure that cannot cross a thread. `
-        + 'Pass the actor class itself — spawn(MyActor, name) — with MyActor exported from the actor module, '
-        + `or keep this actor on the main thread by excluding its path from ${ConfigKeys.parallelism.offload}`,
+          + 'Pass the actor class itself — spawn(MyActor, name) — with MyActor exported from the actor module, '
+          + `or keep this actor on the main thread by excluding its path from ${ConfigKeys.parallelism.offload}`,
       );
     }
     const actorClass = actor as unknown as WorkerActorClass;
@@ -226,7 +221,9 @@ export class ParallelismExtension implements Extension {
       this.buffered++;
       return true;
     },
-    release: (count) => { this.buffered -= count; },
+    release: (count) => {
+      this.buffered -= count;
+    },
   };
 
   private warnedBufferFull = false;
@@ -236,8 +233,8 @@ export class ParallelismExtension implements Extension {
     this.warnedBufferFull = true;
     this.system.log.warn(
       `[parallelism] the spawn buffer is full (${this.bufferSize} messages across every pending spawn) — `
-      + 'dropping to dead letters until the workers acknowledge.  Raise the cap with '
-      + `\`${ConfigKeys.parallelism.bufferSize}\` if the mesh is slow to come up, or check why a worker is not answering`,
+        + 'dropping to dead letters until the workers acknowledge.  Raise the cap with '
+        + `\`${ConfigKeys.parallelism.bufferSize}\` if the mesh is slow to come up, or check why a worker is not answering`,
     );
   }
 
@@ -255,11 +252,14 @@ export class ParallelismExtension implements Extension {
     this.mesh = mesh;
     this.unsubscribeWire = [
       mesh.cluster._onWire('parallelism-spawned', (message, from) =>
-        this.onSpawned(message as unknown as ParallelismSpawnedMessage, from)),
+        this.onSpawned(message as unknown as ParallelismSpawnedMessage, from),
+      ),
       mesh.cluster._onWire('parallelism-spawn-failed', (message, from) =>
-        this.onSpawnFailed(message as unknown as ParallelismSpawnFailedMessage, from)),
+        this.onSpawnFailed(message as unknown as ParallelismSpawnFailedMessage, from),
+      ),
       mesh.cluster._onWire('parallelism-terminated', (message, from) =>
-        this.onWorkerTerminated(message as unknown as ParallelismTerminatedMessage, from)),
+        this.onWorkerTerminated(message as unknown as ParallelismTerminatedMessage, from),
+      ),
     ];
     const waiting = this.waiting.splice(0);
     for (const pending of waiting) this.issue(pending);
@@ -322,9 +322,8 @@ export class ParallelismExtension implements Extension {
     }
     const worker = workers[this.pick(pending.name, workers.length)]!;
     this.issued.set(pending.requestId, pending);
-    pending.deadline = this.system.scheduler.scheduleOnceFunction(
-      this.spawnTimeoutMs,
-      () => this.onSpawnTimedOut(pending.requestId, worker),
+    pending.deadline = this.system.scheduler.scheduleOnceFunction(this.spawnTimeoutMs, () =>
+      this.onSpawnTimedOut(pending.requestId, worker),
     );
     const frame: ParallelismSpawnMessage = {
       kind: 'parallelism-spawn',
@@ -365,7 +364,7 @@ export class ParallelismExtension implements Extension {
     if (pending === undefined) return;
     this.system.log.error(
       `[parallelism] worker ${worker} did not acknowledge the spawn of ${pending.ref.path} within `
-      + `${this.spawnTimeoutMs} ms (\`${ConfigKeys.parallelism.spawnTimeout}\`)`,
+        + `${this.spawnTimeoutMs} ms (\`${ConfigKeys.parallelism.spawnTimeout}\`)`,
     );
     pending.ref._fail();
   }
@@ -404,7 +403,11 @@ export class ParallelismExtension implements Extension {
 
   private async runShutdown(): Promise<void> {
     if (this.startup !== null) {
-      try { await this.startup; } catch { /* reported by onStartupFailed */ }
+      try {
+        await this.startup;
+      } catch {
+        /* reported by onStartupFailed */
+      }
     }
     for (const pending of this.waiting.splice(0)) pending.ref._fail();
     for (const requestId of [...this.issued.keys()]) this.settle(requestId)?.ref._fail();
@@ -421,11 +424,14 @@ export class ParallelismExtension implements Extension {
 
   /** Every worker system's own `terminate()`, bounded, then the threads — see {@link shutdown}. */
   private async terminateWorkersInOrder(mesh: WorkerMesh): Promise<void> {
-    const acks = mesh.addresses.map((worker) => new Promise<void>((resolve) => {
-      this.terminatedAcks.set(worker.toString(), resolve);
-      const frame: ParallelismTerminateMessage = { kind: 'parallelism-terminate' };
-      mesh.cluster._sendWire(worker, frame as unknown as WireMessage);
-    }));
+    const acks = mesh.addresses.map(
+      (worker) =>
+        new Promise<void>((resolve) => {
+          this.terminatedAcks.set(worker.toString(), resolve);
+          const frame: ParallelismTerminateMessage = { kind: 'parallelism-terminate' };
+          mesh.cluster._sendWire(worker, frame as unknown as WireMessage);
+        }),
+    );
     // Wall clock on purpose, not `system.scheduler`: this is the safety net
     // for a worker that never answers, and under a virtual scheduler a test
     // that does not advance time would otherwise hang its own teardown.
@@ -433,7 +439,9 @@ export class ParallelismExtension implements Extension {
     let budget: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
       Promise.all(acks),
-      new Promise<void>((resolve) => { budget = setTimeout(resolve, budgetMs); }),
+      new Promise<void>((resolve) => {
+        budget = setTimeout(resolve, budgetMs);
+      }),
     ]);
     if (budget !== undefined) clearTimeout(budget);
     this.terminatedAcks.clear();
@@ -444,10 +452,12 @@ export class ParallelismExtension implements Extension {
 
   private describeUnexportedClass(actorClass: WorkerActorClass, path: string): string {
     const className = (actorClass as { name?: string }).name || '(anonymous class)';
-    return `cannot offload ${path}: ${className} is not exported from the actor module `
+    return (
+      `cannot offload ${path}: ${className} is not exported from the actor module `
       + `(${this.modules.map((module) => module.href).join(', ')}) — the worker can only spawn a class it can `
       + 'import by export name.  Export it there, name another module with ParallelismOptions.withModule(...), '
-      + `or keep this actor on the main thread by excluding its path from ${ConfigKeys.parallelism.offload}`;
+      + `or keep this actor on the main thread by excluding its path from ${ConfigKeys.parallelism.offload}`
+    );
   }
 }
 
@@ -472,13 +482,16 @@ function resolveActorModules(options: ParallelismOptionsType): URL[] {
   const entry = entryModuleUrl();
   const conventional = entry === null ? null : conventionalActorModule(entry);
   if (conventional !== null) return [conventional];
-  const looked = entry === null
-    ? 'the entry module could not be determined, so there was nowhere to look for one'
-    : `looked for ${conventionalActorModuleCandidates(entry).map((candidate) => candidate.href).join(', ')}`;
+  const looked =
+    entry === null
+      ? 'the entry module could not be determined, so there was nowhere to look for one'
+      : `looked for ${conventionalActorModuleCandidates(entry)
+          .map((candidate) => candidate.href)
+          .join(', ')}`;
   throw new OptionsError(
     `ParallelismOptions: ${ConfigKeys.parallelism.workers} is set but there is no actor module — ${looked}. `
-    + 'Put an actors.js (or .ts) next to the entry module that exports every actor class to offload, '
-    + 'or name one in code with ParallelismOptions.withModule(new URL(\'./actors.js\', import.meta.url))',
+      + 'Put an actors.js (or .ts) next to the entry module that exports every actor class to offload, '
+      + "or name one in code with ParallelismOptions.withModule(new URL('./actors.js', import.meta.url))",
     'ParallelismOptions',
     'module',
     undefined,
@@ -508,9 +521,9 @@ function hostnamesFor(
   if (mainLeads !== (leader === 'main')) {
     throw new OptionsError(
       `ParallelismOptions: ${ConfigKeys.parallelism.leader} = "${leader}" but the mesh hostnames put the `
-      + `${mainLeads ? 'main thread' : 'workers'} first — the lowest address leads, and `
-      + `'${configuredMain}' sorts ${mainLeads ? 'before' : 'after'} '${configuredWorker}'. Change `
-      + `${ConfigKeys.workerMesh.mainHostname} / ${ConfigKeys.workerMesh.workerHostname} or the leader`,
+        + `${mainLeads ? 'main thread' : 'workers'} first — the lowest address leads, and `
+        + `'${configuredMain}' sorts ${mainLeads ? 'before' : 'after'} '${configuredWorker}'. Change `
+        + `${ConfigKeys.workerMesh.mainHostname} / ${ConfigKeys.workerMesh.workerHostname} or the leader`,
       'ParallelismOptions',
       'leader',
       leader,
@@ -526,10 +539,7 @@ function hostnamesFor(
  * valued field — a supervisor strategy, a dispatcher, a mailbox factory — is
  * refused here, on the caller's stack, rather than at the port.
  */
-function cloneableActorOptions(
-  options: ActorOptions<unknown> | undefined,
-  path: string,
-): Record<string, unknown> | undefined {
+function cloneableActorOptions(options: ActorOptions<unknown> | undefined, path: string): Record<string, unknown> | undefined {
   if (options === undefined) return undefined;
   const plain = { ...(options as Record<string, unknown>) };
   if (Object.keys(plain).length === 0) return undefined;
@@ -538,9 +548,9 @@ function cloneableActorOptions(
   } catch (error) {
     throw new Error(
       `cannot offload ${path}: its ActorOptions carry a value that cannot cross a thread `
-      + `(${Object.keys(plain).join(', ')}) — a supervisor strategy, a dispatcher or a mailbox factory is code, `
-      + 'and only data crosses.  Configure those on the worker side, in the actor module\'s setup(), '
-      + `or keep this actor on the main thread by excluding its path from ${ConfigKeys.parallelism.offload}`,
+        + `(${Object.keys(plain).join(', ')}) — a supervisor strategy, a dispatcher or a mailbox factory is code, `
+        + "and only data crosses.  Configure those on the worker side, in the actor module's setup(), "
+        + `or keep this actor on the main thread by excluding its path from ${ConfigKeys.parallelism.offload}`,
       { cause: error },
     );
   }

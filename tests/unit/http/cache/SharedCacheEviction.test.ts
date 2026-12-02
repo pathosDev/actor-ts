@@ -61,11 +61,7 @@ const MAX_ENTRIES = 4;
 /** Comfortably past `MAX_ENTRIES` so the eviction is not order-sensitive. */
 const FLOOD_SIZE = 20;
 
-function makeRequest(
-  headers: Record<string, string> = {},
-  path = '/payments',
-  remoteAddress = '198.51.100.7',
-): HttpRequest {
+function makeRequest(headers: Record<string, string> = {}, path = '/payments', remoteAddress = '198.51.100.7'): HttpRequest {
   return { method: 'POST', path, headers, query: {}, params: {}, body: null, remoteAddress };
 }
 
@@ -135,8 +131,8 @@ describe('shared cache — an idempotency record survives a response-cache key f
     // by `cached()`'s minted keys, well inside its 24 h TTL.
     const retry = await pay(makeRequest({ 'idempotency-key': 'pay-1' }));
     expect(retry.status).toBe(Status.OK);
-    expect(charges).toBe(1);              // handler NOT re-run
-    expect(retry.body).toEqual({ charge: 1 });   // the FIRST response, replayed
+    expect(charges).toBe(1); // handler NOT re-run
+    expect(retry.body).toEqual({ charge: 1 }); // the FIRST response, replayed
 
     await shared.close();
   });
@@ -157,15 +153,15 @@ describe('shared cache — an idempotency record survives a response-cache key f
 
     const retry = await pay(makeRequest({ 'idempotency-key': 'pay-1' }));
     expect(retry.status).toBe(Status.OK);
-    expect(charges).toBe(1);              // handler NOT re-run
-    expect(retry.body).toEqual({ charge: 1 });   // the FIRST response, replayed
+    expect(charges).toBe(1); // handler NOT re-run
+    expect(retry.body).toEqual({ charge: 1 }); // the FIRST response, replayed
 
     await idempotencyCache.close();
     await responseCache.close();
   });
 });
 
-describe('shared cache — another client\'s rate-limit counter survives a key flood', () => {
+describe("shared cache — another client's rate-limit counter survives a key flood", () => {
   /** `max: 2` → the third request in a window is the first 429. */
   function limiterOver(cache: InMemoryCache): (request: HttpRequest) => Promise<HttpResponse> {
     return rateLimit({
@@ -176,19 +172,19 @@ describe('shared cache — another client\'s rate-limit counter survives a key f
     })(() => complete(Status.OK, { ok: true }));
   }
 
-  test('shared instance: the victim\'s counter survives, so their limit still bites', async () => {
+  test("shared instance: the victim's counter survives, so their limit still bites", async () => {
     const shared = newCache();
     const limited = limiterOver(shared);
     const victim = makeRequest({}, '/api', '203.0.113.9');
 
-    expect((await limited(victim)).status).toBe(Status.OK);   // count 1
+    expect((await limited(victim)).status).toBe(Status.OK); // count 1
 
     await flood(shared);
 
     // Before #1080 the counter was gone here and the window silently
     // restarted at 1, so this pair read OK/OK and the limit never bit.
-    expect((await limited(victim)).status).toBe(Status.OK);            // count 2
-    expect((await limited(victim)).status).toBe(Status.TooManyRequests);  // count 3 → limited
+    expect((await limited(victim)).status).toBe(Status.OK); // count 2
+    expect((await limited(victim)).status).toBe(Status.TooManyRequests); // count 3 → limited
     await shared.close();
   });
 
@@ -198,12 +194,12 @@ describe('shared cache — another client\'s rate-limit counter survives a key f
     const limited = limiterOver(limiterCache);
     const victim = makeRequest({}, '/api', '203.0.113.9');
 
-    expect((await limited(victim)).status).toBe(Status.OK);   // count 1
+    expect((await limited(victim)).status).toBe(Status.OK); // count 1
 
     await flood(responseCache);
 
-    expect((await limited(victim)).status).toBe(Status.OK);            // count 2
-    expect((await limited(victim)).status).toBe(Status.TooManyRequests);  // count 3 → limited
+    expect((await limited(victim)).status).toBe(Status.OK); // count 2
+    expect((await limited(victim)).status).toBe(Status.TooManyRequests); // count 3 → limited
 
     await limiterCache.close();
     await responseCache.close();
@@ -245,8 +241,7 @@ describe('shared cache — another client\'s rate-limit counter survives a key f
     // Counter never lost: the (FLOOD_SIZE + 1)-th request is over `max`.
     // Had it been evicted mid-flood, the window would have restarted and
     // this would be another 200.
-    expect((await limited(floodRequest('/public/x', '192.0.2.5'))).status)
-      .toBe(Status.TooManyRequests);
+    expect((await limited(floodRequest('/public/x', '192.0.2.5'))).status).toBe(Status.TooManyRequests);
 
     await shared.close();
   });
@@ -271,7 +266,7 @@ describe('shared cache — another client\'s rate-limit counter survives a key f
    * exposure.  The test after it is the same wiring with `prefixQuotas`,
    * which is the answer #607 shipped.
    */
-  test('a flood BYPASSING the limiter resets the flooder\'s own counter on an undivided cache', async () => {
+  test("a flood BYPASSING the limiter resets the flooder's own counter on an undivided cache", async () => {
     const shared = newCache();
     const limited = rateLimit({
       cache: shared,
@@ -284,9 +279,9 @@ describe('shared cache — another client\'s rate-limit counter survives a key f
     const pay = idempotent({ cache: shared })(() => complete(Status.OK, { ok: true }));
 
     const attacker = makeRequest({}, '/api', '192.0.2.5');
-    expect((await limited(attacker)).status).toBe(Status.OK);                  // count 1
-    expect((await limited(attacker)).status).toBe(Status.OK);                  // count 2
-    expect((await limited(attacker)).status).toBe(Status.TooManyRequests);     // count 3 → limited
+    expect((await limited(attacker)).status).toBe(Status.OK); // count 1
+    expect((await limited(attacker)).status).toBe(Status.OK); // count 2
+    expect((await limited(attacker)).status).toBe(Status.TooManyRequests); // count 3 → limited
 
     for (let i = 0; i < FLOOD_SIZE; i++) {
       await pay(makeRequest({ 'idempotency-key': `flood-${i}` }));
@@ -317,9 +312,9 @@ describe('shared cache — another client\'s rate-limit counter survives a key f
     const pay = idempotent({ cache: shared })(() => complete(Status.OK, { ok: true }));
 
     const attacker = makeRequest({}, '/api', '192.0.2.5');
-    expect((await limited(attacker)).status).toBe(Status.OK);                  // count 1
-    expect((await limited(attacker)).status).toBe(Status.OK);                  // count 2
-    expect((await limited(attacker)).status).toBe(Status.TooManyRequests);     // count 3 → limited
+    expect((await limited(attacker)).status).toBe(Status.OK); // count 1
+    expect((await limited(attacker)).status).toBe(Status.OK); // count 2
+    expect((await limited(attacker)).status).toBe(Status.TooManyRequests); // count 3 → limited
 
     for (let i = 0; i < FLOOD_SIZE; i++) {
       await pay(makeRequest({ 'idempotency-key': `flood-${i}` }));
@@ -371,7 +366,7 @@ describe('shared cache — ranking one guarantee above another is what the quota
 
     const retry = await pay(makeRequest({ 'idempotency-key': 'pay-1' }));
     expect(retry.status).toBe(Status.OK);
-    expect(charges).toBe(2);              // DOUBLE CHARGE — the record went anyway
+    expect(charges).toBe(2); // DOUBLE CHARGE — the record went anyway
     expect(retry.body).toEqual({ charge: 2 });
 
     await shared.close();
@@ -406,12 +401,12 @@ describe('shared cache — ranking one guarantee above another is what the quota
     for (let i = 0; i < FLOOD_SIZE; i++) {
       expect((await limited(makeRequest({}, '/api', `2001:db8::${i}`))).status).toBe(Status.OK);
     }
-    expect(shared.sizeOfPrefixForTest('rl:')).toBe(1);   // the flood ate its own
+    expect(shared.sizeOfPrefixForTest('rl:')).toBe(1); // the flood ate its own
 
     const retry = await pay(makeRequest({ 'idempotency-key': 'pay-1' }));
     expect(retry.status).toBe(Status.OK);
-    expect(charges).toBe(1);                      // handler NOT re-run
-    expect(retry.body).toEqual({ charge: 1 });    // the FIRST response, replayed
+    expect(charges).toBe(1); // handler NOT re-run
+    expect(retry.body).toEqual({ charge: 1 }); // the FIRST response, replayed
 
     await shared.close();
   });
@@ -437,7 +432,7 @@ describe('shared cache — the idempotency key space is itself a flood vector', 
    * size `maxEntries` for the key space you are willing to hold, and use
    * Redis where the guarantee has to hold against an adversary.
    */
-  test('a flood of distinct Idempotency-Keys evicts another caller\'s record from the same cache', async () => {
+  test("a flood of distinct Idempotency-Keys evicts another caller's record from the same cache", async () => {
     const idempotencyCache = newCache();
     let charges = 0;
     const pay = idempotent({ cache: idempotencyCache })(() => {
@@ -454,7 +449,7 @@ describe('shared cache — the idempotency key space is itself a flood vector', 
 
     const retry = await pay(makeRequest({ 'idempotency-key': 'victim-key' }));
     expect(retry.status).toBe(Status.OK);
-    expect(charges).toBe(FLOOD_SIZE + 2);   // the victim's handler ran a second time
+    expect(charges).toBe(FLOOD_SIZE + 2); // the victim's handler ran a second time
 
     await idempotencyCache.close();
   });
@@ -486,7 +481,7 @@ describe('shared cache — the idempotency key space is itself a flood vector', 
 
     const retry = await pay(makeRequest({ 'idempotency-key': 'victim-key' }));
     expect(retry.status).toBe(Status.OK);
-    expect(charges).toBe(FLOOD_SIZE + 2);   // unchanged — still a second charge
+    expect(charges).toBe(FLOOD_SIZE + 2); // unchanged — still a second charge
 
     await idempotencyCache.close();
   });
@@ -497,7 +492,7 @@ describe('shared cache — the idempotency key space is itself a flood vector', 
 
     const oversized = await pay(makeRequest({ 'idempotency-key': 'k'.repeat(8 * 1024) }));
     expect(oversized.status).toBe(Status.BadRequest);
-    expect(idempotencyCache.sizeForTest()).toBe(0);   // never reached the cache
+    expect(idempotencyCache.sizeForTest()).toBe(0); // never reached the cache
 
     await idempotencyCache.close();
   });

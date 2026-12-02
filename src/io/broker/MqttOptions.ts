@@ -56,7 +56,12 @@ export interface MqttOptionsType extends BrokerCommonOptionsType, BrokerAcknowle
    * stays code-only.  An omitted `payload` is the empty one — a legal MQTT
    * will, and how a retained will is cleared.
    */
-  readonly will?: { readonly topic: string; readonly payload: Uint8Array | string; readonly qos?: MqttQos; readonly retain?: boolean };
+  readonly will?: {
+    readonly topic: string;
+    readonly payload: Uint8Array | string;
+    readonly qos?: MqttQos;
+    readonly retain?: boolean;
+  };
   /** Clean-session flag.  Default `true`. */
   readonly cleanSession?: boolean;
   /** Keep-alive interval in seconds.  Default 60. */

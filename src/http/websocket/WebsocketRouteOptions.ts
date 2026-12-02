@@ -22,12 +22,7 @@ import type { BoundedMailboxOverflow } from '../../mailbox/BoundedMailboxOptions
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
 import { OptionsValidator } from '../../util/OptionsValidator.js';
 import type { WebsocketCodec } from './WebsocketCodec.js';
-import type {
-  BackpressurePolicy,
-  InvalidMessagePolicy,
-  OversizeFramePolicy,
-  WebsocketPolicyOptions,
-} from './WebsocketPolicy.js';
+import type { BackpressurePolicy, InvalidMessagePolicy, OversizeFramePolicy, WebsocketPolicyOptions } from './WebsocketPolicy.js';
 
 /**
  * Every `websocket()` route requires a same-origin upgrade unless it says
@@ -124,8 +119,9 @@ export interface WebsocketRouteOptionsType<TOut, TIn> extends WebsocketPolicyOpt
 }
 
 /** Fluent builder for {@link WebsocketRouteOptionsType}. */
-export class WebsocketRouteOptionsBuilder<TOut = unknown, TIn = unknown>
-  extends OptionsBuilder<WebsocketRouteOptionsType<TOut, TIn>> {
+export class WebsocketRouteOptionsBuilder<TOut = unknown, TIn = unknown> extends OptionsBuilder<
+  WebsocketRouteOptionsType<TOut, TIn>
+> {
   /** Start a fresh builder.  Equivalent to `new WebsocketRouteOptionsBuilder()`. */
   static create<TOut = unknown, TIn = unknown>(): WebsocketRouteOptionsBuilder<TOut, TIn> {
     return new WebsocketRouteOptionsBuilder<TOut, TIn>();
@@ -274,8 +270,9 @@ export class WebsocketRouteOptionsBuilder<TOut = unknown, TIn = unknown>
  * the resolved policy, by `WebsocketPolicyOptionsValidator` — this validator
  * covers what does not go through policy resolution: `allowedOrigins`.
  */
-export class WebsocketRouteOptionsValidator<TOut = unknown, TIn = unknown>
-  extends OptionsValidator<WebsocketRouteOptionsType<TOut, TIn>> {
+export class WebsocketRouteOptionsValidator<TOut = unknown, TIn = unknown> extends OptionsValidator<
+  WebsocketRouteOptionsType<TOut, TIn>
+> {
   constructor() {
     super('WebsocketRouteOptions');
   }
@@ -284,8 +281,8 @@ export class WebsocketRouteOptionsValidator<TOut = unknown, TIn = unknown>
     // An empty array means "no guard" (allow all) — permitted; only entries
     // must be plausible: a non-array or an empty / non-string entry is a bug.
     if (
-      allowedOrigins !== undefined &&
-      (!Array.isArray(allowedOrigins) || allowedOrigins.some((origin) => typeof origin !== 'string' || origin.length === 0))
+      allowedOrigins !== undefined
+      && (!Array.isArray(allowedOrigins) || allowedOrigins.some((origin) => typeof origin !== 'string' || origin.length === 0))
     ) {
       this.fail('allowedOrigins', 'must be an array of non-empty origin strings', allowedOrigins);
     }

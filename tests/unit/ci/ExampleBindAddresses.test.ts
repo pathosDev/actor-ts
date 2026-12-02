@@ -63,7 +63,6 @@ const NEW_SERVER_AT = /newServerAt\(\s*(['"])([^'"]*)\1/g;
 /** `host: '<host>'` — the options-bag form `system.http(port, { … })` takes. */
 const HOST_PROPERTY = /\bhost\s*:\s*(['"])([^'"]*)\1/g;
 
-
 /**
  * `.http('<host>'` — a wildcard passed positionally.
  *
@@ -89,7 +88,7 @@ const ENTITLED_TO_A_WILDCARD: ReadonlyMap<string, string> = new Map([
   [
     'examples/management/k8s-probes.ts',
     'liveness and readiness probes are dialled by the kubelet from outside the '
-    + "pod's network namespace, so a loopback bind would make the example not work",
+      + "pod's network namespace, so a loopback bind would make the example not work",
   ],
 ]);
 
@@ -106,7 +105,10 @@ function blankComments(source: string): string {
   while (index < source.length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < source.length && source[index] !== '\n') { out[index] = ' '; index++; }
+      while (index < source.length && source[index] !== '\n') {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -114,14 +116,21 @@ function blankComments(source: string): string {
         if (source[index] !== '\n') out[index] = ' ';
         index++;
       }
-      if (index < source.length) { out[index] = ' '; out[index + 1] = ' '; index += 2; }
+      if (index < source.length) {
+        out[index] = ' ';
+        out[index + 1] = ' ';
+        index += 2;
+      }
       continue;
     }
     if (character === "'" || character === '"' || character === '`') {
       const quote = character;
       index++;
       while (index < source.length) {
-        if (source[index] === '\\') { index += 2; continue; }
+        if (source[index] === '\\') {
+          index += 2;
+          continue;
+        }
         if (source[index] === quote) break;
         index++;
       }
@@ -194,8 +203,7 @@ function findWildcardBindsIn(file: string, code: string): WildcardBind[] {
   return found;
 }
 
-const findWildcardBinds = (file: string, source: string): WildcardBind[] =>
-  findWildcardBindsIn(file, blankComments(source));
+const findWildcardBinds = (file: string, source: string): WildcardBind[] => findWildcardBindsIn(file, blankComments(source));
 
 const findDocumentedWildcardBinds = (file: string, source: string): WildcardBind[] =>
   findWildcardBindsIn(file, documentationText(source));
@@ -227,8 +235,7 @@ describe('examples/ bind addresses (#756)', () => {
       const code = blankComments(readFileSync(file, 'utf8'));
       NEW_SERVER_AT.lastIndex = 0;
       HOST_PROPERTY.lastIndex = 0;
-      return [...code.matchAll(NEW_SERVER_AT), ...code.matchAll(HOST_PROPERTY)]
-        .filter((match) => match[2] === '127.0.0.1');
+      return [...code.matchAll(NEW_SERVER_AT), ...code.matchAll(HOST_PROPERTY)].filter((match) => match[2] === '127.0.0.1');
     });
     expect(loopback.length).toBeGreaterThanOrEqual(8);
   });
@@ -276,8 +283,7 @@ describe('examples/ bind addresses (#756)', () => {
 
     // A host that is actually given stays clean — including the loopback form
     // the rest of the tree uses, which must not become a finding.
-    expect(findWildcardBinds('probe.ts', "await system.http(8080, { host: '127.0.0.1' }).bind(r);"))
-      .toEqual([]);
+    expect(findWildcardBinds('probe.ts', "await system.http(8080, { host: '127.0.0.1' }).bind(r);")).toEqual([]);
   });
 
   test('the scanner discriminates a bind from a mention of the same address', () => {
@@ -286,7 +292,7 @@ describe('examples/ bind addresses (#756)', () => {
     // off within a week.
     const mention = [
       '/** A wildcard bind (`0.0.0.0`, `::`) is not an address to link to. */',
-      "function browsableUrl(host: string, port: number): string {",
+      'function browsableUrl(host: string, port: number): string {',
       "  if (host === '0.0.0.0') return `http://127.0.0.1:${port}`;",
       '  return `http://${host}:${port}`;',
       '}',
@@ -295,7 +301,7 @@ describe('examples/ bind addresses (#756)', () => {
     expect(findWildcardBinds('probe.ts', mention)).toEqual([]);
 
     const bind = [
-      "// This one is the defect #756 was filed for.",
+      '// This one is the defect #756 was filed for.',
       "const binding = await http.newServerAt('0.0.0.0', 3000).bind(routes);",
       "await system.http(8080, { host: '::' }).bind(routes);",
     ].join('\n');
@@ -372,7 +378,7 @@ describe('src/ documented bind addresses (#756)', () => {
     // on hover and shows a `//` note to nobody.
     expect(findDocumentedWildcardBinds('probe.ts', "// newServerAt('0.0.0.0', 8080)")).toEqual([]);
     // And a documented loopback bind is what the tree is supposed to contain.
-    const safe = ["/**", " *     await http.newServerAt('127.0.0.1', 8080).bind(routes);", ' */'].join('\n');
+    const safe = ['/**', " *     await http.newServerAt('127.0.0.1', 8080).bind(routes);", ' */'].join('\n');
     expect(findDocumentedWildcardBinds('probe.ts', safe)).toEqual([]);
   });
 });

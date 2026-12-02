@@ -10,9 +10,12 @@ describe('assertCompletesWithin', () => {
   });
 
   test('rejects with a descriptive error on timeout', async () => {
-    const slow = new Promise<number>(() => { /* never resolves */ });
-    await expect(assertCompletesWithin(slow, 50, 'should-timeout'))
-      .rejects.toThrow(/should-timeout: did not complete within 50ms \(waited \d+ms\)/);
+    const slow = new Promise<number>(() => {
+      /* never resolves */
+    });
+    await expect(assertCompletesWithin(slow, 50, 'should-timeout')).rejects.toThrow(
+      /should-timeout: did not complete within 50ms \(waited \d+ms\)/,
+    );
   });
 
   test('propagates the original error when the inner promise rejects', async () => {
@@ -29,17 +32,17 @@ describe('assertCompletesWithin', () => {
   });
 
   test('rejects on invalid ms', async () => {
-    await expect(assertCompletesWithin(Promise.resolve(1), 0, 'x'))
-      .rejects.toThrow(/must be a positive finite number/);
-    await expect(assertCompletesWithin(Promise.resolve(1), Number.NaN, 'x'))
-      .rejects.toThrow(/must be a positive finite number/);
+    await expect(assertCompletesWithin(Promise.resolve(1), 0, 'x')).rejects.toThrow(/must be a positive finite number/);
+    await expect(assertCompletesWithin(Promise.resolve(1), Number.NaN, 'x')).rejects.toThrow(/must be a positive finite number/);
   });
 });
 
 describe('assertDoesNotCompleteWithin', () => {
   test('returns normally after ms when promise stays pending', async () => {
     const budgetMs = 30;
-    const pending = new Promise<number>(() => { /* never */ });
+    const pending = new Promise<number>(() => {
+      /* never */
+    });
     const t0 = performance.now();
     await assertDoesNotCompleteWithin(pending, budgetMs, 'expected-pending');
     // Lower bound only, a full timer quantum below the budget: Bun fires a
@@ -52,13 +55,11 @@ describe('assertDoesNotCompleteWithin', () => {
     // The 10 ms is the experiment: settling well inside the 100 ms budget is
     // what `assertDoesNotCompleteWithin` has to reject.
     const fast = new Promise<number>((resolve) => setTimeout(() => resolve(42), 10));
-    await expect(assertDoesNotCompleteWithin(fast, 100, 'should-not-settle'))
-      .rejects.toThrow(/settled within \d+ms/);
+    await expect(assertDoesNotCompleteWithin(fast, 100, 'should-not-settle')).rejects.toThrow(/settled within \d+ms/);
   });
 
   test('rejection also counts as "settled early"', async () => {
     const bad = new Promise<number>((_, reject) => setTimeout(() => reject(new Error('boom')), 10));
-    await expect(assertDoesNotCompleteWithin(bad, 100, 'rejects-early'))
-      .rejects.toThrow(/settled within/);
+    await expect(assertDoesNotCompleteWithin(bad, 100, 'rejects-early')).rejects.toThrow(/settled within/);
   });
 });

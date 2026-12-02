@@ -23,10 +23,8 @@ import { awaitCondition } from '../../../util/AwaitCondition.js';
  * death arrived and the first never did" is a fact, not a timeout.
  */
 
-const waitFor = (
-  predicate: () => boolean,
-  label: string,
-): Promise<void> => awaitCondition(predicate, { timeoutMs: 5_000, intervalMs: 20, label });
+const waitFor = (predicate: () => boolean, label: string): Promise<void> =>
+  awaitCondition(predicate, { timeoutMs: 5_000, intervalMs: 20, label });
 
 type Node = { readonly system: ActorSystem; readonly cluster: Cluster; readonly address: NodeAddress };
 
@@ -50,10 +48,7 @@ async function startNode(systemName: string, seeds: string[] = []): Promise<Node
 async function twoNodes(systemName: string): Promise<[Node, Node]> {
   const a = await startNode(systemName);
   const b = await startNode(systemName, [a.address.toString()]);
-  await waitFor(
-    () => a.cluster.upMembers().length === 2 && b.cluster.upMembers().length === 2,
-    'both nodes up',
-  );
+  await waitFor(() => a.cluster.upMembers().length === 2 && b.cluster.upMembers().length === 2, 'both nodes up');
   return [a, b];
 }
 
@@ -64,7 +59,9 @@ async function stopNode(node: Node): Promise<void> {
 
 /** Lives on the far node; stops on request so a watcher has something to see. */
 class Subject extends Actor<'stop'> {
-  override onReceive(): void { this.context.stopSelf(); }
+  override onReceive(): void {
+    this.context.stopSelf();
+  }
 }
 
 type WatcherCommand =
@@ -83,7 +80,10 @@ class Watcher extends Actor<WatcherCommand> {
   }
 
   override onReceive(command: WatcherCommand): void {
-    if (typeof command === 'string') { this.custom.push(command); return; }
+    if (typeof command === 'string') {
+      this.custom.push(command);
+      return;
+    }
     if (command.kind === 'watch') this.context.watch(command.subject);
     else if (command.kind === 'watchWith') this.context.watchWith(command.subject, command.message);
     else this.context.unwatch(command.subject);
@@ -226,8 +226,16 @@ describe('death watch across nodes (#918)', () => {
     try {
       const subject = b.system.spawn(Subject, 'subject');
       const instances: Watcher[] = [];
-      const first = a.system.spawn(() => { const w = new Watcher(); instances.push(w); return w; }, 'first');
-      const second = a.system.spawn(() => { const w = new Watcher(); instances.push(w); return w; }, 'second');
+      const first = a.system.spawn(() => {
+        const w = new Watcher();
+        instances.push(w);
+        return w;
+      }, 'first');
+      const second = a.system.spawn(() => {
+        const w = new Watcher();
+        instances.push(w);
+        return w;
+      }, 'second');
       const remote = remoteRef<'stop'>(a, b, subject.path.toString());
       first.tell({ kind: 'watch', subject: remote });
       second.tell({ kind: 'watch', subject: remote });
@@ -258,7 +266,9 @@ class SenderEcho extends Actor<EchoCommand> {
 
 class Caller extends Actor<string> {
   readonly replies: string[] = [];
-  override onReceive(reply: string): void { this.replies.push(reply); }
+  override onReceive(reply: string): void {
+    this.replies.push(reply);
+  }
 }
 
 describe('the sender crosses the wire (#1561)', () => {

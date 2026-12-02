@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
-import {
-  MINIMUM_LEASE_NAME_MAX_LENGTH,
-  deriveLeaseName,
-  truncateLeaseName,
-} from '../../../src/coordination/leases/LeaseName.js';
+import { MINIMUM_LEASE_NAME_MAX_LENGTH, deriveLeaseName, truncateLeaseName } from '../../../src/coordination/leases/LeaseName.js';
 
 /**
  * `deriveLeaseName` — the object name the framework gives a lease it builds
@@ -89,16 +85,15 @@ describe('deriveLeaseName', () => {
     // passed on them alone; the narrow alphabet is made of exactly the
     // characters a label's edges and separators are decided by.
     const edgeCharacters = fc.constantFrom('a', 'Z', '0', '9', '-', '.', '_', ' ', '/', 'É', 'İ');
-    fc.assert(fc.property(
-      fc.oneof(
-        fc.string({ unit: 'binary', maxLength: 300 }),
-        fc.string({ unit: edgeCharacters, maxLength: 300 }),
+    fc.assert(
+      fc.property(
+        fc.oneof(fc.string({ unit: 'binary', maxLength: 300 }), fc.string({ unit: edgeCharacters, maxLength: 300 })),
+        fc.integer({ min: MINIMUM_LEASE_NAME_MAX_LENGTH, max: 253 }),
+        (raw, maxLength) => {
+          const derived = deriveLeaseName(raw, maxLength);
+          return derived.length <= maxLength && DNS_1123_SUBDOMAIN.test(derived);
+        },
       ),
-      fc.integer({ min: MINIMUM_LEASE_NAME_MAX_LENGTH, max: 253 }),
-      (raw, maxLength) => {
-        const derived = deriveLeaseName(raw, maxLength);
-        return derived.length <= maxLength && DNS_1123_SUBDOMAIN.test(derived);
-      },
-    ));
+    );
   });
 });

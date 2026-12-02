@@ -70,9 +70,7 @@ const HOST = '10.0.138.1';
  */
 async function startNode(systemName: string, port: number, caps: CapOptions = {}): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -131,13 +129,7 @@ function recordFor(systemName: string, index: number, status: MemberStatus): Mem
 }
 
 /** Merge `count` fresh records as a sender the cluster already considers active. */
-function floodAsActivePeer(
-  cluster: Cluster,
-  sender: NodeAddress,
-  status: MemberStatus,
-  count: number,
-  offset = 0,
-): void {
+function floodAsActivePeer(cluster: Cluster, sender: NodeAddress, status: MemberStatus, count: number, offset = 0): void {
   for (let i = 0; i < count; i++) {
     internals(cluster).mergeMember(sender, 'up', recordFor(sender.systemName, offset + i, status));
   }
@@ -147,8 +139,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -241,15 +241,17 @@ describe('the member-map caps (#138)', () => {
     const joiner = new NodeAddress('cap-phantom-residue', '10.0.138.5', 9_590);
     const announceSelf = (address: NodeAddress): void => {
       internals(node.cluster).mergeMember(address, undefined, {
-        address: address.toJSON(), status: 'joining', version: Date.now(), roles: [],
+        address: address.toJSON(),
+        status: 'joining',
+        version: Date.now(),
+        roles: [],
       });
     };
 
     // Self, a real peer, and two phantoms the peer's gossip introduced: full.
     announceSelf(peer);
     floodAsActivePeer(node.cluster, peer, 'up', 2);
-    const phantoms = Array.from(membersOf(node.cluster).keys())
-      .filter((key) => key.includes('10.0.138.99'));
+    const phantoms = Array.from(membersOf(node.cluster).keys()).filter((key) => key.includes('10.0.138.99'));
     expect(phantoms).toHaveLength(2);
     expect(liveIn(node.cluster)).toBe(4);
 
@@ -259,8 +261,7 @@ describe('the member-map caps (#138)', () => {
     detector.heardFrom(peer, Date.now());
     for (let tick = 0; tick < 5; tick++) internals(node.cluster).failureDetectionTick();
 
-    expect(phantoms.map((key) => membersOf(node.cluster).get(key)?.status))
-      .toEqual(['unreachable', 'unreachable']);
+    expect(phantoms.map((key) => membersOf(node.cluster).get(key)?.status)).toEqual(['unreachable', 'unreachable']);
     expect(liveIn(node.cluster)).toBe(4);
 
     announceSelf(joiner);

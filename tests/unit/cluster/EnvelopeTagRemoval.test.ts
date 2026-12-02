@@ -42,12 +42,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
-import {
-  encodeFrame,
-  FrameDecoder,
-  type EnvelopeMessage,
-  type WireMessage,
-} from '../../../src/cluster/Protocol.js';
+import { encodeFrame, FrameDecoder, type EnvelopeMessage, type WireMessage } from '../../../src/cluster/Protocol.js';
 import { DistributedPubSubId, Publish, Subscribe } from '../../../src/cluster/pubsub/index.js';
 import { DistributedPubSubOptions } from '../../../src/cluster/pubsub/DistributedPubSubOptions.js';
 import { RemoteActorRef } from '../../../src/cluster/RemoteActorRef.js';
@@ -68,9 +63,13 @@ afterEach(async () => {
 
 /** Records every body it was told, so an arrival is assertable. */
 class Recorder extends Actor<unknown> {
-  constructor(private readonly seen: unknown[]) { super(); }
+  constructor(private readonly seen: unknown[]) {
+    super();
+  }
 
-  override onReceive(message: unknown): void { this.seen.push(message); }
+  override onReceive(message: unknown): void {
+    this.seen.push(message);
+  }
 }
 
 /**
@@ -121,9 +120,7 @@ async function startMember(
   sent: Sent[],
   label: string,
 ): Promise<Member> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   systems.push(system);
   const clusterOptions = ClusterOptions.create()
@@ -138,10 +135,11 @@ async function startMember(
   return { system, cluster };
 }
 
-const bothUp = (a: Member, b: Member): Promise<void> => awaitCondition(
-  () => a.cluster.upMembers().length === 2 && b.cluster.upMembers().length === 2,
-  { timeoutMs: 5_000, label: 'both nodes are up' },
-);
+const bothUp = (a: Member, b: Member): Promise<void> =>
+  awaitCondition(() => a.cluster.upMembers().length === 2 && b.cluster.upMembers().length === 2, {
+    timeoutMs: 5_000,
+    label: 'both nodes are up',
+  });
 
 /**
  * Every field `EnvelopeMessage` declares.  Held to the type in both directions
@@ -174,16 +172,24 @@ function envelopesCarryingNoTag(sent: readonly Sent[]): SentEnvelope[] {
   return envelopes;
 }
 
-const bodyKind = (envelope: EnvelopeMessage): unknown =>
-  (envelope.body as { kind?: unknown } | null)?.kind;
+const bodyKind = (envelope: EnvelopeMessage): unknown => (envelope.body as { kind?: unknown } | null)?.kind;
 
 /** Records its own start and every message, prefixed with where it runs. */
 class Marker extends Actor<string> {
-  constructor(private readonly lifecycle: string[], private readonly where: string) { super(); }
+  constructor(
+    private readonly lifecycle: string[],
+    private readonly where: string,
+  ) {
+    super();
+  }
 
-  override preStart(): void { this.lifecycle.push(`${this.where}:started`); }
+  override preStart(): void {
+    this.lifecycle.push(`${this.where}:started`);
+  }
 
-  override onReceive(message: string): void { this.lifecycle.push(`${this.where}:${message}`); }
+  override onReceive(message: string): void {
+    this.lifecycle.push(`${this.where}:${message}`);
+  }
 }
 
 describe('no envelope a node sends carries a tag (#1474)', () => {
@@ -197,8 +203,7 @@ describe('no envelope a node sends carries a tag (#1474)', () => {
     // The sender that computed the tag — the constructor name, `"Object"` here.
     const inbox: unknown[] = [];
     const inboxRef = nodeA.system.spawn(() => new Recorder(inbox), 'inbox');
-    new RemoteActorRef(nodeA.cluster.selfAddress, inboxRef.path.toString(), nodeB.cluster)
-      .tell({ kind: 'note', text: 'across' });
+    new RemoteActorRef(nodeA.cluster.selfAddress, inboxRef.path.toString(), nodeB.cluster).tell({ kind: 'note', text: 'across' });
     await awaitCondition(() => inbox.length === 1, {
       timeoutMs: 4_000,
       label: "B's remote tell reached A",
@@ -208,20 +213,31 @@ describe('no envelope a node sends carries a tag (#1474)', () => {
     const mediatorA = nodeA.system.extension(DistributedPubSubId).start(nodeA.cluster, pubsubOptions);
     const mediatorB = nodeB.system.extension(DistributedPubSubId).start(nodeB.cluster, pubsubOptions);
     const news: unknown[] = [];
-    mediatorA.tell(new Subscribe('news', nodeA.system.spawn(() => new Recorder(news), 'reader')));
+    mediatorA.tell(
+      new Subscribe(
+        'news',
+        nodeA.system.spawn(() => new Recorder(news), 'reader'),
+      ),
+    );
     // Re-published on every poll until the subscription has crossed: before
     // that, B knows no remote subscriber and sends nothing.  A publish is a
     // `tell`, so what it delivers shows on a later poll, never on this one.
-    await awaitCondition(() => {
-      if (news.includes('to-all')) return true;
-      mediatorB.tell(new Publish('news', 'to-all'));
-      return false;
-    }, { timeoutMs: 4_000, label: "B's broadcast publish reached the subscriber on A" });
-    await awaitCondition(() => {
-      if (news.includes('to-one')) return true;
-      mediatorB.tell(new Publish('news', 'to-one', 'one-subscriber'));
-      return false;
-    }, { timeoutMs: 4_000, label: "B's anycast publish reached the subscriber on A" });
+    await awaitCondition(
+      () => {
+        if (news.includes('to-all')) return true;
+        mediatorB.tell(new Publish('news', 'to-all'));
+        return false;
+      },
+      { timeoutMs: 4_000, label: "B's broadcast publish reached the subscriber on A" },
+    );
+    await awaitCondition(
+      () => {
+        if (news.includes('to-one')) return true;
+        mediatorB.tell(new Publish('news', 'to-one', 'one-subscriber'));
+        return false;
+      },
+      { timeoutMs: 4_000, label: "B's anycast publish reached the subscriber on A" },
+    );
 
     const envelopes = envelopesCarryingNoTag(sent);
     // The positive control: each sender has to have sent, or the checks above
@@ -260,10 +276,10 @@ describe('no envelope a node sends carries a tag (#1474)', () => {
     await bothUp(nodeA, nodeB);
     startOn(nodeA, 'a', 'handed-over');
     startOn(nodeA, 'a', 'proxied-only');
-    await awaitCondition(
-      () => lifecycle.includes('a:handed-over:started') && lifecycle.includes('a:proxied-only:started'),
-      { timeoutMs: 8_000, label: 'A hosts both singletons' },
-    );
+    await awaitCondition(() => lifecycle.includes('a:handed-over:started') && lifecycle.includes('a:proxied-only:started'), {
+      timeoutMs: 8_000,
+      label: 'A hosts both singletons',
+    });
 
     // B's proxy now routes to the host on A.
     proxyOnB.tell('via-the-proxy');
@@ -273,11 +289,13 @@ describe('no envelope a node sends carries a tag (#1474)', () => {
     });
 
     const envelopes = envelopesCarryingNoTag(sent);
-    const sentHandOver = (by: string, kind: string, typeName: string): boolean => envelopes.some(
-      (envelope) => envelope.by === by
-        && bodyKind(envelope.message) === kind
-        && (envelope.message.body as { typeName?: unknown }).typeName === typeName,
-    );
+    const sentHandOver = (by: string, kind: string, typeName: string): boolean =>
+      envelopes.some(
+        (envelope) =>
+          envelope.by === by
+          && bodyKind(envelope.message) === kind
+          && (envelope.message.body as { typeName?: unknown }).typeName === typeName,
+      );
     // The positive control, one line per sender.
     expect(sentHandOver('a', 'singleton.HandOverRequest', 'handed-over')).toBe(true);
     expect(sentHandOver('b', 'singleton.HandOverAcknowledgment', 'handed-over')).toBe(true);
@@ -291,19 +309,14 @@ describe('no envelope a node sends carries a tag (#1474)', () => {
 describe('an envelope from an older node that still carries tag (#1474)', () => {
   test("is accepted and its body delivered, on both of dispatchEnvelope's routes", async () => {
     const systemName = 'envelope-tag-legacy';
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(systemName, systemOptions);
     systems.push(system);
     const inbox: unknown[] = [];
     const inboxRef = system.spawn(() => new Recorder(inbox), 'inbox');
 
     const self = new NodeAddress(systemName, 'h', 54_741);
-    const clusterOptions = ClusterOptions.create()
-      .withHost('h')
-      .withPort(54_741)
-      .withTransport(new InMemoryTransport(self));
+    const clusterOptions = ClusterOptions.create().withHost('h').withPort(54_741).withTransport(new InMemoryTransport(self));
     const cluster = await Cluster.join(system, clusterOptions);
     clusters.push(cluster);
     const framework: unknown[] = [];
@@ -318,22 +331,28 @@ describe('an envelope from an older node that still carries tag (#1474)', () => 
 
     // Path resolution to a user actor: what an older `RemoteActorRef.tell` of a
     // kind-discriminated message sent — its constructor name, `"Object"`.
-    olderNode.send(self, fromAnOlderRelease({
-      kind: 'envelope',
-      to: inboxRef.path.toString(),
-      from: null,
-      body: { kind: 'note', text: 'from an older node' },
-      tag: 'Object',
-    }));
+    olderNode.send(
+      self,
+      fromAnOlderRelease({
+        kind: 'envelope',
+        to: inboxRef.path.toString(),
+        from: null,
+        body: { kind: 'note', text: 'from an older node' },
+        tag: 'Object',
+      }),
+    );
     // A registered per-path handler, which is where the singleton, pub-sub and
     // sharding frames land — the three literal tags came from those senders.
-    olderNode.send(self, fromAnOlderRelease({
-      kind: 'envelope',
-      to: '/cluster/pretend-extension',
-      from: null,
-      body: 'framework-traffic',
-      tag: 'Singleton',
-    }));
+    olderNode.send(
+      self,
+      fromAnOlderRelease({
+        kind: 'envelope',
+        to: '/cluster/pretend-extension',
+        from: null,
+        body: 'framework-traffic',
+        tag: 'Singleton',
+      }),
+    );
 
     await awaitCondition(() => inbox.length === 1 && framework.length === 1, {
       timeoutMs: 4_000,

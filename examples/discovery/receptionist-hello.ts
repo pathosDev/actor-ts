@@ -5,20 +5,13 @@
  *
  *   bun run examples/discovery/receptionist-hello.ts
  */
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  Find,
-  Listing,
-  ReceptionistId,
-  Register,
-  ServiceKey,
-} from '../../src/discovery/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { Find, Listing, ReceptionistId, Register, ServiceKey } from '../../src/discovery/index.js';
 
 class Echo extends Actor<string> {
-  override onReceive(m: string): void { console.log(`[echo] received ${m}`); }
+  override onReceive(m: string): void {
+    console.log(`[echo] received ${m}`);
+  }
 }
 
 class Client extends Actor<Listing<string>> {

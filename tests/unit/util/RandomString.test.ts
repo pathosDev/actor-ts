@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { randomHex, randomId, randomString, randomUuid, type ExistsPredicate, type RandomStringOptions } from '../../../src/util/RandomString.js';
+import {
+  randomHex,
+  randomId,
+  randomString,
+  randomUuid,
+  type ExistsPredicate,
+  type RandomStringOptions,
+} from '../../../src/util/RandomString.js';
 
 /**
  * Every character-class combination that yields a non-empty alphabet, with the
@@ -32,7 +39,11 @@ const DRAWS: ReadonlyArray<{
   draw: (exists: ExistsPredicate) => string;
 }> = [
   { label: 'randomString(length, exists)', helper: 'randomString', draw: (exists) => randomString(8, exists) },
-  { label: 'randomString(length, options, exists)', helper: 'randomString', draw: (exists) => randomString(8, { digits: false }, exists) },
+  {
+    label: 'randomString(length, options, exists)',
+    helper: 'randomString',
+    draw: (exists) => randomString(8, { digits: false }, exists),
+  },
   { label: 'randomHex(length, exists)', helper: 'randomHex', draw: (exists) => randomHex(16, exists) },
   { label: 'randomId(length, exists)', helper: 'randomId', draw: (exists) => randomId(12, exists) },
   { label: 'randomUuid(exists)', helper: 'randomUuid', draw: (exists) => randomUuid(exists) },
@@ -77,8 +88,7 @@ describe('randomString', () => {
   test('rejects an empty alphabet instead of looping forever', () => {
     // Without the guard there is nothing to draw from and the accept loop never
     // reaches `length` — the call would hang rather than fail.
-    expect(() => randomString(8, { lowerCase: false, upperCase: false, digits: false }))
-      .toThrow(RangeError);
+    expect(() => randomString(8, { lowerCase: false, upperCase: false, digits: false })).toThrow(RangeError);
   });
 
   test('does not favour the low end of the alphabet', () => {

@@ -58,7 +58,11 @@ class ProbeStore extends LazyStore<string> {
       },
     });
     this.recorder = recorder;
-    this.prepareStep = options.prepare ?? (async () => { /* nothing to create */ });
+    this.prepareStep =
+      options.prepare
+      ?? (async () => {
+        /* nothing to create */
+      });
   }
 
   protected async prepare(resource: string): Promise<void> {

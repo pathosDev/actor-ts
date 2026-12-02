@@ -1,9 +1,4 @@
-import {
-  addrKey,
-  type ClusterPartitionView,
-  type DowningDecision,
-  type DowningProvider,
-} from './DowningProvider.js';
+import { addrKey, type ClusterPartitionView, type DowningDecision, type DowningProvider } from './DowningProvider.js';
 import { KeepRefereeOptionsValidator } from './KeepRefereeOptions.js';
 import type { KeepRefereeOptions, KeepRefereeOptionsType } from './KeepRefereeOptions.js';
 
@@ -23,9 +18,7 @@ export class KeepReferee implements DowningProvider {
   }
 
   decide(view: ClusterPartitionView): DowningDecision {
-    const candidates = view.allMembers.filter((m) =>
-      m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable'
-    );
+    const candidates = view.allMembers.filter((m) => m.status === 'up' || m.status === 'leaving' || m.status === 'unreachable');
     const referee = candidates.find((m) => addrKey(m) === this.options.refereeAddress);
     if (!referee) return new Set(); // unknown referee — wait
     const refereeReachable = !view.unreachable.has(addrKey(referee));

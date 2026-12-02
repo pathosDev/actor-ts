@@ -5,10 +5,7 @@ import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { mergeOptions } from '../util/OptionsMerge.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
 import type { RestartPolicy } from './WorkerCluster.js';
-import {
-  checkWorkerModuleUrl,
-  type WorkerPermanentlyDownInfo,
-} from './WorkerClusterOptions.js';
+import { checkWorkerModuleUrl, type WorkerPermanentlyDownInfo } from './WorkerClusterOptions.js';
 
 /**
  * Hostname component of the main thread's {@link NodeAddress}.  Sorts before
@@ -207,9 +204,7 @@ export class WorkerMeshOptionsBuilder extends OptionsBuilder<WorkerMeshOptionsTy
   }
 
   /** Called once per slot whose restart budget is spent.  Default: a log line. */
-  withOnWorkerPermanentlyDown(
-    onWorkerPermanentlyDown: (info: WorkerPermanentlyDownInfo) => void,
-  ): this {
+  withOnWorkerPermanentlyDown(onWorkerPermanentlyDown: (info: WorkerPermanentlyDownInfo) => void): this {
     return this.set('onWorkerPermanentlyDown', onWorkerPermanentlyDown);
   }
 
@@ -261,13 +256,12 @@ export class WorkerMeshOptionsValidator extends OptionsValidator<WorkerMeshOptio
     if (s.maxRestarts !== undefined && (!Number.isInteger(s.maxRestarts) || s.maxRestarts < -1)) {
       this.fail('maxRestarts', 'must be an integer >= -1 (-1 = unlimited restarts, the backoff still grows)', s.maxRestarts);
     }
-    if (s.restartMinBackoffMs !== undefined && s.restartMaxBackoffMs !== undefined
-      && s.restartMaxBackoffMs < s.restartMinBackoffMs) {
-      this.fail(
-        'restartMaxBackoffMs',
-        `must be >= restartMinBackoffMs (${s.restartMinBackoffMs})`,
-        s.restartMaxBackoffMs,
-      );
+    if (
+      s.restartMinBackoffMs !== undefined
+      && s.restartMaxBackoffMs !== undefined
+      && s.restartMaxBackoffMs < s.restartMinBackoffMs
+    ) {
+      this.fail('restartMaxBackoffMs', `must be >= restartMinBackoffMs (${s.restartMinBackoffMs})`, s.restartMaxBackoffMs);
     }
   }
 
@@ -291,8 +285,7 @@ export class WorkerMeshOptionsValidator extends OptionsValidator<WorkerMeshOptio
  */
 export type WorkerMeshConfigDefaults = Pick<
   WorkerMeshOptionsType,
-  | 'workers' | 'mainHostname' | 'mainPort' | 'workerHostname' | 'basePort' | 'mainRoles' | 'workerRoles'
-  | 'metricsRelayIntervalMs'
+  'workers' | 'mainHostname' | 'mainPort' | 'workerHostname' | 'basePort' | 'mainRoles' | 'workerRoles' | 'metricsRelayIntervalMs'
 >;
 
 /**
@@ -301,9 +294,7 @@ export type WorkerMeshConfigDefaults = Pick<
  * has a system in scope and passes `system.config`, so the effective config is
  * what gets read there.
  */
-export function readWorkerMeshOptionsFromConfig(
-  config: Config = Config.load(),
-): WorkerMeshConfigDefaults {
+export function readWorkerMeshOptionsFromConfig(config: Config = Config.load()): WorkerMeshConfigDefaults {
   const keys = ConfigKeys.workerMesh;
   const out: { -readonly [K in keyof WorkerMeshConfigDefaults]: WorkerMeshConfigDefaults[K] } = {};
   if (config.hasPath(keys.workers)) {
@@ -335,15 +326,8 @@ export function readWorkerMeshOptionsFromConfig(
 }
 
 /** Layer explicit options over the HOCON block: explicit > HOCON > built-in defaults. */
-export function withWorkerMeshConfigDefaults(
-  options: WorkerMeshOptionsType,
-  config?: Config,
-): WorkerMeshOptionsType {
-  return mergeOptions<WorkerMeshOptionsType>(
-    {},
-    readWorkerMeshOptionsFromConfig(config),
-    options,
-  );
+export function withWorkerMeshConfigDefaults(options: WorkerMeshOptionsType, config?: Config): WorkerMeshOptionsType {
+  return mergeOptions<WorkerMeshOptionsType>({}, readWorkerMeshOptionsFromConfig(config), options);
 }
 
 /**

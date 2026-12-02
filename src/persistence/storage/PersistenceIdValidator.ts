@@ -96,12 +96,15 @@ export function persistenceIdRejection(persistenceId: string): string | null {
     return 'must be a non-empty string';
   }
   if (persistenceId.length > MAX_PERSISTENCE_ID_LENGTH) {
-    return `must be at most ${MAX_PERSISTENCE_ID_LENGTH} characters `
-      + `(got ${persistenceId.length}) — the width of the persistence_id column`;
+    return (
+      `must be at most ${MAX_PERSISTENCE_ID_LENGTH} characters `
+      + `(got ${persistenceId.length}) — the width of the persistence_id column`
+    );
   }
   if (persistenceId.includes('/') || persistenceId.includes('\\')) {
-    return 'must not contain a path separator ("/" or "\\") — object-storage '
-      + 'keys use it to separate one stream from the next';
+    return (
+      'must not contain a path separator ("/" or "\\") — object-storage ' + 'keys use it to separate one stream from the next'
+    );
   }
   if (PATH_TRAVERSAL_SEGMENTS.has(persistenceId)) {
     return 'must not be "." or ".."';
@@ -169,6 +172,6 @@ export function assertStringPersistenceId(persistenceId: string, origin?: string
   const where = origin === undefined ? '' : ` (${origin})`;
   throw new Error(
     `Invalid persistenceId${where}: must be a string, got ${runtimeType} `
-    + '— a non-string value reaches MongoDB as an operator expression and would select other streams',
+      + '— a non-string value reaches MongoDB as an operator expression and would select other streams',
   );
 }

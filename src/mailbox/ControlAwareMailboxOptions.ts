@@ -182,8 +182,6 @@ export class ControlAwareMailboxOptionsValidator<T> extends OptionsValidator<Con
  * {@link ControlAwareMailboxOptionsBuilder} OR a plain
  * {@link ControlAwareMailboxOptionsType} object.
  */
-export type ControlAwareMailboxOptions<T> =
-  | ControlAwareMailboxOptionsBuilder<T>
-  | Partial<ControlAwareMailboxOptionsType<T>>;
+export type ControlAwareMailboxOptions<T> = ControlAwareMailboxOptionsBuilder<T> | Partial<ControlAwareMailboxOptionsType<T>>;
 /** Value alias so `ControlAwareMailboxOptions.create()` / `new ControlAwareMailboxOptions()` resolve to the builder. */
 export const ControlAwareMailboxOptions = ControlAwareMailboxOptionsBuilder;

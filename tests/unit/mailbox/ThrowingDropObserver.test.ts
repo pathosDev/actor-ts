@@ -21,15 +21,21 @@ function messages(mailbox: { dequeueUser(): Envelope<number> | undefined }): num
   return out;
 }
 
-const throwingOnDrop = (): void => { throw new Error('onDrop failed'); };
+const throwingOnDrop = (): void => {
+  throw new Error('onDrop failed');
+};
 
 let printed: unknown[][] = [];
 const originalError = console.error;
 beforeEach(() => {
   printed = [];
-  console.error = (...args: unknown[]): void => { printed.push(args); };
+  console.error = (...args: unknown[]): void => {
+    printed.push(args);
+  };
 });
-afterEach(() => { console.error = originalError; });
+afterEach(() => {
+  console.error = originalError;
+});
 
 describe('a throwing drop observer stays inside the mailbox (#1292)', () => {
   test('drop-head: the sender is not failed, and the arrival is still admitted', () => {
@@ -53,7 +59,9 @@ describe('a throwing drop observer stays inside the mailbox (#1292)', () => {
   test('the observers after the throwing one still run', () => {
     const mailbox = new BoundedMailbox<number>({ capacity: 1, overflow: 'drop-new', onDrop: throwingOnDrop });
     const seen: number[] = [];
-    mailbox.observeDrops((_reason, dropped) => { seen.push(dropped.message as number); });
+    mailbox.observeDrops((_reason, dropped) => {
+      seen.push(dropped.message as number);
+    });
     mailbox.enqueue(envelope(1));
     mailbox.enqueue(envelope(2));
     mailbox.enqueue(envelope(3));

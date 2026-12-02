@@ -109,9 +109,15 @@ export interface ReEncryptProgressStore {
  */
 export class InMemoryReEncryptProgressStore implements ReEncryptProgressStore {
   private state: ReEncryptResumeState = { lastKey: null, processedCount: 0 };
-  async load(): Promise<ReEncryptResumeState> { return { ...this.state }; }
-  async save(state: ReEncryptResumeState): Promise<void> { this.state = { ...state }; }
-  async clear(): Promise<void> { this.state = { lastKey: null, processedCount: 0 }; }
+  async load(): Promise<ReEncryptResumeState> {
+    return { ...this.state };
+  }
+  async save(state: ReEncryptResumeState): Promise<void> {
+    this.state = { ...state };
+  }
+  async clear(): Promise<void> {
+    this.state = { lastKey: null, processedCount: 0 };
+  }
 }
 
 export type ReEncryptOptions = {
@@ -361,11 +367,11 @@ export class ReEncryptIncompleteError extends Error {
     const elided = result.skippedMalformedKey - malformedKeys.length;
     super(
       `reEncryptObjectStorage: ${result.skippedMalformedKey} of ${result.scanned} objects were `
-      + `skipped because their key yields no usable persistence id, so they are still encrypted `
-      + `under a key this sweep was meant to retire.  Do NOT drop the retired master key.  `
-      + `Offending key(s): ${shown}${elided > 0 ? ` (+${elided} more)` : ''}.  `
-      + `Either correct those keys, or exclude them with the 'skip' predicate if they are not `
-      + `this framework's objects.`,
+        + `skipped because their key yields no usable persistence id, so they are still encrypted `
+        + `under a key this sweep was meant to retire.  Do NOT drop the retired master key.  `
+        + `Offending key(s): ${shown}${elided > 0 ? ` (+${elided} more)` : ''}.  `
+        + `Either correct those keys, or exclude them with the 'skip' predicate if they are not `
+        + `this framework's objects.`,
     );
     this.name = 'ReEncryptIncompleteError';
   }
@@ -421,10 +427,7 @@ export class ReEncryptIncompleteError extends Error {
  *     integrity: { mode: 'hmac-sha256', integrityKey },
  *   });
  */
-export async function reEncryptObjectStorage(
-  backend: ObjectStorageBackend,
-  options: ReEncryptOptions,
-): Promise<ReEncryptResult> {
+export async function reEncryptObjectStorage(backend: ObjectStorageBackend, options: ReEncryptOptions): Promise<ReEncryptResult> {
   // Ahead of the first backend call (#1048).  Left to `deriveSubkey`, a
   // missing or empty `info` failed only per body — and with `newInfo` set,
   // the rotation fallback below caught that failure, decoded under `newInfo`
@@ -476,9 +479,7 @@ export async function reEncryptObjectStorage(
    */
   const integrityKeyFor = (key: string): Uint8Array | undefined => {
     if (options.integrity === undefined) return undefined;
-    const resolved = resolveIntegrity(
-      options.integrity, persistenceIdFromKey(key, options.keyPrefix), { mode: 'none' },
-    );
+    const resolved = resolveIntegrity(options.integrity, persistenceIdFromKey(key, options.keyPrefix), { mode: 'none' });
     return resolved.mode === 'hmac-sha256' ? resolved.integrityKey : undefined;
   };
 
@@ -499,15 +500,17 @@ export async function reEncryptObjectStorage(
     // Supplying the key is the assertion "this corpus is protected", so
     // the codec then demands a tag on every body — see
     // `allowUntaggedBodies` for the migration window that re-admits one.
-    const decodeIntegrity = integrityKey !== undefined
-      ? {
-          integrity: {
-            integrityKey,
-            allowUntaggedBodies: options.allowUntaggedBodies === true,
-          },
-        }
-      : {};
-    const subKeyResolverFor = (hkdfInfo: string): SubKeyResolver =>
+    const decodeIntegrity =
+      integrityKey !== undefined
+        ? {
+            integrity: {
+              integrityKey,
+              allowUntaggedBodies: options.allowUntaggedBodies === true,
+            },
+          }
+        : {};
+    const subKeyResolverFor =
+      (hkdfInfo: string): SubKeyResolver =>
       async (keyVersion: number): Promise<Uint8Array | null> => {
         if (options.keyring.active.version === keyVersion) {
           return deriveSubkey(options.keyring.active.key, persistenceId, hkdfInfo);
@@ -585,10 +588,12 @@ export async function reEncryptObjectStorage(
       const manifest = readManifest(framed);
       // Gated on the rewrite decision, so a corpus that has already
       // converged is not refused over a key the sweep would never use.
-      if (unverifiableKey === undefined
+      if (
+        unverifiableKey === undefined
         && manifest.integrityTagged
         && willDecodeBody(manifest, activeVersion, rotatingInfo)
-        && integrityKeyFor(item.key) === undefined) {
+        && integrityKeyFor(item.key) === undefined
+      ) {
         unverifiableKey = item.key;
       }
       if (!manifest.encrypted) continue;
@@ -615,29 +620,29 @@ export async function reEncryptObjectStorage(
     if (missing.size > 0) {
       throw new Error(
         `reEncryptObjectStorage: keyring is incomplete — bodies in the prefix `
-        + `reference master-key version(s) [${[...missing].sort((a, b) => a - b).join(', ')}] `
-        + `which are absent from the keyring's 'active' and 'retired' lists.  `
-        + `Restore those keys before sweeping, or the sweep will fail mid-corpus.`,
+          + `reference master-key version(s) [${[...missing].sort((a, b) => a - b).join(', ')}] `
+          + `which are absent from the keyring's 'active' and 'retired' lists.  `
+          + `Restore those keys before sweeping, or the sweep will fail mid-corpus.`,
       );
     }
     if (undecryptable !== undefined) {
       throw new Error(
         `reEncryptObjectStorage: the keyring holds a key under version ${undecryptable.version} that does not `
-        + `decrypt the bodies written under it — e.g. ${JSON.stringify(undecryptable.key)}: `
-        + `${(undecryptable.error as Error).message}  The usual cause is a version number reused after its `
-        + `retired entry was removed.  Put the original key back under version ${undecryptable.version}, and give `
-        + `a new key the next free version instead.  Nothing was rewritten.`,
+          + `decrypt the bodies written under it — e.g. ${JSON.stringify(undecryptable.key)}: `
+          + `${(undecryptable.error as Error).message}  The usual cause is a version number reused after its `
+          + `retired entry was removed.  Put the original key back under version ${undecryptable.version}, and give `
+          + `a new key the next free version instead.  Nothing was rewritten.`,
         { cause: undecryptable.error },
       );
     }
     if (unverifiableKey !== undefined) {
       throw new Error(
         `reEncryptObjectStorage: bodies in the prefix carry an integrity HMAC (#116) but no `
-        + `integrity key was resolved for them — e.g. ${JSON.stringify(unverifiableKey)}.  `
-        + `Pass the store's own configuration as the 'integrity' option (an IntegrityConfig or `
-        + `the same per-persistenceId resolver) so the sweep can verify each tag and re-apply `
-        + `it.  Without it the sweep aborts on the first tagged body, leaving the corpus `
-        + `half-rewritten.`,
+          + `integrity key was resolved for them — e.g. ${JSON.stringify(unverifiableKey)}.  `
+          + `Pass the store's own configuration as the 'integrity' option (an IntegrityConfig or `
+          + `the same per-persistenceId resolver) so the sweep can verify each tag and re-apply `
+          + `it.  Without it the sweep aborts on the first tagged body, leaving the corpus `
+          + `half-rewritten.`,
       );
     }
   }
@@ -728,17 +733,13 @@ export async function reEncryptObjectStorage(
       : undefined;
     const rewritten = await encodeBody(decoded.payload, {
       compression: decoded.compression,
-      ...(activeSubkey !== undefined
-        ? { encryption: { subKey: activeSubkey, keyVersion: activeVersion } }
-        : {}),
+      ...(activeSubkey !== undefined ? { encryption: { subKey: activeSubkey, keyVersion: activeVersion } } : {}),
       // Re-seal the tag only where the body already carried one.  The bit
       // is read off the body rather than off the options on purpose: an
       // operator who supplies `integrity` so the sweep can *read* a
       // half-migrated corpus has not thereby asked for every untagged
       // body in it to be promoted (#739).
-      ...(manifest.integrityTagged && integrityKey !== undefined
-        ? { integrity: { integrityKey } }
-        : {}),
+      ...(manifest.integrityTagged && integrityKey !== undefined ? { integrity: { integrityKey } } : {}),
       // Rewritten in place, so the binding is to the same key it came
       // from — which also upgrades a pre-#612 body on the way past.
       context: item.key,
@@ -796,17 +797,19 @@ function assertSweepInfo(value: unknown, field: 'info' | 'newInfo'): void {
   if (typeof value === 'string' && value.length > 0) return;
   throw new Error(
     `reEncryptObjectStorage: encryption ${field} must be a non-empty string — it is the HKDF context `
-    + 'that separates one deployment from another.  Pass the context the corpus was written under, '
-    + "e.g. info: 'acme/prod/snapshot/v1'.",
+      + 'that separates one deployment from another.  Pass the context the corpus was written under, '
+      + "e.g. info: 'acme/prod/snapshot/v1'.",
   );
 }
 
 function startsWithAts1(buffer: Uint8Array): boolean {
-  return buffer.length >= 5
+  return (
+    buffer.length >= 5
     && buffer[0] === ATS1_MAGIC[0]
     && buffer[1] === ATS1_MAGIC[1]
     && buffer[2] === ATS1_MAGIC[2]
-    && buffer[3] === ATS1_MAGIC[3];
+    && buffer[3] === ATS1_MAGIC[3]
+  );
 }
 
 /** The manifest bits the sweep dispatches on, read straight off the frame. */
@@ -851,9 +854,7 @@ function readManifest(framed: Uint8Array): BodyManifest {
  * authenticator that could hold one.  A plain body has nothing to bind and is
  * skipped, exactly as before integrity entered the picture.
  */
-function willDecodeBody(
-  manifest: BodyManifest, activeVersion: number, rotatingInfo: boolean,
-): boolean {
+function willDecodeBody(manifest: BodyManifest, activeVersion: number, rotatingInfo: boolean): boolean {
   if (manifest.encrypted) {
     // Bodies in the legacy unversioned format are NOT considered "at version
     // 0" for skip purposes — they are rewritten so the corpus ends up
@@ -908,11 +909,7 @@ const assertSweepKeyShape = makeKeyValidator({
  * caller sees one verdict — {@link ReEncryptIncompleteError}, naming the key —
  * instead of a bare extractor stack trace from the middle of the corpus.
  */
-function isUsableSweepKey(
-  key: string,
-  keyPrefix: string,
-  pidFromKey: (key: string, keyPrefix: string) => string,
-): boolean {
+function isUsableSweepKey(key: string, keyPrefix: string, pidFromKey: (key: string, keyPrefix: string) => string): boolean {
   let persistenceId: string;
   try {
     assertSweepKeyShape(key);

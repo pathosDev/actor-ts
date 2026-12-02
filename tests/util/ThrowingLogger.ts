@@ -22,13 +22,25 @@ export class ThrowingLogger implements Logger {
 
   constructor(private readonly reason: string = 'the log sink is down') {}
 
-  debug(_message: string): void { this.refuse(); }
-  info(_message: string): void { this.refuse(); }
-  warn(_message: string): void { this.refuse(); }
-  error(_message: string): void { this.refuse(); }
+  debug(_message: string): void {
+    this.refuse();
+  }
+  info(_message: string): void {
+    this.refuse();
+  }
+  warn(_message: string): void {
+    this.refuse();
+  }
+  error(_message: string): void {
+    this.refuse();
+  }
 
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   private refuse(): never {
     this.calls += 1;

@@ -41,30 +41,35 @@ async function main(): Promise<void> {
   const journal = new InMemoryJournal();
   const snapshots = new InMemorySnapshotStore();
 
-  await journal.append<LegacyEvent>('account-alice', [
-    { event: { kind: 'deposited', amount: 100 } },
-    { event: { kind: 'deposited', amount: 50 } },
-    { event: { kind: 'withdrawn', amount: 30 } },
-  ], 0);
-  await journal.append<LegacyEvent>('account-bob', [
-    { event: { kind: 'deposited', amount: 200 } },
-  ], 0);
+  await journal.append<LegacyEvent>(
+    'account-alice',
+    [
+      { event: { kind: 'deposited', amount: 100 } },
+      { event: { kind: 'deposited', amount: 50 } },
+      { event: { kind: 'withdrawn', amount: 30 } },
+    ],
+    0,
+  );
+  await journal.append<LegacyEvent>('account-bob', [{ event: { kind: 'deposited', amount: 200 } }], 0);
   await snapshots.save<LegacyState>('account-alice', 3, { balance: 120 });
   await snapshots.save<LegacyState>('account-bob', 1, { balance: 200 });
 
   // === Migration: wrap every entry in a v1 envelope. ===
-  const eventResult = await migrateInMemoryJournal<LegacyEvent>(journal, (e) =>
-    `BankAccount.${e.kind === 'deposited' ? 'Deposited' : 'Withdrawn'}`);
+  const eventResult = await migrateInMemoryJournal<LegacyEvent>(
+    journal,
+    (e) => `BankAccount.${e.kind === 'deposited' ? 'Deposited' : 'Withdrawn'}`,
+  );
   console.log(formatMigrationResult('events   ', eventResult));
 
   const persistenceIds = await journal.persistenceIds();
-  const stateResult = await migrateSnapshotStore<LegacyState>(snapshots, persistenceIds,
-    (_state) => 'BankAccount.State');
+  const stateResult = await migrateSnapshotStore<LegacyState>(snapshots, persistenceIds, (_state) => 'BankAccount.State');
   console.log(formatMigrationResult('snapshots', stateResult));
 
   // === Verify: re-running is a no-op. ===
-  const second = await migrateInMemoryJournal<LegacyEvent>(journal, (e) =>
-    `BankAccount.${e.kind === 'deposited' ? 'Deposited' : 'Withdrawn'}`);
+  const second = await migrateInMemoryJournal<LegacyEvent>(
+    journal,
+    (e) => `BankAccount.${e.kind === 'deposited' ? 'Deposited' : 'Withdrawn'}`,
+  );
   console.log(formatMigrationResult('re-run   ', second));
 }
 

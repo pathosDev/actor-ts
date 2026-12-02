@@ -27,9 +27,7 @@ import { ManualScheduler } from '../../../src/testkit/ManualScheduler.js';
 
 const peer = (port: number): NodeAddress => new NodeAddress('sys', 'h', port);
 
-const thresholds = FailureDetectorOptions.create()
-  .withUnreachableAfterMs(2_000)
-  .withDownAfterMs(5_000);
+const thresholds = FailureDetectorOptions.create().withUnreachableAfterMs(2_000).withDownAfterMs(5_000);
 
 describe('FailureDetector takes its time from its Clock', () => {
   test('silence measured in virtual time crosses the thresholds', () => {

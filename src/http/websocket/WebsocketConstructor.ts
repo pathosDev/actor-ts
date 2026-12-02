@@ -71,8 +71,7 @@ export interface WebsocketClientConstructor {
 export const websocketClientConstructor: Lazy<Promise<WebsocketClientConstructor>> = Lazy.of(async () => {
   if (typeof globalThis.WebSocket !== 'function') {
     throw new Error(
-      'WebsocketClientActor needs a native global `WebSocket` '
-        + '(every supported runtime ships one: Bun, Deno, Node).',
+      'WebsocketClientActor needs a native global `WebSocket` ' + '(every supported runtime ships one: Bun, Deno, Node).',
     );
   }
   const NativeWS = globalThis.WebSocket as unknown as new (
@@ -80,7 +79,6 @@ export const websocketClientConstructor: Lazy<Promise<WebsocketClientConstructor
     protocols?: string | ReadonlyArray<string>,
   ) => WebsocketLike;
   return {
-    create: (url: string, options?: WebsocketClientConstructorOptions): WebsocketLike =>
-      new NativeWS(url, options?.protocols),
+    create: (url: string, options?: WebsocketClientConstructorOptions): WebsocketLike => new NativeWS(url, options?.protocols),
   };
 });

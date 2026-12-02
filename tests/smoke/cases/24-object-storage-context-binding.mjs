@@ -18,7 +18,8 @@
  * byte onto another persistenceId's key, must not read back.
  */
 export const name = 'object-storage context binding';
-export const description = 'AES-GCM additional-authenticated-data is honoured by this runtime, and a body replayed onto another storage key is refused';
+export const description =
+  'AES-GCM additional-authenticated-data is honoured by this runtime, and a body replayed onto another storage key is refused';
 
 const MASTER_KEY = new Uint8Array(32).fill(9);
 const INTEGRITY_KEY = new Uint8Array(32).fill(7);
@@ -85,7 +86,11 @@ export async function run({ actorTs, loadEntry }) {
     );
   } finally {
     for (const store of openStores) {
-      try { await store.close(); } catch { /* teardown is best-effort */ }
+      try {
+        await store.close();
+      } catch {
+        /* teardown is best-effort */
+      }
     }
     await rm(directory, { recursive: true, force: true });
   }
@@ -110,21 +115,16 @@ async function assertRuntimeHonoursAdditionalData() {
     plaintext,
   );
 
-  const wrongContext = await failureOf(() => subtle.decrypt(
-    { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('bob/state.json') },
-    key,
-    sealed,
-  ));
+  const wrongContext = await failureOf(() =>
+    subtle.decrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('bob/state.json') }, key, sealed),
+  );
   assert(
     wrongContext !== undefined,
     'this runtime decrypted an AES-GCM body under a different additionalData — its WebCrypto ignores the AAD, so the context binding authenticates nothing',
   );
 
   const noContext = await failureOf(() => subtle.decrypt({ name: 'AES-GCM', iv }, key, sealed));
-  assert(
-    noContext !== undefined,
-    'this runtime decrypted an AES-GCM body with the additionalData omitted entirely',
-  );
+  assert(noContext !== undefined, 'this runtime decrypted an AES-GCM body with the additionalData omitted entirely');
 
   const roundTripped = await subtle.decrypt(
     { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('alice/state.json') },

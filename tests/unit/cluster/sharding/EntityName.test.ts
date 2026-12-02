@@ -42,10 +42,7 @@ describe('entityName', () => {
   });
 
   test('is injective across a corpus the old fold collapsed', () => {
-    const punctuation = [
-      '!', '#', '$', '%', '&', "'", '(', ')', '*', ',', ';',
-      '=', '?', '[', ']', '/', '\\', '~', ' ', '"',
-    ];
+    const punctuation = ['!', '#', '$', '%', '&', "'", '(', ')', '*', ',', ';', '=', '?', '[', ']', '/', '\\', '~', ' ', '"'];
     const ids = [
       // Every single-punctuation variant of one stem: the old fold mapped
       // all of these to `entity-user_31`.

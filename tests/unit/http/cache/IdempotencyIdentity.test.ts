@@ -5,33 +5,40 @@ import { complete } from '../../../../src/http/Route.js';
 import { Status, type HttpRequest } from '../../../../src/http/Types.js';
 
 const request = (account: string, key = 'k1'): HttpRequest => ({
-  method: 'POST', path: '/me/export',
+  method: 'POST',
+  path: '/me/export',
   headers: { 'idempotency-key': key, 'x-account': account },
-  query: {}, params: {}, body: null,
+  query: {},
+  params: {},
+  body: null,
 });
 
 // security audit HTTP-4 — an `identity` scope folds the caller into the
 // cache key so a cached, identity-specific response is never replayed to a
 // different caller who reuses the same key + body.
 describe('idempotent — identity scoping (HTTP-4)', () => {
-  const withIdentity = (cache: InMemoryCache) => idempotent({
-    cache,
-    identity: (r) => r.headers['x-account'] ?? 'anon',
-  });
+  const withIdentity = (cache: InMemoryCache) =>
+    idempotent({
+      cache,
+      identity: (r) => r.headers['x-account'] ?? 'anon',
+    });
 
   test('same key + body, different identity → each caller gets its OWN response', async () => {
     const cache = new InMemoryCache();
     const handler = withIdentity(cache)((r) => complete(Status.OK, { who: r.headers['x-account'] }));
     const alice = await handler(request('alice'));
-    const bob = await handler(request('bob'));   // SAME idempotency-key 'k1'
+    const bob = await handler(request('bob')); // SAME idempotency-key 'k1'
     expect(alice.body).toEqual({ who: 'alice' });
-    expect(bob.body).toEqual({ who: 'bob' });   // NOT alice's cached response
+    expect(bob.body).toEqual({ who: 'bob' }); // NOT alice's cached response
   });
 
   test('same identity + key still replays (idempotency preserved)', async () => {
     const cache = new InMemoryCache();
     let invocations = 0;
-    const handler = withIdentity(cache)(() => { invocations++; return complete(Status.OK, { n: invocations }); });
+    const handler = withIdentity(cache)(() => {
+      invocations++;
+      return complete(Status.OK, { n: invocations });
+    });
     const first = await handler(request('alice'));
     const second = await handler(request('alice'));
     expect(second.body).toEqual(first.body);
@@ -42,8 +49,8 @@ describe('idempotent — identity scoping (HTTP-4)', () => {
     const cache = new InMemoryCache();
     const handler = idempotent({ cache })((r) => complete(Status.OK, { who: r.headers['x-account'] }));
     await handler(request('alice'));
-    const bob = await handler(request('bob'));   // same key + body, no identity scope
-    expect(bob.body).toEqual({ who: 'alice' });   // bob replays alice's response
+    const bob = await handler(request('bob')); // same key + body, no identity scope
+    expect(bob.body).toEqual({ who: 'alice' }); // bob replays alice's response
   });
 });
 
@@ -73,7 +80,7 @@ describe('idempotent — the identity scope is bounded too (#607)', () => {
 
     const response = await handler(request(OVERSIZED_SCOPE));
     expect(response.status).toBe(Status.BadRequest);
-    expect(cache.sizeForTest()).toBe(0);          // never reached the cache
+    expect(cache.sizeForTest()).toBe(0); // never reached the cache
     await cache.close();
   });
 
@@ -87,7 +94,7 @@ describe('idempotent — the identity scope is bounded too (#607)', () => {
     const response = await handler(request(OVERSIZED_SCOPE));
     const error = (response.body as { error: string }).error;
     expect(error).toContain('255-character limit');
-    expect(error).not.toContain('AAAA');          // reflecting it is the payload
+    expect(error).not.toContain('AAAA'); // reflecting it is the payload
     await cache.close();
   });
 

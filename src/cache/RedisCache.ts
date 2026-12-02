@@ -113,12 +113,19 @@ export class RedisCache implements Cache {
     const client = await this.clientLazy.get();
     const prefixedKey = this.k(key);
     let next: number;
-    try { next = await client.incr(prefixedKey); }
-    catch (e) { throw wrapError(e, CacheError, `RedisCache.incr failed for key '${key}'`); }
+    try {
+      next = await client.incr(prefixedKey);
+    } catch (e) {
+      throw wrapError(e, CacheError, `RedisCache.incr failed for key '${key}'`);
+    }
     if (next === 1 && ttlMs !== undefined) {
       // First increment → set the TTL.  If pexpire fails, we accept the
       // inconsistency rather than rolling the counter back.
-      try { await client.pexpire(prefixedKey, ttlMs); } catch { /* swallow */ }
+      try {
+        await client.pexpire(prefixedKey, ttlMs);
+      } catch {
+        /* swallow */
+      }
     }
     return next;
   }
@@ -131,9 +138,10 @@ export class RedisCache implements Cache {
     const client = await this.clientLazy.get();
     const payload = JSON.stringify(value);
     try {
-      const result = ttlMs === undefined
-        ? await client.set(this.k(key), payload, 'NX')
-        : await client.set(this.k(key), payload, 'PX', ttlMs, 'NX');
+      const result =
+        ttlMs === undefined
+          ? await client.set(this.k(key), payload, 'NX')
+          : await client.set(this.k(key), payload, 'PX', ttlMs, 'NX');
       // ioredis returns 'OK' on success and null on collision.
       return result === 'OK';
     } catch (e) {
@@ -193,11 +201,7 @@ export class RedisCache implements Cache {
         // `SET k v PX ttl` calls.  Not atomic across keys, but a
         // cache write losing atomicity is tolerable (same standing as
         // the per-key `set` failure mode).
-        await Promise.all(
-          Array.from(entries).map(([k, v]) =>
-            client.set(this.k(k), JSON.stringify(v), 'PX', ttlMs),
-          ),
-        );
+        await Promise.all(Array.from(entries).map(([k, v]) => client.set(this.k(k), JSON.stringify(v), 'PX', ttlMs)));
       }
     } catch {
       // Lost write is acceptable for a cache.
@@ -211,7 +215,9 @@ export class RedisCache implements Cache {
     try {
       const client = await this.clientLazy.get();
       await client.quit();
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   private k(key: string): string {
@@ -231,9 +237,6 @@ const ioredisLazy: Lazy<Promise<unknown>> = Lazy.of(async () => {
     const name = 'ioredis';
     return await import(name);
   } catch (e) {
-    throw new CacheError(
-      'RedisCache requires the "ioredis" package.  Install it with: npm install ioredis',
-      e,
-    );
+    throw new CacheError('RedisCache requires the "ioredis" package.  Install it with: npm install ioredis', e);
   }
 });

@@ -31,12 +31,7 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  ROUNDS_DIRECTORY,
-  writeResultFile,
-  type ComparisonResultFile,
-  type ScenarioResult,
-} from './result-file.js';
+import { ROUNDS_DIRECTORY, writeResultFile, type ComparisonResultFile, type ScenarioResult } from './result-file.js';
 
 /** Every round's file for one arm, keyed by the arm's published file name. */
 function groupRoundsByArm(): Map<string, ComparisonResultFile[]> {
@@ -44,7 +39,9 @@ function groupRoundsByArm(): Map<string, ComparisonResultFile[]> {
 
   let entries: string[];
   try {
-    entries = readdirSync(ROUNDS_DIRECTORY).filter((f) => f.endsWith('.json')).sort();
+    entries = readdirSync(ROUNDS_DIRECTORY)
+      .filter((f) => f.endsWith('.json'))
+      .sort();
   } catch {
     return grouped;
   }
@@ -60,8 +57,7 @@ function groupRoundsByArm(): Map<string, ComparisonResultFile[]> {
   return grouped;
 }
 
-const mean = (values: ReadonlyArray<number>): number =>
-  values.reduce((total, value) => total + value, 0) / values.length;
+const mean = (values: ReadonlyArray<number>): number => values.reduce((total, value) => total + value, 0) / values.length;
 
 /** Population standard deviation — these rounds are the whole set, not a sample of one. */
 function standardDeviation(values: ReadonlyArray<number>): number {
@@ -81,9 +77,7 @@ function standardDeviation(values: ReadonlyArray<number>): number {
 function averageScenario(rows: ReadonlyArray<ScenarioResult>): ScenarioResult {
   const first = rows[0]!;
   const pick = (select: (row: ScenarioResult) => number): number[] => rows.map(select);
-  const rssDeltas = rows
-    .map((row) => row.rssDeltaBytes)
-    .filter((value): value is number => value !== undefined);
+  const rssDeltas = rows.map((row) => row.rssDeltaBytes).filter((value): value is number => value !== undefined);
 
   return {
     ...first,
@@ -136,22 +130,22 @@ export function mergeRounds(): string[] {
 
     const scenarios = last.scenarios.map((reference) => {
       const sameCase = rounds
-        .map((round) => round.scenarios.find(
-          (s) => s.scenario === reference.scenario && s.case === reference.case,
-        ))
+        .map((round) => round.scenarios.find((s) => s.scenario === reference.scenario && s.case === reference.case))
         .filter((s): s is ScenarioResult => s !== undefined);
       return averageScenario(sameCase);
     });
 
-    written.push(writeResultFile({
-      schemaVersion: last.schemaVersion,
-      framework: last.framework,
-      runtime: last.runtime,
-      environment: last.environment,
-      scenarios,
-      skippedScenarios: last.skippedScenarios,
-      rounds: rounds.length,
-    }));
+    written.push(
+      writeResultFile({
+        schemaVersion: last.schemaVersion,
+        framework: last.framework,
+        runtime: last.runtime,
+        environment: last.environment,
+        scenarios,
+        skippedScenarios: last.skippedScenarios,
+        rounds: rounds.length,
+      }),
+    );
   }
 
   return written;

@@ -34,7 +34,9 @@ export class PNCounter implements Crdt<PNCounter> {
     return new PNCounter(this.p, this.n.increment(replica, delta));
   }
 
-  value(): number { return this.p.value() - this.n.value(); }
+  value(): number {
+    return this.p.value() - this.n.value();
+  }
 
   merge(other: PNCounter): PNCounter {
     return new PNCounter(this.p.merge(other.p), this.n.merge(other.n));

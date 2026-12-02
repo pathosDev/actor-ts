@@ -128,7 +128,7 @@ export class SpanTap implements DevToolsTap {
     if (systemsWithLiveTap.has(this.system)) {
       throw new Error(
         'A SpanTap is already installed on this ActorSystem — one DevTools attachment per '
-        + 'system. Detach it before installing another.',
+          + 'system. Detach it before installing another.',
       );
     }
     systemsWithLiveTap.add(this.system);
@@ -174,10 +174,12 @@ export class SpanTap implements DevToolsTap {
     if (this.previousTracer === null) {
       // Nothing installed: record for the panel and keep no buffer of
       // our own — `onSpanEnd` is the sink.
-      tracing.enable(new RecordingTracer({
-        maxRecorded: 0,
-        onSpanEnd: (span) => this.onSpanEnd(span),
-      }));
+      tracing.enable(
+        new RecordingTracer({
+          maxRecorded: 0,
+          onSpanEnd: (span) => this.onSpanEnd(span),
+        }),
+      );
     } else {
       // Something is already exporting.  Tee into it so it keeps its
       // spans — but withhold the message body from it whenever *we* are
@@ -195,9 +197,8 @@ export class SpanTap implements DevToolsTap {
       // attribute out of an export that was never ours — the tee's filter
       // is fixed here, at install, so an application that enables its own
       // capture later in the attach is exactly who that would hit.
-      const withheld = this.capturePayloads && !this.previousMessagePayloads
-        ? new Set([MESSAGE_PAYLOAD_ATTRIBUTE])
-        : new Set<string>();
+      const withheld =
+        this.capturePayloads && !this.previousMessagePayloads ? new Set([MESSAGE_PAYLOAD_ATTRIBUTE]) : new Set<string>();
       tracing.enable(new TeeTracer(this.previousTracer, (span) => this.onSpanEnd(span), withheld));
     }
     this.installed = true;
@@ -320,22 +321,22 @@ export class SpanTap implements DevToolsTap {
     if (!this.previousRootSpans) {
       changes.push(
         'it opens one root span per actor message and the tracer installed before DevTools '
-        + 'exports every one of them, so the span volume that backend ingests now follows '
-        + 'your message rate rather than the traces you seed yourself',
+          + 'exports every one of them, so the span volume that backend ingests now follows '
+          + 'your message rate rather than the traces you seed yourself',
       );
     }
     if (this.capturePayloads && !this.previousMessagePayloads) {
       changes.push(
         'it attaches `actor.message.payload` — the serialised message body — to those spans '
-        + 'for its own panel, withholding that attribute from the tracer installed before '
-        + 'DevTools, so message contents do not reach that backend even though '
-        + 'message-payload capture now reports as on system-wide',
+          + 'for its own panel, withholding that attribute from the tracer installed before '
+          + 'DevTools, so message contents do not reach that backend even though '
+          + 'message-payload capture now reports as on system-wide',
       );
     }
     if (changes.length === 0) return;
     this.system.log.warn(
       `DevTools attached to a system that was already tracing: ${changes.join('; and ')}. `
-      + 'Detaching puts both switches back as they were.',
+        + 'Detaching puts both switches back as they were.',
     );
   }
 
@@ -383,10 +384,8 @@ export class SpanTap implements DevToolsTap {
 
   private startTicking(): void {
     if (this.ticker !== null) return;
-    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.flushIntervalMs,
-      this.flushIntervalMs,
-      () => this.flush(),
+    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(this.flushIntervalMs, this.flushIntervalMs, () =>
+      this.flush(),
     );
   }
 

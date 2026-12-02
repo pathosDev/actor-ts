@@ -1,8 +1,4 @@
-import {
-  DurableStateConcurrencyError,
-  type DurableStateRecord,
-  type DurableStateStore,
-} from '../DurableStateStore.js';
+import { DurableStateConcurrencyError, type DurableStateRecord, type DurableStateStore } from '../DurableStateStore.js';
 import { JournalError } from '../JournalTypes.js';
 import type { PersistenceOptionSupport } from '../PersistenceCapabilities.js';
 import type { PersistenceOptions } from '../PersistenceOptions.js';
@@ -67,7 +63,7 @@ export class MongoDurableStateStore extends MongoStore implements DurableStateSt
   private readonly serializer?: SerializerSource;
 
   constructor(options: MongoDurableStateStoreOptions = {}) {
-    const resolvedOptions = (options as MongoDurableStateStoreOptionsType);
+    const resolvedOptions = options as MongoDurableStateStoreOptionsType;
     new MongoDurableStateStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MongoDurableStateStore',
@@ -79,7 +75,9 @@ export class MongoDurableStateStore extends MongoStore implements DurableStateSt
   }
 
   /** Nothing to create: `_id` is indexed and unique by definition. */
-  protected async createIndexes(_database: MongoDatabaseLike): Promise<void> { /* no-op */ }
+  protected async createIndexes(_database: MongoDatabaseLike): Promise<void> {
+    /* no-op */
+  }
 
   async upsert<S>(
     persistenceId: string,
@@ -107,12 +105,17 @@ export class MongoDurableStateStore extends MongoStore implements DurableStateSt
       if (expectedRevision === 0) {
         try {
           await this.states(database).insertOne({
-            _id: persistenceId, revision: newRevision, payload, timestamp: now,
+            _id: persistenceId,
+            revision: newRevision,
+            payload,
+            timestamp: now,
           });
         } catch (e) {
           if (isMongoDuplicateKeyError(e)) {
             throw new DurableStateConcurrencyError(
-              persistenceId, expectedRevision, await this.currentRevision(database, persistenceId),
+              persistenceId,
+              expectedRevision,
+              await this.currentRevision(database, persistenceId),
             );
           }
           throw e;
@@ -124,7 +127,9 @@ export class MongoDurableStateStore extends MongoStore implements DurableStateSt
         );
         if (result.matchedCount === 0) {
           throw new DurableStateConcurrencyError(
-            persistenceId, expectedRevision, await this.currentRevision(database, persistenceId),
+            persistenceId,
+            expectedRevision,
+            await this.currentRevision(database, persistenceId),
           );
         }
       }

@@ -39,7 +39,13 @@ afterAll(() => {
 // Bundled at module scope, not in a test: the build is bounded work, but
 // inside a test body it would race bun's per-test timeout for nothing.
 directory = mkdtempSync(join(tmpdir(), 'actor-ts-node-tls-bag-'));
-const built = await Bun.build({ entrypoints: [fixture], outdir: directory, target: 'node', format: 'esm', naming: 'tls-bag.mjs' });
+const built = await Bun.build({
+  entrypoints: [fixture],
+  outdir: directory,
+  target: 'node',
+  format: 'esm',
+  naming: 'tls-bag.mjs',
+});
 if (!built.success) throw new Error(`bundling the fixture failed: ${built.logs.map(String).join('\n')}`);
 const bundle = join(directory, 'tls-bag.mjs');
 
@@ -65,27 +71,31 @@ describe('NodeHonoRunner — a serveOptions bag cannot change what a typed-TLS l
   for (const runtime of runtimes) {
     const command = runtime.command;
     const name = command === undefined ? `${runtime.name} (not installed here)` : runtime.name;
-    (command === undefined ? test.skip : test)(name, () => {
-      const answers = answersOf(command!);
-      const outcomes = Object.fromEntries(Object.entries(answers).map(([key, answer]) => [key, outcome(answer)]));
+    (command === undefined ? test.skip : test)(
+      name,
+      () => {
+        const answers = answersOf(command!);
+        const outcomes = Object.fromEntries(Object.entries(answers).map(([key, answer]) => [key, outcome(answer)]));
 
-      // One comparison, so a failure shows every case at once; the raw answers,
-      // errors included, are its message.
-      expect(outcomes, JSON.stringify(answers)).toEqual({
-        baseline: '200',
-        // The configured certificate is presented, so a client that trusts
-        // only the test CA is answered.
-        pfx: '200',
-        SNICallback: '200',
-        // A one-way listener stays one-way: no client certificate is asked for.
-        requestCert: '200',
-        // A configured demand still refuses a client without a certificate...
-        rejectUnauthorized: 'refused',
-        // ...exactly as it does with no bag at all, and admits one the
-        // configured authority issued.
-        mutualWithCertificate: '200',
-        mutualWithoutCertificate: 'refused',
-      });
-    }, 60_000);
+        // One comparison, so a failure shows every case at once; the raw answers,
+        // errors included, are its message.
+        expect(outcomes, JSON.stringify(answers)).toEqual({
+          baseline: '200',
+          // The configured certificate is presented, so a client that trusts
+          // only the test CA is answered.
+          pfx: '200',
+          SNICallback: '200',
+          // A one-way listener stays one-way: no client certificate is asked for.
+          requestCert: '200',
+          // A configured demand still refuses a client without a certificate...
+          rejectUnauthorized: 'refused',
+          // ...exactly as it does with no bag at all, and admits one the
+          // configured authority issued.
+          mutualWithCertificate: '200',
+          mutualWithoutCertificate: 'refused',
+        });
+      },
+      60_000,
+    );
   }
 });

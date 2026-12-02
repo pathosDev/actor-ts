@@ -101,10 +101,12 @@ function callbackToPromise(start: (done: ZlibCallback) => void): Promise<Uint8Ar
 
 /* ------------------------------- gzip ----------------------------------- */
 
-const gzipLazy: Lazy<Promise<{
-  gzip: (input: Uint8Array, level?: number) => Promise<Uint8Array>;
-  gunzip: (input: Uint8Array, maxOutputBytes?: number) => Promise<Uint8Array>;
-}>> = Lazy.of(async () => {
+const gzipLazy: Lazy<
+  Promise<{
+    gzip: (input: Uint8Array, level?: number) => Promise<Uint8Array>;
+    gunzip: (input: Uint8Array, maxOutputBytes?: number) => Promise<Uint8Array>;
+  }>
+> = Lazy.of(async () => {
   const name = 'node:zlib';
   const zlib = (await import(name)) as {
     gzip(input: Uint8Array, options: { level?: number }, callback: ZlibCallback): void;
@@ -112,8 +114,7 @@ const gzipLazy: Lazy<Promise<{
   };
   return {
     gzip: (input: Uint8Array, level?: number): Promise<Uint8Array> =>
-      callbackToPromise((done) =>
-        zlib.gzip(input, level !== undefined ? { level: clampGzipLevel(level) } : {}, done)),
+      callbackToPromise((done) => zlib.gzip(input, level !== undefined ? { level: clampGzipLevel(level) } : {}, done)),
     // `maxOutputLength` makes zlib abort (RangeError) BEFORE allocating past
     // the cap — real protection against a gzip bomb, not just a post-check.
     // The abort survives the callback form unchanged: the error arrives with
@@ -121,18 +122,20 @@ const gzipLazy: Lazy<Promise<{
     // what `decompressWithinCap` keys its translation off.
     gunzip: (input: Uint8Array, maxOutputBytes?: number): Promise<Uint8Array> =>
       callbackToPromise((done) =>
-        zlib.gunzip(input, capApplies(maxOutputBytes) ? { maxOutputLength: maxOutputBytes } : {}, done)),
+        zlib.gunzip(input, capApplies(maxOutputBytes) ? { maxOutputLength: maxOutputBytes } : {}, done),
+      ),
   };
 });
 
 const gzipCompressor: Compressor = {
-  async compress(input, level) { return (await gzipLazy.get()).gzip(input, level); },
+  async compress(input, level) {
+    return (await gzipLazy.get()).gzip(input, level);
+  },
   async decompress(input, maxOutputBytes) {
     // `maxOutputLength` already aborts allocation; the post-decode assertion
     // inside `decompressWithinCap` is a portable backstop in case a
     // runtime's zlib ignores the option (#3).
-    return decompressWithinCap('gzip', maxOutputBytes, async () =>
-      (await gzipLazy.get()).gunzip(input, maxOutputBytes));
+    return decompressWithinCap('gzip', maxOutputBytes, async () => (await gzipLazy.get()).gunzip(input, maxOutputBytes));
   },
 };
 
@@ -168,8 +171,7 @@ type ZstdDecompressFunction = (input: Uint8Array, maxOutputBytes?: number) => Pr
  * steering to `fzstd` there is unchanged by the probe going async.
  */
 const ZSTD_CANARY_FRAME = new Uint8Array([
-  0x28, 0xb5, 0x2f, 0xfd, 0x20, 0x08, 0x41, 0x00, 0x00,
-  0x41, 0x54, 0x53, 0x31, 0x7a, 0x73, 0x74, 0x64,
+  0x28, 0xb5, 0x2f, 0xfd, 0x20, 0x08, 0x41, 0x00, 0x00, 0x41, 0x54, 0x53, 0x31, 0x7a, 0x73, 0x74, 0x64,
 ]);
 
 /** The 8 bytes {@link ZSTD_CANARY_FRAME} decodes to — its raw block, verbatim (copied, not aliased). */
@@ -222,11 +224,15 @@ function bytesEqual(left: Uint8Array, right: Uint8Array): boolean {
  * Node form is callback-style and goes through {@link callbackToPromise}.
  */
 const zstdCompressLazy: Lazy<Promise<ZstdCompressFunction>> = Lazy.of<Promise<ZstdCompressFunction>>(async () => {
-  const bun = (globalThis as { Bun?: {
-    zstdCompress?: (input: Uint8Array, options?: { level?: number }) => Promise<Uint8Array>;
-  } }).Bun;
+  const bun = (
+    globalThis as {
+      Bun?: {
+        zstdCompress?: (input: Uint8Array, options?: { level?: number }) => Promise<Uint8Array>;
+      };
+    }
+  ).Bun;
   const bunCompress = bun?.zstdCompress;
-  if (bunCompress && await encodesZstdCanary((i) => bunCompress(i))) {
+  if (bunCompress && (await encodesZstdCanary((i) => bunCompress(i)))) {
     return (i: Uint8Array, level?: number): Promise<Uint8Array> =>
       bunCompress(i, level !== undefined ? { level: clampZstdLevel(level) } : undefined);
   }
@@ -234,34 +240,31 @@ const zstdCompressLazy: Lazy<Promise<ZstdCompressFunction>> = Lazy.of<Promise<Zs
   try {
     const zlibName = 'node:zlib';
     const zlib = (await import(zlibName)) as {
-      zstdCompress?: (
-        input: Uint8Array,
-        options: { params?: Record<number, number> },
-        callback: ZlibCallback,
-      ) => void;
+      zstdCompress?: (input: Uint8Array, options: { params?: Record<number, number> }, callback: ZlibCallback) => void;
       constants?: { ZSTD_c_compressionLevel?: number };
     };
     const compressFunction = zlib.zstdCompress;
-    if (compressFunction
-      && await encodesZstdCanary((i) => callbackToPromise((done) => compressFunction(i, {}, done)))) {
+    if (compressFunction && (await encodesZstdCanary((i) => callbackToPromise((done) => compressFunction(i, {}, done))))) {
       const levelParam = zlib.constants?.ZSTD_c_compressionLevel;
       return (i: Uint8Array, level?: number): Promise<Uint8Array> =>
-        callbackToPromise((done) => compressFunction(
-          i,
-          level !== undefined && levelParam !== undefined
-            ? { params: { [levelParam]: clampZstdLevel(level) } }
-            : {},
-          done,
-        ));
+        callbackToPromise((done) =>
+          compressFunction(
+            i,
+            level !== undefined && levelParam !== undefined ? { params: { [levelParam]: clampZstdLevel(level) } } : {},
+            done,
+          ),
+        );
     }
-  } catch { /* node:zlib unavailable — fall through to the error */ }
+  } catch {
+    /* node:zlib unavailable — fall through to the error */
+  }
 
   throw new Error(
     'zstd compression requires native runtime support — Bun (zstdCompress) '
-    + 'or Node (zlib.zstdCompress).  The optional `fzstd` peer '
-    + 'dependency can only DECOMPRESS, so it cannot write zstd bodies.  '
-    + "Either run on a native-zstd runtime, or use compression: { algorithm: "
-    + "'gzip' } which works everywhere.",
+      + 'or Node (zlib.zstdCompress).  The optional `fzstd` peer '
+      + 'dependency can only DECOMPRESS, so it cannot write zstd bodies.  '
+      + 'Either run on a native-zstd runtime, or use compression: { algorithm: '
+      + "'gzip' } which works everywhere.",
   );
 });
 
@@ -306,9 +309,7 @@ let nativeZstdDecompressCandidatesOverride: NativeZstdDecompressCandidates | nul
  * to buy.  {@link resetCompressionCache} clears it, and the memoised
  * resolution has to be dropped along with it for either to take effect.
  */
-export function setNativeZstdDecompressCandidatesOverride(
-  candidates: NativeZstdDecompressCandidates | null,
-): void {
+export function setNativeZstdDecompressCandidatesOverride(candidates: NativeZstdDecompressCandidates | null): void {
   nativeZstdDecompressCandidatesOverride = candidates;
 }
 
@@ -319,20 +320,22 @@ async function loadNativeZstdDecompressCandidates(): Promise<NativeZstdDecompres
   try {
     const zlibName = 'node:zlib';
     const zlib = (await import(zlibName)) as {
-      zstdDecompress?: (
-        input: Uint8Array,
-        options: { maxOutputLength?: number },
-        callback: ZlibCallback,
-      ) => void;
+      zstdDecompress?: (input: Uint8Array, options: { maxOutputLength?: number }, callback: ZlibCallback) => void;
     };
     const zstdDecompress = zlib.zstdDecompress;
     if (zstdDecompress) {
       nodeZlib = (input, options) => callbackToPromise((done) => zstdDecompress(input, options ?? {}, done));
     }
-  } catch { /* node:zlib unavailable — leave it unset and let Bun's global answer */ }
-  const bun = (globalThis as { Bun?: {
-    zstdDecompress?: (input: Uint8Array) => Promise<Uint8Array>;
-  } }).Bun;
+  } catch {
+    /* node:zlib unavailable — leave it unset and let Bun's global answer */
+  }
+  const bun = (
+    globalThis as {
+      Bun?: {
+        zstdDecompress?: (input: Uint8Array) => Promise<Uint8Array>;
+      };
+    }
+  ).Bun;
   return { nodeZlib, bunGlobal: bun?.zstdDecompress };
 }
 
@@ -391,14 +394,14 @@ const zstdDecompressLazy: Lazy<Promise<ZstdDecompressFunction>> = Lazy.of<Promis
   const candidates = await loadNativeZstdDecompressCandidates();
 
   const nodeZlibDecompress = candidates.nodeZlib;
-  if (nodeZlibDecompress && await decodesZstdCanary((i) => nodeZlibDecompress(i))) {
+  if (nodeZlibDecompress && (await decodesZstdCanary((i) => nodeZlibDecompress(i)))) {
     resolvedZstdDecompressorRung = 'node-zlib';
     return (i: Uint8Array, maxOutputBytes?: number): Promise<Uint8Array> =>
       nodeZlibDecompress(i, capApplies(maxOutputBytes) ? { maxOutputLength: maxOutputBytes } : undefined);
   }
 
   const bunDecompress = candidates.bunGlobal;
-  if (bunDecompress && await decodesZstdCanary(bunDecompress)) {
+  if (bunDecompress && (await decodesZstdCanary(bunDecompress))) {
     // No options parameter to pass a bound through, so `maxOutputBytes` is
     // dropped here and only the post-decode assertion remains.
     resolvedZstdDecompressorRung = 'bun-global';
@@ -458,22 +461,23 @@ const zstdDecompressLazy: Lazy<Promise<ZstdDecompressFunction>> = Lazy.of<Promis
     // through `ZstdDecompressResolution.test.ts` (#1419).
     throw new Error(
       'No zstd decompressor available.  Either run on Bun / Node, '
-      + 'or install the `fzstd` peer dependency: '
-      + '`npm install fzstd`.\nOriginal error: '
-      + (e instanceof Error ? e.message : String(e)),
+        + 'or install the `fzstd` peer dependency: '
+        + '`npm install fzstd`.\nOriginal error: '
+        + (e instanceof Error ? e.message : String(e)),
     );
   }
 });
 
 const zstdCompressor: Compressor = {
-  async compress(input, level) { return (await zstdCompressLazy.get())(input, level); },
+  async compress(input, level) {
+    return (await zstdCompressLazy.get())(input, level);
+  },
   async decompress(input, maxOutputBytes) {
     // The bound goes INTO the decoder now, so an over-cap frame is refused
     // before its output is allocated rather than measured afterwards
     // (#580).  `decompressWithinCap` keeps the post-decode assertion for
     // the implementations that cannot take it.
-    return decompressWithinCap('zstd', maxOutputBytes, async () =>
-      (await zstdDecompressLazy.get())(input, maxOutputBytes));
+    return decompressWithinCap('zstd', maxOutputBytes, async () => (await zstdDecompressLazy.get())(input, maxOutputBytes));
   },
 };
 
@@ -521,8 +525,7 @@ async function decompressWithinCap(
     // "too big for a Buffer" that must not be relabelled as a cap hit.
     if (capApplies(maxOutputBytes) && (e as { code?: unknown }).code === 'ERR_BUFFER_TOO_LARGE') {
       throw new Error(
-        `${algorithm} decompression exceeded maxOutputBytes=${maxOutputBytes} `
-        + '(aborted before the output was allocated)',
+        `${algorithm} decompression exceeded maxOutputBytes=${maxOutputBytes} ` + '(aborted before the output was allocated)',
       );
     }
     throw e;
@@ -532,7 +535,9 @@ async function decompressWithinCap(
 }
 
 const noneCompressor: Compressor = {
-  async compress(input) { return input; },
+  async compress(input) {
+    return input;
+  },
   async decompress(input, maxOutputBytes) {
     assertWithinCap(input.length, maxOutputBytes, 'stored');
     return input;
@@ -561,13 +566,17 @@ export function compressorFor(algorithm: CompressionAlgo): Compressor {
 export async function probeCompressionAvailability(algorithm: CompressionAlgo): Promise<void> {
   await match(algorithm)
     .with('none', async () => undefined)
-    .with('gzip', async () => { await gzipLazy.get(); })
+    .with('gzip', async () => {
+      await gzipLazy.get();
+    })
     // Probe the COMPRESS path: configuring `zstd` expresses write intent,
     // and compress is the strictly stronger capability (a runtime that can
     // compress can always decompress; an fzstd-only runtime can decompress
     // but NOT write).  Probing compress surfaces "selected zstd but can't
     // write it here" eagerly at plugin-init rather than on first persist.
-    .with('zstd', async () => { await zstdCompressLazy.get(); })
+    .with('zstd', async () => {
+      await zstdCompressLazy.get();
+    })
     .exhaustive();
 }
 

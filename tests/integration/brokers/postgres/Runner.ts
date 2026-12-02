@@ -39,8 +39,7 @@ async function main(): Promise<void> {
     env: process.env,
     label: 'pg',
     async makeJournal() {
-      const journalOptions = PostgresJournalOptions.create()
-        .withUrl(url);
+      const journalOptions = PostgresJournalOptions.create().withUrl(url);
       return new PostgresJournal(journalOptions);
     },
     // The read side of the `events_tags` join table, against the planner it was
@@ -62,8 +61,7 @@ async function main(): Promise<void> {
       return new PostgresSnapshotStore(snapshotStoreOptions);
     },
     async makeDurableStateStore() {
-      const durableStateOptions = PostgresDurableStateStoreOptions.create()
-        .withUrl(url);
+      const durableStateOptions = PostgresDurableStateStoreOptions.create().withUrl(url);
       return new PostgresDurableStateStore(durableStateOptions);
     },
   };

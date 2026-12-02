@@ -155,13 +155,20 @@ export function compare(baselines, current, options = {}) {
       const key = caseKey(reference);
       baselined.add(key);
       const measured = tonight.get(key);
-      if (measured === undefined) { unmeasured.push(reference); continue; }
-      const sameWork = measured.iterations === reference.iterations
+      if (measured === undefined) {
+        unmeasured.push(reference);
+        continue;
+      }
+      const sameWork =
+        measured.iterations === reference.iterations
         && measured.warmupIterations === reference.warmupIterations
         && measured.opsPerIteration === reference.opsPerIteration;
-      if (!sameWork) { incompatible.push({ reference, measured }); continue; }
+      if (!sameWork) {
+        incompatible.push({ reference, measured });
+        continue;
+      }
       const referenceScore = reference.opsPerSec / baselineCalibration;
-      const ratios = measured.opsPerSecRounds.map((opsPerSec) => (opsPerSec / currentCalibration) / referenceScore);
+      const ratios = measured.opsPerSecRounds.map((opsPerSec) => opsPerSec / currentCalibration / referenceScore);
       const ratio = median(ratios);
       rows.push({
         suite: reference.suite,
@@ -193,10 +200,12 @@ function rate(value, unit) {
 
 function environmentLine(label, environment) {
   const machine = environment.machine ?? {};
-  return `- **${label}:** ${environment.runtime ?? '?'} ${environment.runtimeVersion ?? '?'}, `
+  return (
+    `- **${label}:** ${environment.runtime ?? '?'} ${environment.runtimeVersion ?? '?'}, `
     + `${machine.cpu ?? 'unknown CPU'} × ${machine.cores ?? '?'}, ${machine.platform ?? '?'}, `
     + `commit \`${environment.commit ?? '?'}\`, ${environment.date ?? '?'}, `
-    + `calibration ${Math.round(environment.calibrationOpsPerSec).toLocaleString('en-US')} op/s`;
+    + `calibration ${Math.round(environment.calibrationOpsPerSec).toLocaleString('en-US')} op/s`
+  );
 }
 
 /** The issue title for a result — the count is in it so a list view says how bad. */
@@ -211,8 +220,8 @@ export function buildReport(result, context = {}) {
   if (context.runUrl) lines.push(`Run: ${context.runUrl}`, '');
   if (result.status === 'no-baseline') {
     lines.push(
-      'No baseline is committed under `benchmarks/baselines/`, so nothing was compared.  Tonight\'s measurement is in the',
-      'run\'s artifact.  Baselines are produced on the reference machine as part of cutting a release — see',
+      "No baseline is committed under `benchmarks/baselines/`, so nothing was compared.  Tonight's measurement is in the",
+      "run's artifact.  Baselines are produced on the reference machine as part of cutting a release — see",
       '`benchmarks/README.md`, "Baselines".',
     );
     return `${lines.join('\n')}\n`;
@@ -222,7 +231,7 @@ export function buildReport(result, context = {}) {
   lines.push(
     '',
     `A case regresses when its calibration-normalised throughput fell by more than ${Math.round(result.threshold * 100)} % `
-    + `in the median of at least ${result.minimumRounds} rounds.  p99 is shown, never judged.`,
+      + `in the median of at least ${result.minimumRounds} rounds.  p99 is shown, never judged.`,
     '',
   );
   const regressed = result.rows.filter((row) => row.regressed);
@@ -235,18 +244,26 @@ export function buildReport(result, context = {}) {
     for (const row of regressed.sort((a, b) => a.ratio - b.ratio)) {
       lines.push(
         `| \`${row.suite}\` | ${row.name} | ${rate(row.baselineOpsPerSec, row.unit)} | ${rate(row.currentOpsPerSec, row.unit)} `
-        + `| ${percent(row.ratio)} | ${row.rounds} | ${(row.baselineP99Ns / 1e6).toFixed(2)} ms → ${(row.currentP99Ns / 1e6).toFixed(2)} ms |`,
+          + `| ${percent(row.ratio)} | ${row.rounds} | ${(row.baselineP99Ns / 1e6).toFixed(2)} ms → ${(row.currentP99Ns / 1e6).toFixed(2)} ms |`,
       );
     }
   }
   if (result.incompatible.length > 0) {
-    lines.push('', `**${result.incompatible.length} case(s) changed their workload** (iterations, warmup or batch size) and need a`
-      + ' refreshed baseline before they can be compared:', '');
+    lines.push(
+      '',
+      `**${result.incompatible.length} case(s) changed their workload** (iterations, warmup or batch size) and need a`
+        + ' refreshed baseline before they can be compared:',
+      '',
+    );
     for (const { reference } of result.incompatible) lines.push(`- \`${reference.suite}\` — ${reference.name}`);
   }
   if (result.unmeasured.length > 0) {
-    lines.push('', `**${result.unmeasured.length} baselined case(s) were not measured tonight** — a suite failed, or a case was`
-      + ' renamed or removed:', '');
+    lines.push(
+      '',
+      `**${result.unmeasured.length} baselined case(s) were not measured tonight** — a suite failed, or a case was`
+        + ' renamed or removed:',
+      '',
+    );
     for (const reference of result.unmeasured) lines.push(`- \`${reference.suite}\` — ${reference.name}`);
   }
   if (result.unbaselined.length > 0) {
@@ -280,7 +297,9 @@ export function parseArguments(argv) {
 function main(argv) {
   const args = parseArguments(argv);
   if (!args.baselines || !args.current || !args.out) {
-    throw new Error('usage: --baselines=<dir> --current=<file> --out=<file> [--threshold=0.25] [--minimum-rounds=3] [--run-url=<url>]');
+    throw new Error(
+      'usage: --baselines=<dir> --current=<file> --out=<file> [--threshold=0.25] [--minimum-rounds=3] [--run-url=<url>]',
+    );
   }
   const baselines = readBaselines(args.baselines);
   const current = assertDocument(JSON.parse(readFileSync(args.current, 'utf8')), args.current);
@@ -288,11 +307,14 @@ function main(argv) {
     threshold: args.threshold === undefined ? undefined : Number(args.threshold),
     minimumRounds: args['minimum-rounds'] === undefined ? undefined : Number(args['minimum-rounds']),
   });
-  writeFileSync(args.out, buildReport(result, {
-    runUrl: args['run-url'],
-    baselineEnvironment: baselines[0]?.environment,
-    currentEnvironment: current.environment,
-  }));
+  writeFileSync(
+    args.out,
+    buildReport(result, {
+      runUrl: args['run-url'],
+      baselineEnvironment: baselines[0]?.environment,
+      currentEnvironment: current.environment,
+    }),
+  );
   console.log(`status=${result.status}`);
   console.log(`title=${titleOf(result)}`);
 }

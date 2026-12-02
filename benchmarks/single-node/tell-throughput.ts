@@ -63,16 +63,14 @@ async function drain(system: ActorSystem, batch: number): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-tell', systemOptions);
 
   await runGroup('single-node · tell-throughput', [
-    { name: 'batch=100',  unit: 'msg', iterations: 200, opsPerIteration: 100,     run: () => drain(system, 100) },
-    { name: 'batch=1k',   unit: 'msg', iterations: 100, opsPerIteration: 1_000,   run: () => drain(system, 1_000) },
-    { name: 'batch=10k',  unit: 'msg', iterations: 30,  opsPerIteration: 10_000,  run: () => drain(system, 10_000) },
-    { name: 'batch=100k', unit: 'msg', iterations: 10,  opsPerIteration: 100_000, run: () => drain(system, 100_000) },
+    { name: 'batch=100', unit: 'msg', iterations: 200, opsPerIteration: 100, run: () => drain(system, 100) },
+    { name: 'batch=1k', unit: 'msg', iterations: 100, opsPerIteration: 1_000, run: () => drain(system, 1_000) },
+    { name: 'batch=10k', unit: 'msg', iterations: 30, opsPerIteration: 10_000, run: () => drain(system, 10_000) },
+    { name: 'batch=100k', unit: 'msg', iterations: 10, opsPerIteration: 100_000, run: () => drain(system, 100_000) },
   ]);
 
   await system.terminate();

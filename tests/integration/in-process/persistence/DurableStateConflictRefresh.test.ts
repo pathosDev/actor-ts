@@ -69,8 +69,12 @@ class CounterActor extends DurableStateActor<Command, Counter> {
 }
 
 class Sink extends Actor<Outcome> {
-  constructor(private readonly outcomes: Outcome[]) { super(); }
-  override onReceive(outcome: Outcome): void { this.outcomes.push(outcome); }
+  constructor(private readonly outcomes: Outcome[]) {
+    super();
+  }
+  override onReceive(outcome: Outcome): void {
+    this.outcomes.push(outcome);
+  }
 }
 
 const temporaryDirectories: string[] = [];
@@ -107,9 +111,7 @@ const storeCases: StoreCase[] = [
 describe.each(storeCases)('DurableStateActor after a concurrency conflict — $label', ({ make }) => {
   test('the conflict is reported, the record is refreshed, and the next persist succeeds', async () => {
     const store = make();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('ds-conflict', systemOptions);
     try {
       const outcomes: Outcome[] = [];
@@ -161,9 +163,7 @@ class LoadsOnceStore extends InMemoryDurableStateStore {
 describe('DurableStateActor — a refresh that fails', () => {
   test('still reports the conflict, not the refresh error, and keeps the old view', async () => {
     const store = new LoadsOnceStore();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('ds-conflict-refresh-fails', systemOptions);
     try {
       const outcomes: Outcome[] = [];

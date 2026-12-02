@@ -26,15 +26,21 @@ class FakeBatchedSink extends BatchingSink {
 
   protected async emitBatch(records: readonly LogRecord[]): Promise<void> {
     if (this.gate !== undefined) {
-      await new Promise<void>((resolve) => { this.gate = resolve; });
+      await new Promise<void>((resolve) => {
+        this.gate = resolve;
+      });
     }
     const failure = this.failures.shift();
     if (failure !== undefined) throw failure;
     this.batches.push([...records]);
   }
 
-  protected override openTransport(): void { this.transportOpened += 1; }
-  protected override async closeTransport(): Promise<void> { this.transportClosed += 1; }
+  protected override openTransport(): void {
+    this.transportOpened += 1;
+  }
+  protected override async closeTransport(): Promise<void> {
+    this.transportClosed += 1;
+  }
 }
 
 let record: (message: string) => LogRecord;
@@ -43,10 +49,14 @@ const originalError = console.error;
 
 beforeEach(() => {
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
   record = (message) => ({ timestampMs: 1_000, level: LogLevel.Info, message, fields: {} });
 });
-afterEach(() => { console.error = originalError; });
+afterEach(() => {
+  console.error = originalError;
+});
 
 /** Delivery settings that make retry timing fast enough to assert on. */
 const FAST_RETRY: DeliveryOptionsType = { minBackoffMs: 1, maxBackoffMs: 4, randomFactor: 0 };
@@ -96,11 +106,11 @@ describe('BatchingSink batching', () => {
 
   it('drains records enqueued while a flush is in flight', async () => {
     const sink = new FakeBatchedSink();
-    sink.gate = () => {};              // hold the first delivery open
+    sink.gate = () => {}; // hold the first delivery open
     sink.write(record('a'));
     const flushing = sink.flush();
     await Promise.resolve();
-    sink.write(record('b'));           // arrives mid-flight
+    sink.write(record('b')); // arrives mid-flight
     sink.gate!();
     sink.gate = undefined;
     await flushing;
@@ -120,7 +130,7 @@ describe('BatchingSink overflow', () => {
     await Promise.resolve();
     sink.write(record('b'));
     sink.write(record('c'));
-    sink.write(record('d'));           // queue is full — dropped
+    sink.write(record('d')); // queue is full — dropped
     sink.gate!();
     sink.gate = undefined;
     await flushing;
@@ -137,7 +147,7 @@ describe('BatchingSink overflow', () => {
     await Promise.resolve();
     sink.write(record('b'));
     sink.write(record('c'));
-    sink.write(record('d'));           // pushes 'b' out
+    sink.write(record('d')); // pushes 'b' out
     sink.gate!();
     sink.gate = undefined;
     await flushing;
@@ -375,23 +385,25 @@ describe('validateDeliveryOptions', () => {
   });
 
   it('names the dotted path of the offending field', () => {
-    expect(() => validateDeliveryOptions('FileSinkOptions', { maxBatchSize: 0 }))
-      .toThrow(/delivery\.maxBatchSize must be an integer >= 1/);
+    expect(() => validateDeliveryOptions('FileSinkOptions', { maxBatchSize: 0 })).toThrow(
+      /delivery\.maxBatchSize must be an integer >= 1/,
+    );
   });
 
   it('rejects an unknown overflow policy', () => {
-    expect(() => validateDeliveryOptions('FileSinkOptions', { overflow: 'reject' as 'drop-new' }))
-      .toThrow(OptionsError);
+    expect(() => validateDeliveryOptions('FileSinkOptions', { overflow: 'reject' as 'drop-new' })).toThrow(OptionsError);
   });
 
   it('rejects a backoff ceiling below the floor', () => {
-    expect(() => validateDeliveryOptions('FileSinkOptions', { minBackoffMs: 1_000, maxBackoffMs: 500 }))
-      .toThrow(/delivery\.maxBackoffMs must be >= delivery\.minBackoffMs/);
+    expect(() => validateDeliveryOptions('FileSinkOptions', { minBackoffMs: 1_000, maxBackoffMs: 500 })).toThrow(
+      /delivery\.maxBackoffMs must be >= delivery\.minBackoffMs/,
+    );
   });
 
   it('rejects a batch larger than the queue it is drawn from', () => {
-    expect(() => validateDeliveryOptions('FileSinkOptions', { maxBatchSize: 100, queueCapacity: 10 }))
-      .toThrow(/delivery\.maxBatchSize must be <= delivery\.queueCapacity/);
+    expect(() => validateDeliveryOptions('FileSinkOptions', { maxBatchSize: 100, queueCapacity: 10 })).toThrow(
+      /delivery\.maxBatchSize must be <= delivery\.queueCapacity/,
+    );
   });
 
   it('rejects a jitter factor outside [0, 1]', () => {

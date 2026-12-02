@@ -43,12 +43,7 @@ afterEach(async () => {
  * older release wrote reaches it the same way the tag-table migration suite
  * does.
  */
-function rewriteTagColumn(
-  journal: SqliteJournal,
-  persistenceId: string,
-  sequenceNr: number,
-  commaSeparatedTags: string,
-): void {
+function rewriteTagColumn(journal: SqliteJournal, persistenceId: string, sequenceNr: number, commaSeparatedTags: string): void {
   const internal = journal as unknown as {
     db: { prepare(sql: string): { run(...args: unknown[]): unknown } };
   };
@@ -82,7 +77,10 @@ async function copyAndCatch(
   return migrateBetweenJournals(legacySource, target, {
     persistenceIds: orderedPersistenceIds,
     ...options,
-  }).then(() => undefined, (e: unknown) => e as Error);
+  }).then(
+    () => undefined,
+    (e: unknown) => e as Error,
+  );
 }
 
 describe('migrateBetweenJournals — legacy tag lists (#740)', () => {

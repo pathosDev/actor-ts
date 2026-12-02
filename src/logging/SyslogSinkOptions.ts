@@ -4,11 +4,7 @@ import { LogLevel } from '../Logger.js';
 import type { TlsTransportOptionsType } from '../runtime/tcp/TcpBackend.js';
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
-import {
-  readDeliveryOptionsFromConfig,
-  validateDeliveryOptions,
-  type DeliveryOptionsType,
-} from './DeliveryOptions.js';
+import { readDeliveryOptionsFromConfig, validateDeliveryOptions, type DeliveryOptionsType } from './DeliveryOptions.js';
 import { isLogLevel, LOG_LEVEL_REASON } from './LogLevelName.js';
 import { isSinkEnabled, readSinkMinLevel, sinkLeaf } from './SinkConfig.js';
 import { DEFAULT_SYSLOG_FACILITY, type SyslogFraming } from './SyslogFrame.js';

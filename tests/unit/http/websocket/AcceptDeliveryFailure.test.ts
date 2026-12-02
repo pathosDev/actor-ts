@@ -43,7 +43,12 @@ type In = { kind: 'ping' };
 type Out = { kind: 'pong' };
 
 const request: HttpRequest = {
-  method: 'GET', path: '/ws', headers: {}, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/ws',
+  headers: {},
+  query: {},
+  params: {},
+  body: null,
 };
 
 /**
@@ -62,7 +67,9 @@ class ProbeSocket implements WebsocketSocketAdapter {
   private listeners: WebsocketListeners | null = null;
   private pendingClose: { code: number; reason: string } | null = null;
 
-  send(): void { /* nothing outbound under test */ }
+  send(): void {
+    /* nothing outbound under test */
+  }
   close(code?: number, reason?: string): void {
     if (this.readyState === 3) return;
     this.readyState = 3;
@@ -75,7 +82,10 @@ class ProbeSocket implements WebsocketSocketAdapter {
     this.attachCount += 1;
     this.listeners = {
       onMessage: (data) => l.onMessage(data),
-      onClose: (code, reason) => { this.received.push({ code, reason }); l.onClose(code, reason); },
+      onClose: (code, reason) => {
+        this.received.push({ code, reason });
+        l.onClose(code, reason);
+      },
       onError: (error) => l.onError(error),
     };
     const pending = this.pendingClose;
@@ -92,8 +102,12 @@ class ProbeSocket implements WebsocketSocketAdapter {
  * transpiles without noticing and only `typecheck:dev` reports it.
  */
 class RecordingHub extends WebsocketServerActor<Out, In> {
-  constructor(private readonly observed: string[]) { super(); }
-  onMessage(): void { /* no inbound frames here */ }
+  constructor(private readonly observed: string[]) {
+    super();
+  }
+  onMessage(): void {
+    /* no inbound frames here */
+  }
   protected override onClientConnected(connection: WebsocketConnection<Out>): void {
     this.observed.push(`connected:${connection.id}`);
   }
@@ -107,7 +121,12 @@ class RecordingHub extends WebsocketServerActor<Out, In> {
  * and then left un-handled for as long as the watchdog needs.
  */
 class ParkedHub extends RecordingHub {
-  constructor(observed: string[], private readonly gate: Promise<void>) { super(observed); }
+  constructor(
+    observed: string[],
+    private readonly gate: Promise<void>,
+  ) {
+    super(observed);
+  }
   override async onReceive(message: never): Promise<void> {
     await this.gate;
     await super.onReceive(message);
@@ -125,9 +144,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string, scheduler?: ManualScheduler): ActorSystem {
-  let systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (scheduler) systemOptions = systemOptions.withScheduler(scheduler);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
@@ -172,13 +189,19 @@ describe('wireConnection — the accept watchdog (#717)', () => {
     const scheduler = new ManualScheduler();
     const system = newSystem('ws-accept-watchdog', scheduler);
     const seen: string[] = [];
-    let openGate = (): void => { /* replaced below */ };
-    const gate = new Promise<void>((resolve) => { openGate = () => resolve(); });
+    let openGate = (): void => {
+      /* replaced below */
+    };
+    const gate = new Promise<void>((resolve) => {
+      openGate = () => resolve();
+    });
     openGates.push(openGate);
     const hub = system.spawn(() => new ParkedHub(seen, gate), 'hub') as WebsocketServerRef<Out, In>;
 
     const policy: ResolvedWebsocketPolicy = {
-      ...DEFAULT_WEBSOCKET_POLICY, maxConnections: 1, acceptTimeoutMs: 5_000,
+      ...DEFAULT_WEBSOCKET_POLICY,
+      maxConnections: 1,
+      acceptTimeoutMs: 5_000,
     };
     const wire = (socket: ProbeSocket): void => {
       wireConnection<Out, In>(system, hub, request, socket, jsonCodec<Out, In>(), policy);
@@ -217,16 +240,20 @@ describe('wireConnection — the accept watchdog (#717)', () => {
     const scheduler = new ManualScheduler();
     const system = newSystem('ws-accept-watchdog-late', scheduler);
     const seen: string[] = [];
-    let openGate = (): void => { /* replaced below */ };
-    const gate = new Promise<void>((resolve) => { openGate = () => resolve(); });
+    let openGate = (): void => {
+      /* replaced below */
+    };
+    const gate = new Promise<void>((resolve) => {
+      openGate = () => resolve();
+    });
     openGates.push(openGate);
     const hub = system.spawn(() => new ParkedHub(seen, gate), 'hub') as WebsocketServerRef<Out, In>;
 
     const socket = new ProbeSocket();
-    wireConnection<Out, In>(
-      system, hub, request, socket, jsonCodec<Out, In>(),
-      { ...DEFAULT_WEBSOCKET_POLICY, acceptTimeoutMs: 5_000 },
-    );
+    wireConnection<Out, In>(system, hub, request, socket, jsonCodec<Out, In>(), {
+      ...DEFAULT_WEBSOCKET_POLICY,
+      acceptTimeoutMs: 5_000,
+    });
     scheduler.advance(5_000);
     expect(socket.closeCalls).toEqual([{ code: 1013, reason: 'connection setup timed out' }]);
 
@@ -256,10 +283,10 @@ describe('wireConnection — the accept watchdog (#717)', () => {
     const hub = system.spawn(() => new RecordingHub(seen), 'hub') as WebsocketServerRef<Out, In>;
 
     const socket = new ProbeSocket();
-    wireConnection<Out, In>(
-      system, hub, request, socket, jsonCodec<Out, In>(),
-      { ...DEFAULT_WEBSOCKET_POLICY, acceptTimeoutMs: 5_000 },
-    );
+    wireConnection<Out, In>(system, hub, request, socket, jsonCodec<Out, In>(), {
+      ...DEFAULT_WEBSOCKET_POLICY,
+      acceptTimeoutMs: 5_000,
+    });
     await awaitCondition(() => seen.length === 1, {
       timeoutMs: 4_000,
       label: 'the connection actor spawned and reported itself connected',
@@ -280,10 +307,10 @@ describe('wireConnection — the accept watchdog (#717)', () => {
     const seen: string[] = [];
     const hub = system.spawn(() => new RecordingHub(seen), 'hub') as WebsocketServerRef<Out, In>;
 
-    wireConnection<Out, In>(
-      system, hub, request, new ProbeSocket(), jsonCodec<Out, In>(),
-      { ...DEFAULT_WEBSOCKET_POLICY, acceptTimeoutMs: Infinity },
-    );
+    wireConnection<Out, In>(system, hub, request, new ProbeSocket(), jsonCodec<Out, In>(), {
+      ...DEFAULT_WEBSOCKET_POLICY,
+      acceptTimeoutMs: Infinity,
+    });
     expect(scheduler.pendingCount).toBe(0);
   });
 });

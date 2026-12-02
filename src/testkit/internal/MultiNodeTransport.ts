@@ -26,20 +26,26 @@ import type { Transport, WireHandler } from '../../cluster/Transport.js';
 export class MultiNodeTransport implements Transport {
   private static registry = new Map<string, MultiNodeTransport>();
 
-  private handler: WireHandler = () => { /* no-op */ };
+  private handler: WireHandler = () => {
+    /* no-op */
+  };
   private stopped = false;
   private readonly blockedOutgoing = new Set<string>();
 
   constructor(private identity: NodeAddress) {}
 
-  get self(): NodeAddress { return this.identity; }
+  get self(): NodeAddress {
+    return this.identity;
+  }
 
   /** See `Transport.adoptIdentity`; the registry key is the address, which does not change. */
   adoptIdentity(self: NodeAddress): void {
     if (self.toString() === this.identity.toString()) this.identity = self;
   }
 
-  setHandler(handler: WireHandler): void { this.handler = handler; }
+  setHandler(handler: WireHandler): void {
+    this.handler = handler;
+  }
 
   async start(): Promise<void> {
     MultiNodeTransport.registry.set(this.self.toString(), this);
@@ -69,7 +75,9 @@ export class MultiNodeTransport implements Transport {
     });
   }
 
-  disconnect(_peer: NodeAddress): void { /* stateless registry */ }
+  disconnect(_peer: NodeAddress): void {
+    /* stateless registry */
+  }
 
   peers(): NodeAddress[] {
     return Array.from(MultiNodeTransport.registry.keys())

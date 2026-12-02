@@ -5,12 +5,7 @@
  *
  *   bun run examples/mailbox/bounded-overflow.ts
  */
-import {
-  Actor,
-  ActorSystem,
-  BoundedMailbox,
-  ActorOptions,
-} from '../../src/index.js';
+import { Actor, ActorSystem, BoundedMailbox, ActorOptions } from '../../src/index.js';
 
 class SlowPrinter extends Actor<number> {
   override async onReceive(n: number): Promise<void> {
@@ -21,8 +16,9 @@ class SlowPrinter extends Actor<number> {
 
 async function main(): Promise<void> {
   const system = ActorSystem.create('bnd-hello');
-  const printerOptions = ActorOptions.create<number>()
-    .withMailbox(() => new BoundedMailbox<number>({ capacity: 2, overflow: 'drop-head' }) as never);
+  const printerOptions = ActorOptions.create<number>().withMailbox(
+    () => new BoundedMailbox<number>({ capacity: 2, overflow: 'drop-head' }) as never,
+  );
   const ref = system.spawnAnonymous(SlowPrinter, printerOptions);
 
   for (let i = 0; i < 10; i++) ref.tell(i);

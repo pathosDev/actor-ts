@@ -121,7 +121,13 @@ export function resolveClientIpBehindProxies(
   if (!peer) return undefined;
   const forwarded = request.headers[forwardedHeader];
   const chain = forwarded
-    ? [...forwarded.split(',').map((entry) => entry.trim()).filter((entry) => entry.length > 0), peer]
+    ? [
+        ...forwarded
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter((entry) => entry.length > 0),
+        peer,
+      ]
     : [peer];
   for (let index = chain.length - 1; index >= 0; index -= 1) {
     const candidate = chain[index];

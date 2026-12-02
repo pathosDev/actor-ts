@@ -43,9 +43,7 @@ type Node = {
 };
 
 async function startNode(systemName: string, port: number, seeds: string[]): Promise<Node> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(systemName, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -58,7 +56,11 @@ async function startNode(systemName: string, port: number, seeds: string[]): Pro
 }
 
 async function stop(n: Node): Promise<void> {
-  try { await n.cluster.leave(); } catch { /* */ }
+  try {
+    await n.cluster.leave();
+  } catch {
+    /* */
+  }
   await n.sys.terminate();
 }
 
@@ -120,7 +122,9 @@ describe('LogContext — cross-node propagation', () => {
   test('without a run() scope, cross-node tells carry no context', async () => {
     const observed: Array<Record<string, unknown>> = [];
     class Echo extends Actor<string> {
-      override onReceive(_m: string): void { observed.push({ ...LogContext.get() }); }
+      override onReceive(_m: string): void {
+        observed.push({ ...LogContext.get() });
+      }
     }
 
     const sysName = 'mdc-xnode-empty';
@@ -129,11 +133,7 @@ describe('LogContext — cross-node propagation', () => {
     try {
       await waitFor(() => nodeA.cluster.upMembers().length === 2);
       nodeB.sys.spawn(Echo, 'echo');
-      const echoOnB = new RemoteActorRef<string>(
-        nodeB.cluster.selfAddress,
-        `actor-ts://${sysName}/user/echo`,
-        nodeA.cluster,
-      );
+      const echoOnB = new RemoteActorRef<string>(nodeB.cluster.selfAddress, `actor-ts://${sysName}/user/echo`, nodeA.cluster);
 
       // No run() — tell goes through with empty context.
       echoOnB.tell('plain');

@@ -62,7 +62,11 @@ beforeEach(() => {
 afterEach(async () => {
   restore();
   for (const node of nodes.splice(0)) {
-    try { node.cluster.singleton.stop('echo'); } catch { /* a case that failed before starting it */ }
+    try {
+      node.cluster.singleton.stop('echo');
+    } catch {
+      /* a case that failed before starting it */
+    }
     await node.cluster.leave();
     await node.kit.system.terminate();
   }
@@ -105,18 +109,14 @@ describe('a singleton under use-lease = on, and the code that outranks it (#1454
     const node = await startNodeFromConfig(systemName, 60_101);
     const probe = node.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
+      override preStart(): void {
+        probe.tell('started');
+      }
       override onReceive(): void {}
     }
-    const explicitOptions = LeaseOptions.create()
-      .withName(`${systemName}-explicit`)
-      .withOwner('this-node')
-      .withTtlMs(5_000);
+    const explicitOptions = LeaseOptions.create().withName(`${systemName}-explicit`).withOwner('this-node').withTtlMs(5_000);
     const explicit = new InMemoryLease(explicitOptions);
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo)
-      .withLease(explicit);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo).withLease(explicit);
 
     node.cluster.singleton.start(singletonOptions);
     await awaitCondition(() => node.cluster.leader().nonEmpty, { label: 'the node became leader' });
@@ -132,13 +132,12 @@ describe('a singleton under use-lease = on, and the code that outranks it (#1454
     const node = await startNodeFromConfig(systemName, 60_102);
     const probe = node.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
+      override preStart(): void {
+        probe.tell('started');
+      }
       override onReceive(): void {}
     }
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo)
-      .withUseLease(false);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo).withUseLease(false);
 
     node.cluster.singleton.start(singletonOptions);
     await awaitCondition(() => node.cluster.leader().nonEmpty, { label: 'the node became leader' });
@@ -156,12 +155,12 @@ describe('a singleton under use-lease = on, and the code that outranks it (#1454
     const node = await startNodeFromConfig(systemName, 60_103);
     const probe = node.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
+      override preStart(): void {
+        probe.tell('started');
+      }
       override onReceive(): void {}
     }
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo);
 
     node.cluster.singleton.start(singletonOptions);
     await awaitCondition(() => node.cluster.leader().nonEmpty, { label: 'the node became leader' });

@@ -34,7 +34,8 @@
  * event loop alive past the last line (#1196).
  */
 export const name = 'websocket close arguments';
-export const description = 'abort() and close() with a reserved code or a 200-byte reason close the socket and give its maxConnections slot back, on Fastify and on Hono';
+export const description =
+  'abort() and close() with a reserved code or a 200-byte reason close the socket and give its maxConnections slot back, on Fastify and on Hono';
 
 /** Per wait: a loopback close lands in milliseconds, so this is headroom for a loaded CI runner. */
 const CLIENT_BUDGET_MS = 3_000;
@@ -94,7 +95,11 @@ async function closeSeenAfter(url, request, clients) {
   const client = await openClient(url, clients);
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
-      reject(new Error(`the client was still connected ${CLIENT_BUDGET_MS} ms after ${describeRequest(request)} (readyState ${client.readyState})`));
+      reject(
+        new Error(
+          `the client was still connected ${CLIENT_BUDGET_MS} ms after ${describeRequest(request)} (readyState ${client.readyState})`,
+        ),
+      );
     }, CLIENT_BUDGET_MS);
     client.addEventListener('close', (event) => {
       clearTimeout(timer);
@@ -117,7 +122,11 @@ async function expectAnswered(url, request, clients) {
     });
     client.addEventListener('close', (event) => {
       clearTimeout(timer);
-      reject(new Error(`a second client was closed with ${event.code} '${event.reason}' after ${describeRequest(request)} — the first one still held the route's only slot`));
+      reject(
+        new Error(
+          `a second client was closed with ${event.code} '${event.reason}' after ${describeRequest(request)} — the first one still held the route's only slot`,
+        ),
+      );
     });
     client.send(JSON.stringify({ kind: 'ping', n: 2 }));
   });
@@ -125,7 +134,8 @@ async function expectAnswered(url, request, clients) {
 
 export async function run({ actorTs, runtime, loadEntry }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
-  const { FastifyBackend, HonoBackend, HttpExtensionId, WebsocketRouteOptions, WebsocketServerActor, websocket } = await loadEntry('http');
+  const { FastifyBackend, HonoBackend, HttpExtensionId, WebsocketRouteOptions, WebsocketServerActor, websocket } =
+    await loadEntry('http');
 
   if (typeof globalThis.WebSocket !== 'function') {
     console.log(`  (skipped: no WebSocket client on ${runtime})`);
@@ -158,9 +168,7 @@ export async function run({ actorTs, runtime, loadEntry }) {
     // Node's can, Deno's standard WebSocket cannot (13309751d).
     { name: 'hono', create: () => new HonoBackend(), terminates: runtime !== 'deno', needs: 'hono' },
   ];
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const checked = [];
   // Every request runs on a system and a route of its own, so one that fails
   // does not disturb the next — and a red run names every combination at once.
@@ -184,7 +192,8 @@ export async function run({ actorTs, runtime, loadEntry }) {
         const hub = system.spawn(ClosingHub, 'hub');
         const routeOptions = WebsocketRouteOptions.create().withMaxConnections(1);
         try {
-          binding = await system.extension(HttpExtensionId)
+          binding = await system
+            .extension(HttpExtensionId)
             .newServerAt('127.0.0.1', 0)
             .useBackend(backend.create())
             .bind(websocket('/ws', hub, routeOptions));
@@ -198,7 +207,9 @@ export async function run({ actorTs, runtime, loadEntry }) {
             const seen = await closeSeenAfter(url, request, clients);
             const expected = expectedClose(request, backend.terminates, runtime);
             if (seen.code !== expected.code || (expected.reason !== null && seen.reason !== expected.reason)) {
-              throw new Error(`the client read ${seen.code} '${seen.reason}', expected ${expected.code}${expected.reason === null ? '' : ` '${expected.reason}'`}`);
+              throw new Error(
+                `the client read ${seen.code} '${seen.reason}', expected ${expected.code}${expected.reason === null ? '' : ` '${expected.reason}'`}`,
+              );
             }
             await expectAnswered(url, request, clients);
             checked.push(`${backend.name} ${describeRequest(request)}`);
@@ -208,7 +219,11 @@ export async function run({ actorTs, runtime, loadEntry }) {
         }
       } finally {
         for (const client of clients) {
-          try { client.close(); } catch { /* already closed */ }
+          try {
+            client.close();
+          } catch {
+            /* already closed */
+          }
         }
         if (binding) await binding.unbind().catch(() => {});
         await system.terminate();

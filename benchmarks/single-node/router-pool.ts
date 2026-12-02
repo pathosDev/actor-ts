@@ -15,24 +15,16 @@
  *
  *   bun run benchmarks/single-node/router-pool.ts
  */
-import {
-  Actor,
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-  Router,
-  type ActorRef,
-} from '../../src/index.js';
+import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, Router, type ActorRef } from '../../src/index.js';
 import { runGroup } from '../lib/harness.js';
 
-const SIMULATED_IO_MS = 2;        // per-job async wait (Windows setTimeout granularity ~15ms)
-const CPU_BURST_ITERS = 20_000;   // per-job tight arithmetic loop
-const JOBS_PER_ITERATION = 100;   // work items per benchmark iteration
-const MEASURED_ITERATIONS = 10;   // harness iterations — total walltime dominates here
-const STRATEGY_POOL_SIZE = 8;     // fixed pool size for the strategy comparison
+const SIMULATED_IO_MS = 2; // per-job async wait (Windows setTimeout granularity ~15ms)
+const CPU_BURST_ITERS = 20_000; // per-job tight arithmetic loop
+const JOBS_PER_ITERATION = 100; // work items per benchmark iteration
+const MEASURED_ITERATIONS = 10; // harness iterations — total walltime dominates here
+const STRATEGY_POOL_SIZE = 8; // fixed pool size for the strategy comparison
 
-type Counter = { n: number; };
+type Counter = { n: number };
 
 function makeWorker(counter: Counter): Actor<'work'> {
   class Worker extends Actor<'work'> {
@@ -50,9 +42,9 @@ function makeWorker(counter: Counter): Actor<'work'> {
 async function runPooled(system: ActorSystem, routees: number): Promise<void> {
   const counter: Counter = { n: 0 };
   const workerFactory = () => makeWorker(counter);
-  const ref = (routees === 1
-    ? system.spawnAnonymous(workerFactory)
-    : system.spawnAnonymous(Router.roundRobin(routees, workerFactory))) as ActorRef<'work'>;
+  const ref = (
+    routees === 1 ? system.spawnAnonymous(workerFactory) : system.spawnAnonymous(Router.roundRobin(routees, workerFactory))
+  ) as ActorRef<'work'>;
 
   // Warm-up: run one full batch before the measured loop so the routees
   // have started and the event loop has reached steady state.
@@ -61,22 +53,19 @@ async function runPooled(system: ActorSystem, routees: number): Promise<void> {
   counter.n = 0;
 
   const label = routees === 1 ? 'single worker (no router)' : `pool of ${routees}`;
-  await runGroup(
-    `single-node · router-pool (${JOBS_PER_ITERATION} jobs / iter, ${SIMULATED_IO_MS}ms I/O each)`,
-    [
-      {
-        name: label,
-        unit: 'job',
-        iterations: MEASURED_ITERATIONS,
-        opsPerIteration: JOBS_PER_ITERATION,
-        run: async () => {
-          const start = counter.n;
-          for (let i = 0; i < JOBS_PER_ITERATION; i++) ref.tell('work');
-          while (counter.n < start + JOBS_PER_ITERATION) await Bun.sleep(1);
-        },
+  await runGroup(`single-node · router-pool (${JOBS_PER_ITERATION} jobs / iter, ${SIMULATED_IO_MS}ms I/O each)`, [
+    {
+      name: label,
+      unit: 'job',
+      iterations: MEASURED_ITERATIONS,
+      opsPerIteration: JOBS_PER_ITERATION,
+      run: async () => {
+        const start = counter.n;
+        for (let i = 0; i < JOBS_PER_ITERATION; i++) ref.tell('work');
+        while (counter.n < start + JOBS_PER_ITERATION) await Bun.sleep(1);
       },
-    ],
-  );
+    },
+  ]);
 
   ref.stop();
 }
@@ -125,39 +114,38 @@ async function runStrategies(system: ActorSystem): Promise<void> {
   await feed(roundRobinPool, roundRobinCounter);
   await feed(smallestPool, smallestCounter);
 
-  await runGroup(
-    `single-node · router-strategy (pool of ${STRATEGY_POOL_SIZE}, ${JOBS_PER_ITERATION} jobs / iter)`,
-    [
-      {
-        name: 'round-robin',
-        unit: 'job',
-        iterations: MEASURED_ITERATIONS,
-        opsPerIteration: JOBS_PER_ITERATION,
-        run: async () => { await feed(roundRobinPool, roundRobinCounter); },
+  await runGroup(`single-node · router-strategy (pool of ${STRATEGY_POOL_SIZE}, ${JOBS_PER_ITERATION} jobs / iter)`, [
+    {
+      name: 'round-robin',
+      unit: 'job',
+      iterations: MEASURED_ITERATIONS,
+      opsPerIteration: JOBS_PER_ITERATION,
+      run: async () => {
+        await feed(roundRobinPool, roundRobinCounter);
       },
-      {
-        name: 'smallest-mailbox',
-        unit: 'job',
-        iterations: MEASURED_ITERATIONS,
-        opsPerIteration: JOBS_PER_ITERATION,
-        run: async () => { await feed(smallestPool, smallestCounter); },
+    },
+    {
+      name: 'smallest-mailbox',
+      unit: 'job',
+      iterations: MEASURED_ITERATIONS,
+      opsPerIteration: JOBS_PER_ITERATION,
+      run: async () => {
+        await feed(smallestPool, smallestCounter);
       },
-    ],
-  );
+    },
+  ]);
 
   roundRobinPool.stop();
   smallestPool.stop();
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-router', systemOptions);
 
   console.log(
     `\n  Router pool scaling — ${JOBS_PER_ITERATION} async jobs per iteration,\n`
-    + `  each job = ${SIMULATED_IO_MS}ms sleep + ${CPU_BURST_ITERS.toLocaleString('en-US')}-iter CPU burst\n`,
+      + `  each job = ${SIMULATED_IO_MS}ms sleep + ${CPU_BURST_ITERS.toLocaleString('en-US')}-iter CPU burst\n`,
   );
 
   for (const routees of [1, 2, 4, 8, 16] as const) {
@@ -166,7 +154,7 @@ async function main(): Promise<void> {
 
   console.log(
     `\n  Routing strategy — what the smallest-mailbox depth scan costs\n`
-    + `  against round-robin at a pool of ${STRATEGY_POOL_SIZE}\n`,
+      + `  against round-robin at a pool of ${STRATEGY_POOL_SIZE}\n`,
   );
   await runStrategies(system);
 

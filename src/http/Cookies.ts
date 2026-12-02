@@ -100,7 +100,11 @@ export function parseCookies(header: string | undefined): Readonly<Record<string
     if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
       value = value.slice(1, -1);
     }
-    try { value = decodeURIComponent(value); } catch { /* not %-encoded — keep raw */ }
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      /* not %-encoded — keep raw */
+    }
     out[name] = value;
     count++;
   }

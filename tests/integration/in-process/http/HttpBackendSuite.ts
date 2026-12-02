@@ -185,14 +185,23 @@ function failingAtOnce(): ReadableStream<Uint8Array> {
  */
 function neverFirstChunk(onCancel: () => void): { readonly body: ReadableStream<Uint8Array>; readonly pulled: Promise<void> } {
   let signalPulled!: () => void;
-  const pulled = new Promise<void>((resolve) => { signalPulled = resolve; });
-  const body = new ReadableStream<Uint8Array>({
-    pull() {
-      signalPulled();
-      return new Promise<void>(() => { /* the first chunk never arrives */ });
+  const pulled = new Promise<void>((resolve) => {
+    signalPulled = resolve;
+  });
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull() {
+        signalPulled();
+        return new Promise<void>(() => {
+          /* the first chunk never arrives */
+        });
+      },
+      cancel() {
+        onCancel();
+      },
     },
-    cancel() { onCancel(); },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
   return { body, pulled };
 }
 
@@ -204,7 +213,9 @@ function endlessStream(onCancel: () => void): ReadableStream<Uint8Array> {
       await new Promise<void>((resolve) => setTimeout(resolve, 5)); // the source's own pace, like real I/O — nothing is asserted on it
       controller.enqueue(chunk.slice());
     },
-    cancel() { onCancel(); },
+    cancel() {
+      onCancel();
+    },
   });
 }
 
@@ -251,9 +262,20 @@ async function settledOutcomeOf(response: Promise<Response>): Promise<{ status: 
 function connectionRefused(port: number): Promise<boolean> {
   return new Promise((resolve) => {
     const socket = connect({ host: '127.0.0.1', port });
-    const timer = setTimeout(() => { socket.destroy(); resolve(false); }, 1_000);
-    socket.once('connect', () => { clearTimeout(timer); socket.destroy(); resolve(false); });
-    socket.once('error', () => { clearTimeout(timer); socket.destroy(); resolve(true); });
+    const timer = setTimeout(() => {
+      socket.destroy();
+      resolve(false);
+    }, 1_000);
+    socket.once('connect', () => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once('error', () => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(true);
+    });
   });
 }
 
@@ -272,21 +294,40 @@ class RawConnection {
 
   constructor(port: number) {
     this.socket = connect({ host: '127.0.0.1', port });
-    this.socket.on('data', (chunk: Buffer) => { this.received += chunk.toString('latin1'); });
-    this.socket.on('error', () => { /* a reset is a close, observed below */ });
+    this.socket.on('data', (chunk: Buffer) => {
+      this.received += chunk.toString('latin1');
+    });
+    this.socket.on('error', () => {
+      /* a reset is a close, observed below */
+    });
     this.opened = new Promise((resolve) => this.socket.once('connect', () => resolve()));
-    this.closed = new Promise((resolve) => this.socket.once('close', () => { this.closedFlag = true; resolve(); }));
+    this.closed = new Promise((resolve) =>
+      this.socket.once('close', () => {
+        this.closedFlag = true;
+        resolve();
+      }),
+    );
   }
 
-  get text(): string { return this.received; }
-  get isClosed(): boolean { return this.closedFlag; }
+  get text(): string {
+    return this.received;
+  }
+  get isClosed(): boolean {
+    return this.closedFlag;
+  }
 
-  write(data: string): void { this.socket.write(data); }
+  write(data: string): void {
+    this.socket.write(data);
+  }
 
   /** How many complete status lines have arrived. */
-  responseCount(): number { return (this.received.match(/HTTP\/1\.1 \d{3}/g) ?? []).length; }
+  responseCount(): number {
+    return (this.received.match(/HTTP\/1\.1 \d{3}/g) ?? []).length;
+  }
 
-  destroy(): void { this.socket.destroy(); }
+  destroy(): void {
+    this.socket.destroy();
+  }
 }
 
 /** A complete keep-alive GET for `target`. */
@@ -297,7 +338,9 @@ function rawGet(target: string, extraHeaders = ''): string {
 // ─── Fixtures shared by several cases ────────────────────────────────────────
 
 /** What a CSRF or auth rejection does: short-circuit by throwing, never returning. */
-const rejecting: Middleware = async () => { throw new HttpError(Status.Forbidden, 'CSRF verification failed'); };
+const rejecting: Middleware = async () => {
+  throw new HttpError(Status.Forbidden, 'CSRF verification failed');
+};
 
 const ALLOWED_ORIGIN = 'https://app.example';
 
@@ -312,22 +355,26 @@ type SeenRequest = {
   readonly remoteAddress: string | null;
 };
 
-const echo = (request: HttpRequest): HttpResponse => completeJson(Status.OK, {
-  method: request.method,
-  path: request.path,
-  query: request.query,
-  params: request.params,
-  headers: request.headers,
-  bodyLength: request.body?.byteLength ?? 0,
-  remoteAddress: request.remoteAddress ?? null,
-} satisfies SeenRequest);
+const echo = (request: HttpRequest): HttpResponse =>
+  completeJson(Status.OK, {
+    method: request.method,
+    path: request.path,
+    query: request.query,
+    params: request.params,
+    headers: request.headers,
+    bodyLength: request.body?.byteLength ?? 0,
+    remoteAddress: request.remoteAddress ?? null,
+  } satisfies SeenRequest);
 
 /** Route that reports how many bytes of body actually reached the handler. */
 function echoLength(seen?: { called: boolean }): Route {
-  return path('up', post((request) => {
-    if (seen) seen.called = true;
-    return completeJson(Status.OK, { length: request.body?.byteLength ?? 0 });
-  }));
+  return path(
+    'up',
+    post((request) => {
+      if (seen) seen.called = true;
+      return completeJson(Status.OK, { length: request.body?.byteLength ?? 0 });
+    }),
+  );
 }
 
 async function postBytes(url: string, byteLength: number): Promise<Response> {
@@ -344,12 +391,17 @@ const HANDLER_WORK_MS = 600;
 /** A route that signals when its handler is entered, then answers after {@link HANDLER_WORK_MS}. */
 function slowRoute(): { route: Route; entered: Promise<void> } {
   let signal!: () => void;
-  const entered = new Promise<void>((resolve) => { signal = resolve; });
-  const route = path('slow', get(async () => {
-    signal();
-    await new Promise<void>((resolve) => setTimeout(resolve, HANDLER_WORK_MS)); // the handler's own work, inside which the shutdown starts
-    return complete(Status.OK, 'done');
-  }));
+  const entered = new Promise<void>((resolve) => {
+    signal = resolve;
+  });
+  const route = path(
+    'slow',
+    get(async () => {
+      signal();
+      await new Promise<void>((resolve) => setTimeout(resolve, HANDLER_WORK_MS)); // the handler's own work, inside which the shutdown starts
+      return complete(Status.OK, 'done');
+    }),
+  );
   return { route, entered };
 }
 
@@ -364,7 +416,11 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
     afterEach(async () => {
       while (live.length) {
         const { binding, system } = live.shift()!;
-        try { await binding.unbind(); } catch { /* already unbound by the case */ }
+        try {
+          await binding.unbind();
+        } catch {
+          /* already unbound by the case */
+        }
         await system.terminate();
       }
     });
@@ -373,8 +429,8 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
       const system = ActorSystem.create(`http-contract-${label}`, systemOptions);
       try {
-        const backend = setup.backend
-          ?? (setup.serverOptions === undefined ? makeBackend() : makeBackendFor(setup.serverOptions));
+        const backend =
+          setup.backend ?? (setup.serverOptions === undefined ? makeBackend() : makeBackendFor(setup.serverOptions));
         let builder = system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).useBackend(backend);
         if (setup.serverOptions !== undefined) builder = builder.withServerOptions(setup.serverOptions);
         if (setup.errorHandler !== undefined) builder = builder.withErrorHandler(setup.errorHandler);
@@ -401,30 +457,48 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       test(`${label} throws on a repeated method+pattern`, () => {
         const backend = makeBackend();
         backend.registerRoute({ method: 'GET', pattern: '/admin', handler: () => complete(Status.OK, 'first') });
-        expect(() => backend.registerRoute({ method: 'GET', pattern: '/admin', handler: () => complete(Status.OK, 'second') }))
-          .toThrow(`${backend.constructor.name}: duplicate GET route for pattern "/admin".`);
+        expect(() =>
+          backend.registerRoute({ method: 'GET', pattern: '/admin', handler: () => complete(Status.OK, 'second') }),
+        ).toThrow(`${backend.constructor.name}: duplicate GET route for pattern "/admin".`);
       });
 
       test(`${label} still accepts the same pattern under another method`, () => {
         const backend = makeBackend();
         backend.registerRoute({ method: 'GET', pattern: '/orders', handler: () => complete(Status.OK, 'list') });
-        expect(() => backend.registerRoute({ method: 'POST', pattern: '/orders', handler: () => complete(Status.Created, 'created') }))
-          .not.toThrow();
+        expect(() =>
+          backend.registerRoute({ method: 'POST', pattern: '/orders', handler: () => complete(Status.Created, 'created') }),
+        ).not.toThrow();
       });
     });
 
     // ── The request as the handler sees it, the response as the client does ──
     describe('request normalisation and response round trip', () => {
-      const routes = (): Route => concat(
-        path('orders', get(echo)),
-        path('orders', path(':id', concat(get(echo), post(echo)))),
-        path('created', post(() => completeJson(Status.Created, { ok: true }, { 'x-custom': 'yes', location: '/created/1' }))),
-        path('bytes', get(() => ({ status: Status.OK, body: new Uint8Array([0, 1, 2, 255]) }))),
-        path('empty', get(() => complete(Status.NoContent))),
-        path('teapot', get(() => complete(418, 'short and stout'))),
-        path('cookie', get(() => complete(Status.OK, 'set', { 'set-cookie': 'session=abc; Path=/; HttpOnly' }))),
-        fallback(echo),
-      );
+      const routes = (): Route =>
+        concat(
+          path('orders', get(echo)),
+          path('orders', path(':id', concat(get(echo), post(echo)))),
+          path(
+            'created',
+            post(() => completeJson(Status.Created, { ok: true }, { 'x-custom': 'yes', location: '/created/1' })),
+          ),
+          path(
+            'bytes',
+            get(() => ({ status: Status.OK, body: new Uint8Array([0, 1, 2, 255]) })),
+          ),
+          path(
+            'empty',
+            get(() => complete(Status.NoContent)),
+          ),
+          path(
+            'teapot',
+            get(() => complete(418, 'short and stout')),
+          ),
+          path(
+            'cookie',
+            get(() => complete(Status.OK, 'set', { 'set-cookie': 'session=abc; Path=/; HttpOnly' })),
+          ),
+          fallback(echo),
+        );
 
       test('status, JSON body, content type and handler headers reach the client', async () => {
         const url = await urlOf(routes());
@@ -470,7 +544,7 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
           headers: { 'X-Mixed-Case': 'Value', cookie: 'a=1; b=2', 'content-type': 'application/octet-stream' },
           body: new Uint8Array(7),
         });
-        const seen = await response.json() as SeenRequest;
+        const seen = (await response.json()) as SeenRequest;
         expect(seen.method).toBe('POST');
         expect(seen.params).toEqual({ id: '42' });
         expect(seen.headers['x-mixed-case']).toBe('Value');
@@ -483,7 +557,7 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('a repeated query parameter arrives as an array, a single one as a string', async () => {
         const url = await urlOf(routes());
-        const seen = await (await fetch(`${url}/orders?tag=a&tag=b&page=2`)).json() as SeenRequest;
+        const seen = (await (await fetch(`${url}/orders?tag=a&tag=b&page=2`)).json()) as SeenRequest;
         expect(seen.query).toEqual({ tag: ['a', 'b'], page: '2' });
       });
 
@@ -493,42 +567,42 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       // default backend only (#601).
       test('a query string never reaches path — it is parsed into query', async () => {
         const url = await urlOf(routes());
-        const seen = await (await fetch(`${url}/orders?page=2&sort=asc`)).json() as SeenRequest;
+        const seen = (await (await fetch(`${url}/orders?page=2&sort=asc`)).json()) as SeenRequest;
         expect(seen.path).toBe('/orders');
         expect(seen.query).toEqual({ page: '2', sort: 'asc' });
       });
 
       test('a query-free request is unchanged', async () => {
         const url = await urlOf(routes());
-        const seen = await (await fetch(`${url}/orders`)).json() as SeenRequest;
+        const seen = (await (await fetch(`${url}/orders`)).json()) as SeenRequest;
         expect(seen.path).toBe('/orders');
         expect(seen.query).toEqual({});
       });
 
       test('a nested path keeps every segment and drops only the query', async () => {
         const url = await urlOf(routes());
-        const seen = await (await fetch(`${url}/orders/42?expand=lines`)).json() as SeenRequest;
+        const seen = (await (await fetch(`${url}/orders/42?expand=lines`)).json()) as SeenRequest;
         expect(seen.path).toBe('/orders/42');
         expect(seen.query).toEqual({ expand: 'lines' });
       });
 
       test('an unmatched path reaches the fallback without its query', async () => {
         const url = await urlOf(routes());
-        const seen = await (await fetch(`${url}/no/such/route?a=1`)).json() as SeenRequest;
+        const seen = (await (await fetch(`${url}/no/such/route?a=1`)).json()) as SeenRequest;
         expect(seen.path).toBe('/no/such/route');
         expect(seen.query).toEqual({ a: '1' });
       });
 
       test('a value containing an encoded question mark stays in query, not in path', async () => {
         const url = await urlOf(routes());
-        const seen = await (await fetch(`${url}/orders?q=a%3Fb`)).json() as SeenRequest;
+        const seen = (await (await fetch(`${url}/orders?q=a%3Fb`)).json()) as SeenRequest;
         expect(seen.path).toBe('/orders');
         expect(seen.query).toEqual({ q: 'a?b' });
       });
 
       test('a bare trailing question mark leaves an empty query and a clean path', async () => {
         const url = await urlOf(routes());
-        const seen = await (await fetch(`${url}/orders?`)).json() as SeenRequest;
+        const seen = (await (await fetch(`${url}/orders?`)).json()) as SeenRequest;
         expect(seen.path).toBe('/orders');
         expect(seen.query).toEqual({});
       });
@@ -537,7 +611,13 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
     describe('wildcard params[*]', () => {
       // Only the wildcard route, so no sibling route competes for the match.
       const routes = (): Route =>
-        path('assets', path('*', get((request) => complete(Status.OK, request.params['*'] ?? '<none>'))));
+        path(
+          'assets',
+          path(
+            '*',
+            get((request) => complete(Status.OK, request.params['*'] ?? '<none>')),
+          ),
+        );
 
       test('captures a multi-segment remainder', async () => {
         const url = await urlOf(routes());
@@ -559,7 +639,11 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
     // ── entity() over the body the backend handed in ─────────────────────────
     describe('entity() decoding', () => {
-      const routes = (): Route => path('decode', post((request) => completeJson(Status.OK, { decoded: entity(request) })));
+      const routes = (): Route =>
+        path(
+          'decode',
+          post((request) => completeJson(Status.OK, { decoded: entity(request) })),
+        );
 
       test('a JSON body decodes to the value that was sent', async () => {
         const url = await urlOf(routes());
@@ -574,7 +658,11 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('a malformed JSON body is a 400', async () => {
         const url = await urlOf(routes());
-        const response = await fetch(`${url}/decode`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"broken' });
+        const response = await fetch(`${url}/decode`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{"broken',
+        });
         expect(response.status).toBe(400);
         await response.text();
       });
@@ -588,17 +676,28 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('a content type no serializer decodes is a 415', async () => {
         const url = await urlOf(routes());
-        const response = await fetch(`${url}/decode`, { method: 'POST', headers: { 'content-type': 'application/x-unknown' }, body: 'x' });
+        const response = await fetch(`${url}/decode`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-unknown' },
+          body: 'x',
+        });
         expect(response.status).toBe(415);
         await response.text();
       });
 
       test('a multipart form decodes to its fields and files (#807)', async () => {
-        const formRoute = path('form', post((request) => {
-          const form = entity<Record<string, unknown>>(request);
-          const file = form.upload as UploadedFile;
-          return completeJson(Status.OK, { title: form.title, tags: form.tag, file: [file.filename, file.contentType, file.text()] });
-        }));
+        const formRoute = path(
+          'form',
+          post((request) => {
+            const form = entity<Record<string, unknown>>(request);
+            const file = form.upload as UploadedFile;
+            return completeJson(Status.OK, {
+              title: form.title,
+              tags: form.tag,
+              file: [file.filename, file.contentType, file.text()],
+            });
+          }),
+        );
         const url = await urlOf(formRoute);
         const formData = new FormData();
         formData.append('title', 'Grüße');
@@ -615,21 +714,29 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       });
 
       test('a streamed multipart upload is read part by part (#807)', async () => {
-        const uploadRoute = path('upload', post(streamedBody(async (request) => {
-          const seen: unknown[] = [];
-          for await (const part of multipartParts(request)) {
-            if (part.kind === 'field') seen.push([part.name, part.value]);
-            else seen.push([part.name, part.filename, await new Response(part.body).text()]);
-          }
-          return completeJson(Status.OK, seen);
-        })));
+        const uploadRoute = path(
+          'upload',
+          post(
+            streamedBody(async (request) => {
+              const seen: unknown[] = [];
+              for await (const part of multipartParts(request)) {
+                if (part.kind === 'field') seen.push([part.name, part.value]);
+                else seen.push([part.name, part.filename, await new Response(part.body).text()]);
+              }
+              return completeJson(Status.OK, seen);
+            }),
+          ),
+        );
         const url = await urlOf(uploadRoute);
         const formData = new FormData();
         formData.append('owner', 'ada');
         formData.append('data', new Blob(['x'.repeat(200_000)]), 'big.bin');
         const response = await fetch(`${url}/upload`, { method: 'POST', body: formData });
         expect(response.status).toBe(200);
-        expect(await response.json()).toEqual([['owner', 'ada'], ['data', 'big.bin', 'x'.repeat(200_000)]]);
+        expect(await response.json()).toEqual([
+          ['owner', 'ada'],
+          ['data', 'big.bin', 'x'.repeat(200_000)],
+        ]);
       });
     });
 
@@ -637,11 +744,13 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
     describe('ReadableStream response body', () => {
       test('streams multiple chunks with an explicit content-type', async () => {
         const encoder = new TextEncoder();
-        const url = await urlOf(get(() => ({
-          status: Status.OK,
-          body: streamOf([encoder.encode('hello '), encoder.encode('streamed '), encoder.encode('world')]),
-          contentType: 'text/plain; charset=utf-8',
-        })));
+        const url = await urlOf(
+          get(() => ({
+            status: Status.OK,
+            body: streamOf([encoder.encode('hello '), encoder.encode('streamed '), encoder.encode('world')]),
+            contentType: 'text/plain; charset=utf-8',
+          })),
+        );
         const response = await fetch(`${url}/`);
         expect(response.status).toBe(200);
         expect(response.headers.get('content-type')).toContain('text/plain');
@@ -667,11 +776,13 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('a body whose first chunk is not ready in the same tick is not truncated', async () => {
         const encoder = new TextEncoder();
-        const url = await urlOf(get(() => ({
-          status: Status.OK,
-          body: slowStreamOf([encoder.encode('slow '), encoder.encode('but '), encoder.encode('complete')]),
-          contentType: 'text/plain; charset=utf-8',
-        })));
+        const url = await urlOf(
+          get(() => ({
+            status: Status.OK,
+            body: slowStreamOf([encoder.encode('slow '), encoder.encode('but '), encoder.encode('complete')]),
+            contentType: 'text/plain; charset=utf-8',
+          })),
+        );
         const response = await fetch(`${url}/`);
         expect(response.status).toBe(200);
         expect(await response.text()).toBe('slow but complete');
@@ -685,11 +796,13 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
         const chunks: Uint8Array[] = [];
         for (let offset = 0; offset < body.length; offset += 32 * 1024) chunks.push(body.slice(offset, offset + 32 * 1024));
 
-        const url = await urlOf(get(() => ({
-          status: Status.OK,
-          headers: { 'content-length': String(body.length) },
-          body: slowStreamOf(chunks),
-        })));
+        const url = await urlOf(
+          get(() => ({
+            status: Status.OK,
+            headers: { 'content-length': String(body.length) },
+            body: slowStreamOf(chunks),
+          })),
+        );
         const response = await fetch(`${url}/`);
         expect(response.status).toBe(200);
         if (deviations.streamedBodyIsChunked === undefined) {
@@ -705,12 +818,14 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       test('a source that fails mid-body ends in a truncated response, and the server keeps serving', async () => {
         const encoder = new TextEncoder();
         let served = 0;
-        const url = await urlOf(get(() => {
-          served += 1;
-          return served === 1
-            ? { status: Status.OK, body: failingAfterFirstChunk(encoder.encode('first chunk;')), contentType: 'text/plain' }
-            : { status: Status.OK, body: 'still serving', contentType: 'text/plain' };
-        }));
+        const url = await urlOf(
+          get(() => {
+            served += 1;
+            return served === 1
+              ? { status: Status.OK, body: failingAfterFirstChunk(encoder.encode('first chunk;')), contentType: 'text/plain' }
+              : { status: Status.OK, body: 'still serving', contentType: 'text/plain' };
+          }),
+        );
         const failed = await outcomeOf(`${url}/`);
         // A clean 200 carrying only the first chunk would be a response that lies.
         expect(failed.completed).toBe(false);
@@ -729,14 +844,19 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
         const backend = makeBackend();
         const seen: unknown[] = [];
         const streamFailures: unknown[] = [];
-        const url = await urlOf(get(() => ({ status: Status.OK, body: failingAtOnce() })), {
-          backend,
-          errorHandler: (err) => {
-            seen.push(err);
-            return { status: 502, body: 'upstream failed', contentType: 'text/plain' };
+        const url = await urlOf(
+          get(() => ({ status: Status.OK, body: failingAtOnce() })),
+          {
+            backend,
+            errorHandler: (err) => {
+              seen.push(err);
+              return { status: 502, body: 'upstream failed', contentType: 'text/plain' };
+            },
           },
+        );
+        backend.setStreamFailureHandler!((err) => {
+          streamFailures.push(err);
         });
-        backend.setStreamFailureHandler!((err) => { streamFailures.push(err); });
         const outcome = await outcomeOf(`${url}/`);
         expect(outcome).toEqual({ status: 502, completed: true, body: 'upstream failed' });
         expect(seen.length).toBe(1);
@@ -749,9 +869,14 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       // default 500, Fastify keeps the handler's 502 — but every backend answers
       // with a status line, where a reset (status 0) is how #1830 showed.
       test('an error handler whose own stream body fails before its first byte still answers with a server error', async () => {
-        const url = await urlOf(get(() => { throw new Error('handler failed'); }), {
-          errorHandler: () => ({ status: 502, body: failingAtOnce() }),
-        });
+        const url = await urlOf(
+          get(() => {
+            throw new Error('handler failed');
+          }),
+          {
+            errorHandler: () => ({ status: 502, body: failingAtOnce() }),
+          },
+        );
         const outcome = await outcomeOf(`${url}/`);
         expect(outcome.status).toBeGreaterThanOrEqual(500);
       });
@@ -766,8 +891,13 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
         const encoder = new TextEncoder();
         // Installed after bind: `HttpExtension` wires the system log in first,
         // and a later registration replaces it.
-        const url = await urlOf(get(() => ({ status: Status.OK, body: failingAfterFirstChunk(encoder.encode('first chunk;')) })), { backend });
-        backend.setStreamFailureHandler!((err, request) => { failures.push({ err, request }); });
+        const url = await urlOf(
+          get(() => ({ status: Status.OK, body: failingAfterFirstChunk(encoder.encode('first chunk;')) })),
+          { backend },
+        );
+        backend.setStreamFailureHandler!((err, request) => {
+          failures.push({ err, request });
+        });
         const outcome = await outcomeOf(`${url}/`);
         expect(outcome.completed).toBe(false);
         await awaitCondition(() => failures.length > 0, { timeoutMs: 2_000, label: 'the stream failure was reported' });
@@ -778,7 +908,14 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('a client that disconnects mid-body cancels the source', async () => {
         let cancelled = false;
-        const url = await urlOf(get(() => ({ status: Status.OK, body: endlessStream(() => { cancelled = true; }) })));
+        const url = await urlOf(
+          get(() => ({
+            status: Status.OK,
+            body: endlessStream(() => {
+              cancelled = true;
+            }),
+          })),
+        );
         const controller = new AbortController();
         const response = await fetch(`${url}/`, { signal: controller.signal });
         const reader = response.body!.getReader();
@@ -791,7 +928,9 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('a client that disconnects before the first chunk cancels the source', async () => {
         let cancelled = false;
-        const source = neverFirstChunk(() => { cancelled = true; });
+        const source = neverFirstChunk(() => {
+          cancelled = true;
+        });
         const url = await urlOf(get(() => ({ status: Status.OK, body: source.body })));
         const controller = new AbortController();
         const response = fetch(`${url}/`, { signal: controller.signal }).catch(() => undefined);
@@ -807,7 +946,8 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
         const response = await fetch(`${url}/`, { signal: AbortSignal.timeout(3_000) });
         expect(response.status).toBe(200);
         expect(await response.text()).toBe('');
-      });    });
+      });
+    });
 
     // ── Body-size caps (#357, #1488) ─────────────────────────────────────────
     describe('request body-size cap', () => {
@@ -879,9 +1019,14 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
     // back to its default error mapping."
     describe('error handler', () => {
       test('replaces the default mapping for a generic handler throw', async () => {
-        const url = await urlOf(get(() => { throw new Error('kaboom'); }), {
-          errorHandler: (err) => completeJson(Status.BadGateway, { handled: true, msg: (err as Error).message }),
-        });
+        const url = await urlOf(
+          get(() => {
+            throw new Error('kaboom');
+          }),
+          {
+            errorHandler: (err) => completeJson(Status.BadGateway, { handled: true, msg: (err as Error).message }),
+          },
+        );
         const response = await fetch(`${url}/`);
         expect(response.status).toBe(Status.BadGateway);
         expect(await response.json()).toEqual({ handled: true, msg: 'kaboom' });
@@ -889,17 +1034,32 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('receives the original HttpError instance', async () => {
         let seenStatus = 0;
-        const url = await urlOf(get(() => { throw new HttpError(Status.Conflict, 'conflict'); }), {
-          errorHandler: (err) => { seenStatus = (err as HttpError).status; return complete(Status.OK, 'ok'); },
-        });
+        const url = await urlOf(
+          get(() => {
+            throw new HttpError(Status.Conflict, 'conflict');
+          }),
+          {
+            errorHandler: (err) => {
+              seenStatus = (err as HttpError).status;
+              return complete(Status.OK, 'ok');
+            },
+          },
+        );
         await (await fetch(`${url}/`)).text();
         expect(seenStatus).toBe(Status.Conflict);
       });
 
       test('an error handler that itself throws falls back to the default mapping', async () => {
-        const url = await urlOf(get(() => { throw new HttpError(Status.Conflict, 'conflict'); }), {
-          errorHandler: () => { throw new Error('handler broke'); },
-        });
+        const url = await urlOf(
+          get(() => {
+            throw new HttpError(Status.Conflict, 'conflict');
+          }),
+          {
+            errorHandler: () => {
+              throw new Error('handler broke');
+            },
+          },
+        );
         const response = await fetch(`${url}/`);
         expect(response.status).toBe(Status.InternalServerError);
         expect(await response.json()).toEqual({ error: 'Internal Server Error' });
@@ -907,7 +1067,12 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('a scoped handleErrors takes precedence over withErrorHandler', async () => {
         const url = await urlOf(
-          handleErrors(() => complete(Status.Accepted, 'scoped'), get(() => { throw new HttpError(Status.InternalServerError, 'x'); })),
+          handleErrors(
+            () => complete(Status.Accepted, 'scoped'),
+            get(() => {
+              throw new HttpError(Status.InternalServerError, 'x');
+            }),
+          ),
           { errorHandler: () => complete(Status.BadGateway, 'server') },
         );
         const response = await fetch(`${url}/`);
@@ -917,7 +1082,11 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('an unhandled throw yields a generic body with no message field', async () => {
         const secret = '/srv/app/src/db/credentials.ts: ECONNREFUSED postgres://user:hunter2@10.0.0.5:5432';
-        const url = await urlOf(get(() => { throw new Error(secret); }));
+        const url = await urlOf(
+          get(() => {
+            throw new Error(secret);
+          }),
+        );
         const response = await fetch(`${url}/`);
         expect(response.status).toBe(Status.InternalServerError);
         const body = await response.text();
@@ -928,16 +1097,25 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       });
 
       test('an HttpError still reports its own message, which is deliberate', async () => {
-        const url = await urlOf(get(() => { throw new HttpError(Status.Conflict, 'version conflict'); }));
+        const url = await urlOf(
+          get(() => {
+            throw new HttpError(Status.Conflict, 'version conflict');
+          }),
+        );
         const response = await fetch(`${url}/`);
         expect(response.status).toBe(Status.Conflict);
         expect(await response.json()).toEqual({ error: 'version conflict' });
       });
 
       test('withErrorHandler remains the way to surface the detail', async () => {
-        const url = await urlOf(get(() => { throw new Error('boom-detail'); }), {
-          errorHandler: (err) => completeJson(Status.InternalServerError, { detail: (err as Error).message }),
-        });
+        const url = await urlOf(
+          get(() => {
+            throw new Error('boom-detail');
+          }),
+          {
+            errorHandler: (err) => completeJson(Status.InternalServerError, { detail: (err as Error).message }),
+          },
+        );
         expect(await (await fetch(`${url}/`)).json()).toEqual({ detail: 'boom-detail' });
       });
     });
@@ -949,61 +1127,94 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
     // applies its default error mapping."
     describe('fallback()', () => {
       test('answers an unmatched path', async () => {
-        const url = await urlOf(concat(
-          path('known', get(() => complete(Status.OK, 'yes'))),
-          fallback((request) => completeJson(Status.NotFound, { error: 'no route', path: request.path })),
-        ));
+        const url = await urlOf(
+          concat(
+            path(
+              'known',
+              get(() => complete(Status.OK, 'yes')),
+            ),
+            fallback((request) => completeJson(Status.NotFound, { error: 'no route', path: request.path })),
+          ),
+        );
         const response = await fetch(`${url}/nope`);
         expect(response.status).toBe(404);
         expect(await response.json()).toEqual({ error: 'no route', path: '/nope' });
       });
 
       test('matched routes still win — a fallback declared first does not shadow them', async () => {
-        const url = await urlOf(concat(
-          fallback(() => complete(Status.NotFound, 'fb')),
-          path('known', get(() => complete(Status.OK, 'real'))),
-        ));
+        const url = await urlOf(
+          concat(
+            fallback(() => complete(Status.NotFound, 'fb')),
+            path(
+              'known',
+              get(() => complete(Status.OK, 'real')),
+            ),
+          ),
+        );
         expect(await (await fetch(`${url}/known`)).text()).toBe('real');
         expect((await fetch(`${url}/other`)).status).toBe(404);
       });
 
       test('a method mismatch on an existing path hits the fallback (404, not 405)', async () => {
-        const url = await urlOf(concat(
-          path('thing', get(() => complete(Status.OK, 'g'))),
-          fallback(() => complete(Status.NotFound, 'fb')),
-        ));
+        const url = await urlOf(
+          concat(
+            path(
+              'thing',
+              get(() => complete(Status.OK, 'g')),
+            ),
+            fallback(() => complete(Status.NotFound, 'fb')),
+          ),
+        );
         const response = await fetch(`${url}/thing`, { method: 'POST' });
         expect(response.status).toBe(404);
         expect(await response.text()).toBe('fb');
       });
 
       test('an unmatched OPTIONS request hits the fallback', async () => {
-        const url = await urlOf(concat(
-          path('thing', get(() => complete(Status.OK, 'g'))),
-          fallback(() => complete(Status.NoContent)),
-        ));
+        const url = await urlOf(
+          concat(
+            path(
+              'thing',
+              get(() => complete(Status.OK, 'g')),
+            ),
+            fallback(() => complete(Status.NoContent)),
+          ),
+        );
         // A path with no route at all — avoids automatic OPTIONS handling for paths that do have routes.
         const response = await fetch(`${url}/totally-unknown`, { method: 'OPTIONS' });
         expect(response.status).toBe(Status.NoContent);
       });
 
       test('an unmatched HEAD request hits the fallback', async () => {
-        const url = await urlOf(concat(
-          path('thing', get(() => complete(Status.OK, 'g'))),
-          fallback(() => complete(410,'gone')),
-        ));
+        const url = await urlOf(
+          concat(
+            path(
+              'thing',
+              get(() => complete(Status.OK, 'g')),
+            ),
+            fallback(() => complete(410, 'gone')),
+          ),
+        );
         const response = await fetch(`${url}/totally-unknown`, { method: 'HEAD' });
         expect(response.status).toBe(410);
         expect(await response.text()).toBe('');
       });
 
       test('a fallback throwing HttpError maps to that status', async () => {
-        const url = await urlOf(fallback(() => { throw new HttpError(Status.Forbidden, 'blocked'); }));
+        const url = await urlOf(
+          fallback(() => {
+            throw new HttpError(Status.Forbidden, 'blocked');
+          }),
+        );
         expect((await fetch(`${url}/whatever`)).status).toBe(Status.Forbidden);
       });
 
       test('a fallback throwing a plain Error is the generic 500', async () => {
-        const url = await urlOf(fallback(() => { throw new Error('leaky detail'); }));
+        const url = await urlOf(
+          fallback(() => {
+            throw new Error('leaky detail');
+          }),
+        );
         const response = await fetch(`${url}/whatever`);
         expect(response.status).toBe(500);
         expect(await response.json()).toEqual({ error: 'Internal Server Error' });
@@ -1014,7 +1225,12 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
           const response = await next();
           return { ...response, headers: { ...(response.headers ?? {}), 'x-fb': '1' } };
         };
-        const url = await urlOf(withMiddleware(stamp, fallback(() => complete(Status.NotFound, 'fb'))));
+        const url = await urlOf(
+          withMiddleware(
+            stamp,
+            fallback(() => complete(Status.NotFound, 'fb')),
+          ),
+        );
         const response = await fetch(`${url}/x`);
         expect(response.status).toBe(404);
         expect(response.headers.get('x-fb')).toBe('1');
@@ -1024,26 +1240,62 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
     // ── Response security headers (#127, #606) ───────────────────────────────
     describe('response security headers', () => {
       const guardedSecurityHeaders = SecurityHeadersOptions.create().withHsts();
-      const routes = (): Route => concat(
-        path('plain', get(() => complete(Status.OK, 'hello'))),
-        path('own-header', get(() => ({ status: Status.OK, headers: { 'X-Content-Type-Options': 'off' }, body: 'hello' }))),
-        path('already-nosniff', get(() => completeHtml(Status.OK, html`<p>hi</p>`))),
-        path('http-error', get(() => { throw new HttpError(Status.Forbidden, 'nope'); })),
-        path('cased-error-nosniff', get(() => {
-          throw new HttpError(Status.Forbidden, 'nope', undefined, { 'X-Content-Type-Options': 'off' });
-        })),
-        path('cased-error-frame', get(() => {
-          throw new HttpError(Status.Forbidden, 'nope', undefined, { 'X-Frame-Options': 'SAMEORIGIN' });
-        })),
-        path('boom', get(() => { throw new Error('kaboom'); })),
-        path('guarded',
-          withMiddleware(requestId(),
-          withMiddleware(securityHeaders(guardedSecurityHeaders),
-          withMiddleware(contentSecurityPolicy(),
-          withMiddleware(rejecting,
-            get(() => complete(Status.OK, 'unreachable'))))))),
-        fallback(() => complete(Status.NotFound, 'nothing here')),
-      );
+      const routes = (): Route =>
+        concat(
+          path(
+            'plain',
+            get(() => complete(Status.OK, 'hello')),
+          ),
+          path(
+            'own-header',
+            get(() => ({ status: Status.OK, headers: { 'X-Content-Type-Options': 'off' }, body: 'hello' })),
+          ),
+          path(
+            'already-nosniff',
+            get(() => completeHtml(Status.OK, html`<p>hi</p>`)),
+          ),
+          path(
+            'http-error',
+            get(() => {
+              throw new HttpError(Status.Forbidden, 'nope');
+            }),
+          ),
+          path(
+            'cased-error-nosniff',
+            get(() => {
+              throw new HttpError(Status.Forbidden, 'nope', undefined, { 'X-Content-Type-Options': 'off' });
+            }),
+          ),
+          path(
+            'cased-error-frame',
+            get(() => {
+              throw new HttpError(Status.Forbidden, 'nope', undefined, { 'X-Frame-Options': 'SAMEORIGIN' });
+            }),
+          ),
+          path(
+            'boom',
+            get(() => {
+              throw new Error('kaboom');
+            }),
+          ),
+          path(
+            'guarded',
+            withMiddleware(
+              requestId(),
+              withMiddleware(
+                securityHeaders(guardedSecurityHeaders),
+                withMiddleware(
+                  contentSecurityPolicy(),
+                  withMiddleware(
+                    rejecting,
+                    get(() => complete(Status.OK, 'unreachable')),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          fallback(() => complete(Status.NotFound, 'nothing here')),
+        );
 
       test('a plain response carries nosniff without any configuration', async () => {
         const url = await urlOf(routes());
@@ -1099,7 +1351,7 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       test('the generic 500 carries it', carriesNosniff('/boom', 500));
 
       // #1064: the backend's own generic 500 names the id the error log line names.
-      test('the generic 500 carries a request id, the caller\'s own when well-formed', async () => {
+      test("the generic 500 carries a request id, the caller's own when well-formed", async () => {
         const url = await urlOf(routes());
         const generated = await fetch(`${url}/boom`);
         expect(generated.status).toBe(500);
@@ -1113,7 +1365,11 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       // #1059: without a fallback() the backend used to answer an unrouted path
       // itself, outside the default headers, and Fastify echoed the path back.
       describe('the framework 404 of a tree without fallback()', () => {
-        const unfallbacked = (): Route => path('plain', get(() => complete(Status.OK, 'hello')));
+        const unfallbacked = (): Route =>
+          path(
+            'plain',
+            get(() => complete(Status.OK, 'hello')),
+          );
 
         test('carries nosniff and a fixed JSON body that does not echo the path', async () => {
           const url = await urlOf(unfallbacked());
@@ -1187,10 +1443,14 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
     // ── CORS ─────────────────────────────────────────────────────────────────
     describe('cors', () => {
-      const withCors = (): Route => cors(
-        CorsOptions.create().withOrigins(ALLOWED_ORIGIN),
-        path('api', get(() => complete(Status.OK, 'data'))),
-      );
+      const withCors = (): Route =>
+        cors(
+          CorsOptions.create().withOrigins(ALLOWED_ORIGIN),
+          path(
+            'api',
+            get(() => complete(Status.OK, 'data')),
+          ),
+        );
       const preflightHeaders = { origin: ALLOWED_ORIGIN, 'access-control-request-method': 'GET' };
 
       test('answers a preflight for an allowed origin', async () => {
@@ -1203,7 +1463,12 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       });
 
       test('without cors, a preflight carries no CORS headers (pins the routing constraint)', async () => {
-        const url = await urlOf(path('api', get(() => complete(Status.OK, 'data'))));
+        const url = await urlOf(
+          path(
+            'api',
+            get(() => complete(Status.OK, 'data')),
+          ),
+        );
         const response = await fetch(`${url}/api`, { method: 'OPTIONS', headers: preflightHeaders });
         expect(response.headers.get('access-control-allow-origin')).toBeNull();
       });
@@ -1217,11 +1482,18 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       });
 
       test("keeps a handler's own Vary on the wire and merges Origin into it (#603)", async () => {
-        const url = await urlOf(cors(
-          CorsOptions.create().withOrigins(ALLOWED_ORIGIN),
-          path('api', get(() => complete(Status.OK, 'data', { Vary: 'Cookie' }))),
-        ));
-        const vary = ((await fetch(`${url}/api`, { headers: { origin: ALLOWED_ORIGIN } })).headers.get('vary') ?? '').toLowerCase();
+        const url = await urlOf(
+          cors(
+            CorsOptions.create().withOrigins(ALLOWED_ORIGIN),
+            path(
+              'api',
+              get(() => complete(Status.OK, 'data', { Vary: 'Cookie' })),
+            ),
+          ),
+        );
+        const vary = (
+          (await fetch(`${url}/api`, { headers: { origin: ALLOWED_ORIGIN } })).headers.get('vary') ?? ''
+        ).toLowerCase();
         expect(vary).toContain('cookie');
         expect(vary).toContain('origin');
       });
@@ -1234,15 +1506,31 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       });
 
       test('withAnyOrigin echoes a literal * (no credentials)', async () => {
-        const url = await urlOf(cors(CorsOptions.create().withAnyOrigin(), path('api', get(() => complete(Status.OK, 'd')))));
-        expect((await fetch(`${url}/api`, { headers: { origin: ALLOWED_ORIGIN } })).headers.get('access-control-allow-origin')).toBe('*');
+        const url = await urlOf(
+          cors(
+            CorsOptions.create().withAnyOrigin(),
+            path(
+              'api',
+              get(() => complete(Status.OK, 'd')),
+            ),
+          ),
+        );
+        expect(
+          (await fetch(`${url}/api`, { headers: { origin: ALLOWED_ORIGIN } })).headers.get('access-control-allow-origin'),
+        ).toBe('*');
       });
 
       test('credentials echoes the origin and sets allow-credentials', async () => {
-        const corsOptions = CorsOptions.create()
-          .withOrigins(ALLOWED_ORIGIN)
-          .withCredentials();
-        const url = await urlOf(cors(corsOptions, path('api', get(() => complete(Status.OK, 'd')))));
+        const corsOptions = CorsOptions.create().withOrigins(ALLOWED_ORIGIN).withCredentials();
+        const url = await urlOf(
+          cors(
+            corsOptions,
+            path(
+              'api',
+              get(() => complete(Status.OK, 'd')),
+            ),
+          ),
+        );
         const response = await fetch(`${url}/api`, { headers: { origin: ALLOWED_ORIGIN } });
         expect(response.headers.get('access-control-allow-origin')).toBe(ALLOWED_ORIGIN);
         expect(response.headers.get('access-control-allow-credentials')).toBe('true');
@@ -1259,21 +1547,34 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       });
 
       test('uses the configured allowed headers + max-age on a preflight', async () => {
-        const corsOptions = CorsOptions.create()
-          .withOrigins(ALLOWED_ORIGIN)
-          .withAllowedHeaders('x-a', 'x-b')
-          .withMaxAge(120);
-        const url = await urlOf(cors(corsOptions, path('api', get(() => complete(Status.OK, 'd')))));
+        const corsOptions = CorsOptions.create().withOrigins(ALLOWED_ORIGIN).withAllowedHeaders('x-a', 'x-b').withMaxAge(120);
+        const url = await urlOf(
+          cors(
+            corsOptions,
+            path(
+              'api',
+              get(() => complete(Status.OK, 'd')),
+            ),
+          ),
+        );
         const response = await fetch(`${url}/api`, { method: 'OPTIONS', headers: preflightHeaders });
         expect(response.headers.get('access-control-allow-headers')).toBe('x-a, x-b');
         expect(response.headers.get('access-control-max-age')).toBe('120');
       });
 
       test('a user OPTIONS route still handles a non-preflight OPTIONS', async () => {
-        const url = await urlOf(cors(
-          CorsOptions.create().withOrigins(ALLOWED_ORIGIN),
-          path('api', concat(get(() => complete(Status.OK, 'g')), options(() => complete(Status.OK, 'custom-options')))),
-        ));
+        const url = await urlOf(
+          cors(
+            CorsOptions.create().withOrigins(ALLOWED_ORIGIN),
+            path(
+              'api',
+              concat(
+                get(() => complete(Status.OK, 'g')),
+                options(() => complete(Status.OK, 'custom-options')),
+              ),
+            ),
+          ),
+        );
         // No Origin / Access-Control-Request-Method → not a preflight → user handler runs.
         expect(await (await fetch(`${url}/api`, { method: 'OPTIONS' })).text()).toBe('custom-options');
       });
@@ -1282,17 +1583,31 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
     // ── Connection behaviour ─────────────────────────────────────────────────
     describe('keep-alive', () => {
       test('two requests on one connection are both answered, in order', async () => {
-        const server = await start(concat(
-          path('one', get(() => complete(Status.OK, 'first'))),
-          path('two', get(() => complete(Status.OK, 'second'))),
-        ));
+        const server = await start(
+          concat(
+            path(
+              'one',
+              get(() => complete(Status.OK, 'first')),
+            ),
+            path(
+              'two',
+              get(() => complete(Status.OK, 'second')),
+            ),
+          ),
+        );
         const connection = new RawConnection(server.port);
         try {
           await connection.opened;
           connection.write(rawGet('/one'));
-          await awaitCondition(() => connection.text.includes('first'), { timeoutMs: 2_000, label: 'the first response arrived' });
+          await awaitCondition(() => connection.text.includes('first'), {
+            timeoutMs: 2_000,
+            label: 'the first response arrived',
+          });
           connection.write(rawGet('/two'));
-          await awaitCondition(() => connection.text.includes('second'), { timeoutMs: 2_000, label: 'the second response arrived on the same socket' });
+          await awaitCondition(() => connection.text.includes('second'), {
+            timeoutMs: 2_000,
+            label: 'the second response arrived on the same socket',
+          });
           expect(connection.responseCount()).toBe(2);
           expect(connection.isClosed).toBe(false);
           expect(connection.text.indexOf('first')).toBeLessThan(connection.text.indexOf('second'));
@@ -1302,7 +1617,12 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
       });
 
       test('a request asking for Connection: close is answered and the connection closed', async () => {
-        const server = await start(path('one', get(() => complete(Status.OK, 'only'))));
+        const server = await start(
+          path(
+            'one',
+            get(() => complete(Status.OK, 'only')),
+          ),
+        );
         const connection = new RawConnection(server.port);
         try {
           await connection.opened;
@@ -1324,7 +1644,10 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
           .withHeaderTimeoutMs(5_000)
           .withRequestTimeoutMs(10_000)
           .withMaxConnections(100);
-        const server = await start(get(() => complete(Status.OK, 'x')), { serverOptions });
+        const server = await start(
+          get(() => complete(Status.OK, 'x')),
+          { serverOptions },
+        );
         const report: ServerOptionsReport | undefined = server.binding.serverOptionsReport;
         expect(report).toBeDefined();
         expect(report!.idleTimeoutMs).toBe(true);
@@ -1335,7 +1658,10 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('a header block never finished within header-timeout is answered 408 and the connection closed', async () => {
         const serverOptions = HttpServerOptions.create().withHeaderTimeoutMs(300);
-        const server = await start(get(() => complete(Status.OK, 'x')), { serverOptions });
+        const server = await start(
+          get(() => complete(Status.OK, 'x')),
+          { serverOptions },
+        );
         const connection = new RawConnection(server.port);
         try {
           await connection.opened;
@@ -1355,7 +1681,10 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
       test('an idle keep-alive connection is closed once idle-timeout elapses', async () => {
         const serverOptions = HttpServerOptions.create().withIdleTimeoutMs(1_000);
-        const server = await start(get(() => complete(Status.OK, 'x')), { serverOptions });
+        const server = await start(
+          get(() => complete(Status.OK, 'x')),
+          { serverOptions },
+        );
         const connection = new RawConnection(server.port);
         try {
           await connection.opened;
@@ -1368,7 +1697,10 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
           } else {
             // Up to one sweep early or late, but closed: measured on bun 1.4.2,
             // 1 s closes 126 ms to 4.0 s after the response.
-            await awaitCondition(() => connection.isClosed, { timeoutMs: 5_500, label: 'the idle connection was closed within one sweep' });
+            await awaitCondition(() => connection.isClosed, {
+              timeoutMs: 5_500,
+              label: 'the idle connection was closed within one sweep',
+            });
           }
         } finally {
           connection.destroy();
@@ -1407,7 +1739,8 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
         const { route, entered } = slowRoute();
         const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
         const system = ActorSystem.create(`http-contract-drain-${label}`, systemOptions);
-        const binding = await system.extension(HttpExtensionId)
+        const binding = await system
+          .extension(HttpExtensionId)
           .newServerAt('127.0.0.1', 0)
           .useBackend(makeBackend())
           .bind(concat(route, managementRoutes(system, null)));
@@ -1429,7 +1762,10 @@ export function runHttpBackendSuite(fixture: HttpBackendSuiteFixture): void {
 
         const deadline = performance.now() + HANDLER_WORK_MS;
         while (performance.now() < deadline) {
-          if (await connectionRefused(binding.port)) { events.push('new-connections-refused'); break; }
+          if (await connectionRefused(binding.port)) {
+            events.push('new-connections-refused');
+            break;
+          }
         }
         const outcome = await settledOutcomeOf(response);
         events.push('in-flight-completed');

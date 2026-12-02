@@ -28,9 +28,14 @@ export const scenario: BrokerScenario<NatsContext> = {
     const natsC = spawnNats(context);
     const publisher = spawnNats(context);
     try {
-      for (const [actor, target] of [[natsA, refA], [natsB, refB], [natsC, refC]] as const) {
+      for (const [actor, target] of [
+        [natsA, refA],
+        [natsB, refB],
+        [natsC, refC],
+      ] as const) {
         actor.tell({
-          kind: 'subscribe', subject,
+          kind: 'subscribe',
+          subject,
           target: target as unknown as { tell(_m: NatsMessage): void },
         });
       }
@@ -39,7 +44,8 @@ export const scenario: BrokerScenario<NatsContext> = {
 
       publisher.tell({ kind: 'publish', publish: { subject, payload: 'broadcast' } });
 
-      await waitFor('all three inboxes received',
+      await waitFor(
+        'all three inboxes received',
         () => aInbox.received.length >= 1 && bInbox.received.length >= 1 && cInbox.received.length >= 1,
         3_000,
       );

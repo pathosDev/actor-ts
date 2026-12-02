@@ -69,12 +69,22 @@ test('more unreachable gossip at higher versions does not restart the window fro
     internals(cluster).onHeartbeat(subject, { kind: 'heartbeat', from: subject.toJSON(), seq, ts: Date.now() });
 
   // First sighting of the mark, on the observer's word.
-  internals(cluster).mergeMember(observer, 'up', { address: subject.toJSON(), status: 'unreachable', version: version + 1, roles: [] });
+  internals(cluster).mergeMember(observer, 'up', {
+    address: subject.toJSON(),
+    status: 'unreachable',
+    version: version + 1,
+    roles: [],
+  });
   expect(statusOfSubject()).toBe('unreachable');
 
   // Half a window later the mark arrives again, newer — still `unreachable`.
   scheduler.advance(STABLE_AFTER_MS / 2);
-  internals(cluster).mergeMember(observer, 'up', { address: subject.toJSON(), status: 'unreachable', version: version + 2, roles: [] });
+  internals(cluster).mergeMember(observer, 'up', {
+    address: subject.toJSON(),
+    status: 'unreachable',
+    version: version + 2,
+    roles: [],
+  });
   expect(internals(cluster).members.get(subject.toString())?.version).toBe(version + 2);
   heartbeatFromSubject(1);
   expect(statusOfSubject()).toBe('unreachable');
@@ -101,7 +111,7 @@ test('more unreachable gossip at higher versions does not restart the window fro
  * that saw its peers `unreachable` hosted a singleton beside the one the rest
  * agreed on.
  */
-test('a mark this node\'s own detector also made is cleared by the first heartbeat after recovery', async () => {
+test("a mark this node's own detector also made is cleared by the first heartbeat after recovery", async () => {
   const scheduler = new ManualScheduler();
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())

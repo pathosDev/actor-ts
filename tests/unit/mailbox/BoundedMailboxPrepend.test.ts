@@ -20,11 +20,9 @@ import type { Envelope } from '../../../src/internal/Mailbox.js';
 const envelopeOf = (message: string): Envelope<string> => ({ message, sender: null });
 
 /** A lifecycle notification the framework cannot send again — see `Envelope.undroppable`. */
-const undroppableEnvelopeOf = (message: string): Envelope<string> =>
-  ({ message, sender: null, undroppable: true });
+const undroppableEnvelopeOf = (message: string): Envelope<string> => ({ message, sender: null, undroppable: true });
 
-const messagesIn = (mailbox: BoundedMailbox<string>): string[] =>
-  mailbox.drainUser().map((envelope) => envelope.message);
+const messagesIn = (mailbox: BoundedMailbox<string>): string[] => mailbox.drainUser().map((envelope) => envelope.message);
 
 /** A mailbox filled to `messages.length`, plus the drop reasons it reports from then on. */
 function filledMailbox(
@@ -93,8 +91,7 @@ describe('BoundedMailbox.prependUser respects the bound (#772)', () => {
 
     // One slot free and two envelopes offered: the batch is refused whole, so
     // the caller knows every one of them is still its own to account for.
-    expect(() => mailbox.prependUser([envelopeOf('s1'), envelopeOf('s2')]))
-      .toThrow(MailboxFullError);
+    expect(() => mailbox.prependUser([envelopeOf('s1'), envelopeOf('s2')])).toThrow(MailboxFullError);
 
     expect(mailbox.size).toBe(3);
     expect(messagesIn(mailbox)).toEqual(['a', 'b', 'c']);
@@ -119,8 +116,7 @@ describe('BoundedMailbox.prependUser respects the bound (#772)', () => {
       expect(mailbox.size).toBe(3);
     }
     const { mailbox } = filledMailbox(3, 'reject', ['a', 'b', 'c']);
-    expect(() => mailbox.prependUser(Array.from({ length: 500 }, (_, i) => envelopeOf(`s${i}`))))
-      .toThrow(MailboxFullError);
+    expect(() => mailbox.prependUser(Array.from({ length: 500 }, (_, i) => envelopeOf(`s${i}`)))).toThrow(MailboxFullError);
     expect(mailbox.size).toBe(3);
   });
 });

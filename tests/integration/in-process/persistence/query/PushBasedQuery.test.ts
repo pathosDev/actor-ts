@@ -70,7 +70,7 @@ describe('Push-based PersistenceQuery — InMemoryJournal', () => {
     // Schedule an append AFTER the iterator is already waiting.
     const t0 = Date.now();
     void (async (): Promise<void> => {
-      await sleep(10);  // append after the consumer parked — the fixture the latency below measures
+      await sleep(10); // append after the consumer parked — the fixture the latency below measures
       await journal.append('a', [{ event: { n: 42 } }], 0);
     })();
 
@@ -91,7 +91,7 @@ describe('Push-based PersistenceQuery — InMemoryJournal', () => {
 
     // Concurrently with subscribe + catch-up, append a third event.
     void (async (): Promise<void> => {
-      await sleep(5);  // land the third append inside the subscribe + catch-up window
+      await sleep(5); // land the third append inside the subscribe + catch-up window
       await journal.append('a', [{ event: { n: 3 } }], 2);
     })();
 
@@ -105,7 +105,9 @@ describe('Push-based PersistenceQuery — InMemoryJournal', () => {
 
     // Make sure no fourth event slipped in.
     let extra: IteratorResult<PersistentEvent<{ n: number }>> | null = null;
-    void (async (): Promise<void> => { extra = await it.next(); })();
+    void (async (): Promise<void> => {
+      extra = await it.next();
+    })();
     // An absence: no fourth event may arrive, so the condition is already true
     // at t=0 and has to still hold when it is read.  Nothing to poll for.
     await sleep(50);
@@ -124,7 +126,7 @@ describe('Push-based PersistenceQuery — InMemoryJournal', () => {
 
     const t0 = Date.now();
     void (async (): Promise<void> => {
-      await sleep(10);  // append after the consumer parked — the fixture the latency below measures
+      await sleep(10); // append after the consumer parked — the fixture the latency below measures
       await journal.append('a', [{ event: { message: 'one' }, tags: ['orders'] }], 0);
     })();
 
@@ -138,8 +140,7 @@ describe('Push-based PersistenceQuery — InMemoryJournal', () => {
   test('4. iterator.return() unsubscribes from the bus', async () => {
     const journal = new InMemoryJournal();
     const initialCount = journal.events!.subscriberCount!();
-    const stream = new InMemoryQuery(journal)
-      .eventsByPersistenceId<{ n: number }>('a', 1);
+    const stream = new InMemoryQuery(journal).eventsByPersistenceId<{ n: number }>('a', 1);
     const it = stream[Symbol.asyncIterator]();
 
     // Force the iterator to actually subscribe — the subscribe happens
@@ -147,13 +148,15 @@ describe('Push-based PersistenceQuery — InMemoryJournal', () => {
     // the listener is registered.
     void it.next();
     await awaitCondition(() => journal.events!.subscriberCount!() === initialCount + 1, {
-      timeoutMs: 4_000, label: 'the iterator subscribed to the event bus',
+      timeoutMs: 4_000,
+      label: 'the iterator subscribed to the event bus',
     });
     expect(journal.events!.subscriberCount!()).toBe(initialCount + 1);
 
     await it.return!();
     await awaitCondition(() => journal.events!.subscriberCount!() === initialCount, {
-      timeoutMs: 4_000, label: 'the iterator unsubscribed from the event bus',
+      timeoutMs: 4_000,
+      label: 'the iterator unsubscribed from the event bus',
     });
     expect(journal.events!.subscriberCount!()).toBe(initialCount);
   });
@@ -161,8 +164,7 @@ describe('Push-based PersistenceQuery — InMemoryJournal', () => {
 
 describe('Push-based PersistenceQuery — SqliteJournal', () => {
   test('5. the SQLite journal delivers through the push path as well', async () => {
-    const journalOptions = SqliteJournalOptions.create()
-      .withPath(':memory:');
+    const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
     // Force-init the DB so the bus + statements are wired up.
     await journal.persistenceIds();
@@ -174,7 +176,7 @@ describe('Push-based PersistenceQuery — SqliteJournal', () => {
 
     const t0 = Date.now();
     void (async (): Promise<void> => {
-      await sleep(10);  // append after the consumer parked — the fixture the latency below measures
+      await sleep(10); // append after the consumer parked — the fixture the latency below measures
       await journal.append('z', [{ event: { k: 'hi' } }], 0);
     })();
 
@@ -205,19 +207,23 @@ describe('Push-based PersistenceQuery — fallback', () => {
           timestamp: Date.now(),
           tags: entry.tags ? [...entry.tags] : undefined,
         }));
-        events.push(...written as PersistentEvent<unknown>[]);
+        events.push(...(written as PersistentEvent<unknown>[]));
         return written as never;
       },
       async read(persistenceId, fromSeq, toSeq) {
-        return events.filter((e) =>
-          e.persistenceId === persistenceId
-          && e.sequenceNr >= fromSeq
-          && (toSeq === undefined || e.sequenceNr <= toSeq),
+        return events.filter(
+          (e) => e.persistenceId === persistenceId && e.sequenceNr >= fromSeq && (toSeq === undefined || e.sequenceNr <= toSeq),
         ) as never;
       },
-      async highestSeq() { return events.length; },
-      async delete() { /* no-op */ },
-      async persistenceIds() { return Array.from(new Set(events.map((e) => e.persistenceId))); },
+      async highestSeq() {
+        return events.length;
+      },
+      async delete() {
+        /* no-op */
+      },
+      async persistenceIds() {
+        return Array.from(new Set(events.map((e) => e.persistenceId)));
+      },
       // no `events` field — push path is unavailable.
     };
 
@@ -226,7 +232,7 @@ describe('Push-based PersistenceQuery — fallback', () => {
     const it = stream[Symbol.asyncIterator]();
 
     void (async (): Promise<void> => {
-      await sleep(20);  // append after the consumer parked, inside the 50 ms poll window
+      await sleep(20); // append after the consumer parked, inside the 50 ms poll window
       await noBusJournal.append('a', [{ event: { n: 7 } }], 0);
     })();
 

@@ -46,7 +46,11 @@ async function plainTell(system: ActorSystem): Promise<void> {
 
 async function reliable(system: ActorSystem, windowSize: number): Promise<void> {
   let handled = 0;
-  const consumer = ReliableDelivery.consumer<number>(system, { handler: () => { handled++; } });
+  const consumer = ReliableDelivery.consumer<number>(system, {
+    handler: () => {
+      handled++;
+    },
+  });
   const producerOptions = ProducerControllerOptions.create<number>()
     .withConsumer(consumer.ref as ActorRef<Delivery<number>>)
     .withWindowSize(windowSize);
@@ -55,7 +59,10 @@ async function reliable(system: ActorSystem, windowSize: number): Promise<void> 
     let confirmed = 0;
     for (let index = 0; index < BATCH; index++) {
       producer.tell(index, (error) => {
-        if (error) { reject(error); return; }
+        if (error) {
+          reject(error);
+          return;
+        }
         if (++confirmed === BATCH) resolve();
       });
     }
@@ -66,9 +73,7 @@ async function reliable(system: ActorSystem, windowSize: number): Promise<void> 
 }
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-delivery', systemOptions);
 
   await runGroup(`delivery · reliable-throughput (batch=${BATCH.toLocaleString('en-US')})`, [

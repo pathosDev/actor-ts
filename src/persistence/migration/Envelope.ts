@@ -1,9 +1,4 @@
-import type {
-  EventAdapter,
-  JournalEnvelope,
-  SnapshotAdapter,
-  StoredFrame,
-} from './Adapter.js';
+import type { EventAdapter, JournalEnvelope, SnapshotAdapter, StoredFrame } from './Adapter.js';
 
 /**
  * Wire-format helpers for the `_v / _t / _e` JSON envelope used by
@@ -32,9 +27,7 @@ export class MigrationError extends Error {
 export function isEnvelope(o: unknown): o is JournalEnvelope {
   if (typeof o !== 'object' || o === null) return false;
   const env = o as Record<string, unknown>;
-  return typeof env._v === 'number'
-      && typeof env._t === 'string'
-      && '_e' in env;
+  return typeof env._v === 'number' && typeof env._t === 'string' && '_e' in env;
 }
 
 /* ------------------------------ events ----------------------------------- */
@@ -57,9 +50,9 @@ export function decodeEvent<E>(stored: unknown, adapter: EventAdapter<E> | undef
   if (!isEnvelope(stored)) {
     throw new MigrationError(
       'expected envelope, got raw payload — eventAdapter is configured but the journal '
-      + 'contains an event without _v/_t/_e markers.  Either run a one-shot migration '
-      + 'script to wrap legacy events, or remove eventAdapter() until you have envelopes '
-      + 'on disk.',
+        + 'contains an event without _v/_t/_e markers.  Either run a one-shot migration '
+        + 'script to wrap legacy events, or remove eventAdapter() until you have envelopes '
+        + 'on disk.',
     );
   }
   return adapter.fromJournal(toFrame(stored));
@@ -82,8 +75,8 @@ export function decodeState<S>(stored: unknown, adapter: SnapshotAdapter<S> | un
   if (!isEnvelope(stored)) {
     throw new MigrationError(
       'expected envelope, got raw payload — a state/snapshot adapter is configured but '
-      + 'the persisted state has no _v/_t/_e markers.  Wrap legacy state with a one-shot '
-      + 'migration script or drop the adapter until envelopes are on disk.',
+        + 'the persisted state has no _v/_t/_e markers.  Wrap legacy state with a one-shot '
+        + 'migration script or drop the adapter until envelopes are on disk.',
     );
   }
   return adapter.fromJournal(toFrame(stored));

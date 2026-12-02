@@ -39,13 +39,30 @@ const describeWithOpenssl = opensslAvailable ? describe : describe.skip;
  * for itself; `tls: true` is what makes it open a TLS socket at all.
  */
 const TLS_SOCKET_OPTIONS = [
-  'ALPNProtocols', 'ca', 'cert', 'checkServerIdentity', 'ciphers', 'crl', 'ecdhCurve', 'key',
-  'minDHSize', 'passphrase', 'pfx', 'rejectUnauthorized', 'secureContext', 'secureProtocol', 'servername', 'session',
+  'ALPNProtocols',
+  'ca',
+  'cert',
+  'checkServerIdentity',
+  'ciphers',
+  'crl',
+  'ecdhCurve',
+  'key',
+  'minDHSize',
+  'passphrase',
+  'pfx',
+  'rejectUnauthorized',
+  'secureContext',
+  'secureProtocol',
+  'servername',
+  'session',
 ] as const;
 
 /** The driver's `MongoClient`, as far as a TLS handshake reaches into it. */
 class HandshakingMongoClient {
-  constructor(private readonly url: string, private readonly options: Record<string, unknown> = {}) {}
+  constructor(
+    private readonly url: string,
+    private readonly options: Record<string, unknown> = {},
+  ) {}
 
   async connect(): Promise<this> {
     if (this.options['tls'] !== true) throw new Error('this stand-in only speaks TLS');
@@ -134,20 +151,66 @@ function identity(name: string): ServerIdentity {
  */
 function mintCertificates(): void {
   const ec = ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes'];
-  openssl('req', '-x509', ...ec, '-keyout', 'ca-key.pem', '-out', 'ca.pem', '-days', '2', '-subj', '/CN=actor-ts handshake test CA',
-    '-addext', 'basicConstraints=critical,CA:TRUE', '-addext', 'keyUsage=critical,keyCertSign,cRLSign');
+  openssl(
+    'req',
+    '-x509',
+    ...ec,
+    '-keyout',
+    'ca-key.pem',
+    '-out',
+    'ca.pem',
+    '-days',
+    '2',
+    '-subj',
+    '/CN=actor-ts handshake test CA',
+    '-addext',
+    'basicConstraints=critical,CA:TRUE',
+    '-addext',
+    'keyUsage=critical,keyCertSign,cRLSign',
+  );
   openssl('req', ...ec, '-keyout', 'signed-key.pem', '-out', 'signed.csr', '-subj', '/CN=localhost');
-  writeFileSync(join(scratch, 'leaf.ext'), [
+  writeFileSync(
+    join(scratch, 'leaf.ext'),
+    [
+      'subjectAltName=DNS:localhost,IP:127.0.0.1',
+      'basicConstraints=CA:FALSE',
+      'keyUsage=critical,digitalSignature',
+      'extendedKeyUsage=serverAuth',
+      '',
+    ].join('\n'),
+  );
+  openssl(
+    'x509',
+    '-req',
+    '-in',
+    'signed.csr',
+    '-CA',
+    'ca.pem',
+    '-CAkey',
+    'ca-key.pem',
+    '-CAcreateserial',
+    '-out',
+    'signed.pem',
+    '-days',
+    '2',
+    '-extfile',
+    'leaf.ext',
+  );
+  openssl(
+    'req',
+    '-x509',
+    ...ec,
+    '-keyout',
+    'stranger-key.pem',
+    '-out',
+    'stranger.pem',
+    '-days',
+    '2',
+    '-subj',
+    '/CN=localhost',
+    '-addext',
     'subjectAltName=DNS:localhost,IP:127.0.0.1',
-    'basicConstraints=CA:FALSE',
-    'keyUsage=critical,digitalSignature',
-    'extendedKeyUsage=serverAuth',
-    '',
-  ].join('\n'));
-  openssl('x509', '-req', '-in', 'signed.csr', '-CA', 'ca.pem', '-CAkey', 'ca-key.pem', '-CAcreateserial',
-    '-out', 'signed.pem', '-days', '2', '-extfile', 'leaf.ext');
-  openssl('req', '-x509', ...ec, '-keyout', 'stranger-key.pem', '-out', 'stranger.pem', '-days', '2', '-subj', '/CN=localhost',
-    '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1');
+  );
   caPath = join(scratch, 'ca.pem');
   signedByCa = identity('signed');
   stranger = identity('stranger');
@@ -168,10 +231,14 @@ async function serverPresenting(identity: ServerIdentity): Promise<HandshakeServ
   const server = createServer({ cert: identity.cert, key: identity.key }, (socket) => {
     handshakes++;
     sockets.add(socket);
-    socket.on('error', () => { /* the client hangs up as soon as it has its answer */ });
+    socket.on('error', () => {
+      /* the client hangs up as soon as it has its answer */
+    });
     socket.end();
   });
-  server.on('tlsClientError', () => { /* a refused handshake, which is counted by not counting it */ });
+  server.on('tlsClientError', () => {
+    /* a refused handshake, which is counted by not counting it */
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {

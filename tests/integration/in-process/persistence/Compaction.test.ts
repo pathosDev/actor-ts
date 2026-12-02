@@ -72,8 +72,12 @@ class Ledger extends PersistentActor<Command, AppendedEvent, State> {
     this.onFailure(reason);
   }
 
-  initialState(): State { return { total: 0 }; }
-  onEvent(state: State, event: AppendedEvent): State { return { total: state.total + event.value }; }
+  initialState(): State {
+    return { total: 0 };
+  }
+  onEvent(state: State, event: AppendedEvent): State {
+    return { total: state.total + event.value };
+  }
 
   async onCommand(state: State, command: Command): Promise<void> {
     if (command.kind === 'append') {
@@ -84,7 +88,11 @@ class Ledger extends PersistentActor<Command, AppendedEvent, State> {
       }
       return;
     }
-    if (command.kind === 'snapshot') { await this.saveSnapshot(); this.replyTo({ total: state.total }); return; }
+    if (command.kind === 'snapshot') {
+      await this.saveSnapshot();
+      this.replyTo({ total: state.total });
+      return;
+    }
     if (command.kind === 'compact') {
       try {
         await this.deleteHistory(command.toSeq);
@@ -98,7 +106,10 @@ class Ledger extends PersistentActor<Command, AppendedEvent, State> {
   }
 }
 
-function makeSystem(name: string, behavior?: PersistenceBehaviorOptions): {
+function makeSystem(
+  name: string,
+  behavior?: PersistenceBehaviorOptions,
+): {
   system: ActorSystem;
   journal: InMemoryJournal;
   snapshots: InMemorySnapshotStore;
@@ -118,7 +129,9 @@ describe('compaction round-trip', () => {
   test('an actor survives a restart after full compaction (#628, #629)', async () => {
     const { system, journal, snapshots } = makeSystem('compaction-roundtrip');
     const reports: Report[] = [];
-    const collect = (r: Report): void => { reports.push(r); };
+    const collect = (r: Report): void => {
+      reports.push(r);
+    };
 
     const first = system.spawn(() => new Ledger('ledger-1', collect), 'first');
     for (const value of [1, 2, 3]) first.tell({ kind: 'append', value });
@@ -169,7 +182,9 @@ describe('compaction round-trip', () => {
     const { system, journal, snapshots } = makeSystem('compaction-no-snapshot-refused');
     const reports: Report[] = [];
     const failures: Error[] = [];
-    const collect = (r: Report): void => { reports.push(r); };
+    const collect = (r: Report): void => {
+      reports.push(r);
+    };
 
     const first = system.spawn(() => new Ledger('ledger-4', collect), 'first');
     for (const value of [5, 5]) first.tell({ kind: 'append', value });
@@ -199,7 +214,9 @@ describe('compaction round-trip', () => {
     const persistenceBehavior = PersistenceBehaviorOptions.create().withAllowFullyCompactedRecovery(true);
     const { system, journal, snapshots } = makeSystem('compaction-no-snapshot', persistenceBehavior);
     const reports: Report[] = [];
-    const collect = (r: Report): void => { reports.push(r); };
+    const collect = (r: Report): void => {
+      reports.push(r);
+    };
 
     const first = system.spawn(() => new Ledger('ledger-2', collect), 'first');
     for (const value of [5, 5]) first.tell({ kind: 'append', value });
@@ -242,13 +259,15 @@ describe('deleteHistory', () => {
   test('keeps the snapshot it compacts past, and drops earlier ones (#629)', async () => {
     const { system, snapshots } = makeSystem('delete-history');
     const reports: Report[] = [];
-    const collect = (r: Report): void => { reports.push(r); };
+    const collect = (r: Report): void => {
+      reports.push(r);
+    };
 
     const ref = system.spawn(() => new Ledger('ledger-4', collect), 'a');
     ref.tell({ kind: 'append', value: 1 });
-    ref.tell({ kind: 'snapshot' });          // snapshot @1
+    ref.tell({ kind: 'snapshot' }); // snapshot @1
     ref.tell({ kind: 'append', value: 1 });
-    ref.tell({ kind: 'snapshot' });          // snapshot @2
+    ref.tell({ kind: 'snapshot' }); // snapshot @2
     await awaitReports(reports, 4, 'both appends and both snapshots completed');
 
     ref.tell({ kind: 'compact', toSeq: 2 });
@@ -286,7 +305,9 @@ describe('deleteHistory', () => {
     // to delete events 1..2 and leave a history the next recovery refuses.
     const { system, journal } = makeSystem('delete-history-uncovered');
     const reports: Report[] = [];
-    const collect = (r: Report): void => { reports.push(r); };
+    const collect = (r: Report): void => {
+      reports.push(r);
+    };
 
     const first = system.spawn(() => new Ledger('ledger-6', collect), 'first');
     for (const value of [1, 2, 3]) first.tell({ kind: 'append', value });
@@ -316,7 +337,7 @@ describe('deleteHistory', () => {
 
     const ref = system.spawn(() => new Ledger('ledger-7', (r) => reports.push(r)), 'a');
     for (const value of [1, 2]) ref.tell({ kind: 'append', value });
-    ref.tell({ kind: 'snapshot' });          // snapshot @2
+    ref.tell({ kind: 'snapshot' }); // snapshot @2
     ref.tell({ kind: 'append', value: 3 });
     await awaitReports(reports, 4, 'the appends and the snapshot completed');
 
@@ -337,7 +358,7 @@ describe('deleteHistory', () => {
 
     const ref = system.spawn(() => new Ledger('ledger-8', (r) => reports.push(r)), 'a');
     for (const value of [1, 2, 3]) ref.tell({ kind: 'append', value });
-    ref.tell({ kind: 'snapshot' });          // snapshot @3
+    ref.tell({ kind: 'snapshot' }); // snapshot @3
     await awaitReports(reports, 4, 'the appends and the snapshot completed');
 
     ref.tell({ kind: 'compact', toSeq: 2 });

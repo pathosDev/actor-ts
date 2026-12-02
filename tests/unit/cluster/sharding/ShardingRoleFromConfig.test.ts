@@ -56,7 +56,9 @@ class Entity extends Actor<Message> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 /** A registry entry as the coordinator keeps it — enough to fabricate one. */
@@ -107,8 +109,12 @@ let running: Node | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -116,9 +122,7 @@ afterEach(async () => {
 
 async function startNode(spec: NodeSpec): Promise<Node> {
   const log = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Debug);
   // `Config.parseString` and not `Config.fromObject({'actor-ts.x': …})`: the
   // latter keeps the dotted string as one literal top-level key, so `hasPath`
   // would go on resolving the nested reference.conf value and the test would
@@ -143,9 +147,10 @@ async function startNode(spec: NodeSpec): Promise<Node> {
     .withRebalanceIntervalMs(600_000)
     .withPassivationIdleMs(0);
   if (spec.explicitRole !== undefined) shardingOptions.withRole(spec.explicitRole);
-  const region = spec.proxy === true
-    ? cluster.sharding.startProxy<Message>(shardingOptions)
-    : cluster.sharding.start<Message>(shardingOptions);
+  const region =
+    spec.proxy === true
+      ? cluster.sharding.startProxy<Message>(shardingOptions)
+      : cluster.sharding.start<Message>(shardingOptions);
 
   const node: Node = { system, cluster, region, log };
   running = node;
@@ -344,8 +349,12 @@ describe('the role warning reports a misconfiguration, not a phase of startup (#
       lastSeenAtMs: 0,
       lastHeartbeatAtMs: null,
     });
-    const roleStopsMatching = (): void => { internals.regions.delete(localKey); };
-    const roleMatchesAgain = (): void => { internals.regions.set(localKey, localRegion); };
+    const roleStopsMatching = (): void => {
+      internals.regions.delete(localKey);
+    };
+    const roleMatchesAgain = (): void => {
+      internals.regions.set(localKey, localRegion);
+    };
 
     // Episode one, asked twice, so the latch is seen to hold within it.
     roleStopsMatching();

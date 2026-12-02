@@ -78,7 +78,11 @@ class ProbeSseActor extends SseActor {
 
 /** Collects what the actor pushes at its `target`, without an ActorSystem. */
 function collectingTarget(received: SseEvent[]): ActorRef<SseEvent> {
-  return { tell: (message: SseEvent) => { received.push(message); } } as unknown as ActorRef<SseEvent>;
+  return {
+    tell: (message: SseEvent) => {
+      received.push(message);
+    },
+  } as unknown as ActorRef<SseEvent>;
 }
 
 /** A response body that hands out `chunks` and then ends, exactly as `fetch` does. */
@@ -102,14 +106,20 @@ function streamOf(chunks: readonly Uint8Array[]): ReadableStream<Uint8Array> {
  * count plus at most one; every assertion below is an upper bound for that
  * reason.
  */
-function pullStreamOf(chunk: Uint8Array, count: number): {
+function pullStreamOf(
+  chunk: Uint8Array,
+  count: number,
+): {
   readonly stream: ReadableStream<Uint8Array>;
   pulled(): number;
 } {
   let pulls = 0;
   const stream = new ReadableStream<Uint8Array>({
     pull(controller): void {
-      if (pulls >= count) { controller.close(); return; }
+      if (pulls >= count) {
+        controller.close();
+        return;
+      }
       pulls++;
       controller.enqueue(chunk);
     },
@@ -173,7 +183,7 @@ async function countTouchedCharacters(body: () => Promise<void>): Promise<number
 
 const CHUNK_CHARS = 64;
 const CHUNK_COUNT = 4_096;
-const STREAM_CHARS = CHUNK_CHARS * CHUNK_COUNT;   // 256 KiB, well under the 1 MiB cap
+const STREAM_CHARS = CHUNK_CHARS * CHUNK_COUNT; // 256 KiB, well under the 1 MiB cap
 
 describe('SseActor — what a delimiter-free stream costs (#749)', () => {
   test('scanning is linear in the characters received, not quadratic', async () => {
@@ -213,11 +223,7 @@ describe('SseActor — what a delimiter-free stream costs (#749)', () => {
     const received: SseEvent[] = [];
     const actor = new ProbeSseActor({ target: collectingTarget(received) });
 
-    await actor.consumeStream(streamOf([
-      encode('data: first\n'),
-      encode('\ndata: second\n'),
-      encode('\n'),
-    ]));
+    await actor.consumeStream(streamOf([encode('data: first\n'), encode('\ndata: second\n'), encode('\n')]));
 
     expect(received).toEqual([
       { event: 'message', data: 'first', id: undefined },
@@ -248,8 +254,7 @@ describe('SseActor — what a delimiter-free stream costs (#749)', () => {
  */
 const SSE_MAX_BUFFER_CHARS = 1_048_576;
 
-const CAP_BREACH_MESSAGE =
-  `SSE event buffer exceeded ${SSE_MAX_BUFFER_CHARS} chars without a delimiter`;
+const CAP_BREACH_MESSAGE = `SSE event buffer exceeded ${SSE_MAX_BUFFER_CHARS} chars without a delimiter`;
 
 describe('SseActor — the pending-buffer cap (BRK-2)', () => {
   test('a feed that never delimits is cut off at the cap, not read to the end', async () => {
@@ -259,7 +264,7 @@ describe('SseActor — the pending-buffer cap (BRK-2)', () => {
     // reconnect machinery can act on — and #749 only bounded the *work* spent
     // reaching it, so nothing here is subsumed by the linearity test above.
     const chunkChars = 64 * 1024;
-    const chunksToTheCap = SSE_MAX_BUFFER_CHARS / chunkChars;   // 16
+    const chunksToTheCap = SSE_MAX_BUFFER_CHARS / chunkChars; // 16
     const received: SseEvent[] = [];
     const actor = new ProbeSseActor({ target: collectingTarget(received) });
     // Four times the cap on offer, so "it stopped" and "it ran out of body"
@@ -371,7 +376,7 @@ function countCopiedCharacters(body: () => void): number {
   return copied;
 }
 
-const ONE_EVENT = 'data: 0123456789\n\n';        // 18 chars, delimiter included
+const ONE_EVENT = 'data: 0123456789\n\n'; // 18 chars, delimiter included
 
 describe('SseEventBuffer — what cutting an event out of the buffer copies', () => {
   test('one chunk carrying many events copies each character once', () => {
@@ -387,7 +392,9 @@ describe('SseEventBuffer — what cutting an event out of the buffer copies', ()
     const buffer = new SseEventBuffer();
     let blocks: string[] = [];
 
-    const copied = countCopiedCharacters(() => { blocks = buffer.push(chunk); });
+    const copied = countCopiedCharacters(() => {
+      blocks = buffer.push(chunk);
+    });
 
     expect(blocks).toHaveLength(eventCount);
     expect(blocks[0]).toBe('data: 0123456789');
@@ -549,10 +556,7 @@ describe('SseActor — CR and CRLF framing reaches the parser as LF (#1510)', ()
     const received: SseEvent[] = [];
     const actor = new ProbeSseActor({ target: collectingTarget(received) });
 
-    await actor.consumeStream(streamOf([
-      encode('event: tick\r\ndata: one\r\nid: 100\r\n\r\n'),
-      encode('data: two\r\n\r\n'),
-    ]));
+    await actor.consumeStream(streamOf([encode('event: tick\r\ndata: one\r\nid: 100\r\n\r\n'), encode('data: two\r\n\r\n')]));
 
     expect(received).toEqual([
       { event: 'tick', data: 'one', id: '100' },

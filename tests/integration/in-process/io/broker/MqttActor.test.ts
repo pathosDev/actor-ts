@@ -84,10 +84,22 @@ class FakeMqttClient implements MqttClientLike {
     else this.connectErrorListeners.push(listener as never);
   }
   removeAllListeners(event?: string): void {
-    if (event === 'error' || event === undefined) { this.errorListeners = []; this.connectErrorListeners = []; }
-    if (event === undefined) { this.messageListeners = []; this.closeListeners = []; this.connectListeners = []; }
+    if (event === 'error' || event === undefined) {
+      this.errorListeners = [];
+      this.connectErrorListeners = [];
+    }
+    if (event === undefined) {
+      this.messageListeners = [];
+      this.closeListeners = [];
+      this.connectListeners = [];
+    }
   }
-  publish(topic: string, payload: string | Uint8Array, options: { qos: MqttQos; retain: boolean }, callback?: (err?: Error) => void): void {
+  publish(
+    topic: string,
+    payload: string | Uint8Array,
+    options: { qos: MqttQos; retain: boolean },
+    callback?: (err?: Error) => void,
+  ): void {
     this.publishes.push({ topic, payload, qos: options.qos, retain: options.retain });
     callback?.();
   }
@@ -119,7 +131,9 @@ class FakeMqttClient implements MqttClientLike {
   firePublish(topic: string, payload: Uint8Array, packet: MqttInboundPacketLike): void {
     this.fireMessage(topic, payload, packet);
     const hook = this.handleMessage ?? ((_packet, callback): void => callback());
-    hook(packet, () => { this.released.push(packet); });
+    hook(packet, () => {
+      this.released.push(packet);
+    });
   }
 
   /**
@@ -129,14 +143,20 @@ class FakeMqttClient implements MqttClientLike {
    */
   handOverLate(packet: MqttInboundPacketLike): void {
     if (!this.handleMessage) throw new Error('fake mqtt client: no handleMessage hook installed');
-    this.handleMessage(packet, () => { this.released.push(packet); });
+    this.handleMessage(packet, () => {
+      this.released.push(packet);
+    });
   }
 
-  fireConnect(): void { for (const listener of [...this.connectListeners]) listener(); }
+  fireConnect(): void {
+    for (const listener of [...this.connectListeners]) listener();
+  }
   fireMessage(topic: string, payload: Uint8Array, packet?: MqttInboundPacketLike): void {
     for (const listener of [...this.messageListeners]) listener(topic, payload, packet);
   }
-  fireClose(): void { for (const listener of [...this.closeListeners]) listener(); }
+  fireClose(): void {
+    for (const listener of [...this.closeListeners]) listener();
+  }
 }
 
 class FakeMqttModule {
@@ -148,7 +168,9 @@ class FakeMqttModule {
     if (this.autoConnect) setTimeout(() => client.fireConnect(), 0);
     return client;
   }
-  last(): FakeMqttClient { return this.clients[this.clients.length - 1]!; }
+  last(): FakeMqttClient {
+    return this.clients[this.clients.length - 1]!;
+  }
 }
 
 /* --------------------------- test actor ----------------------------- */
@@ -182,7 +204,10 @@ class TestMqttActor<T = unknown, TSelf = never> extends MqttActor<T, TSelf> {
     // Touch entity() so a malformed payload surfaces to onInvalidMessage.
     if (this.decodeOnReceive) message.payload.entity();
     if (this.failOnReceive) throw new Error('handler failed');
-    if (this.gate !== null) return this.gate.then(() => { this.inbound.push(message); });
+    if (this.gate !== null)
+      return this.gate.then(() => {
+        this.inbound.push(message);
+      });
     this.inbound.push(message);
   }
   decodeOnReceive = false;
@@ -195,29 +220,41 @@ class TestMqttActor<T = unknown, TSelf = never> extends MqttActor<T, TSelf> {
   /** Make `onInvalidMessage` rethrow — a handler that declines to absorb the decode error. */
   rethrowInvalid = false;
 
-  protected override onConnected(): void { this.connectedCount++; }
-  protected override onDisconnected(): void { this.disconnectedCount++; }
+  protected override onConnected(): void {
+    this.connectedCount++;
+  }
+  protected override onDisconnected(): void {
+    this.disconnectedCount++;
+  }
   protected override onInvalidMessage(error: MqttDecodeError, message: MqttMessage<T>): void {
     this.decodeErrors.push({ error, message });
     if (this.rethrowInvalid) throw error;
   }
-  protected override onSelfMessage(message: TSelf): void { this.selfMessages.push(message); }
+  protected override onSelfMessage(message: TSelf): void {
+    this.selfMessages.push(message);
+  }
 
   // Public test wrappers for the protected API.
-  doSubscribe(topic: string, options?: { qos?: MqttQos; target?: ActorRef<MqttMessage<T>> }): void { this.subscribe(topic, options); }
-  doUnsubscribe(topic: string, options?: { target?: ActorRef<MqttMessage<T>> }): void { this.unsubscribe(topic, options); }
+  doSubscribe(topic: string, options?: { qos?: MqttQos; target?: ActorRef<MqttMessage<T>> }): void {
+    this.subscribe(topic, options);
+  }
+  doUnsubscribe(topic: string, options?: { target?: ActorRef<MqttMessage<T>> }): void {
+    this.unsubscribe(topic, options);
+  }
   doPublish(topic: string, payload: unknown, options?: { qos?: MqttQos; retain?: boolean }): boolean {
     return (this.publish as (t: string, publish: unknown, o?: unknown) => boolean)(topic, payload, options);
   }
-  encodeEntity(value: unknown): Uint8Array { return this.codec().encode(value); }
-  get resolvedOptions(): MqttOptionsType { return this.options; }
+  encodeEntity(value: unknown): Uint8Array {
+    return this.codec().encode(value);
+  }
+  get resolvedOptions(): MqttOptionsType {
+    return this.options;
+  }
 }
 
 let sysCounter = 0;
 function makeSystem(): ActorSystem {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(`mqtt-unit-${++sysCounter}`, sysOptions);
 }
 
@@ -239,11 +276,7 @@ function makeLoggingSystem(): { sys: ActorSystem; log: RecordingLogger } {
 const subscribeAdvisories = (log: RecordingLogger): RecordedLog[] =>
   log.records.filter((r) => r.level === 'info' && r.message.includes('external subscribe'));
 
-async function boot<T, TSelf>(
-  sys: ActorSystem,
-  actor: TestMqttActor<T, TSelf>,
-  name = 'mqtt',
-): Promise<MqttRef<T, TSelf>> {
+async function boot<T, TSelf>(sys: ActorSystem, actor: TestMqttActor<T, TSelf>, name = 'mqtt'): Promise<MqttRef<T, TSelf>> {
   const ref = sys.spawn(() => actor, name);
   // `connectedCount` is the *last* thing a connect produces, which is what makes
   // it the right thing to wait on: `connectImplementation` replays the whole
@@ -252,7 +285,8 @@ async function boot<T, TSelf>(
   // assert on have already been issued — and, because the signal is handled
   // after `preStart` returns, that the state machine reads `connected` too.
   await awaitCondition(() => actor.connectedCount >= 1, {
-    timeoutMs: 4_000, label: `${name}: preStart connected and applied its subscriptions`,
+    timeoutMs: 4_000,
+    label: `${name}: preStart connected and applied its subscriptions`,
   });
   return ref as MqttRef<T, TSelf>;
 }
@@ -260,15 +294,16 @@ async function boot<T, TSelf>(
 /** Collects fanned-out MqttMessages for external-target assertions. */
 class InboxActor<T> extends Actor<MqttMessage<T>> {
   readonly received: MqttMessage<T>[] = [];
-  override onReceive(m: MqttMessage<T>): void { this.received.push(m); }
+  override onReceive(m: MqttMessage<T>): void {
+    this.received.push(m);
+  }
 }
 
 /* --------------------------- construction --------------------------- */
 
 describe('MqttActor construction', () => {
   test('constructing an actor does not pull in the mqtt peer-dep', () => {
-    const mqttOptions = MqttOptions.create()
-      .withBrokerUrl('mqtt://localhost');
+    const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://localhost');
     const actor = new TestMqttActor({ options: mqttOptions });
     expect(actor).toBeInstanceOf(MqttActor);
   });
@@ -280,9 +315,7 @@ describe('MqttActor subscription flush + defaults', () => {
   test('constructor subscribe is applied to the broker on connect with defaultQos', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(1);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(1);
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'a/+' }],
@@ -297,9 +330,7 @@ describe('MqttActor subscription flush + defaults', () => {
   test('per-subscription qos overrides defaultQos', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(0);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(0);
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'a/#', qos: 2 }],
@@ -318,8 +349,7 @@ describe('MqttActor inbound routing', () => {
   test('own subscription delivers a wrapped, decodable payload to onMessage', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor<{ v: number }>({
         options: mqttOptions,
         ctorSubs: [{ topic: 'sensors/+/temp' }],
@@ -327,9 +357,10 @@ describe('MqttActor inbound routing', () => {
       await boot(sys, actor);
       actor.module.last().fireMessage('sensors/1/temp', enc.encode('{"v":21}'));
       await awaitCondition(() => actor.inbound.length >= 1, {
-        timeoutMs: 4_000, label: 'the inbound message reached onMessage',
+        timeoutMs: 4_000,
+        label: 'the inbound message reached onMessage',
       });
-      await sleep(SETTLE_MS);  // the exact-count half of the claim; see SETTLE_MS
+      await sleep(SETTLE_MS); // the exact-count half of the claim; see SETTLE_MS
       expect(actor.inbound).toHaveLength(1);
       expect(actor.inbound[0]!.topic).toBe('sensors/1/temp');
       const decoded = actor.inbound[0]!.payload.entity();
@@ -344,8 +375,7 @@ describe('MqttActor inbound routing', () => {
     try {
       const inbox = new InboxActor<unknown>();
       const inboxRef = sys.spawn(() => inbox, 'inbox') as ActorRef<MqttMessage<unknown>>;
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [
@@ -359,9 +389,10 @@ describe('MqttActor inbound routing', () => {
       // second copy is what a bug produces — poll for the first, then hold
       // still long enough for a second to arrive if the dedupe is broken.
       await awaitCondition(() => inbox.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the external target received the message',
+        timeoutMs: 4_000,
+        label: 'the external target received the message',
       });
-      await sleep(SETTLE_MS);  // the exact-count half of the claim; see SETTLE_MS
+      await sleep(SETTLE_MS); // the exact-count half of the claim; see SETTLE_MS
       // Two matching patterns, one ref → delivered exactly once.
       expect(inbox.received).toHaveLength(1);
       expect(inbox.received[0]!.payload.text()).toBe('hi');
@@ -375,21 +406,21 @@ describe('MqttActor inbound routing', () => {
   test('external subscribe command with no target routes to onMessage', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({ options: mqttOptions });
       const ref = await boot(sys, actor);
       ref.tell({ kind: 'subscribe', topic: 'x/#' });
-      await awaitCondition(
-        () => actor.module.last().subscribes.some((s) => s.topic === 'x/#'),
-        { timeoutMs: 4_000, label: 'the subscribe command reached the broker' },
-      );
+      await awaitCondition(() => actor.module.last().subscribes.some((s) => s.topic === 'x/#'), {
+        timeoutMs: 4_000,
+        label: 'the subscribe command reached the broker',
+      });
       expect(actor.module.last().subscribes.map((s) => s.topic)).toContain('x/#');
       actor.module.last().fireMessage('x/y', enc.encode('yo'));
       await awaitCondition(() => actor.inbound.length >= 1, {
-        timeoutMs: 4_000, label: 'the message for the runtime subscription reached onMessage',
+        timeoutMs: 4_000,
+        label: 'the message for the runtime subscription reached onMessage',
       });
-      await sleep(SETTLE_MS);  // the exact-count half of the claim; see SETTLE_MS
+      await sleep(SETTLE_MS); // the exact-count half of the claim; see SETTLE_MS
       expect(actor.inbound.map((m) => m.topic)).toEqual(['x/y']);
     } finally {
       await sys.terminate();
@@ -410,9 +441,7 @@ describe('MqttActor external-command provenance', () => {
   test('an external subscribe cannot rewrite the QoS the subclass declared', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(1);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(1);
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'own/#', qos: 2 }],
@@ -426,9 +455,10 @@ describe('MqttActor external-command provenance', () => {
       // the re-SUBSCRIBE fires either way, so the wait cannot pass the
       // assertion below by outrunning the bug it is meant to catch.
       await awaitCondition(() => actor.module.last().subscribes.length >= 2, {
-        timeoutMs: 4_000, label: 'the external subscribe reached the broker',
+        timeoutMs: 4_000,
+        label: 'the external subscribe reached the broker',
       });
-      await sleep(SETTLE_MS);  // the subscribe list is asserted exactly; see SETTLE_MS
+      await sleep(SETTLE_MS); // the subscribe list is asserted exactly; see SETTLE_MS
       expect(actor.module.last().subscribes).toEqual([
         { topic: 'own/#', qos: 2 },
         { topic: 'own/#', qos: 2 },
@@ -455,9 +485,7 @@ describe('MqttActor external-command provenance', () => {
   test("the actor's own runtime subscribe re-declares the QoS of a pattern it holds", async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(0);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(0);
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'own/#', qos: 1 }],
@@ -483,9 +511,7 @@ describe('MqttActor external-command provenance', () => {
   test("the preStart flush lets the constructor's own declarations set the QoS", async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(0);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(0);
       const actor = new TestMqttActor({
         options: mqttOptions,
         // Two declarations of one pattern, which is what puts the flush on the
@@ -506,16 +532,14 @@ describe('MqttActor external-command provenance', () => {
   test('an external subscribe still sets the QoS of a pattern it creates', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(0);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(0);
       const actor = new TestMqttActor({ options: mqttOptions });
       const ref = await boot(sys, actor);
       ref.tell({ kind: 'subscribe', topic: 'fresh/#', qos: 2 });
-      await awaitCondition(
-        () => actor.module.last().subscribes.some((s) => s.topic === 'fresh/#'),
-        { timeoutMs: 4_000, label: 'the external subscribe reached the broker' },
-      );
+      await awaitCondition(() => actor.module.last().subscribes.some((s) => s.topic === 'fresh/#'), {
+        timeoutMs: 4_000,
+        label: 'the external subscribe reached the broker',
+      });
       // The guard is on rewriting an entry, not on creating one — a pattern the
       // subclass never declared carries no QoS worth protecting, so the
       // command's own value stands rather than falling back to the default 0.
@@ -533,7 +557,7 @@ describe('MqttActor external-command provenance', () => {
       const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({
         options: mqttOptions,
-        ctorSubs: [{ topic: 'shared/#' }],  // the subclass's own delivery
+        ctorSubs: [{ topic: 'shared/#' }], // the subclass's own delivery
       });
       const ref = await boot(sys, actor);
       // Attached from outside, so an outside command may take it away again —
@@ -548,7 +572,7 @@ describe('MqttActor external-command provenance', () => {
         timeoutMs: 4_000,
         label: "the subclass's own subscription still delivers after an external unsubscribe",
       });
-      await sleep(SETTLE_MS);  // the fan-out copy is an absence; see SETTLE_MS
+      await sleep(SETTLE_MS); // the fan-out copy is an absence; see SETTLE_MS
       expect(actor.inbound.map((m) => m.topic)).toEqual(['shared/x']);
       expect(inbox.received).toHaveLength(0);
       // The pattern still has a consumer, so it was never dropped at the broker.
@@ -581,9 +605,7 @@ describe('MqttActor external-command provenance', () => {
     try {
       const worker = new InboxActor<unknown>();
       const workerRef = sys.spawn(() => worker, 'worker-declared') as ActorRef<MqttMessage<unknown>>;
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(0);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(0);
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'own/#', qos: 2, target: workerRef }],
@@ -597,7 +619,7 @@ describe('MqttActor external-command provenance', () => {
         timeoutMs: 4_000,
         label: 'the declared target still receives after an external unsubscribe',
       });
-      await sleep(SETTLE_MS);  // the redirected copy is an absence; see SETTLE_MS
+      await sleep(SETTLE_MS); // the redirected copy is an absence; see SETTLE_MS
       expect(worker.received.map((m) => m.topic)).toEqual(['own/x']);
       // Not a redirect either: the declared feed did not fall back into this
       // actor's own handler, which is where the probe found it.
@@ -609,9 +631,10 @@ describe('MqttActor external-command provenance', () => {
       // guard: the follow-up joins at QoS 2 instead of re-creating at 0.
       ref.tell({ kind: 'subscribe', topic: 'own/#', qos: 0 });
       await awaitCondition(() => actor.module.last().subscribes.length >= 2, {
-        timeoutMs: 4_000, label: 'the external subscribe reached the broker',
+        timeoutMs: 4_000,
+        label: 'the external subscribe reached the broker',
       });
-      await sleep(SETTLE_MS);  // the subscribe list is asserted exactly; see SETTLE_MS
+      await sleep(SETTLE_MS); // the subscribe list is asserted exactly; see SETTLE_MS
       expect(actor.module.last().subscribes).toEqual([
         { topic: 'own/#', qos: 2 },
         { topic: 'own/#', qos: 2 },
@@ -650,9 +673,10 @@ describe('MqttActor external-command provenance', () => {
       ref.tell({ kind: 'unsubscribe', topic: 'fan/#', target: attachedRef });
       actor.module.last().fireMessage('fan/x', enc.encode('one'));
       await awaitCondition(() => declared.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the declared target survived the targeted unsubscribe',
+        timeoutMs: 4_000,
+        label: 'the declared target survived the targeted unsubscribe',
       });
-      await sleep(SETTLE_MS);  // the detached target's copy is an absence; see SETTLE_MS
+      await sleep(SETTLE_MS); // the detached target's copy is an absence; see SETTLE_MS
       expect(declared.received.map((m) => m.topic)).toEqual(['fan/x']);
       expect(attached.received).toHaveLength(0);
       expect(actor.module.last().unsubscribes).toEqual([]);
@@ -661,7 +685,8 @@ describe('MqttActor external-command provenance', () => {
       // is about where the command came from, not about which ref it names.
       actor.doUnsubscribe('fan/#', { target: declaredRef });
       await awaitCondition(() => actor.module.last().unsubscribes.includes('fan/#'), {
-        timeoutMs: 4_000, label: 'the emptied pattern was unsubscribed at the broker',
+        timeoutMs: 4_000,
+        label: 'the emptied pattern was unsubscribed at the broker',
       });
       expect(actor.module.last().unsubscribes).toEqual(['fan/#']);
     } finally {
@@ -696,9 +721,10 @@ describe('MqttActor external-command provenance', () => {
       ref.tell({ kind: 'unsubscribe', topic: 'own/#', target: workerRef });
       actor.module.last().fireMessage('own/x', enc.encode('mine'));
       await awaitCondition(() => worker.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the declared target survived the claim-then-detach pair',
+        timeoutMs: 4_000,
+        label: 'the declared target survived the claim-then-detach pair',
       });
-      await sleep(SETTLE_MS);  // a second copy would mean two live entries; see SETTLE_MS
+      await sleep(SETTLE_MS); // a second copy would mean two live entries; see SETTLE_MS
       expect(worker.received.map((m) => m.topic)).toEqual(['own/x']);
       expect(actor.module.last().unsubscribes).toEqual([]);
     } finally {
@@ -731,16 +757,15 @@ describe('MqttActor external-subscribe visibility', () => {
     try {
       const inbox = new InboxActor<unknown>();
       const inboxRef = sys.spawn(() => inbox, 'inbox-visibility') as ActorRef<MqttMessage<unknown>>;
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(1);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(1);
       const actor = new TestMqttActor({ options: mqttOptions });
       const ref = await boot(sys, actor, 'mqtt-visibility-new');
       ref.tell({ kind: 'subscribe', topic: 'tele/#', target: inboxRef });
       await awaitCondition(() => subscribeAdvisories(log).length >= 1, {
-        timeoutMs: 4_000, label: 'the new external filter was logged',
+        timeoutMs: 4_000,
+        label: 'the new external filter was logged',
       });
-      await sleep(SETTLE_MS);  // exactly one record; see SETTLE_MS
+      await sleep(SETTLE_MS); // exactly one record; see SETTLE_MS
       const advisories = subscribeAdvisories(log);
       expect(advisories).toHaveLength(1);
       const message = advisories[0]!.message;
@@ -764,9 +789,7 @@ describe('MqttActor external-subscribe visibility', () => {
     try {
       const inbox = new InboxActor<unknown>();
       const inboxRef = sys.spawn(() => inbox, 'inbox-join') as ActorRef<MqttMessage<unknown>>;
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(2);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(2);
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'own/#', qos: 2 }],
@@ -779,9 +802,10 @@ describe('MqttActor external-subscribe visibility', () => {
       ref.tell({ kind: 'subscribe', topic: 'own/#', target: inboxRef });
       ref.tell({ kind: 'subscribe', topic: 'other/#', target: inboxRef });
       await awaitCondition(() => subscribeAdvisories(log).length >= 1, {
-        timeoutMs: 4_000, label: 'the genuinely new external filter was logged',
+        timeoutMs: 4_000,
+        label: 'the genuinely new external filter was logged',
       });
-      await sleep(SETTLE_MS);  // the join's record is an absence; see SETTLE_MS
+      await sleep(SETTLE_MS); // the join's record is an absence; see SETTLE_MS
       const advisories = subscribeAdvisories(log);
       expect(advisories).toHaveLength(1);
       expect(advisories[0]!.message).toContain('other/#');
@@ -805,9 +829,7 @@ describe('MqttActor external-subscribe visibility', () => {
   test('an external subscribe whose QoS the actor keeps says so once', async () => {
     const { sys, log } = makeLoggingSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(1);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(1);
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'own/#', qos: 2 }],
@@ -815,15 +837,16 @@ describe('MqttActor external-subscribe visibility', () => {
       const ref = await boot(sys, actor, 'mqtt-visibility-refused-qos');
       ref.tell({ kind: 'subscribe', topic: 'own/#', qos: 0 });
       await awaitCondition(() => subscribeAdvisories(log).length >= 1, {
-        timeoutMs: 4_000, label: 'the kept QoS was recorded',
+        timeoutMs: 4_000,
+        label: 'the kept QoS was recorded',
       });
-      await sleep(SETTLE_MS);  // exactly one record; see SETTLE_MS
+      await sleep(SETTLE_MS); // exactly one record; see SETTLE_MS
       const advisories = subscribeAdvisories(log);
       expect(advisories).toHaveLength(1);
       const message = advisories[0]!.message;
       expect(message).toContain('own/#');
-      expect(message).toContain('QoS 0');  // what the command asked for
-      expect(message).toContain('QoS 2');  // what the SUBSCRIBE carried
+      expect(message).toContain('QoS 0'); // what the command asked for
+      expect(message).toContain('QoS 2'); // what the SUBSCRIBE carried
       // The record has to agree with the wire, or it reads as an observation
       // of something that did not happen.
       expect(actor.module.last().subscribes).toEqual([
@@ -848,9 +871,7 @@ describe('MqttActor external-subscribe visibility', () => {
   test('a join that would change nothing about the QoS stays silent', async () => {
     const { sys, log } = makeLoggingSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(1);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(1);
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'explicit/#', qos: 2 }, { topic: 'default/#' }],
@@ -864,9 +885,10 @@ describe('MqttActor external-subscribe visibility', () => {
       // against a record that had to travel the same mailbox behind them.
       ref.tell({ kind: 'subscribe', topic: 'explicit/#', qos: 0 });
       await awaitCondition(() => subscribeAdvisories(log).length >= 1, {
-        timeoutMs: 4_000, label: 'the refused QoS was recorded',
+        timeoutMs: 4_000,
+        label: 'the refused QoS was recorded',
       });
-      await sleep(SETTLE_MS);  // the two granted joins are absences; see SETTLE_MS
+      await sleep(SETTLE_MS); // the two granted joins are absences; see SETTLE_MS
       const advisories = subscribeAdvisories(log);
       expect(advisories).toHaveLength(1);
       expect(advisories[0]!.message).toContain('QoS 0');
@@ -893,12 +915,13 @@ describe('MqttActor external-subscribe visibility', () => {
       const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({ options: mqttOptions });
       const ref = await boot(sys, actor, 'mqtt-visibility-kept-hostile');
-      ref.tell({ kind: 'subscribe', topic: forged, qos: 0 });  // introduces it
-      ref.tell({ kind: 'subscribe', topic: forged, qos: 2 });  // joins it, QoS kept
+      ref.tell({ kind: 'subscribe', topic: forged, qos: 0 }); // introduces it
+      ref.tell({ kind: 'subscribe', topic: forged, qos: 2 }); // joins it, QoS kept
       await awaitCondition(() => subscribeAdvisories(log).length >= 2, {
-        timeoutMs: 4_000, label: 'both records for the forged filter arrived',
+        timeoutMs: 4_000,
+        label: 'both records for the forged filter arrived',
       });
-      await sleep(SETTLE_MS);  // exactly two records; see SETTLE_MS
+      await sleep(SETTLE_MS); // exactly two records; see SETTLE_MS
       const advisories = subscribeAdvisories(log);
       expect(advisories).toHaveLength(2);
       expect(advisories[1]!.message).toContain('QoS 2');
@@ -924,9 +947,10 @@ describe('MqttActor external-subscribe visibility', () => {
       // registrations really were silent rather than merely unobserved.
       ref.tell({ kind: 'subscribe', topic: 'external/#' });
       await awaitCondition(() => subscribeAdvisories(log).length >= 1, {
-        timeoutMs: 4_000, label: 'the external filter was logged',
+        timeoutMs: 4_000,
+        label: 'the external filter was logged',
       });
-      await sleep(SETTLE_MS);  // the two internal records are absences; see SETTLE_MS
+      await sleep(SETTLE_MS); // the two internal records are absences; see SETTLE_MS
       const advisories = subscribeAdvisories(log);
       expect(advisories).toHaveLength(1);
       expect(advisories[0]!.message).toContain('external/#');
@@ -949,9 +973,10 @@ describe('MqttActor external-subscribe visibility', () => {
       ref.tell({ kind: 'subscribe', topic: 'forged\ninfo  MqttActor: external subscribe/#' });
       ref.tell({ kind: 'subscribe', topic: `${'a'.repeat(4_000)}/#` });
       await awaitCondition(() => subscribeAdvisories(log).length >= 2, {
-        timeoutMs: 4_000, label: 'both hostile filters were logged',
+        timeoutMs: 4_000,
+        label: 'both hostile filters were logged',
       });
-      await sleep(SETTLE_MS);  // exactly two records; see SETTLE_MS
+      await sleep(SETTLE_MS); // exactly two records; see SETTLE_MS
       const advisories = subscribeAdvisories(log);
       expect(advisories).toHaveLength(2);
       expect(advisories[0]!.message).not.toContain('\n');
@@ -970,9 +995,7 @@ describe('MqttActor reconnect + subscription persistence', () => {
   test('subscribe received while disconnected reaches the broker on reconnect (bug #2)', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withReconnect({ initialDelayMs: 10 });
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withReconnect({ initialDelayMs: 10 });
       const actor = new TestMqttActor({
         options: mqttOptions,
       });
@@ -981,10 +1004,10 @@ describe('MqttActor reconnect + subscription persistence', () => {
       actor.module.last().fireClose();
       // Subscribe arrives while disconnected: recorded, not yet on the broker.
       ref.tell({ kind: 'subscribe', topic: 'late/#', qos: 1 });
-      await awaitCondition(
-        () => actor.module.clients.length >= 2 && actor.module.last().subscribes.length >= 1,
-        { timeoutMs: 4_000, label: 'the reconnect applied the registry to a second client' },
-      );
+      await awaitCondition(() => actor.module.clients.length >= 2 && actor.module.last().subscribes.length >= 1, {
+        timeoutMs: 4_000,
+        label: 'the reconnect applied the registry to a second client',
+      });
       // The subscribe list is asserted exactly; see SETTLE_MS.
       await sleep(SETTLE_MS);
       const latest = actor.module.last();
@@ -998,25 +1021,21 @@ describe('MqttActor reconnect + subscription persistence', () => {
   test('runtime subscription is re-applied on the broker after a reconnect (bug #1)', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withQos(1)
-        .withReconnect({ initialDelayMs: 10 });
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withQos(1).withReconnect({ initialDelayMs: 10 });
       const actor = new TestMqttActor({
         options: mqttOptions,
       });
       const ref = await boot(sys, actor);
       ref.tell({ kind: 'subscribe', topic: 'run/#' });
-      await awaitCondition(
-        () => actor.module.last().subscribes.some((s) => s.topic === 'run/#'),
-        { timeoutMs: 4_000, label: 'the runtime subscribe reached the first client' },
-      );
+      await awaitCondition(() => actor.module.last().subscribes.some((s) => s.topic === 'run/#'), {
+        timeoutMs: 4_000,
+        label: 'the runtime subscribe reached the first client',
+      });
       expect(actor.module.last().subscribes.map((s) => s.topic)).toContain('run/#');
       // Reconnect → the new client must re-receive the runtime subscription.
       actor.module.last().fireClose();
       await awaitCondition(
-        () => actor.module.clients.length >= 2
-          && actor.module.last().subscribes.some((s) => s.topic === 'run/#'),
+        () => actor.module.clients.length >= 2 && actor.module.last().subscribes.some((s) => s.topic === 'run/#'),
         { timeoutMs: 4_000, label: 'the second client re-received the runtime subscription' },
       );
       const latest = actor.module.last();
@@ -1030,19 +1049,17 @@ describe('MqttActor reconnect + subscription persistence', () => {
   test('onConnected / onDisconnected hooks fire across a reconnect', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withReconnect({ initialDelayMs: 10 });
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withReconnect({ initialDelayMs: 10 });
       const actor = new TestMqttActor({
         options: mqttOptions,
       });
       await boot(sys, actor);
       expect(actor.connectedCount).toBe(1);
       actor.module.last().fireClose();
-      await awaitCondition(
-        () => actor.disconnectedCount >= 1 && actor.connectedCount >= 2,
-        { timeoutMs: 4_000, label: 'both lifecycle hooks fired across the reconnect' },
-      );
+      await awaitCondition(() => actor.disconnectedCount >= 1 && actor.connectedCount >= 2, {
+        timeoutMs: 4_000,
+        label: 'both lifecycle hooks fired across the reconnect',
+      });
       expect(actor.disconnectedCount).toBeGreaterThanOrEqual(1);
       expect(actor.connectedCount).toBeGreaterThanOrEqual(2);
     } finally {
@@ -1059,8 +1076,7 @@ describe('MqttActor deathwatch cleanup (bug #3)', () => {
     try {
       const inbox = new InboxActor<unknown>();
       const inboxRef = sys.spawn(() => inbox, 'inbox-term') as ActorRef<MqttMessage<unknown>>;
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'watched/#', target: inboxRef }],
@@ -1069,10 +1085,10 @@ describe('MqttActor deathwatch cleanup (bug #3)', () => {
       expect(actor.module.last().subscribes.map((s) => s.topic)).toContain('watched/#');
       // Stop the target → Terminated flows to the actor → registry pruned.
       inboxRef.stop();
-      await awaitCondition(
-        () => actor.module.last().unsubscribes.includes('watched/#'),
-        { timeoutMs: 4_000, label: 'the pruned pattern was unsubscribed at the broker' },
-      );
+      await awaitCondition(() => actor.module.last().unsubscribes.includes('watched/#'), {
+        timeoutMs: 4_000,
+        label: 'the pruned pattern was unsubscribed at the broker',
+      });
       expect(actor.module.last().unsubscribes).toContain('watched/#');
       // A subsequent message must not reach the stopped inbox.
       actor.module.last().fireMessage('watched/x', enc.encode('gone'));
@@ -1093,8 +1109,7 @@ describe('MqttActor onInvalidMessage', () => {
   test('malformed payload in onMessage routes to onInvalidMessage without restarting', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({
         options: mqttOptions,
         ctorSubs: [{ topic: 'j/#' }],
@@ -1103,7 +1118,8 @@ describe('MqttActor onInvalidMessage', () => {
       await boot(sys, actor);
       actor.module.last().fireMessage('j/1', enc.encode('{ broken'));
       await awaitCondition(() => actor.decodeErrors.length >= 1, {
-        timeoutMs: 4_000, label: 'the malformed payload reached onInvalidMessage',
+        timeoutMs: 4_000,
+        label: 'the malformed payload reached onInvalidMessage',
       });
       // One error, not one per restart attempt; see SETTLE_MS.
       await sleep(SETTLE_MS);
@@ -1113,7 +1129,8 @@ describe('MqttActor onInvalidMessage', () => {
       actor.decodeOnReceive = false;
       actor.module.last().fireMessage('j/2', enc.encode('"ok"'));
       await awaitCondition(() => actor.inbound.some((m) => m.topic === 'j/2'), {
-        timeoutMs: 4_000, label: 'the actor still delivers after the decode failure',
+        timeoutMs: 4_000,
+        label: 'the actor still delivers after the decode failure',
       });
       expect(actor.inbound.map((m) => m.topic)).toContain('j/2');
     } finally {
@@ -1128,8 +1145,7 @@ describe('MqttActor onSelfMessage', () => {
   test('non-command app messages route to onSelfMessage; commands still dispatch', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor<unknown, { kind: 'tick'; n: number }>({
         options: mqttOptions,
       });
@@ -1137,8 +1153,7 @@ describe('MqttActor onSelfMessage', () => {
       ref.tell({ kind: 'tick', n: 7 });
       ref.tell({ kind: 'subscribe', topic: 's/#' });
       await awaitCondition(
-        () => actor.selfMessages.length >= 1
-          && actor.module.last().subscribes.some((s) => s.topic === 's/#'),
+        () => actor.selfMessages.length >= 1 && actor.module.last().subscribes.some((s) => s.topic === 's/#'),
         { timeoutMs: 4_000, label: 'the app message and the command were both dispatched' },
       );
       // The self-message list is asserted exactly; see SETTLE_MS.
@@ -1178,12 +1193,15 @@ class DefaultHookMqttActor extends MqttActor<unknown, string> {
     return Promise.resolve(this.module as unknown as MqttModuleLike);
   }
 
-  override onMessage(_message: MqttMessage<unknown>): void { /* nothing is subscribed */ }
+  override onMessage(_message: MqttMessage<unknown>): void {
+    /* nothing is subscribed */
+  }
 }
 
 /** Total across every series of `actor_unhandled_total` carrying `class = className`. */
 function unhandledCountFor(registry: MetricsRegistry, className: string): number {
-  return registry.collect()
+  return registry
+    .collect()
     .filter((sample) => sample.name === 'actor_unhandled_total' && sample.labels['class'] === className)
     .reduce((total, sample) => total + sample.value, 0);
 }
@@ -1200,7 +1218,7 @@ describe('MqttActor default onSelfMessage (#1442)', () => {
 
       mqtt.tell(SECRET_PAYLOAD);
 
-      const letter = await probe.receiveOne(1_000) as DeadLetter;
+      const letter = (await probe.receiveOne(1_000)) as DeadLetter;
       expect(letter.message).toBe(SECRET_PAYLOAD);
       expect(letter.recipient.path.toString()).toBe(mqtt.path.toString());
       expect(unhandledCountFor(registry, 'DefaultHookMqttActor')).toBe(1);
@@ -1215,9 +1233,10 @@ describe('MqttActor default onSelfMessage (#1442)', () => {
   });
 
   test('a body the old warn could not render does not restart the actor', async () => {
-    const kit = TestKit.create('mqtt-default-hook-hostile', TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off));
+    const kit = TestKit.create(
+      'mqtt-default-hook-hostile',
+      TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     try {
       const probe = kit.createTestProbe();
       kit.system.eventStream.subscribe(probe, DeadLetter);
@@ -1232,10 +1251,12 @@ describe('MqttActor default onSelfMessage (#1442)', () => {
       mqtt.tell('marker');
 
       const letters: DeadLetter[] = [];
-      for (let index = 0; index < 3; index++) letters.push(await probe.receiveOne(1_000) as DeadLetter);
-      expect(letters.map((letter) => letter.recipient.path.toString())).toEqual(
-        [mqtt.path.toString(), mqtt.path.toString(), mqtt.path.toString()],
-      );
+      for (let index = 0; index < 3; index++) letters.push((await probe.receiveOne(1_000)) as DeadLetter);
+      expect(letters.map((letter) => letter.recipient.path.toString())).toEqual([
+        mqtt.path.toString(),
+        mqtt.path.toString(),
+        mqtt.path.toString(),
+      ]);
       expect(letters[2]!.message).toBe('marker');
       expect(starts.count).toBe(1);
       // The broker-side face of the same fact: one client, never a reconnect.
@@ -1252,15 +1273,15 @@ describe('MqttActor publish', () => {
   test('string + Uint8Array pass through raw; objects are codec-encoded', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({ options: mqttOptions });
       await boot(sys, actor);
       actor.doPublish('t/str', 'hello');
       actor.doPublish('t/bin', enc.encode('bin'));
       actor.doPublish('t/obj', { a: 1 });
       await awaitCondition(() => actor.module.last().publishes.length >= 3, {
-        timeoutMs: 4_000, label: 'all three publishes reached the client',
+        timeoutMs: 4_000,
+        label: 'all three publishes reached the client',
       });
       const byTopic = new Map(actor.module.last().publishes.map((publish) => [publish.topic, publish.payload]));
       expect(byTopic.get('t/str')).toBe('hello');
@@ -1274,15 +1295,14 @@ describe('MqttActor publish', () => {
   test('escape hatch: encode a bare string as a JSON entity', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({ options: mqttOptions });
       await boot(sys, actor);
       actor.doPublish('t/entity', actor.encodeEntity('pong'));
-      await awaitCondition(
-        () => actor.module.last().publishes.some((x) => x.topic === 't/entity'),
-        { timeoutMs: 4_000, label: 'the pre-encoded entity reached the client' },
-      );
+      await awaitCondition(() => actor.module.last().publishes.some((x) => x.topic === 't/entity'), {
+        timeoutMs: 4_000,
+        label: 'the pre-encoded entity reached the client',
+      });
       const publish = actor.module.last().publishes.find((x) => x.topic === 't/entity')!;
       expect(new TextDecoder().decode(publish.payload as Uint8Array)).toBe('"pong"');
     } finally {
@@ -1293,8 +1313,7 @@ describe('MqttActor publish', () => {
   test('encode failure drops the publish and returns false', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({ options: mqttOptions });
       await boot(sys, actor);
       const circular: Record<string, unknown> = {};
@@ -1315,9 +1334,7 @@ describe('MqttActor publish', () => {
   test('publishes while disconnected are buffered and flushed on reconnect in order', async () => {
     const sys = makeSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withReconnect({ initialDelayMs: 10 });
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withReconnect({ initialDelayMs: 10 });
       const actor = new TestMqttActor({
         options: mqttOptions,
       });
@@ -1327,8 +1344,7 @@ describe('MqttActor publish', () => {
       ref.tell({ kind: 'publish', publish: { topic: 'buf/1', payload: 'one' } });
       ref.tell({ kind: 'publish', publish: { topic: 'buf/2', payload: 'two' } });
       await awaitCondition(
-        () => actor.module.last().publishes
-          .filter((publish) => publish.topic.startsWith('buf/')).length >= 2,
+        () => actor.module.last().publishes.filter((publish) => publish.topic.startsWith('buf/')).length >= 2,
         { timeoutMs: 4_000, label: 'the reconnect flushed both buffered publishes' },
       );
       // The flushed list is asserted exactly — a third copy is what a broken
@@ -1379,7 +1395,9 @@ describe('buildPublishProperties (MQTT 5.0)', () => {
 /** A fan-out target that answers a message carrying a `replyTo` as told. */
 class ReplyingInbox<T> extends Actor<MqttMessage<T>> {
   readonly received: MqttMessage<T>[] = [];
-  constructor(private readonly reply: 'acknowledge' | 'negative' | 'hold') { super(); }
+  constructor(private readonly reply: 'acknowledge' | 'negative' | 'hold') {
+    super();
+  }
   override onReceive(m: MqttMessage<T>): void {
     this.received.push(m);
     if (this.reply === 'acknowledge') acknowledgeDelivery(m);
@@ -1396,18 +1414,21 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
       const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos: 1 }] });
       let finish: () => void = () => undefined;
-      actor.gate = new Promise<void>((resolve) => { finish = resolve; });
+      actor.gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
       await boot(sys, actor);
       const client = actor.module.last();
       expect(client.handleMessage).toBeDefined();
       const packet = { ...qos1 };
       client.firePublish('orders/1', enc.encode('{}'), packet);
-      await sleep(SETTLE_MS);  // the claim is "not yet released"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "not yet released"; see SETTLE_MS
       expect(client.released).toEqual([]);
 
       finish();
       await awaitCondition(() => client.released.length === 1, {
-        timeoutMs: 4_000, label: 'the processed message was released for its PUBACK',
+        timeoutMs: 4_000,
+        label: 'the processed message was released for its PUBACK',
       });
       expect(client.released[0]).toBe(packet);
       expect(actor.inbound).toHaveLength(1);
@@ -1428,7 +1449,8 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
       actor.failOnReceive = true;
       client.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
       await awaitCondition(() => client.endedForcefully, {
-        timeoutMs: 4_000, label: 'the failed message dropped the connection',
+        timeoutMs: 4_000,
+        label: 'the failed message dropped the connection',
       });
       expect(client.released).toEqual([]);
     } finally {
@@ -1447,13 +1469,14 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
       const client = actor.module.last();
       client.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
       await awaitCondition(() => inbox.received.length === 1, { timeoutMs: 4_000, label: 'the target got the message' });
-      await sleep(SETTLE_MS);  // the claim is "not yet released"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "not yet released"; see SETTLE_MS
       expect(client.released).toEqual([]);
       expect(inbox.received[0]!.replyTo).toBeDefined();
 
       acknowledgeDelivery(inbox.received[0]!);
       await awaitCondition(() => client.released.length === 1, {
-        timeoutMs: 4_000, label: 'the acknowledged message was released',
+        timeoutMs: 4_000,
+        label: 'the acknowledged message was released',
       });
     } finally {
       await sys.terminate();
@@ -1471,7 +1494,8 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
       const client = actor.module.last();
       client.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
       await awaitCondition(() => client.endedForcefully, {
-        timeoutMs: 4_000, label: 'the refused message dropped the connection',
+        timeoutMs: 4_000,
+        label: 'the refused message dropped the connection',
       });
       expect(client.released).toEqual([]);
     } finally {
@@ -1484,15 +1508,14 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
     try {
       const inbox = new ReplyingInbox<unknown>('hold');
       const inboxRef = sys.spawn(() => inbox, 'inbox');
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withAcknowledgmentTimeoutMs(50);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withAcknowledgmentTimeoutMs(50);
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos: 1, target: inboxRef }] });
       await boot(sys, actor);
       const client = actor.module.last();
       client.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
       await awaitCondition(() => client.endedForcefully, {
-        timeoutMs: 4_000, label: 'the unanswered message dropped the connection',
+        timeoutMs: 4_000,
+        label: 'the unanswered message dropped the connection',
       });
       expect(client.released).toEqual([]);
     } finally {
@@ -1516,13 +1539,19 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
       first.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
       await awaitCondition(() => first.endedForcefully, { timeoutMs: 4_000, label: 'the first timeout dropped the connection' });
       await awaitCondition(() => actor.module.clients.length === 2 && actor.connectedCount === 2, {
-        timeoutMs: 4_000, label: 'the actor reconnected',
+        timeoutMs: 4_000,
+        label: 'the actor reconnected',
       });
       const second = actor.module.last();
       second.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
-      await awaitCondition(() => second.endedForcefully, { timeoutMs: 4_000, label: 'the second timeout dropped the connection' });
+      await awaitCondition(() => second.endedForcefully, {
+        timeoutMs: 4_000,
+        label: 'the second timeout dropped the connection',
+      });
 
-      const silent = log.records.filter((r) => r.level === 'warn' && r.message.includes('has not acknowledged a single delivery'));
+      const silent = log.records.filter(
+        (r) => r.level === 'warn' && r.message.includes('has not acknowledged a single delivery'),
+      );
       expect(silent).toHaveLength(1);
       expect(silent[0]!.message).toContain(`MqttActor: target ${inboxRef.path.toString()} `);
       expect(silent[0]!.message).toContain('acknowledgeDelivery(delivery)');
@@ -1542,7 +1571,8 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
       const packet: MqttInboundPacketLike = { qos: 0 };
       client.firePublish('orders/1', enc.encode('{}'), packet);
       await awaitCondition(() => client.released.length === 1, {
-        timeoutMs: 4_000, label: 'the QoS 0 message was released despite the failure',
+        timeoutMs: 4_000,
+        label: 'the QoS 0 message was released despite the failure',
       });
       expect(client.endedForcefully).toBe(false);
     } finally {
@@ -1560,7 +1590,8 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
       const client = actor.module.last();
       client.firePublish('orders/1', enc.encode('{not json'), { ...qos1 });
       await awaitCondition(() => client.released.length === 1, {
-        timeoutMs: 4_000, label: 'the undecodable message was released',
+        timeoutMs: 4_000,
+        label: 'the undecodable message was released',
       });
       expect(actor.decodeErrors).toHaveLength(1);
       expect(client.endedForcefully).toBe(false);
@@ -1574,9 +1605,7 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
     try {
       const inbox = new ReplyingInbox<unknown>('hold');
       const inboxRef = sys.spawn(() => inbox, 'inbox');
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withAcknowledgment('on-delivery');
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withAcknowledgment('on-delivery');
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos: 1, target: inboxRef }] });
       await boot(sys, actor);
       const client = actor.module.last();
@@ -1596,18 +1625,21 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
       const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x');
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#' }] });
       let finish: () => void = () => undefined;
-      actor.gate = new Promise<void>((resolve) => { finish = resolve; });
+      actor.gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
       await boot(sys, actor);
       const client = actor.module.last();
       const packet: MqttInboundPacketLike = { qos: 0 };
       client.firePublish('orders/1', enc.encode('{}'), packet);
       await awaitCondition(() => actor.startedCount === 1, { timeoutMs: 4_000, label: 'onMessage began' });
-      await sleep(SETTLE_MS);  // the claim is "not yet released"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "not yet released"; see SETTLE_MS
       expect(client.released).toEqual([]);
 
       finish();
       await awaitCondition(() => client.released.length === 1, {
-        timeoutMs: 4_000, label: 'the processed QoS 0 message was released',
+        timeoutMs: 4_000,
+        label: 'the processed QoS 0 message was released',
       });
       expect(client.released[0]).toBe(packet);
     } finally {
@@ -1627,9 +1659,7 @@ describe('MqttActor acknowledges a message only once it was processed (#977)', (
 function makeVirtualSystem(): { sys: ActorSystem; scheduler: ManualScheduler; log: RecordingLogger } {
   const scheduler = new ManualScheduler();
   const log = new RecordingLogger();
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withScheduler(scheduler);
+  const sysOptions = ActorSystemOptions.create().withLogger(log).withScheduler(scheduler);
   return { sys: ActorSystem.create(`mqtt-unit-${++sysCounter}`, sysOptions), scheduler, log };
 }
 
@@ -1657,7 +1687,9 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
         .withReconnect({ initialDelayMs: 60_000, randomFactor: 0 });
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos: 1 }] });
       let finish: () => void = () => undefined;
-      actor.gate = new Promise<void>((resolve) => { finish = resolve; });
+      actor.gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
       await boot(sys, actor);
       const client = actor.module.last();
       client.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
@@ -1670,7 +1702,7 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
       // The handler finishes after all: its outcome has already been decided.
       finish();
       await awaitCondition(() => actor.inbound.length === 1, { timeoutMs: 4_000, label: 'onMessage finished late' });
-      await sleep(SETTLE_MS);  // the claim is "nothing released"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing released"; see SETTLE_MS
       expect(client.released).toEqual([]);
       expect(abandonments(log)).toHaveLength(1);
     } finally {
@@ -1687,7 +1719,9 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
         .withReconnect({ initialDelayMs: 100, randomFactor: 0 });
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos: 1 }] });
       let finish: () => void = () => undefined;
-      actor.gate = new Promise<void>((resolve) => { finish = resolve; });
+      actor.gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
       await boot(sys, actor);
       const old = actor.module.last();
       old.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
@@ -1699,12 +1733,13 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
       // signal waits in the mailbox behind the gated message.)
       scheduler.advance(100);
       await awaitCondition(() => actor.module.clients.length === 2, {
-        timeoutMs: 4_000, label: 'the actor tore the old connection down and dialled again',
+        timeoutMs: 4_000,
+        label: 'the actor tore the old connection down and dialled again',
       });
 
       finish();
       await awaitCondition(() => actor.inbound.length === 1, { timeoutMs: 4_000, label: 'onMessage finished late' });
-      await sleep(SETTLE_MS);  // the claim is "nothing released"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing released"; see SETTLE_MS
       // A PUBACK on the old client would acknowledge on a connection the
       // broker has already given up on, for a message it is redelivering.
       expect(old.released).toEqual([]);
@@ -1723,7 +1758,9 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
         .withAcknowledgmentTimeoutMs(10_000)
         .withReconnect({ initialDelayMs: 100, randomFactor: 0 });
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos: 1 }] });
-      actor.gate = new Promise<void>((resolve) => { finish = resolve; });
+      actor.gate = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
       await boot(sys, actor);
       const old = actor.module.last();
       old.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
@@ -1732,7 +1769,8 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
       old.fireClose();
       scheduler.advance(100);
       await awaitCondition(() => actor.module.clients.length === 2, {
-        timeoutMs: 4_000, label: 'the actor tore the old connection down and dialled again',
+        timeoutMs: 4_000,
+        label: 'the actor tore the old connection down and dialled again',
       });
       expect(unsettledInboundAcknowledgments(actor)).toBe(0);
 
@@ -1763,7 +1801,8 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
       // Virtual time never moves here, so the 30 s deadline cannot be what
       // drops the connection — only the failure itself can.
       await awaitCondition(() => client.endedForcefully, {
-        timeoutMs: 1_000, label: 'the escalated decode error dropped the connection for redelivery',
+        timeoutMs: 1_000,
+        label: 'the escalated decode error dropped the connection for redelivery',
       });
       expect(actor.decodeErrors).toHaveLength(1);
       expect(client.released).toEqual([]);
@@ -1777,24 +1816,25 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
     try {
       const inbox = new ReplyingInbox<unknown>('negative');
       const inboxRef = sys.spawn(() => inbox, 'inbox');
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withReconnect({ initialDelayMs: 100, randomFactor: 0 });
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withReconnect({ initialDelayMs: 100, randomFactor: 0 });
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos: 1, target: inboxRef }] });
       await boot(sys, actor);
       const client = actor.module.last();
       client.firePublish('orders/1', enc.encode('{}'), { ...qos1 });
       await awaitCondition(() => client.endedForcefully, {
-        timeoutMs: 4_000, label: 'the refused message dropped the connection',
+        timeoutMs: 4_000,
+        label: 'the refused message dropped the connection',
       });
       // The fake's forced `end` emits no `close`, so the actor has to report
       // the connection down itself rather than wait for the client to.
       await awaitCondition(() => actor.disconnectedCount === 1, {
-        timeoutMs: 4_000, label: 'the actor saw its connection go down',
+        timeoutMs: 4_000,
+        label: 'the actor saw its connection go down',
       });
       scheduler.advance(100);
       await awaitCondition(() => actor.module.clients.length === 2 && actor.connectedCount === 2, {
-        timeoutMs: 4_000, label: 'the actor reconnected on a fresh client',
+        timeoutMs: 4_000,
+        label: 'the actor reconnected on a fresh client',
       });
     } finally {
       await sys.terminate();
@@ -1804,9 +1844,7 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
   test('an acknowledged message leaves no deadline scheduled and nothing in the unsettled set', async () => {
     const { sys, scheduler } = makeVirtualSystem();
     try {
-      const mqttOptions = MqttOptions.create()
-        .withBrokerUrl('mqtt://x')
-        .withAcknowledgmentTimeoutMs(10_000);
+      const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withAcknowledgmentTimeoutMs(10_000);
       const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos: 1 }] });
       await boot(sys, actor);
       const client = actor.module.last();
@@ -1815,7 +1853,8 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
         client.firePublish(`orders/${i}`, enc.encode('{}'), { ...qos1 });
       }
       await awaitCondition(() => client.released.length === 3, {
-        timeoutMs: 4_000, label: 'every processed message was released',
+        timeoutMs: 4_000,
+        label: 'every processed message was released',
       });
       expect(scheduler.pendingCount).toBe(scheduledBefore);
       expect(unsettledInboundAcknowledgments(actor)).toBe(0);
@@ -1828,13 +1867,13 @@ describe('MqttActor inbound acknowledgment settles once and dies with its connec
 describe('MqttActor inbound acknowledgment handed over after it settled (#977)', () => {
   /** Fire `message` alone, let the outcome settle, then hand the packet over. */
   async function settleThenHandOver(
-    sys: ActorSystem, qos: MqttQos, reply: 'acknowledge' | 'negative',
+    sys: ActorSystem,
+    qos: MqttQos,
+    reply: 'acknowledge' | 'negative',
   ): Promise<{ readonly client: FakeMqttClient; readonly packet: MqttInboundPacketLike }> {
     const inbox = new ReplyingInbox<unknown>(reply);
     const inboxRef = sys.spawn(() => inbox, 'inbox');
-    const mqttOptions = MqttOptions.create()
-      .withBrokerUrl('mqtt://x')
-      .withReconnect({ initialDelayMs: 60_000, randomFactor: 0 });
+    const mqttOptions = MqttOptions.create().withBrokerUrl('mqtt://x').withReconnect({ initialDelayMs: 60_000, randomFactor: 0 });
     const actor = new TestMqttActor({ options: mqttOptions, ctorSubs: [{ topic: 'orders/#', qos, target: inboxRef }] });
     await boot(sys, actor);
     const client = actor.module.last();
@@ -1842,7 +1881,8 @@ describe('MqttActor inbound acknowledgment handed over after it settled (#977)',
     client.fireMessage('orders/1', enc.encode('{}'), packet);
     await awaitCondition(() => inbox.received.length === 1, { timeoutMs: 4_000, label: 'the target got the message' });
     await awaitCondition(() => unsettledInboundAcknowledgments(actor) === 0, {
-      timeoutMs: 4_000, label: "the target's reply settled the acknowledgment",
+      timeoutMs: 4_000,
+      label: "the target's reply settled the acknowledgment",
     });
     client.handOverLate(packet);
     return { client, packet };

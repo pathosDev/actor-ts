@@ -122,9 +122,7 @@ const evaluateUnitValue = (literal: string): number => {
 /** Every unit the table declares, in source order, with its value. */
 const declaredUnitsOf = (table: UnitTableUnderTest): ReadonlyArray<readonly [string, number]> => {
   const body = tableBody(readFileSync(table.source, 'utf8'), table.constantName);
-  return [...body.matchAll(UNIT_ENTRY)].map(
-    (match) => [match[1]!, evaluateUnitValue(match[2]!)] as const,
-  );
+  return [...body.matchAll(UNIT_ENTRY)].map((match) => [match[1]!, evaluateUnitValue(match[2]!)] as const);
 };
 
 describe('the config unit tables stay hardened — #785', () => {
@@ -140,8 +138,7 @@ describe('the config unit tables stay hardened — #785', () => {
         expect(body).toContain('Object.setPrototypeOf(');
         // The prototype argument, not merely the call: `setPrototypeOf(x, {})`
         // compiles and hardens nothing.
-        expect(source.slice(source.indexOf(body)))
-          .toMatch(/\} satisfies Record<string, number>,\s*null,/);
+        expect(source.slice(source.indexOf(body))).toMatch(/\} satisfies Record<string, number>,\s*null,/);
         expect(source).toContain(`Object.hasOwn(${table.constantName}, unit)`);
       });
 
@@ -187,7 +184,10 @@ describe('the config unit tables stay hardened — #785', () => {
   test('a polluted Object.prototype supplies neither table a unit', () => {
     const planted = 'parsecs';
     Object.defineProperty(Object.prototype, planted, {
-      value: 42, writable: true, enumerable: false, configurable: true,
+      value: 42,
+      writable: true,
+      enumerable: false,
+      configurable: true,
     });
     try {
       for (const table of TABLES) {
@@ -216,9 +216,9 @@ describe('the config unit tables stay hardened — #785', () => {
 describe('parseDuration accepts every spelling of the micro prefix', () => {
   // Escapes rather than literals: the three characters are visually identical
   // in most fonts, and a test that cannot be read is worse than none.
-  const MICRO_SIGN = '\u00B5';        // µ — AltGr+M, and what NFKC folds away
-  const GREEK_SMALL_MU = '\u03BC';    // μ — the key the table declares
-  const GREEK_CAPITAL_MU = '\u039C';  // Μ — the upper case of the key
+  const MICRO_SIGN = '\u00B5'; // µ — AltGr+M, and what NFKC folds away
+  const GREEK_SMALL_MU = '\u03BC'; // μ — the key the table declares
+  const GREEK_CAPITAL_MU = '\u039C'; // Μ — the upper case of the key
 
   const spellings: ReadonlyArray<readonly [string, string]> = [
     ['micro sign, lower s', `1 ${MICRO_SIGN}s`],

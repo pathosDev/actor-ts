@@ -88,11 +88,18 @@ function extension(identifier: string, critical: boolean, value: Uint8Array): Ui
 }
 
 function pem(label: string, der: Uint8Array): string {
-  const lines = Buffer.from(der).toString('base64').match(/.{1,64}/g) ?? [];
+  const lines =
+    Buffer.from(der)
+      .toString('base64')
+      .match(/.{1,64}/g) ?? [];
   return `-----BEGIN ${label}-----\n${lines.join('\n')}\n-----END ${label}-----\n`;
 }
 
-function mint(commonName: string, issuer: MintedCertificate | undefined, extensions: (keyIdentifier: Uint8Array) => Uint8Array[]): MintedCertificate {
+function mint(
+  commonName: string,
+  issuer: MintedCertificate | undefined,
+  extensions: (keyIdentifier: Uint8Array) => Uint8Array[],
+): MintedCertificate {
   const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   const subjectPublicKeyInfo = new Uint8Array(publicKey.export({ type: 'spki', format: 'der' }));
   const keyIdentifier = new Uint8Array(createHash('sha1').update(subjectPublicKeyInfo).digest());
@@ -109,15 +116,22 @@ function mint(commonName: string, issuer: MintedCertificate | undefined, extensi
     sequence(element(0x17, text('200101000000Z')), element(0x17, text('491231235959Z'))),
     distinguishedName(commonName),
     subjectPublicKeyInfo,
-    element(0xa3, sequence(
-      ...extensions(keyIdentifier),
-      extension(EXTENSION_SUBJECT_KEY_IDENTIFIER, false, octets(keyIdentifier)),
-      extension(EXTENSION_AUTHORITY_KEY_IDENTIFIER, false, sequence(element(0x80, signer.keyIdentifier))),
-    )),
+    element(
+      0xa3,
+      sequence(
+        ...extensions(keyIdentifier),
+        extension(EXTENSION_SUBJECT_KEY_IDENTIFIER, false, octets(keyIdentifier)),
+        extension(EXTENSION_AUTHORITY_KEY_IDENTIFIER, false, sequence(element(0x80, signer.keyIdentifier))),
+      ),
+    ),
   );
   // ECDSA signatures come out of node:crypto DER-encoded, which is what X.509 carries.
   const signature = new Uint8Array(sign('sha256', toBeSigned, signer.privateKey));
-  const certificate = sequence(toBeSigned, sequence(objectIdentifier(ECDSA_WITH_SHA256)), element(0x03, Uint8Array.of(0), signature));
+  const certificate = sequence(
+    toBeSigned,
+    sequence(objectIdentifier(ECDSA_WITH_SHA256)),
+    element(0x03, Uint8Array.of(0), signature),
+  );
   return {
     commonName,
     cert: pem('CERTIFICATE', certificate),

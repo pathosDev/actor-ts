@@ -41,12 +41,7 @@ export type DeadLetterStore = 'off' | 'metrics' | 'memory' | 'persistent';
  * Accepted values of {@link DeadLetterQueueOptionsType.store}, in
  * increasing order of what they retain.
  */
-export const DEAD_LETTER_STORES: ReadonlyArray<DeadLetterStore> = [
-  'off',
-  'metrics',
-  'memory',
-  'persistent',
-];
+export const DEAD_LETTER_STORES: ReadonlyArray<DeadLetterStore> = ['off', 'metrics', 'memory', 'persistent'];
 
 /**
  * Built-in default for {@link DeadLetterQueueOptionsType.store}.
@@ -165,9 +160,7 @@ export class DeadLetterQueueOptionsValidator extends OptionsValidator<DeadLetter
  * Accepted input for anything that takes dead-letter-queue options: the
  * fluent builder or the plain object, interchangeably.
  */
-export type DeadLetterQueueOptions =
-  | DeadLetterQueueOptionsBuilder
-  | DeadLetterQueueOptionsType;
+export type DeadLetterQueueOptions = DeadLetterQueueOptionsBuilder | DeadLetterQueueOptionsType;
 /** Value alias so `DeadLetterQueueOptions.create()` resolves to the builder. */
 export const DeadLetterQueueOptions = DeadLetterQueueOptionsBuilder;
 
@@ -177,12 +170,10 @@ export const DeadLetterQueueOptions = DeadLetterQueueOptionsBuilder;
  * one falls through to the built-in default rather than landing as an
  * explicit `undefined` that would shadow it.
  */
-export function readDeadLetterQueueOptionsFromConfig(
-  config: Config,
-): Partial<DeadLetterQueueOptionsType> {
+export function readDeadLetterQueueOptionsFromConfig(config: Config): Partial<DeadLetterQueueOptionsType> {
   const keys = ConfigKeys.deadLetters;
   const out: {
-    -readonly [K in keyof DeadLetterQueueOptionsType]?: DeadLetterQueueOptionsType[K]
+    -readonly [K in keyof DeadLetterQueueOptionsType]?: DeadLetterQueueOptionsType[K];
   } = {};
   if (config.hasPath(keys.store)) out.store = config.getString(keys.store) as DeadLetterStore;
   if (config.hasPath(keys.maxEntries)) out.maxEntries = config.getInt(keys.maxEntries);

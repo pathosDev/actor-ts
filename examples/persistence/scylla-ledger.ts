@@ -12,10 +12,7 @@
  *   SCYLLA_CONTACT_POINTS=127.0.0.1 bun run examples/persistence/scylla-ledger.ts
  */
 import { match } from 'ts-pattern';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import {
   CASSANDRA_JOURNAL_PLUGIN_ID,
   CASSANDRA_SNAPSHOT_PLUGIN_ID,
@@ -38,18 +35,22 @@ type DepositedEvent = { kind: 'deposited'; amount: number };
 type WithdrawnEvent = { kind: 'withdrawn'; amount: number };
 type Event = DepositedEvent | WithdrawnEvent;
 
-type State = { readonly balance: number; };
+type State = { readonly balance: number };
 
 class Account extends PersistentActor<Command, Event, State> {
   override readonly persistenceId: string;
-  override snapshotPolicy(): SnapshotPolicy<State, Event> { return everyNEvents<State, Event>(50); }
+  override snapshotPolicy(): SnapshotPolicy<State, Event> {
+    return everyNEvents<State, Event>(50);
+  }
 
   constructor(accountId: string) {
     super();
     this.persistenceId = `account-${accountId}`;
   }
 
-  override initialState(): State { return { balance: 0 }; }
+  override initialState(): State {
+    return { balance: 0 };
+  }
 
   override onEvent(state: State, e: Event): State {
     return match(e)
@@ -83,7 +84,10 @@ class Account extends PersistentActor<Command, Event, State> {
   }
 
   private async onWithdraw(state: State, c: WithdrawCommand): Promise<void> {
-    if (state.balance < c.amount) { this.reply({ error: 'insufficient funds' }); return; }
+    if (state.balance < c.amount) {
+      this.reply({ error: 'insufficient funds' });
+      return;
+    }
     await this.persist({ kind: 'withdrawn', amount: c.amount }, (s) => this.reply(s.balance));
   }
 
@@ -97,9 +101,10 @@ async function main(): Promise<void> {
   if (!raw) {
     console.log(
       'SCYLLA_CONTACT_POINTS not set — skipping live run.\n'
-      + 'Start Scylla locally with:\n'
-      + '  docker run --rm -p 9042:9042 -d scylladb/scylla:latest\n'
-      + 'then re-run with SCYLLA_CONTACT_POINTS=127.0.0.1 bun run ' + __filename,
+        + 'Start Scylla locally with:\n'
+        + '  docker run --rm -p 9042:9042 -d scylladb/scylla:latest\n'
+        + 'then re-run with SCYLLA_CONTACT_POINTS=127.0.0.1 bun run '
+        + __filename,
     );
     return;
   }

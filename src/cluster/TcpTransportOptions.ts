@@ -235,22 +235,19 @@ export type StallDeadlineOrderingViolation = {
  * named, as it always was.
  */
 export function findStallDeadlineOrderingViolation(
-  settings: Pick<
-    Partial<TcpTransportOptionsType>,
-    'handshakeTimeoutMs' | 'incompleteFrameIdleMs'
-  >,
+  settings: Pick<Partial<TcpTransportOptionsType>, 'handshakeTimeoutMs' | 'incompleteFrameIdleMs'>,
 ): StallDeadlineOrderingViolation | undefined {
   const handshakeTimeoutMs = settings.handshakeTimeoutMs ?? HANDSHAKE_TIMEOUT_MS;
   const incompleteFrameIdleMs = settings.incompleteFrameIdleMs ?? INCOMPLETE_FRAME_IDLE_MS;
   if (incompleteFrameIdleMs > handshakeTimeoutMs) return undefined;
-  const why = 'the stall deadline bounds a peer that went silent mid-frame, the handshake '
+  const why =
+    'the stall deadline bounds a peer that went silent mid-frame, the handshake '
     + 'deadline bounds one that never spoke, and the second is the shorter of the two by '
     + 'construction';
   if (incompleteFrameIdleMs === INCOMPLETE_FRAME_IDLE_MS) {
     return {
       field: 'handshakeTimeoutMs',
-      reason: `must be less than incompleteFrameIdleMs (${incompleteFrameIdleMs} ms, the `
-        + `built-in default): ${why}`,
+      reason: `must be less than incompleteFrameIdleMs (${incompleteFrameIdleMs} ms, the ` + `built-in default): ${why}`,
       value: handshakeTimeoutMs,
     };
   }
@@ -304,7 +301,8 @@ export function findConnectDeadlineOrderingViolation(
   const defaulted = handshakeTimeoutMs === HANDSHAKE_TIMEOUT_MS ? ', the built-in default' : '';
   return {
     field: 'connectTimeoutMs',
-    reason: `must not exceed handshakeTimeoutMs (${handshakeTimeoutMs} ms${defaulted}): the handshake `
+    reason:
+      `must not exceed handshakeTimeoutMs (${handshakeTimeoutMs} ms${defaulted}): the handshake `
       + 'deadline bounds the same dial from the same moment, so a later connect deadline could never fire',
     value: connectTimeoutMs,
   };
@@ -326,16 +324,22 @@ function findRequirePeerIdentityViolation(
   if (s.requirePeerIdentity !== true) return undefined;
   const tls = s.tls ?? undefined;
   if (tls === undefined || !holdsCertificate(tls.ca)) {
-    return 'needs a `tls` with a `ca` holding a certificate; with no `ca` nothing asks a peer for '
-      + 'a certificate, so every peer would be refused';
+    return (
+      'needs a `tls` with a `ca` holding a certificate; with no `ca` nothing asks a peer for '
+      + 'a certificate, so every peer would be refused'
+    );
   }
   if (!requiresClientCertificate(tls)) {
-    return 'cannot hold with `requestClientCert: false`: the listener asks inbound peers for no '
-      + 'certificate, so every one of them would be refused';
+    return (
+      'cannot hold with `requestClientCert: false`: the listener asks inbound peers for no '
+      + 'certificate, so every one of them would be refused'
+    );
   }
   if (runtime === 'deno') {
-    return 'cannot hold on Deno: `Deno.TlsConn` reports no peer certificate, so every peer would be '
-      + 'refused. Run this node on Node.js or Bun, or leave requirePeerIdentity off';
+    return (
+      'cannot hold on Deno: `Deno.TlsConn` reports no peer certificate, so every peer would be '
+      + 'refused. Run this node on Node.js or Bun, or leave requirePeerIdentity off'
+    );
   }
   return undefined;
 }

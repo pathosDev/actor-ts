@@ -159,8 +159,8 @@ export class CsrfOptionsValidator extends OptionsValidator<CsrfOptionsType> {
         this.fail('cookie.sameSite', 'must be one of strict, lax, none', cookie.sameSite);
       }
       if (
-        cookie.maxAgeSeconds !== undefined &&
-        (typeof cookie.maxAgeSeconds !== 'number' || !Number.isFinite(cookie.maxAgeSeconds) || cookie.maxAgeSeconds < 0)
+        cookie.maxAgeSeconds !== undefined
+        && (typeof cookie.maxAgeSeconds !== 'number' || !Number.isFinite(cookie.maxAgeSeconds) || cookie.maxAgeSeconds < 0)
       ) {
         this.fail('cookie.maxAgeSeconds', 'must be a non-negative finite number', cookie.maxAgeSeconds);
       }

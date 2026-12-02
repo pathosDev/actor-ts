@@ -50,7 +50,9 @@ import { TracingExtensionId } from '../../src/tracing/TracingExtension.js';
 import type { MetricsRegistry } from '../../src/metrics/Metrics.js';
 
 class Echo extends Actor<string> {
-  override onReceive(): void { /* the cheapest possible handler */ }
+  override onReceive(): void {
+    /* the cheapest possible handler */
+  }
 }
 
 const systems: ActorSystem[] = [];
@@ -59,9 +61,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   return system;
@@ -85,8 +85,7 @@ function valueFor(registry: MetricsRegistry, name: string): number {
 
 /** A histogram's observation count — the one sample carrying no bucket. */
 function observationsOf(registry: MetricsRegistry, name: string): number {
-  return registry.collect()
-    .find((sample) => sample.name === name && sample.count !== undefined)?.count ?? 0;
+  return registry.collect().find((sample) => sample.name === name && sample.count !== undefined)?.count ?? 0;
 }
 
 /**
@@ -98,9 +97,7 @@ function observationsOf(registry: MetricsRegistry, name: string): number {
  * say exactly that, and stay honest if something else on the path starts
  * making one call at startup.
  */
-async function perMessage(
-  count: (messages: number) => Promise<number>,
-): Promise<number> {
+async function perMessage(count: (messages: number) => Promise<number>): Promise<number> {
   const few = await count(50);
   const many = await count(250);
   return (many - few) / 200;
@@ -259,14 +256,16 @@ describe('receive path — instrumentation still instruments', () => {
 
     const leaf = system.spawn(Echo, 'leaf');
     class Middle extends Actor<string> {
-      override onReceive(): void { leaf.tell('onward'); }
+      override onReceive(): void {
+        leaf.tell('onward');
+      }
     }
     const middle = system.spawn(Middle, 'middle');
     middle.tell('start');
     await drain();
 
     const receives = tracer.recorded().filter((span) => span.name === 'actor.receive');
-    const endsWith = (span: typeof receives[number], suffix: string): boolean =>
+    const endsWith = (span: (typeof receives)[number], suffix: string): boolean =>
       String(span.attributes['actor.path'] ?? '').endsWith(suffix);
     const middleSpan = receives.find((span) => endsWith(span, '/middle'));
     const leafSpan = receives.find((span) => endsWith(span, '/leaf'));

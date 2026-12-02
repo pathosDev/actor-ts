@@ -31,8 +31,9 @@ function view(
   unreachablePorts: number[],
   selfPort = members[0]!.port,
 ): ClusterPartitionView {
-  const ms: Member[] = members.map((member) =>
-    new Member(addr(member.port), (member.status ?? 'up') as never, 1, member.roles ?? []));
+  const ms: Member[] = members.map(
+    (member) => new Member(addr(member.port), (member.status ?? 'up') as never, 1, member.roles ?? []),
+  );
   const unreachable = new Set(unreachablePorts.map((p) => addr(p).toString()));
   return { allMembers: ms, unreachable, self: addr(selfPort) };
 }
@@ -92,12 +93,15 @@ describe('KeepMajority', () => {
   test('role filter only counts tagged members', () => {
     // 3 workers, 1 idle node; unreachable=[3] (worker).  Among workers
     // only (ports 1,2,3), 2 are reachable vs 1 unreachable → majority → down 3.
-    const clusterView = view([
-      { port: 1, roles: ['worker'] },
-      { port: 2, roles: ['worker'] },
-      { port: 3, roles: ['worker'] },
-      { port: 9, roles: ['idle'] }, // excluded
-    ], [3]);
+    const clusterView = view(
+      [
+        { port: 1, roles: ['worker'] },
+        { port: 2, roles: ['worker'] },
+        { port: 3, roles: ['worker'] },
+        { port: 9, roles: ['idle'] }, // excluded
+      ],
+      [3],
+    );
     const decision = new KeepMajority({ role: 'worker' }).decide(clusterView);
     expect(decision.has(addr(3).toString())).toBe(true);
     expect(decision.has(addr(9).toString())).toBe(false); // not even considered
@@ -181,9 +185,7 @@ describe('KeepReferee', () => {
     // The referee and one more node, with a quorum of three still to come:
     // the rule that downs everyone below it is for a partition, not for a
     // cluster that has not finished joining.
-    const refereeOptions = KeepRefereeOptions.create()
-      .withRefereeAddress(addr(1).toString())
-      .withDownAllIfBelowQuorum(3);
+    const refereeOptions = KeepRefereeOptions.create().withRefereeAddress(addr(1).toString()).withDownAllIfBelowQuorum(3);
     expect(new KeepReferee(refereeOptions).decide(view([{ port: 1 }, { port: 2 }], [])).size).toBe(0);
   });
 
@@ -205,9 +207,7 @@ describe('KeepReferee', () => {
 
   test('downAllIfBelowQuorum downs everyone when referee-side too small', () => {
     const clusterView = view([{ port: 1 }, { port: 2 }, { port: 3 }, { port: 4 }], [2, 3, 4]);
-    const refereeOptions = KeepRefereeOptions.create()
-      .withRefereeAddress(addr(1).toString())
-      .withDownAllIfBelowQuorum(3);
+    const refereeOptions = KeepRefereeOptions.create().withRefereeAddress(addr(1).toString()).withDownAllIfBelowQuorum(3);
     const decision = new KeepReferee(refereeOptions).decide(clusterView);
     // Only port 1 is reachable (referee side) — below quorum of 3 → down all.
     expect(decision.size).toBe(4);
@@ -258,13 +258,19 @@ class FakeLease implements Lease {
     pending.reject(new Error(reason));
   }
   /** What a stall past the TTL does to a backend's answer: the lease ran out. */
-  expire(): void { this.held = false; }
+  expire(): void {
+    this.held = false;
+  }
   async release(): Promise<void> {
     this.released = true;
     this.held = false;
   }
-  checkAlive(): boolean { return this.held; }
-  onLost(): () => void { return () => {}; }
+  checkAlive(): boolean {
+    return this.held;
+  }
+  onLost(): () => void {
+    return () => {};
+  }
 }
 
 /**
@@ -309,7 +315,7 @@ describe('LeaseMajority', () => {
     // 4 members, 2/2 split.
     const clusterView = view([{ port: 1 }, { port: 2 }, { port: 3 }, { port: 4 }], [3, 4]);
     const decision = strat.decide(clusterView);
-    expect(decision.size).toBe(0);                  // pending
+    expect(decision.size).toBe(0); // pending
     expect(lease.acquireCalls).toBe(1);
 
     // Calling decide() again with the same view: still pending, no
@@ -481,12 +487,15 @@ describe('LeaseMajority', () => {
     const strat = new LeaseMajority(leaseOptions);
     // 3 workers (1,2,3) + 1 idle (9).  Unreachable=[3].  Workers
     // alone: 2 reachable vs 1 unreachable → strict majority → no Lease.
-    const clusterView = view([
-      { port: 1, roles: ['worker'] },
-      { port: 2, roles: ['worker'] },
-      { port: 3, roles: ['worker'] },
-      { port: 9, roles: ['idle'] },
-    ], [3]);
+    const clusterView = view(
+      [
+        { port: 1, roles: ['worker'] },
+        { port: 2, roles: ['worker'] },
+        { port: 3, roles: ['worker'] },
+        { port: 9, roles: ['idle'] },
+      ],
+      [3],
+    );
     const decision = strat.decide(clusterView);
     expect(decision.has(addr(3).toString())).toBe(true);
     expect(decision.has(addr(9).toString())).toBe(false);
@@ -578,13 +587,17 @@ class FencedFakeLease implements Lease {
   }
 
   async release(): Promise<void> {
-    if (!this.held) return;                      // the contract's no-op
+    if (!this.held) return; // the contract's no-op
     if (this.releaseShouldReject) throw new Error('release failed');
     this.held = false;
     this.released = true;
   }
-  checkAlive(): boolean { return this.held; }
-  onLost(): () => void { return () => {}; }
+  checkAlive(): boolean {
+    return this.held;
+  }
+  onLost(): () => void {
+    return () => {};
+  }
 }
 
 describe('LeaseMajority — #142 split-brain hardening', () => {
@@ -615,10 +628,10 @@ describe('LeaseMajority — #142 split-brain hardening', () => {
     //    and abandons attempt #1.  No fresh acquire starts while that
     //    attempt is unresolved (#600) — one of them landing on the wire
     //    while the other is being undone is the race the block prevents.
-    expect(strat.decide(clusterView).size).toBe(0);             // notices the deadline, abandons #1
-    expect(strat.decide(clusterView).size).toBe(0);             // still waiting on the abandoned attempt
+    expect(strat.decide(clusterView).size).toBe(0); // notices the deadline, abandons #1
+    expect(strat.decide(clusterView).size).toBe(0); // still waiting on the abandoned attempt
     expect(lease.acquireCalls).toBe(1);
-    expect(lease.released).toBe(false);                         // nothing taken yet, nothing to undo
+    expect(lease.released).toBe(false); // nothing taken yet, nothing to undo
 
     // 4. Now the SLOW acquire #1 finally resolves "won".
     //    Without the epoch guard, this would write decision=surviveSet
@@ -626,7 +639,7 @@ describe('LeaseMajority — #142 split-brain hardening', () => {
     //    vector.  The win is undone instead.
     lease.resolveAt(0, true);
     await flushMicrotasks();
-    expect(strat.decide(clusterView).size).toBe(0);             // still pending — late result was discarded
+    expect(strat.decide(clusterView).size).toBe(0); // still pending — late result was discarded
     expect(lease.released).toBe(true);
 
     // 5. With the undo done, the next decide() kicks off acquire #2,
@@ -689,7 +702,7 @@ describe('LeaseMajority — #142 split-brain hardening', () => {
 
     lease.resolveAt(0, false);
     await flushMicrotasks();
-    expect(lease.released).toBe(false);      // never held it — nothing to release
+    expect(lease.released).toBe(false); // never held it — nothing to release
 
     // The block on fresh attempts lifts as soon as the abandoned one
     // reports back, however it reports.

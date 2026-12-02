@@ -85,10 +85,7 @@ export abstract class DynamoDbStore extends LazyStore<DynamoDbOperations> {
    * names mismatch too (#1358).  Subclasses supply their own key shape,
    * because the durable-state table has no sort key.
    */
-  protected async storageIdentityFromTable(
-    tableName: string,
-    key: Record<string, unknown>,
-  ): Promise<string> {
+  protected async storageIdentityFromTable(tableName: string, key: Record<string, unknown>): Promise<string> {
     if (this.mintedStorageIdentity !== null) return this.mintedStorageIdentity;
     const operations = await this.ensureOpen();
     try {
@@ -171,11 +168,14 @@ export abstract class DynamoDbStore extends LazyStore<DynamoDbOperations> {
       await operations.describeTable({ TableName: tableName });
     } catch (e) {
       if (isTableNotFound(e)) {
-        this.fail('open', new Error(
-          `table ${tableName} does not exist, and autoCreateTables (the auto-create-tables leaf) is off — `
-          + 'create the table first, or turn autoCreateTables on',
-          { cause: e },
-        ));
+        this.fail(
+          'open',
+          new Error(
+            `table ${tableName} does not exist, and autoCreateTables (the auto-create-tables leaf) is off — `
+              + 'create the table first, or turn autoCreateTables on',
+            { cause: e },
+          ),
+        );
       }
       this.fail('open', e);
     }
@@ -202,10 +202,8 @@ export abstract class DynamoDbStore extends LazyStore<DynamoDbOperations> {
         ...(this.billingMode === 'PROVISIONED'
           ? {
               ProvisionedThroughput: {
-                ReadCapacityUnits: this.provisionedThroughput?.readCapacityUnits
-                  ?? DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS,
-                WriteCapacityUnits: this.provisionedThroughput?.writeCapacityUnits
-                  ?? DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS,
+                ReadCapacityUnits: this.provisionedThroughput?.readCapacityUnits ?? DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS,
+                WriteCapacityUnits: this.provisionedThroughput?.writeCapacityUnits ?? DEFAULT_DYNAMODB_PROVISIONED_CAPACITY_UNITS,
               },
             }
           : {}),
@@ -237,8 +235,7 @@ export abstract class DynamoDbStore extends LazyStore<DynamoDbOperations> {
     this.fail(
       'init',
       new Error(
-        `table ${tableName} did not become ACTIVE within ${this.tableReadyTimeoutMs}ms `
-        + `(last status: ${lastStatus})`,
+        `table ${tableName} did not become ACTIVE within ${this.tableReadyTimeoutMs}ms ` + `(last status: ${lastStatus})`,
       ),
     );
   }

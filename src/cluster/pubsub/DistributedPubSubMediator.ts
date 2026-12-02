@@ -18,12 +18,7 @@ import {
 import type { DistributedPubSubOptions, DistributedPubSubOptionsType } from './DistributedPubSubOptions.js';
 import { MemberRemoved, MemberUp } from '../ClusterEvents.js';
 import { MAX_GOSSIP_ROUND_PARTS, PUBSUB_EAGER_GOSSIP_COALESCE_MS } from '../Constants.js';
-import {
-  GossipRoundAssembler,
-  gossipWireBytes,
-  splitGossipEntries,
-  WIDEST_GOSSIP_ROUND_FIELDS,
-} from '../GossipRounds.js';
+import { GossipRoundAssembler, gossipWireBytes, splitGossipEntries, WIDEST_GOSSIP_ROUND_FIELDS } from '../GossipRounds.js';
 import { NodeAddress } from '../NodeAddress.js';
 import type { WireMessage } from '../Protocol.js';
 import { RemoteActorRef } from '../RemoteActorRef.js';
@@ -248,9 +243,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
         .otherwise(() => this.onOtherClusterEvent()),
     );
     const interval = this.options.gossipIntervalMs ?? DEFAULT_GOSSIP_INTERVAL_MS;
-    this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      interval, interval, () => this.gossipTick(),
-    );
+    this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(interval, interval, () => this.gossipTick());
   }
 
   override postStop(): void {
@@ -291,8 +284,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
       const refusal = this.capRefusal(message.topic);
       if (refusal) {
         this.log.warn(
-          `[pubsub] refusing a subscription to '${message.topic}' by ${key} — `
-          + `${refusal.reason} (${refusal.limit}) is full`,
+          `[pubsub] refusing a subscription to '${message.topic}' by ${key} — ` + `${refusal.reason} (${refusal.limit}) is full`,
         );
         this.replyToSubscriber(message, new SubscribeRejected(message.topic, refusal.reason, refusal.limit));
         return;
@@ -306,7 +298,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     if (changed) this.version++;
     this.log.debug(
       `[pubsub] subscribe '${message.topic}' by ${key} `
-      + `(local subs now: ${this.subscriptions.get(message.topic).size}; ${changed ? 'new' : 'duplicate'})`,
+        + `(local subs now: ${this.subscriptions.get(message.topic).size}; ${changed ? 'new' : 'duplicate'})`,
     );
     this.replyToSubscriber(message, new SubscribeAcknowledgment(message));
     // Eager broadcast: peers learn about the new subscription within
@@ -327,9 +319,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
       changed = true;
       this.maybeDropTopic(message.topic);
     }
-    this.log.debug(
-      `[pubsub] unsubscribe '${message.topic}' by ${key} (${changed ? 'removed' : 'not subscribed'})`,
-    );
+    this.log.debug(`[pubsub] unsubscribe '${message.topic}' by ${key} (${changed ? 'removed' : 'not subscribed'})`);
     this.sender.forEach((s) => s.tell(new UnsubscribeAcknowledgment(message)));
     if (changed) this.eagerGossip();
   }
@@ -354,7 +344,10 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
 
   /** Broadcast or anycast — the only thing `delivery` decides. */
   private onPublish<T>(message: Publish<T>): void {
-    if (message.delivery === 'one-subscriber') { this.publishToOneSubscriber(message); return; }
+    if (message.delivery === 'one-subscriber') {
+      this.publishToOneSubscriber(message);
+      return;
+    }
     this.publishToAllSubscribers(message);
   }
 
@@ -363,7 +356,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     const remoteNodes = state ? this.remoteCandidatesOf(state) : [];
     this.log.debug(
       `[pubsub] publish '${message.topic}' → ${this.subscriptions.get(message.topic).size} local `
-      + `+ ${remoteNodes.length} remote node(s)`,
+        + `+ ${remoteNodes.length} remote node(s)`,
     );
     // A `Publish` instance in this mailbox can only have come from a local
     // actor: the wire carries JSON, so no peer can mint the class, and the
@@ -371,7 +364,9 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     // wraps whatever arrives.  This node is therefore the honest origin.
     const delivered = this.deliverLocal(message.topic, message.message, this.selfOrigin());
     const payload: PubSubPublishMessage = {
-      kind: 'pubsub-publish', topic: message.topic, body: message.message,
+      kind: 'pubsub-publish',
+      topic: message.topic,
+      body: message.message,
     };
     for (const node of remoteNodes) this.sendWire(node, payload);
     if (delivered === 0 && remoteNodes.length === 0) this.deadLetter(message.topic, message.message);
@@ -404,9 +399,12 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     const candidateCount = localSubscribers.length + remoteNodes.length;
     this.log.debug(
       `[pubsub] publish '${message.topic}' to one of ${localSubscribers.length} local `
-      + `+ ${remoteNodes.length} remote candidate(s)`,
+        + `+ ${remoteNodes.length} remote candidate(s)`,
     );
-    if (!state || candidateCount === 0) { this.deadLetter(message.topic, message.message); return; }
+    if (!state || candidateCount === 0) {
+      this.deadLetter(message.topic, message.message);
+      return;
+    }
     const index = this.rotate(state.originatedAnycast, candidateCount);
     const local = localSubscribers[index];
     if (local) {
@@ -416,7 +414,9 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
       return;
     }
     this.sendWire(remoteNodes[index - localSubscribers.length]!, {
-      kind: 'pubsub-publish-one', topic: message.topic, body: message.message,
+      kind: 'pubsub-publish-one',
+      topic: message.topic,
+      body: message.message,
     });
   }
 
@@ -460,7 +460,10 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
   private onPubSubPublishOne(message: PubSubPublishOneMessage, origin: NodeAddress | null): void {
     const state = this.topics.get(message.topic);
     const subscribers = this.localSubscribersOf(message.topic);
-    if (!state || subscribers.length === 0) { this.deadLetter(message.topic, message.body); return; }
+    if (!state || subscribers.length === 0) {
+      this.deadLetter(message.topic, message.body);
+      return;
+    }
     const target = subscribers[this.rotate(state.forwardedAnycast, subscribers.length)]!;
     if (!this.tellSubscriber(target, message.topic, message.body, origin)) {
       this.deadLetter(message.topic, message.body);
@@ -486,7 +489,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     const kind = (message as { kind?: unknown } | null)?.kind;
     this.log.warn(
       `[pubsub] no handler for '${String(kind ?? message)}' → dead letters — `
-      + 'a peer may be speaking a newer wire protocol than this node',
+        + 'a peer may be speaking a newer wire protocol than this node',
     );
     this.unhandled(message);
   }
@@ -520,11 +523,12 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
    * One delivery attempt, in the shape this subscriber asked for.  A
    * subscriber that throws costs only itself.
    */
-  private tellSubscriber<T>(
-    entry: SubscriberEntry, topic: string, body: T, origin: NodeAddress | null,
-  ): boolean {
+  private tellSubscriber<T>(entry: SubscriberEntry, topic: string, body: T, origin: NodeAddress | null): boolean {
     const payload = entry.deliverWithOrigin ? new PubSubEnvelope(topic, body, origin) : body;
-    try { entry.ref.tell(payload as never); return true; } catch (e) {
+    try {
+      entry.ref.tell(payload as never);
+      return true;
+    } catch (e) {
       this.log.warn(`pubsub: subscriber ${entry.ref} threw on delivery`, e);
       return false;
     }
@@ -537,7 +541,9 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
    * apart from each other, and so the claim they make has one place to be
    * read: the address is this node's own, never a value off the wire.
    */
-  private selfOrigin(): NodeAddress { return this.options.cluster.selfAddress; }
+  private selfOrigin(): NodeAddress {
+    return this.options.cluster.selfAddress;
+  }
 
   /**
    * Remote nodes claiming `topic`, this node excluded — one anycast candidate
@@ -590,8 +596,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
   /* --------------------------------- Gossip ---------------------------------- */
 
   private gossipTick(): void {
-    const peers = this.options.cluster.upMembers()
-      .filter(m => !m.address.equals(this.options.cluster.selfAddress));
+    const peers = this.options.cluster.upMembers().filter((m) => !m.address.equals(this.options.cluster.selfAddress));
     if (peers.length === 0) return;
     const frames = this.buildGossipFrames();
     // Push to one random peer — epidemic dissemination.
@@ -619,16 +624,15 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
    */
   private eagerGossip(): void {
     if (this.eagerGossipTimer !== null) return;
-    this.eagerGossipTimer = this.system.scheduler.scheduleOnceFunction(
-      PUBSUB_EAGER_GOSSIP_COALESCE_MS, () => this.flushEagerGossip(),
+    this.eagerGossipTimer = this.system.scheduler.scheduleOnceFunction(PUBSUB_EAGER_GOSSIP_COALESCE_MS, () =>
+      this.flushEagerGossip(),
     );
   }
 
   /** The push {@link eagerGossip} scheduled: the current list to every `up` peer. */
   private flushEagerGossip(): void {
     this.eagerGossipTimer = null;
-    const peers = this.options.cluster.upMembers()
-      .filter(m => !m.address.equals(this.options.cluster.selfAddress));
+    const peers = this.options.cluster.upMembers().filter((m) => !m.address.equals(this.options.cluster.selfAddress));
     if (peers.length === 0) return;
     const frames = this.buildGossipFrames();
     for (const peer of peers) {
@@ -681,13 +685,13 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     if (tooManyParts) {
       this.log.warn(
         `[pubsub] the local topic list needs more than ${MAX_GOSSIP_ROUND_PARTS} gossip frames `
-        + "at the transport's max-frame-bytes, so it is not gossiped and peers do not see it",
+          + "at the transport's max-frame-bytes, so it is not gossiped and peers do not see it",
       );
     }
     if (oversize > 0) {
       this.log.warn(
         `[pubsub] ${oversize} topic name(s) are left out of gossip — the longest is ${largestBytes} bytes, `
-        + "more than one frame can carry at the transport's max-frame-bytes",
+          + "more than one frame can carry at the transport's max-frame-bytes",
       );
     }
   }
@@ -772,27 +776,36 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
       // The names are the peer's choice, so the length bound a local
       // Subscribe is held to applies here as well (#1261) — and a frame is
       // JSON, so an entry need not be a string at all.
-      if (typeof topic !== 'string' || topic.length > this.maxTopicNameLength) { refusedNames++; continue; }
+      if (typeof topic !== 'string' || topic.length > this.maxTopicNameLength) {
+        refusedNames++;
+        continue;
+      }
       const existing = this.topics.get(topic);
       // A name repeated in one frame is one claim, already held.
       if (existing?.remoteNodes.has(senderAddr) === true) continue;
-      if (!existing && this.peerOnlyTopicCount() >= this.maxTopics) { refusedByCaps++; continue; }
-      if (existing && existing.remoteNodes.size >= this.maxRemoteNodesPerTopic) { refusedByCaps++; continue; }
+      if (!existing && this.peerOnlyTopicCount() >= this.maxTopics) {
+        refusedByCaps++;
+        continue;
+      }
+      if (existing && existing.remoteNodes.size >= this.maxRemoteNodesPerTopic) {
+        refusedByCaps++;
+        continue;
+      }
       if (!quota.take()) continue;
       this.getOrCreateTopicState(topic).remoteNodes.add(senderAddr);
     }
     if (refusedByCaps > 0 || quota.refused > 0) {
       this.log.warn(
         `[pubsub] dropped ${refusedByCaps + quota.refused} topic claim(s) gossiped by ${senderAddr}, `
-        + `which now holds ${quota.claimed} — ${quota.refused} past maxTopicsClaimedPerSender `
-        + `(${this.maxTopicsClaimedPerSender}), ${refusedByCaps} because maxTopics (${this.maxTopics}, `
-        + `topics only peers claim) / maxRemoteNodesPerTopic (${this.maxRemoteNodesPerTopic}) is full`,
+          + `which now holds ${quota.claimed} — ${quota.refused} past maxTopicsClaimedPerSender `
+          + `(${this.maxTopicsClaimedPerSender}), ${refusedByCaps} because maxTopics (${this.maxTopics}, `
+          + `topics only peers claim) / maxRemoteNodesPerTopic (${this.maxRemoteNodesPerTopic}) is full`,
       );
     }
     if (refusedNames > 0) {
       this.log.warn(
         `[pubsub] dropped ${refusedNames} topic claim(s) gossiped by ${senderAddr} whose name is not a string `
-        + `or is longer than maxTopicNameLength (${this.maxTopicNameLength})`,
+          + `or is longer than maxTopicNameLength (${this.maxTopicNameLength})`,
       );
     }
   }
@@ -954,16 +967,15 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
    * actor has no sender, and `replyTo` is optional.  A refusal that reaches
    * nobody is worth a log line — an acknowledgment that does is not.
    */
-  private replyToSubscriber(
-    message: Subscribe,
-    reply: SubscribeAcknowledgment | SubscribeRejected,
-  ): void {
+  private replyToSubscriber(message: Subscribe, reply: SubscribeAcknowledgment | SubscribeRejected): void {
     const target = message.replyTo ?? this.sender.toNullable();
-    if (target) { target.tell(reply as never); return; }
+    if (target) {
+      target.tell(reply as never);
+      return;
+    }
     if (reply instanceof SubscribeRejected) {
       this.log.warn(
-        `[pubsub] ${reply} could not be delivered — the Subscribe carried no replyTo `
-        + 'and arrived without a sender',
+        `[pubsub] ${reply} could not be delivered — the Subscribe carried no replyTo ` + 'and arrived without a sender',
       );
     }
   }

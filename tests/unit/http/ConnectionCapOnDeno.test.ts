@@ -58,22 +58,28 @@ afterEach(async () => {
 
 async function listening(server: Server): Promise<NodeHttpServerLike> {
   servers.push(server);
-  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   return server as unknown as NodeHttpServerLike;
 }
 
 /** Bind an Express backend under `serverOptions` and hand back the binding and the warnings `bind()` logged. */
 async function boundOnExpress(serverOptions: HttpServerOptions): Promise<{ binding: ServerBinding; warnings: string[] }> {
   const logger = new RecordingLogger(LogLevel.Info);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Info);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Info);
   const system = ActorSystem.create('http-connection-cap-on-deno', systemOptions);
-  const binding = await system.extension(HttpExtensionId)
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .useBackend(new ExpressBackend())
     .withServerOptions(serverOptions)
-    .bind(path('', get(() => completeText(200, 'ok'))));
+    .bind(
+      path(
+        '',
+        get(() => completeText(200, 'ok')),
+      ),
+    );
   running.push({ system, binding });
   const warnings = logger.records.filter((record) => record.level === 'warn').map((record) => record.message);
   return { binding, warnings };
@@ -101,14 +107,18 @@ describe('the connection cap on Deno reports itself not in effect', () => {
     const plainOptions = HttpServerOptions.create().withMaxConnections(64);
     const plain = await boundOnExpress(plainOptions);
     expect(plain.binding.serverOptionsReport?.maxConnections).toBe(false);
-    expect(plain.warnings.some((warning) => warning.includes(MAX_CONNECTIONS_LEAF) && warning.includes('"express"')), plain.warnings.join('\n')).toBe(true);
+    expect(
+      plain.warnings.some((warning) => warning.includes(MAX_CONNECTIONS_LEAF) && warning.includes('"express"')),
+      plain.warnings.join('\n'),
+    ).toBe(true);
 
-    const secureOptions = HttpServerOptions.create()
-      .withTls({ cert: CERT, key: KEY })
-      .withMaxConnections(64);
+    const secureOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withMaxConnections(64);
     const secure = await boundOnExpress(secureOptions);
     expect(secure.binding.serverOptionsReport?.maxConnections).toBe(false);
-    expect(secure.warnings.some((warning) => warning.includes(MAX_CONNECTIONS_LEAF)), secure.warnings.join('\n')).toBe(true);
+    expect(
+      secure.warnings.some((warning) => warning.includes(MAX_CONNECTIONS_LEAF)),
+      secure.warnings.join('\n'),
+    ).toBe(true);
   });
 
   test('off Deno the same bind reports the cap held and warns about nothing', async () => {

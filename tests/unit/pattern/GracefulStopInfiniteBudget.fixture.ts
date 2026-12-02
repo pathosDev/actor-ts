@@ -18,7 +18,9 @@ import { gracefulStop } from '../../../src/pattern/GracefulStop.js';
 class RemoteLikeRef extends ActorRef<unknown> {
   readonly path = new ActorPath('remote-like');
   readonly received: unknown[] = [];
-  tell(message: unknown): void { this.received.push(message); }
+  tell(message: unknown): void {
+    this.received.push(message);
+  }
 }
 
 const ref = new RemoteLikeRef();

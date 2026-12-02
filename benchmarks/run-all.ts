@@ -49,9 +49,7 @@ function discover(): Suite[] {
       out.push({ group: entry, file: join(full, f) });
     }
   }
-  return out.sort((a, b) =>
-    a.group === b.group ? a.file.localeCompare(b.file) : a.group.localeCompare(b.group),
-  );
+  return out.sort((a, b) => (a.group === b.group ? a.file.localeCompare(b.file) : a.group.localeCompare(b.group)));
 }
 
 function run(): void {
@@ -62,12 +60,14 @@ function run(): void {
   const resultsFlag = args.find((a) => a.startsWith('--results='))?.slice('--results='.length);
 
   const excluded = new Set(
-    (excludeFlag ?? '').split(',').map((g) => g.trim()).filter((g) => g.length > 0),
+    (excludeFlag ?? '')
+      .split(',')
+      .map((g) => g.trim())
+      .filter((g) => g.length > 0),
   );
 
   const suites = discover();
-  const filtered = (groupFlag ? suites.filter((s) => s.group === groupFlag) : suites)
-    .filter((s) => !excluded.has(s.group));
+  const filtered = (groupFlag ? suites.filter((s) => s.group === groupFlag) : suites).filter((s) => !excluded.has(s.group));
   if (filtered.length === 0) {
     console.error(
       groupFlag
@@ -121,7 +121,7 @@ function run(): void {
   if (failed.length > 0) {
     console.log(
       `  ${ansi.red('✗')} ${failed.length} of ${filtered.length} suites failed `
-      + `— total wall time ${ansi.bold(elapsed + 's')}`,
+        + `— total wall time ${ansi.bold(elapsed + 's')}`,
     );
     for (const f of failed) console.log(ansi.red(`      ${f}`));
     process.exit(1);

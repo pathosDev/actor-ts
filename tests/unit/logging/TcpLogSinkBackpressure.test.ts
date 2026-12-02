@@ -48,16 +48,34 @@ afterEach(async () => {
 
 /** A GELF sink that dials through `backend` and lets the test call `emitBatch` itself. */
 class DialingGelfSink extends GelfSink {
-  constructor(options: GelfSinkOptionsType, private readonly backend: TcpBackend) { super(options); }
-  protected override tcpBackend(): Promise<TcpBackend> { return Promise.resolve(this.backend); }
-  emitNow(records: readonly LogRecord[]): Promise<void> { return this.emitBatch(records); }
+  constructor(
+    options: GelfSinkOptionsType,
+    private readonly backend: TcpBackend,
+  ) {
+    super(options);
+  }
+  protected override tcpBackend(): Promise<TcpBackend> {
+    return Promise.resolve(this.backend);
+  }
+  emitNow(records: readonly LogRecord[]): Promise<void> {
+    return this.emitBatch(records);
+  }
 }
 
 /** The same for syslog. */
 class DialingSyslogSink extends SyslogSink {
-  constructor(options: SyslogSinkOptionsType, private readonly backend: TcpBackend) { super(options); }
-  protected override tcpBackend(): Promise<TcpBackend> { return Promise.resolve(this.backend); }
-  emitNow(records: readonly LogRecord[]): Promise<void> { return this.emitBatch(records); }
+  constructor(
+    options: SyslogSinkOptionsType,
+    private readonly backend: TcpBackend,
+  ) {
+    super(options);
+  }
+  protected override tcpBackend(): Promise<TcpBackend> {
+    return Promise.resolve(this.backend);
+  }
+  emitNow(records: readonly LogRecord[]): Promise<void> {
+    return this.emitBatch(records);
+  }
 }
 
 type DialingSink = DialingGelfSink | DialingSyslogSink;
@@ -83,8 +101,13 @@ type Delivery = { readonly settled: boolean; readonly error: unknown };
 function watch(delivery: Promise<void>): Delivery {
   const seen = { settled: false, error: undefined as unknown };
   delivery.then(
-    () => { seen.settled = true; },
-    (error: unknown) => { seen.settled = true; seen.error = error; },
+    () => {
+      seen.settled = true;
+    },
+    (error: unknown) => {
+      seen.settled = true;
+      seen.error = error;
+    },
   );
   return seen;
 }
@@ -122,16 +145,22 @@ class ScriptedNodeSocket {
     return this.answers.shift() ?? true;
   }
 
-  end(): void { this.emit('close'); }
+  end(): void {
+    this.emit('close');
+  }
   // No `close` from here: Node emits it on a later tick, so a sink that waits
   // for it to forget a destroyed socket can hand that socket the next batch.
-  destroy(): void { this.destroyed = true; }
+  destroy(): void {
+    this.destroyed = true;
+  }
 }
 
 function scriptedNodeBackend(): { readonly backend: TcpBackend; readonly sockets: ScriptedNodeSocket[] } {
   const sockets: ScriptedNodeSocket[] = [];
   const module = {
-    createServer: (): never => { throw new Error('no listener in this test'); },
+    createServer: (): never => {
+      throw new Error('no listener in this test');
+    },
     connect: (): ScriptedNodeSocket => {
       const socket = new ScriptedNodeSocket();
       // Every dial in a test pushes back on its first write.
@@ -251,14 +280,24 @@ class HeldWriteConnection {
   readonly writes: Array<{ readonly bytes: number; release(): Promise<void> }> = [];
   private finish: () => void = () => {};
   readonly readable = new ReadableStream<Uint8Array>({
-    start: (controller) => { this.finish = () => controller.close(); },
+    start: (controller) => {
+      this.finish = () => controller.close();
+    },
   });
   readonly writable = {
     getWriter: () => ({
       write: (data: Uint8Array): Promise<void> => {
         let resolve: () => void = () => {};
-        const written = new Promise<void>((settle) => { resolve = settle; });
-        this.writes.push({ bytes: data.byteLength, release: async () => { resolve(); await written; } });
+        const written = new Promise<void>((settle) => {
+          resolve = settle;
+        });
+        this.writes.push({
+          bytes: data.byteLength,
+          release: async () => {
+            resolve();
+            await written;
+          },
+        });
         return written;
       },
       close: (): Promise<void> => Promise.resolve(),
@@ -266,7 +305,9 @@ class HeldWriteConnection {
   };
   readonly remoteAddr = { hostname: '127.0.0.1', port: 514 };
 
-  close(): void { this.finish(); }
+  close(): void {
+    this.finish();
+  }
 }
 
 describe('a sink waits for the drain after a write that answers false (#1827, Deno adapter)', () => {
@@ -274,7 +315,9 @@ describe('a sink waits for the drain after a write that answers false (#1827, De
   const setDeno = (value: unknown): void => {
     Object.defineProperty(globalThis, 'Deno', { value, configurable: true, writable: true });
   };
-  afterEach(() => { setDeno(realDeno); });
+  afterEach(() => {
+    setDeno(realDeno);
+  });
 
   for (const { name, create } of SINKS) {
     test(`${name}: a record past the 64 KiB mark holds the next one until the writer catches up`, async () => {
@@ -311,8 +354,19 @@ async function bunCollector(): Promise<{ readonly port: number; receivedBytes():
     host: '127.0.0.1',
     port: 0,
     handlers: {
-      onOpen: (socket) => { cleanups.push(() => { try { socket.destroy?.(); } catch { /* gone */ } }); },
-      onData: (_socket, chunk) => { chunks.push(chunk.slice()); receivedBytes += chunk.byteLength; },
+      onOpen: (socket) => {
+        cleanups.push(() => {
+          try {
+            socket.destroy?.();
+          } catch {
+            /* gone */
+          }
+        });
+      },
+      onData: (_socket, chunk) => {
+        chunks.push(chunk.slice());
+        receivedBytes += chunk.byteLength;
+      },
       onClose: () => {},
       onError: () => {},
     },
@@ -335,11 +389,18 @@ function recordingBackend(inner: TcpBackend, events: SocketEvent[]): TcpBackend 
     connect: async (options) => {
       const handlers: TcpSocketHandlers = {
         ...options.handlers,
-        onDrain: (socket) => { events.push('drain'); options.handlers.onDrain?.(socket); },
+        onDrain: (socket) => {
+          events.push('drain');
+          options.handlers.onDrain?.(socket);
+        },
       };
       const socket = await inner.connect({ ...options, handlers });
       const wrapped: TcpSocketLike = {
-        write: (data) => { const answer = socket.write(data); events.push(answer ? 'true' : 'false'); return answer; },
+        write: (data) => {
+          const answer = socket.write(data);
+          events.push(answer ? 'true' : 'false');
+          return answer;
+        },
         end: () => socket.end(),
         destroy: () => socket.destroy?.(),
       };
@@ -348,7 +409,7 @@ function recordingBackend(inner: TcpBackend, events: SocketEvent[]): TcpBackend 
   };
 }
 
-describe('a sink honours a real Bun socket\'s back-pressure (#1827)', () => {
+describe("a sink honours a real Bun socket's back-pressure (#1827)", () => {
   // Large records written without yielding to the event loop: the collector on
   // this thread cannot read until the sink awaits something that is not a
   // microtask, so the kernel's loopback buffer fills and the socket says so.
@@ -372,10 +433,11 @@ describe('a sink honours a real Bun socket\'s back-pressure (#1827)', () => {
       }
       expect(events.filter((event) => event !== 'drain')).toHaveLength(RECORDS);
 
-      await awaitCondition(
-        () => [...collector.text().matchAll(/(\d+):y{262144}/g)].length === RECORDS,
-        { timeoutMs: 20_000, intervalMs: 10, label: 'every record arrived whole' },
-      );
+      await awaitCondition(() => [...collector.text().matchAll(/(\d+):y{262144}/g)].length === RECORDS, {
+        timeoutMs: 20_000,
+        intervalMs: 10,
+        label: 'every record arrived whole',
+      });
       const order = [...collector.text().matchAll(/(\d+):y{262144}/g)].map((match) => Number(match[1]));
       expect(order).toEqual(Array.from({ length: RECORDS }, (_, index) => index));
     }, 60_000);

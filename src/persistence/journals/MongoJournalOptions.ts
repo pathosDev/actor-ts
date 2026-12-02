@@ -105,7 +105,9 @@ export const MongoJournalOptions = MongoJournalOptionsBuilder;
  * fields every MongoDB store shares — see `MongoOptionsValidatorBase`.
  */
 export class MongoJournalOptionsValidator extends MongoOptionsValidatorBase<MongoJournalOptionsType> {
-  constructor() { super('MongoJournalOptions'); }
+  constructor() {
+    super('MongoJournalOptions');
+  }
 
   protected rules(s: Partial<MongoJournalOptionsType>): void {
     assertMongoUrl('MongoJournalOptions', s.url);
@@ -158,9 +160,7 @@ export function assertMongoUrl(optionsName: string, url: string | undefined): vo
     // reaches an ERROR log when it fails a store's construction (#590).  A
     // value that is not a string — the type says it is, plain JavaScript need
     // not — may still hold one, so it is rendered first and masked after.
-    const redacted = typeof url === 'string'
-      ? redactUrlCredentials(url)
-      : redactUrlCredentials(OptionsError.renderValue(url));
+    const redacted = typeof url === 'string' ? redactUrlCredentials(url) : redactUrlCredentials(OptionsError.renderValue(url));
     throw new OptionsError(
       `${optionsName}: url ${reason} (got ${typeof url === 'string' ? JSON.stringify(redacted) : redacted})`,
       optionsName,
@@ -230,11 +230,13 @@ function isUserinfo(userinfo: string): boolean {
   const colon = userinfo.indexOf(':');
   const username = colon === -1 ? userinfo : userinfo.slice(0, colon);
   const password = colon === -1 ? '' : userinfo.slice(colon + 1);
-  return username !== ''
+  return (
+    username !== ''
     && !USERINFO_DELIMITERS.test(username)
     && !USERINFO_DELIMITERS.test(password)
     && decodes(username)
-    && decodes(password);
+    && decodes(password)
+  );
 }
 
 /** One `host[:port]` of the list: a name or a bracketed IPv6 literal, then an optional port. */
@@ -243,8 +245,10 @@ function isHostEntry(entry: string): boolean {
     const close = entry.indexOf(']');
     if (close === -1) return false;
     const afterLiteral = entry.slice(close + 1);
-    return isIpv6Literal(entry.slice(0, close + 1))
-      && (afterLiteral === '' || (afterLiteral.startsWith(':') && isPort(afterLiteral.slice(1))));
+    return (
+      isIpv6Literal(entry.slice(0, close + 1))
+      && (afterLiteral === '' || (afterLiteral.startsWith(':') && isPort(afterLiteral.slice(1))))
+    );
   }
   const colon = entry.indexOf(':');
   const name = colon === -1 ? entry : entry.slice(0, colon);

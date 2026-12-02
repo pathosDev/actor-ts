@@ -33,7 +33,12 @@ const FAILURE_DETECTOR = { heartbeatIntervalMs: 200, unreachableAfterMs: 1_000, 
 
 function statusOf(spec: MultiNodeSpec, observer: string, subject: string): string {
   const address = spec.addressFor(subject);
-  return spec.clusterFor(observer).getMembers().find((member) => member.address.equals(address))?.status ?? 'absent';
+  return (
+    spec
+      .clusterFor(observer)
+      .getMembers()
+      .find((member) => member.address.equals(address))?.status ?? 'absent'
+  );
 }
 
 async function advanceInGossipSteps(spec: MultiNodeSpec, ms: number, onStep: () => void = () => {}): Promise<void> {
@@ -81,7 +86,8 @@ describe('asymmetric reachability does not flap a member (#1828)', () => {
 
       spec.faultsFor('b').degradeTo(spec.addressFor('a'), { dropProbability: 1 });
       await spec.advanceUntil(() => statusOf(spec, 'a', 'b') === 'unreachable' && statusOf(spec, 'c', 'b') === 'unreachable', {
-        budgetMs: 5_000, description: 'a marks b unreachable and c learns it',
+        budgetMs: 5_000,
+        description: 'a marks b unreachable and c learns it',
       });
 
       // Fifteen seconds — well inside one stable-after — of a link that stays
@@ -99,7 +105,10 @@ describe('asymmetric reachability does not flap a member (#1828)', () => {
       // The observer clears its own mark on the first heartbeat that gets
       // through, without waiting out stable-after.
       spec.faultsFor('b').restoreTo(spec.addressFor('a'));
-      await spec.advanceUntil(() => converged(spec, ROLES), { budgetMs: 3_000, description: 'b is up everywhere once the link heals' });
+      await spec.advanceUntil(() => converged(spec, ROLES), {
+        budgetMs: 3_000,
+        description: 'b is up everywhere once the link heals',
+      });
       // And the bookkeeping behind the rule goes with the mark.
       for (const role of ROLES) expect(peerWordMarksOf(spec, role), role).toEqual([]);
     } finally {
@@ -114,14 +123,16 @@ describe('asymmetric reachability does not flap a member (#1828)', () => {
       await spec.advanceUntil(() => converged(spec, ROLES), { budgetMs: 30_000, description: 'the three nodes converge' });
       spec.faultsFor('b').degradeTo(spec.addressFor('a'), { dropProbability: 1 });
       await spec.advanceUntil(() => statusOf(spec, 'c', 'b') === 'unreachable', {
-        budgetMs: 5_000, description: 'c learns a\'s mark on b',
+        budgetMs: 5_000,
+        description: "c learns a's mark on b",
       });
 
       // A new run of c learns b for the first time from a gossip record that
       // already says `unreachable`.
       await spec.restart('c');
       await spec.advanceUntil(() => statusOf(spec, 'c', 'b') === 'unreachable', {
-        budgetMs: 5_000, description: 'the new run of c learns b, marked',
+        budgetMs: 5_000,
+        description: 'the new run of c learns b, marked',
       });
       const flips: string[] = [];
       await advanceInGossipSteps(spec, 10_000, () => {
@@ -141,7 +152,8 @@ describe('asymmetric reachability does not flap a member (#1828)', () => {
       await spec.advanceUntil(() => converged(spec, ROLES), { budgetMs: 30_000, description: 'the three nodes converge' });
       spec.faultsFor('b').degradeTo(spec.addressFor('a'), { dropProbability: 1 });
       await spec.advanceUntil(() => statusOf(spec, 'c', 'b') === 'unreachable', {
-        budgetMs: 5_000, description: 'c learns a\'s mark on b',
+        budgetMs: 5_000,
+        description: "c learns a's mark on b",
       });
       // The observer is gone, and then c stops hearing b itself: the mark is
       // c's own now, and the next heartbeat that gets through answers it.
@@ -150,7 +162,8 @@ describe('asymmetric reachability does not flap a member (#1828)', () => {
       await advanceInGossipSteps(spec, 2_000);
       spec.faultsFor('b').restoreTo(spec.addressFor('c'));
       await spec.advanceUntil(() => statusOf(spec, 'c', 'b') === 'up', {
-        budgetMs: 2_000, description: 'c clears its own mark on b without waiting out stable-after',
+        budgetMs: 2_000,
+        description: 'c clears its own mark on b without waiting out stable-after',
       });
     } finally {
       await spec.stop();
@@ -165,12 +178,14 @@ describe('asymmetric reachability does not flap a member (#1828)', () => {
 
       spec.faultsFor('b').degradeTo(spec.addressFor('a'), { dropProbability: 1 });
       await spec.advanceUntil(() => statusOf(spec, 'c', 'b') === 'unreachable', {
-        budgetMs: 5_000, description: 'c learns a\'s mark on b',
+        budgetMs: 5_000,
+        description: "c learns a's mark on b",
       });
       // The only node that observed b silent goes away with its mark standing.
       await spec.crash('a');
       await spec.advanceUntil(() => statusOf(spec, 'c', 'b') === 'up', {
-        budgetMs: 6_000, description: 'c clears the orphaned mark once it has heard b for stable-after',
+        budgetMs: 6_000,
+        description: 'c clears the orphaned mark once it has heard b for stable-after',
       });
       expect(statusOf(spec, 'b', 'b')).toBe('up');
     } finally {

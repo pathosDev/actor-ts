@@ -52,7 +52,9 @@ const gates: Gate[] = [];
 
 const newGate = (): Gate => {
   let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => { open = resolve; });
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
   const gate = { opened, open };
   gates.push(gate);
   return gate;
@@ -71,7 +73,10 @@ class GatedDurableStateStore implements DurableStateStore {
   waitingLoads = 0;
 
   async upsert<S>(
-    persistenceId: string, expectedRevision: number, state: S, options?: PersistenceOptions,
+    persistenceId: string,
+    expectedRevision: number,
+    state: S,
+    options?: PersistenceOptions,
   ): Promise<DurableStateRecord<S>> {
     const gate = this.gate;
     if (gate !== null) await gate.opened;
@@ -106,11 +111,10 @@ afterEach(async () => {
 });
 
 async function startNode(name: string, port: number, log?: Logger): Promise<Cluster> {
-  const options = log === undefined
-    ? ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-    : ActorSystemOptions.create().withLogger(log);
+  const options =
+    log === undefined
+      ? ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off)
+      : ActorSystemOptions.create().withLogger(log);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   const clusterOptions = ClusterOptions.create()
@@ -161,10 +165,9 @@ describe('a replicator restart with a durable store', () => {
       expect(seen).toEqual([2]);
 
       await failReplicator(node.system);
-      await awaitCondition(
-        () => restarts.some((event) => event.actor.path.toString().endsWith('/cluster/crdt/data')),
-        { label: 'the replicator restarted' },
-      );
+      await awaitCondition(() => restarts.some((event) => event.actor.path.toString().endsWith('/cluster/crdt/data')), {
+        label: 'the replicator restarted',
+      });
       // Handled after the restarted instance's preStart, reload included.
       await data.getAsync(KEY, { consistency: 'local' });
 

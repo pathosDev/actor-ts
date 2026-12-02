@@ -7,17 +7,16 @@
  * catch, which is what this scenario is for.
  */
 import { Actor } from '../../../../../src/Actor.js';
-import {
-  JetStreamKeyValueActor,
-  type JetStreamKeyValueMessage,
-} from '../../../../../src/io/broker/JetStreamKeyValueActor.js';
+import { JetStreamKeyValueActor, type JetStreamKeyValueMessage } from '../../../../../src/io/broker/JetStreamKeyValueActor.js';
 import { JetStreamKeyValueOptions } from '../../../../../src/io/broker/JetStreamKeyValueOptions.js';
 import { waitFor, type BrokerScenario } from '../../lib/Scenario.js';
 import { jetStreamNames, type NatsContext } from '../Runner.js';
 
 class Inbox extends Actor<JetStreamKeyValueMessage> {
   readonly received: JetStreamKeyValueMessage[] = [];
-  override onReceive(message: JetStreamKeyValueMessage): void { this.received.push(message); }
+  override onReceive(message: JetStreamKeyValueMessage): void {
+    this.received.push(message);
+  }
 }
 
 export const scenario: BrokerScenario<NatsContext> = {
@@ -26,23 +25,30 @@ export const scenario: BrokerScenario<NatsContext> = {
     const { bucket } = jetStreamNames('kv');
     const inbox = new Inbox();
     const inboxRef = context.system.spawnAnonymous(() => inbox);
-    const writer = context.system.spawnAnonymous(() => new JetStreamKeyValueActor(
-      JetStreamKeyValueOptions.create()
-        .withServers([...context.servers])
-        .withBucket(bucket)
-        .withHistory(3),
-    ));
+    const writer = context.system.spawnAnonymous(
+      () =>
+        new JetStreamKeyValueActor(
+          JetStreamKeyValueOptions.create()
+            .withServers([...context.servers])
+            .withBucket(bucket)
+            .withHistory(3),
+        ),
+    );
     // A second actor with `create: false` — it must find the bucket the first
     // one made, which is the `open` path rather than `create`.
-    const reader = context.system.spawnAnonymous(() => new JetStreamKeyValueActor(
-      JetStreamKeyValueOptions.create()
-        .withServers([...context.servers])
-        .withBucket(bucket)
-        .withCreate(false),
-    ));
+    const reader = context.system.spawnAnonymous(
+      () =>
+        new JetStreamKeyValueActor(
+          JetStreamKeyValueOptions.create()
+            .withServers([...context.servers])
+            .withBucket(bucket)
+            .withCreate(false),
+        ),
+    );
 
     try {
-      await waitFor('the value round-tripped through the bucket',
+      await waitFor(
+        'the value round-tripped through the bucket',
         () => {
           writer.tell({ kind: 'put', key: 'greeting', value: 'hello-kv' });
           reader.tell({ kind: 'get', key: 'greeting', target: inboxRef });

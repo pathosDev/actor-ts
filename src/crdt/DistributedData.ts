@@ -132,9 +132,7 @@ export function decodeCrdt(json: CrdtJson, identity?: CrdtIdentityFunction): Crd
   return decodeCrdtAtDepth(json, 0, identity);
 }
 
-function decodeCrdtAtDepth(
-  json: CrdtJson, depth: number, identity: CrdtIdentityFunction | undefined,
-): Crdt<any> {
+function decodeCrdtAtDepth(json: CrdtJson, depth: number, identity: CrdtIdentityFunction | undefined): Crdt<any> {
   if (depth > MAX_CRDT_NESTING_DEPTH) {
     throw new CrdtDecodeError(`CRDT nesting deeper than ${MAX_CRDT_NESTING_DEPTH} levels`);
   }
@@ -142,22 +140,31 @@ function decodeCrdtAtDepth(
     throw new CrdtDecodeError('CRDT payload must be an object');
   }
   switch (json.kind) {
-    case 'GCounter':    return GCounter.fromJSON(json);
-    case 'PNCounter':   return PNCounter.fromJSON(json);
-    case 'GSet':        return GSet.fromJSON<unknown>(json, { identity });
-    case 'ORSet':       return ORSet.fromJSON<unknown>(json, { identity });
-    case 'LWWRegister': return LWWRegister.fromJSON<unknown>(json);
-    case 'GCounterMap': return GCounterMap.fromJSON<unknown>(json, { identity });
-    case 'LWWMap':      return LWWMap.fromJSON<unknown, unknown>(json, { identity });
-    case 'MVRegister':  return MVRegister.fromJSON<unknown>(json);
-    case 'ORMap':       return ORMap.fromJSON<unknown, Crdt<any>>(
-      json,
-      // Inner CRDTs decode through the same dispatcher — a value can
-      // be any of the registered CRDT kinds.  Identity stops at this level;
-      // see the entry point's doc.
-      (inner) => decodeCrdtAtDepth(inner as CrdtJson, depth + 1, undefined) as Crdt<any>,
-      { identity },
-    );
+    case 'GCounter':
+      return GCounter.fromJSON(json);
+    case 'PNCounter':
+      return PNCounter.fromJSON(json);
+    case 'GSet':
+      return GSet.fromJSON<unknown>(json, { identity });
+    case 'ORSet':
+      return ORSet.fromJSON<unknown>(json, { identity });
+    case 'LWWRegister':
+      return LWWRegister.fromJSON<unknown>(json);
+    case 'GCounterMap':
+      return GCounterMap.fromJSON<unknown>(json, { identity });
+    case 'LWWMap':
+      return LWWMap.fromJSON<unknown, unknown>(json, { identity });
+    case 'MVRegister':
+      return MVRegister.fromJSON<unknown>(json);
+    case 'ORMap':
+      return ORMap.fromJSON<unknown, Crdt<any>>(
+        json,
+        // Inner CRDTs decode through the same dispatcher — a value can
+        // be any of the registered CRDT kinds.  Identity stops at this level;
+        // see the entry point's doc.
+        (inner) => decodeCrdtAtDepth(inner as CrdtJson, depth + 1, undefined) as Crdt<any>,
+        { identity },
+      );
     default: {
       const _exhaustive: never = json;
       void _exhaustive;
@@ -273,11 +280,9 @@ function entryTableKindConflict(
  * the table is still there, so the walk cannot quietly turn into an encode of
  * both maps on every merge.
  */
-function ormapEntryTable(
-  map: ORMap<unknown, Crdt<any>>,
-): ReadonlyMap<string, { readonly value: Crdt<any> }> | null {
+function ormapEntryTable(map: ORMap<unknown, Crdt<any>>): ReadonlyMap<string, { readonly value: Crdt<any> }> | null {
   const table = (map as unknown as { readonly entries?: unknown }).entries;
-  return table instanceof Map ? table as ReadonlyMap<string, { readonly value: Crdt<any> }> : null;
+  return table instanceof Map ? (table as ReadonlyMap<string, { readonly value: Crdt<any> }>) : null;
 }
 
 function encodedKindConflict(held: unknown, received: unknown, nested: boolean): CrdtKindConflict | null {
@@ -407,11 +412,7 @@ type DDataReadResponseMessage = {
  * so a single-node cluster resolves immediately regardless of the
  * chosen consistency level.
  */
-export type WriteConsistency =
-  | 'local'
-  | 'majority'
-  | 'all'
-  | { readonly from: number };
+export type WriteConsistency = 'local' | 'majority' | 'all' | { readonly from: number };
 
 export type ReadConsistency = WriteConsistency;
 
@@ -455,10 +456,7 @@ export class DistributedData implements Extension {
 
   constructor(private readonly system: ActorSystem) {}
 
-  start(
-    cluster: Cluster,
-    options: DistributedDataOptions = {},
-  ): DistributedDataHandle {
+  start(cluster: Cluster, options: DistributedDataOptions = {}): DistributedDataHandle {
     if (this._handle && this._cluster === cluster) return this._handle;
     if (this._handle) {
       throw new Error('DistributedData is already bound to a different cluster');
@@ -487,10 +485,7 @@ export class DistributedData implements Extension {
       subscribers: new Map(),
       durable: resolvedOptions.durableStore
         ? {
-            store: new DurableDistributedDataStore(
-              resolvedOptions.durableStore,
-              cluster.selfAddress.toString(),
-            ),
+            store: new DurableDistributedDataStore(resolvedOptions.durableStore, cluster.selfAddress.toString()),
             saveInFlight: false,
             dirty: false,
           }
@@ -515,9 +510,11 @@ export class DistributedData implements Extension {
       'ddata-read-request',
       'ddata-read-response',
     ] as const) {
-      unsubscribes.push(cluster._onWire(kind, (message, from) => {
-        ref.tell({ kind: 'ddata-wire', peer: from, frame: message as unknown as DDataWireFrame });
-      }));
+      unsubscribes.push(
+        cluster._onWire(kind, (message, from) => {
+          ref.tell({ kind: 'ddata-wire', peer: from, frame: message as unknown as DDataWireFrame });
+        }),
+      );
     }
     // The handle warns through the replicator's own source, so a listener
     // that throws on its replay and one that throws on a merge are reported
@@ -541,7 +538,9 @@ export class DistributedData implements Extension {
     return this._handle;
   }
 
-  isStarted(): boolean { return this._handle !== null; }
+  isStarted(): boolean {
+    return this._handle !== null;
+  }
 }
 
 export const DistributedDataId: ExtensionId<DistributedData> = extensionId<DistributedData>(
@@ -757,12 +756,7 @@ function replaceQueuedValue(notification: DistributedDataChanged<any>, value: Cr
  * `subscribe` that threw would leave its caller without the unsubscribe
  * function for a listener that is registered all the same.
  */
-function deliverToSubscriber(
-  log: Logger,
-  key: string,
-  listener: SubscriberCallback,
-  value: Crdt<any>,
-): void {
+function deliverToSubscriber(log: Logger, key: string, listener: SubscriberCallback, value: Crdt<any>): void {
   try {
     listener(value);
   } catch (e) {
@@ -904,11 +898,10 @@ export class DistributedDataHandle {
    * is called to seed a fresh CRDT.  The mutation runs on the actor
    * thread so concurrent local callers serialize cleanly.
    */
-  update<C extends Crdt<C>>(
-    key: string, factory: CrdtFactory<C>, mutator: (current: C) => C,
-  ): void {
+  update<C extends Crdt<C>>(key: string, factory: CrdtFactory<C>, mutator: (current: C) => C): void {
     this.ref.tell({
-      kind: 'ddata-update', key,
+      kind: 'ddata-update',
+      key,
       factory: factory as unknown as CrdtFactory<Crdt<any>>,
       mutator: mutator as unknown as (c: Crdt<any>) => Crdt<any>,
     });
@@ -949,12 +942,16 @@ export class DistributedDataHandle {
     return new Promise<void>((resolve, reject) => {
       const pendingId = nextPendingId();
       this.ref.tell({
-        kind: 'ddata-update', key,
+        kind: 'ddata-update',
+        key,
         factory: factory as unknown as CrdtFactory<Crdt<any>>,
         mutator: mutator as unknown as (c: Crdt<any>) => Crdt<any>,
         quorum: {
-          pendingId, consistency: options.consistency, timeoutMs: options.timeoutMs,
-          resolve, reject,
+          pendingId,
+          consistency: options.consistency,
+          timeoutMs: options.timeoutMs,
+          resolve,
+          reject,
         },
       });
     });
@@ -987,8 +984,11 @@ export class DistributedDataHandle {
     return new Promise<C | undefined>((resolve, reject) => {
       const pendingId = nextPendingId();
       this.ref.tell({
-        kind: 'ddata-read', key, pendingId,
-        consistency: options.consistency, timeoutMs: options.timeoutMs,
+        kind: 'ddata-read',
+        key,
+        pendingId,
+        consistency: options.consistency,
+        timeoutMs: options.timeoutMs,
         resolve: resolve as (v: Crdt<any> | undefined) => void,
         reject,
       });
@@ -1109,10 +1109,7 @@ export class DistributedDataHandle {
    *   }
    */
   subscribe<C extends Crdt<C>>(key: string, subscriber: ActorRef<DistributedDataChanged<C>>): () => void;
-  subscribe<C extends Crdt<C>>(
-    key: string,
-    subscriber: ((value: C) => void) | ActorRef<DistributedDataChanged<C>>,
-  ): () => void {
+  subscribe<C extends Crdt<C>>(key: string, subscriber: ((value: C) => void) | ActorRef<DistributedDataChanged<C>>): () => void {
     // On `typeof` rather than on the declared type, because JavaScript can
     // pass either: a ref used to be filed as a listener, and the replicator
     // then contained the `TypeError` of calling it on every merge, so the
@@ -1126,7 +1123,10 @@ export class DistributedDataHandle {
   /** The function form of {@link subscribe}. */
   private subscribeFunction(key: string, callback: SubscriberCallback): () => void {
     let registrations = this.view.listeners.get(key);
-    if (!registrations) { registrations = new Map(); this.view.listeners.set(key, registrations); }
+    if (!registrations) {
+      registrations = new Map();
+      this.view.listeners.set(key, registrations);
+    }
     let registration = registrations.get(callback);
     if (registration === undefined) {
       registration = { listener: callback };
@@ -1153,14 +1153,14 @@ export class DistributedDataHandle {
     if (subscriber instanceof RemoteActorRef) {
       throw new TypeError(
         `DistributedData: ${subscriber.path.toString()} lives on another node and cannot subscribe to `
-        + `"${key}" here — subscribe on the subscriber's own node.  A notification carries this `
-        + `replica's live CRDT, and every node holds a replica of its own.`,
+          + `"${key}" here — subscribe on the subscriber's own node.  A notification carries this `
+          + `replica's live CRDT, and every node holds a replica of its own.`,
       );
     }
     if (!(subscriber instanceof ActorRef)) {
       throw new TypeError(
         `DistributedData: a subscriber to "${key}" is a function or an ActorRef, `
-        + `not ${subscriber === null ? 'null' : typeof subscriber}`,
+          + `not ${subscriber === null ? 'null' : typeof subscriber}`,
       );
     }
     const ticket: SubscriptionTicket = { registration: null };
@@ -1418,31 +1418,31 @@ class DistributedDataActor extends Actor<ActorMessage> {
    */
   private readonly departedSince = new Map<ReplicaId, number>();
 
-  constructor(public readonly options: {
-    cluster: Cluster;
-    options: DistributedDataOptionsType;
-    view: SharedView;
-  }) {
+  constructor(
+    public readonly options: {
+      cluster: Cluster;
+      options: DistributedDataOptionsType;
+      view: SharedView;
+    },
+  ) {
     super();
     this.view = options.view;
     this.gossipIntervalMs = options.options.gossipInterval ?? DEFAULT_GOSSIP_INTERVAL_MS;
     this.quorumTimeoutMs = options.options.quorumTimeout ?? DEFAULT_ASK_TIMEOUT_MS;
-    this.maxPendingQuorumRequests =
-      options.options.maxPendingQuorumRequests ?? DEFAULT_MAX_PENDING_QUORUM_REQUESTS;
+    this.maxPendingQuorumRequests = options.options.maxPendingQuorumRequests ?? DEFAULT_MAX_PENDING_QUORUM_REQUESTS;
     this.maxQuorumTimeoutMs = options.options.maxQuorumTimeout ?? DEFAULT_MAX_QUORUM_TIMEOUT_MS;
     this.maxGossipBytes = options.options.maxGossipBytes ?? DEFAULT_MAX_GOSSIP_BYTES;
-    this.logDataSizeExceeding =
-      options.options.logDataSizeExceeding ?? DEFAULT_LOG_DATA_SIZE_EXCEEDING_BYTES;
+    this.logDataSizeExceeding = options.options.logDataSizeExceeding ?? DEFAULT_LOG_DATA_SIZE_EXCEEDING_BYTES;
     this.durableKeys = options.options.durableKeys ?? [];
     this.pruningIntervalMs = options.options.pruningInterval ?? DEFAULT_PRUNING_INTERVAL_MS;
-    this.maxPruningDisseminationMs =
-      options.options.maxPruningDissemination ?? DEFAULT_MAX_PRUNING_DISSEMINATION_MS;
-    this.pruningMarkerTimeToLiveMs =
-      options.options.pruningMarkerTimeToLive ?? DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS;
+    this.maxPruningDisseminationMs = options.options.maxPruningDissemination ?? DEFAULT_MAX_PRUNING_DISSEMINATION_MS;
+    this.pruningMarkerTimeToLiveMs = options.options.pruningMarkerTimeToLive ?? DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS;
   }
 
   /** This process's replica id — see {@link DistributedDataHandle.selfReplicaId}. */
-  private get selfReplicaId(): ReplicaId { return replicaIdOf(this.cluster.selfAddress); }
+  private get selfReplicaId(): ReplicaId {
+    return replicaIdOf(this.cluster.selfAddress);
+  }
 
   /**
    * The cluster `DistributedData.start` was bound to, which is what this
@@ -1452,7 +1452,9 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * clusters through one system).  Reading the parameter property rather
    * than a copy of it means there is still exactly one owner.
    */
-  protected override get cluster(): Cluster { return this.options.cluster; }
+  protected override get cluster(): Cluster {
+    return this.options.cluster;
+  }
 
   override async preStart(): Promise<void> {
     // Wire handlers are registered in the extension's `start()` so they're
@@ -1465,11 +1467,11 @@ class DistributedDataActor extends Actor<ActorMessage> {
         .with(P.instanceOf(MemberRemoved), () => this.onMemberRemoved())
         .otherwise(() => this.onOtherClusterEvent()),
     );
-    this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.gossipIntervalMs, this.gossipIntervalMs, () => this.gossipTick(),
+    this.gossipTimer = this.system.scheduler.scheduleAtFixedRateFunction(this.gossipIntervalMs, this.gossipIntervalMs, () =>
+      this.gossipTick(),
     );
-    this.pruningTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.pruningIntervalMs, this.pruningIntervalMs, () => this.pruningTick(),
+    this.pruningTimer = this.system.scheduler.scheduleAtFixedRateFunction(this.pruningIntervalMs, this.pruningIntervalMs, () =>
+      this.pruningTick(),
     );
 
     // A whitelist naming keys nothing will ever write is the one way this
@@ -1481,8 +1483,8 @@ class DistributedDataActor extends Actor<ActorMessage> {
     if (durable === null && this.durableKeys.length > 0) {
       this.log.warn(
         `DistributedData: actor-ts.distributed-data.durable-keys names `
-        + `${this.durableKeys.length} key pattern(s) but no durableStore is configured, so `
-        + `nothing is persisted at all. Pass one with DistributedDataOptions.withDurableStore(…).`,
+          + `${this.durableKeys.length} key pattern(s) but no durableStore is configured, so `
+          + `nothing is persisted at all. Pass one with DistributedDataOptions.withDurableStore(…).`,
       );
     }
 
@@ -1607,8 +1609,8 @@ class DistributedDataActor extends Actor<ActorMessage> {
   private quorumOverflowError(operation: QuorumOperation, key: string): Error {
     return new Error(
       `DistributedData refused a quorum ${operation} on "${key}": `
-      + `${this.pendingQuorumCount()} quorum requests are already pending `
-      + `(max-pending-quorum-requests = ${this.maxPendingQuorumRequests})`,
+        + `${this.pendingQuorumCount()} quorum requests are already pending `
+        + `(max-pending-quorum-requests = ${this.maxPendingQuorumRequests})`,
     );
   }
 
@@ -1626,34 +1628,47 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * cardinality cap (#131).
    */
   private syncPendingQuorumGauge(): void {
-    metricsOf(this.system).gauge(
-      'distributed_data_quorum_pending', {},
-      { help: 'Quorum reads and writes currently awaiting peer replies on this replica.' },
-    ).set(this.pendingQuorumCount());
+    metricsOf(this.system)
+      .gauge(
+        'distributed_data_quorum_pending',
+        {},
+        { help: 'Quorum reads and writes currently awaiting peer replies on this replica.' },
+      )
+      .set(this.pendingQuorumCount());
   }
 
   private countQuorumTimeout(operation: QuorumOperation): void {
-    metricsOf(this.system).counter(
-      'distributed_data_quorum_timeouts_total', { operation },
-      { help: 'Quorum requests that hit their deadline before enough replicas replied.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'distributed_data_quorum_timeouts_total',
+        { operation },
+        { help: 'Quorum requests that hit their deadline before enough replicas replied.' },
+      )
+      .inc();
   }
 
   private countQuorumRejected(operation: QuorumOperation): void {
-    metricsOf(this.system).counter(
-      'distributed_data_quorum_rejected_total', { operation },
-      { help: 'Quorum requests refused because the pending-request cap was reached.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'distributed_data_quorum_rejected_total',
+        { operation },
+        { help: 'Quorum requests refused because the pending-request cap was reached.' },
+      )
+      .inc();
   }
 
   private countDroppedFrame(): void {
-    metricsOf(this.system).counter(
-      'distributed_data_dropped_values_total', {},
-      {
-        help: 'CRDT values this replica dropped: peer-supplied ones it could not decode, '
-          + 'and any of another CRDT kind than the value it holds for the key.',
-      },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'distributed_data_dropped_values_total',
+        {},
+        {
+          help:
+            'CRDT values this replica dropped: peer-supplied ones it could not decode, '
+            + 'and any of another CRDT kind than the value it holds for the key.',
+        },
+      )
+      .inc();
   }
 
   override onReceive(message: ActorMessage): void {
@@ -1841,9 +1856,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
       });
     } catch (e) {
       if (slot.queued === notification) slot.queued = null;
-      this.log.warn(
-        `DistributedData: ${slot.subscriber.path.toString()} refused a notification for "${key}"`, e,
-      );
+      this.log.warn(`DistributedData: ${slot.subscriber.path.toString()} refused a notification for "${key}"`, e);
     }
   }
 
@@ -1855,9 +1868,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
     try {
       subscriber.tell(new DistributedDataChanged(key, value), null);
     } catch (e) {
-      this.log.warn(
-        `DistributedData: ${subscriber.path.toString()} refused a notification for "${key}"`, e,
-      );
+      this.log.warn(`DistributedData: ${subscriber.path.toString()} refused a notification for "${key}"`, e);
     }
   }
 
@@ -1888,8 +1899,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
     // Quorum write: self-vote counts as the first ack.  If only self
     // is needed (single-node, or 'local'), resolve immediately;
     // otherwise broadcast a write-request to peers and arm a timer.
-    const peers = this.cluster.upMembers()
-      .filter((m) => !m.address.equals(this.cluster.selfAddress));
+    const peers = this.cluster.upMembers().filter((m) => !m.address.equals(this.cluster.selfAddress));
     const totalN = 1 + peers.length;
     const required = clampQuorum(message.quorum.consistency, totalN);
     const acks = new Set<string>([this.cluster.selfAddress.toString()]);
@@ -1909,15 +1919,22 @@ class DistributedDataActor extends Actor<ActorMessage> {
       this.pendingWrites.delete(message.quorum!.pendingId);
       this.syncPendingQuorumGauge();
       this.countQuorumTimeout('write');
-      pending.reject(new Error(
-        `DistributedData quorum write on "${message.key}" timed out after ${timeoutMs}ms ` +
-        `(${pending.acks.size}/${pending.required} acks)`,
-      ));
+      pending.reject(
+        new Error(
+          `DistributedData quorum write on "${message.key}" timed out after ${timeoutMs}ms `
+            + `(${pending.acks.size}/${pending.required} acks)`,
+        ),
+      );
     });
     this.pendingWrites.set(message.quorum.pendingId, {
-      kind: 'write', key: message.key, required, acks, timer,
+      kind: 'write',
+      key: message.key,
+      required,
+      acks,
+      timer,
       targets: new Set(peers.map((m) => m.address.toString())),
-      resolve: message.quorum.resolve, reject: message.quorum.reject,
+      resolve: message.quorum.resolve,
+      reject: message.quorum.reject,
     });
     this.syncPendingQuorumGauge();
     const wire: DDataWriteRequestMessage = {
@@ -1974,14 +1991,13 @@ class DistributedDataActor extends Actor<ActorMessage> {
     }
     this.log.error(
       `DistributedData: the update of "${message.key}" failed in its factory or modifier `
-      + `and was not applied; the key keeps the value it had`,
+        + `and was not applied; the key keeps the value it had`,
       failure,
     );
   }
 
   private onRead(message: ReadMessage): void {
-    const peers = this.cluster.upMembers()
-      .filter((m) => !m.address.equals(this.cluster.selfAddress));
+    const peers = this.cluster.upMembers().filter((m) => !m.address.equals(this.cluster.selfAddress));
     const totalN = 1 + peers.length;
     const required = clampQuorum(message.consistency, totalN);
     const localValue = this.view.state.get(message.key);
@@ -2014,11 +2030,13 @@ class DistributedDataActor extends Actor<ActorMessage> {
         // deadline the caller never chose, and nothing would tell it from a
         // completed quorum read (#1079).  A read that ran its own deadline
         // out keeps the best-effort answer below.
-        pending.reject(new Error(
-          `DistributedData quorum read on "${message.key}" was cut short by maxQuorumTimeout `
-          + `after ${timeoutMs}ms of the ${requestedMs}ms requested `
-          + `(${pending.responses.size}/${pending.required} responses)`,
-        ));
+        pending.reject(
+          new Error(
+            `DistributedData quorum read on "${message.key}" was cut short by maxQuorumTimeout `
+              + `after ${timeoutMs}ms of the ${requestedMs}ms requested `
+              + `(${pending.responses.size}/${pending.required} responses)`,
+          ),
+        );
         return;
       }
       // Best-effort: resolve with whatever we've merged so far rather
@@ -2028,11 +2046,16 @@ class DistributedDataActor extends Actor<ActorMessage> {
       pending.resolve(pending.merged);
     });
     this.pendingReads.set(message.pendingId, {
-      kind: 'read', key: message.key, required, responses, timer,
+      kind: 'read',
+      key: message.key,
+      required,
+      responses,
+      timer,
       targets: new Set(peers.map((m) => m.address.toString())),
       merged: localValue,
       markers: this.markersFor(message.key),
-      resolve: message.resolve, reject: message.reject,
+      resolve: message.resolve,
+      reject: message.reject,
     });
     this.syncPendingQuorumGauge();
     const wire: DDataReadRequestMessage = {
@@ -2115,9 +2138,8 @@ class DistributedDataActor extends Actor<ActorMessage> {
     pending.responses.add(senderAddr);
     if (message.value !== null) {
       const incoming = this.decodeOrDrop(message.value, message.key, peer);
-      const markers = incoming === null
-        ? null
-        : this.decodeMarkersOrDrop(message.pruning, message.key, peer, this.liveReplicaIds());
+      const markers =
+        incoming === null ? null : this.decodeMarkersOrDrop(message.pruning, message.key, peer, this.liveReplicaIds());
       // A garbled response counts as an answer — the peer replied, it just
       // replied with something unusable.  Dropping the value rather than the
       // whole response keeps the quorum from stalling on one bad replica.
@@ -2129,11 +2151,11 @@ class DistributedDataActor extends Actor<ActorMessage> {
         // has been folded away elsewhere.
         pending.markers = mergePruningMarkers(pending.markers, markers);
         const received = withoutPerformed(incoming, pending.markers);
-        pending.merged = pending.merged === undefined
-          ? received
-          : this.mergeOrKeep(
-            pending.key, withoutPerformed(pending.merged, pending.markers), received, peer.toString(),
-          ) ?? pending.merged;
+        pending.merged =
+          pending.merged === undefined
+            ? received
+            : (this.mergeOrKeep(pending.key, withoutPerformed(pending.merged, pending.markers), received, peer.toString())
+              ?? pending.merged);
       }
     }
     if (pending.responses.size >= pending.required) {
@@ -2208,9 +2230,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
     const current = this.view.state.get(key);
     const markers = mergePruningMarkers(this.markersFor(key), incomingMarkers);
     const received = withoutPerformed(incoming, markers);
-    const merged = current === undefined
-      ? received
-      : this.mergeOrKeep(key, withoutPerformed(current, markers), received, source);
+    const merged = current === undefined ? received : this.mergeOrKeep(key, withoutPerformed(current, markers), received, source);
     if (merged === null) return false;
     this.setMarkers(key, withSeen(markers, this.selfReplicaId));
     this.applyMerged(key, current ?? null, merged);
@@ -2242,9 +2262,12 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * refused here for a round or two and re-offered on every one after.
    */
   private liveReplicaIds(): ReadonlySet<ReplicaId> {
-    return new Set(this.cluster.getMembers()
-      .filter((member) => member.status !== 'removed')
-      .map((member) => replicaIdOf(member.address)));
+    return new Set(
+      this.cluster
+        .getMembers()
+        .filter((member) => member.status !== 'removed')
+        .map((member) => replicaIdOf(member.address)),
+    );
   }
 
   /**
@@ -2255,7 +2278,10 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * {@link liveReplicaIds}).
    */
   private decodeMarkersOrDrop(
-    json: unknown, key: string, peer: NodeAddress, live: ReadonlySet<ReplicaId>,
+    json: unknown,
+    key: string,
+    peer: NodeAddress,
+    live: ReadonlySet<ReplicaId>,
   ): PruningMarkers | null {
     try {
       return withoutLiveReplicas(decodePruningMarkers(json, this.system.clock.now()), live);
@@ -2264,7 +2290,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
       this.countDroppedFrame();
       this.log.warn(
         `DistributedData: dropping a value for "${key}" from ${peer.toString()} whose pruning markers `
-        + `do not decode (${this.droppedFrames} dropped so far)`,
+          + `do not decode (${this.droppedFrames} dropped so far)`,
         e,
       );
       return null;
@@ -2377,7 +2403,8 @@ class DistributedDataActor extends Actor<ActorMessage> {
       let next: Map<ReplicaId, PruningState> | null = null;
       for (const [replica, state] of markers) {
         if (state.kind !== 'initialized' || state.owner !== self) continue;
-        holders ??= this.cluster.getMembers()
+        holders ??= this.cluster
+          .getMembers()
           .filter((member) => member.status !== 'down' && member.status !== 'removed')
           .map((member) => replicaIdOf(member.address));
         if (!holders.every((holder) => state.seen.has(holder))) continue;
@@ -2420,7 +2447,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
       this.countDroppedFrame();
       this.log.warn(
         `DistributedData: dropping an undecodable value for "${key}" from ${peer.toString()} `
-        + `(${this.droppedFrames} dropped so far)`,
+          + `(${this.droppedFrames} dropped so far)`,
         e,
       );
       return null;
@@ -2472,9 +2499,9 @@ class DistributedDataActor extends Actor<ActorMessage> {
     const where = conflict.nested ? ' in an ORMap entry both hold' : '';
     this.log.warn(
       `DistributedData: kept the value held for "${key}" and dropped the one from ${source}: `
-      + `it is a ${conflict.received} where the held value is a ${conflict.held}${where}, `
-      + `and values of different CRDT kinds cannot be merged `
-      + `(${this.droppedKindConflicts} dropped so far)`,
+        + `it is a ${conflict.received} where the held value is a ${conflict.held}${where}, `
+        + `and values of different CRDT kinds cannot be merged `
+        + `(${this.droppedKindConflicts} dropped so far)`,
     );
   }
 
@@ -2537,9 +2564,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
     try {
       identity = factory().customIdentity?.() ?? null;
     } catch (e) {
-      this.log.warn(
-        `DistributedData: could not derive the element identity for "${key}" from its factory`, e,
-      );
+      this.log.warn(`DistributedData: could not derive the element identity for "${key}" from its factory`, e);
       return;
     }
     this.identities.set(key, identity);
@@ -2589,8 +2614,8 @@ class DistributedDataActor extends Actor<ActorMessage> {
     } catch (e) {
       this.log.warn(
         `DistributedData: "${key}" holds an element the configured identity refuses — it keeps `
-        + `the key it arrived with, every other element is re-keyed around it, and the identity `
-        + `stays in force for this key`,
+          + `the key it arrived with, every other element is re-keyed around it, and the identity `
+          + `stays in force for this key`,
         e,
       );
       try {
@@ -2598,7 +2623,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
       } catch (second) {
         this.log.warn(
           `DistributedData: "${key}" could not be re-keyed at all — its value is left exactly as `
-          + `it was, and the identity still governs every later decode for this key`,
+            + `it was, and the identity still governs every later decode for this key`,
           second,
         );
         return;
@@ -2670,7 +2695,8 @@ class DistributedDataActor extends Actor<ActorMessage> {
     }
     writer.saveInFlight = true;
     const snapshot = this.durableSnapshot();
-    void writer.store.save(snapshot)
+    void writer.store
+      .save(snapshot)
       .catch((err) => {
         this.log.warn(`DistributedData: durable save failed`, err);
       })
@@ -2733,8 +2759,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * the same trick would read as deregistration there.
    */
   private gossipTick(): void {
-    const peers = this.cluster.upMembers()
-      .filter((m) => !m.address.equals(this.cluster.selfAddress));
+    const peers = this.cluster.upMembers().filter((m) => !m.address.equals(this.cluster.selfAddress));
     if (peers.length === 0) return;
     if (this.view.state.size === 0) return;
     const packed = this.packGossipEntries();
@@ -2893,9 +2918,7 @@ class DistributedDataActor extends Actor<ActorMessage> {
    * applies.
    */
   private gossipBudgetBytes(): number {
-    const configured = this.maxGossipBytes === 0
-      ? Number.POSITIVE_INFINITY
-      : this.maxGossipBytes;
+    const configured = this.maxGossipBytes === 0 ? Number.POSITIVE_INFINITY : this.maxGossipBytes;
     const frameCap = this.cluster.transport.maxFrameBytes ?? Number.POSITIVE_INFINITY;
     return Math.min(configured, frameCap);
   }
@@ -2943,12 +2966,12 @@ class DistributedDataActor extends Actor<ActorMessage> {
     const largest = skips.largest;
     this.log.warn(
       `DistributedData: left ${total} of ${this.view.state.size} key(s) out of gossip — `
-      + `${skips.oversize} above the ${budget}-byte frame budget, `
-      + `${skips.unserialisable} unserialisable (${this.gossipSkips} since start)`
-      + (largest ? `; largest is "${largest.key}" at ${largest.bytes} bytes` : '')
-      + `. Such a key cannot be gossiped at all, so this replica will not `
-      + `converge on it: raise actor-ts.distributed-data.max-gossip-bytes `
-      + `(and actor-ts.remote.max-frame-bytes with it) or split the value.`,
+        + `${skips.oversize} above the ${budget}-byte frame budget, `
+        + `${skips.unserialisable} unserialisable (${this.gossipSkips} since start)`
+        + (largest ? `; largest is "${largest.key}" at ${largest.bytes} bytes` : '')
+        + `. Such a key cannot be gossiped at all, so this replica will not `
+        + `converge on it: raise actor-ts.distributed-data.max-gossip-bytes `
+        + `(and actor-ts.remote.max-frame-bytes with it) or split the value.`,
     );
   }
 
@@ -2982,20 +3005,23 @@ class DistributedDataActor extends Actor<ActorMessage> {
     const largest = large.largest!;
     this.log.warn(
       `DistributedData: ${large.count} gossiped key(s) exceed the `
-      + `${this.logDataSizeExceeding}-byte reporting threshold `
-      + `(${this.largeGossipEntries} since start); largest is "${largest.key}" at `
-      + `${largest.bytes} bytes against a ${budget}-byte frame budget. Such a key still `
-      + `converges, but it takes that share of every tick it travels in, so the rest of the `
-      + `store sweeps more slowly: split the value, or raise `
-      + `actor-ts.distributed-data.log-data-size-exceeding if this size is expected.`,
+        + `${this.logDataSizeExceeding}-byte reporting threshold `
+        + `(${this.largeGossipEntries} since start); largest is "${largest.key}" at `
+        + `${largest.bytes} bytes against a ${budget}-byte frame budget. Such a key still `
+        + `converges, but it takes that share of every tick it travels in, so the rest of the `
+        + `store sweeps more slowly: split the value, or raise `
+        + `actor-ts.distributed-data.log-data-size-exceeding if this size is expected.`,
     );
   }
 
   private countGossipSkip(reason: GossipSkipReason): void {
-    metricsOf(this.system).counter(
-      'distributed_data_gossip_skipped_keys_total', { reason },
-      { help: 'Local keys a gossip frame could not carry — over the frame budget, or unserialisable.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'distributed_data_gossip_skipped_keys_total',
+        { reason },
+        { help: 'Local keys a gossip frame could not carry — over the frame budget, or unserialisable.' },
+      )
+      .inc();
   }
 }
 

@@ -65,7 +65,9 @@ async function stopNode(node: Node): Promise<void> {
 let starts = 0;
 
 class SelfStopper extends Actor<Command> {
-  override preStart(): void { starts++; }
+  override preStart(): void {
+    starts++;
+  }
 
   override onReceive(message: Command): void {
     if (message.kind === 'die') this.context.stopSelf();
@@ -77,10 +79,21 @@ class RecordingLease implements Lease {
   held = false;
   releases = 0;
   acquires = 0;
-  async acquire(): Promise<boolean> { this.held = true; this.acquires++; return true; }
-  async release(): Promise<void> { this.held = false; this.releases++; }
-  checkAlive(): boolean { return this.held; }
-  onLost(): () => void { return () => {}; }
+  async acquire(): Promise<boolean> {
+    this.held = true;
+    this.acquires++;
+    return true;
+  }
+  async release(): Promise<void> {
+    this.held = false;
+    this.releases++;
+  }
+  checkAlive(): boolean {
+    return this.held;
+  }
+  onLost(): () => void {
+    return () => {};
+  }
 }
 
 describe('ClusterSingleton — an unexpected child death (#1175)', () => {
@@ -88,9 +101,7 @@ describe('ClusterSingleton — an unexpected child death (#1175)', () => {
     starts = 0;
     const node = await startNode('sng-restart-default', 52401);
 
-    const singletonOptions = StartSingletonOptions.create<Command>()
-      .withTypeName('self-stopper')
-      .withActor(SelfStopper);
+    const singletonOptions = StartSingletonOptions.create<Command>().withTypeName('self-stopper').withActor(SelfStopper);
     const singletonRef = node.cluster.singleton.start(singletonOptions);
 
     await waitFor(() => node.cluster.leader().nonEmpty);

@@ -1,11 +1,7 @@
 import type { LogLevel } from '../Logger.js';
 import { exponentialBackoff } from '../pattern/BackoffPolicy.js';
 import type { Cancellable, Scheduler } from '../Scheduler.js';
-import {
-  resolveDeliveryOptions,
-  type DeliveryOptionsType,
-  type ResolvedDeliveryOptions,
-} from './DeliveryOptions.js';
+import { resolveDeliveryOptions, type DeliveryOptionsType, type ResolvedDeliveryOptions } from './DeliveryOptions.js';
 import type { LogRecord } from './LogRecord.js';
 import type { LogSink, LogSinkContext } from './LogSink.js';
 import { SinkReporter } from './SinkReporter.js';
@@ -131,7 +127,9 @@ export abstract class BatchingSink implements LogSink {
       this.ticker = this.scheduler.scheduleAtFixedRateFunction(
         this.delivery.flushIntervalMs,
         this.delivery.flushIntervalMs,
-        () => { if (this.queue.length > 0) void this.flush(); },
+        () => {
+          if (this.queue.length > 0) void this.flush();
+        },
       );
       this.clearFallbackTimer();
     }
@@ -150,7 +148,9 @@ export abstract class BatchingSink implements LogSink {
   flush(): Promise<void> {
     if (this.flushing !== undefined) return this.flushing;
     this.clearFallbackTimer();
-    this.flushing = this.drain().finally(() => { this.flushing = undefined; });
+    this.flushing = this.drain().finally(() => {
+      this.flushing = undefined;
+    });
     return this.flushing;
   }
 
@@ -251,7 +251,9 @@ export abstract class BatchingSink implements LogSink {
    */
   private pause(delayMs: number): Promise<void> {
     if (this.closeSignal === undefined) {
-      this.closeSignal = new Promise<void>((resolve) => { this.closeRequested = resolve; });
+      this.closeSignal = new Promise<void>((resolve) => {
+        this.closeRequested = resolve;
+      });
     }
     let timer: ReturnType<typeof setTimeout> | undefined;
     const sleep = new Promise<void>((resolve) => {
@@ -304,9 +306,7 @@ export abstract class BatchingSink implements LogSink {
   private drop(count: number, reason: string, detail?: unknown): void {
     this.dropped += count;
     const total = `${this.dropped} record(s) lost in total`;
-    const cause = detail instanceof Error ? detail.message
-      : detail !== undefined ? String(detail)
-      : undefined;
+    const cause = detail instanceof Error ? detail.message : detail !== undefined ? String(detail) : undefined;
     this.reporter.report(reason, cause === undefined ? total : `${cause} (${total})`);
   }
 }

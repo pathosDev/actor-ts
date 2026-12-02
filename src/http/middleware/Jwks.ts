@@ -111,7 +111,9 @@ function bound(keyId: string | undefined, algorithm: JwtAlgorithm, key: CryptoKe
   if (algorithm === 'RS256') {
     const { modulusLength, publicExponent } = key.algorithm as RsaHashedKeyAlgorithm;
     if (modulusLength < MIN_RSA_MODULUS_BITS) {
-      throw new Error(`an RS256 key must be at least ${MIN_RSA_MODULUS_BITS} bits (RFC 7518 §3.3), this one has ${modulusLength}`);
+      throw new Error(
+        `an RS256 key must be at least ${MIN_RSA_MODULUS_BITS} bits (RFC 7518 §3.3), this one has ${modulusLength}`,
+      );
     }
     // Not left to WebCrypto: Bun and Deno refuse an exponent of 1 one way or
     // another, but Node imports the key and verifies with it.
@@ -136,9 +138,16 @@ function pemBody(pem: string): Uint8Array {
 export async function importPublicKey(entry: JwtPublicKey): Promise<VerificationKey> {
   const binding = BINDINGS[entry.algorithm];
   const material = entry.key;
-  const key = typeof material === 'string'
-    ? await subtleCrypto().importKey('spki', pemBody(material) as BufferSource, binding.importParameters, false, ['verify'])
-    : await subtleCrypto().importKey('jwk', publicMembers(material as Record<string, unknown>), binding.importParameters, false, ['verify']);
+  const key =
+    typeof material === 'string'
+      ? await subtleCrypto().importKey('spki', pemBody(material) as BufferSource, binding.importParameters, false, ['verify'])
+      : await subtleCrypto().importKey(
+          'jwk',
+          publicMembers(material as Record<string, unknown>),
+          binding.importParameters,
+          false,
+          ['verify'],
+        );
   const keyId = entry.keyId ?? (typeof material === 'string' ? undefined : (material as JwtPublicJwk).kid);
   return bound(keyId, entry.algorithm, key);
 }
@@ -157,7 +166,12 @@ export async function importSecret(entry: JwtSecret): Promise<VerificationKey> {
  */
 export async function verifySignature(key: VerificationKey, signature: Uint8Array, signingInput: Uint8Array): Promise<boolean> {
   try {
-    return await subtleCrypto().verify(BINDINGS[key.algorithm].verifyParameters, key.key, signature as BufferSource, signingInput as BufferSource);
+    return await subtleCrypto().verify(
+      BINDINGS[key.algorithm].verifyParameters,
+      key.key,
+      signature as BufferSource,
+      signingInput as BufferSource,
+    );
   } catch {
     return false;
   }
@@ -199,8 +213,8 @@ export function keySetServes(algorithm: JwtAlgorithm): boolean {
  * (HMAC) key above all.
  */
 function setEntryAlgorithm(entry: Record<string, unknown>): JwtAlgorithm | undefined {
-  return SET_KEY_TYPES.find((type) =>
-    entry['kty'] === type.kty && (type.crv === undefined || entry['crv'] === type.crv))?.algorithm;
+  return SET_KEY_TYPES.find((type) => entry['kty'] === type.kty && (type.crv === undefined || entry['crv'] === type.crv))
+    ?.algorithm;
 }
 
 /**
@@ -238,7 +252,9 @@ async function importSetEntry(entry: unknown, allowed: ReadonlySet<JwtAlgorithm>
   const refusal = setEntryRefusal(entry, algorithm);
   if (refusal !== undefined) return refusal;
   try {
-    const key = await subtleCrypto().importKey('jwk', publicMembers(entry), BINDINGS[algorithm].importParameters, false, ['verify']);
+    const key = await subtleCrypto().importKey('jwk', publicMembers(entry), BINDINGS[algorithm].importParameters, false, [
+      'verify',
+    ]);
     return bound(entry['kid'] as string | undefined, algorithm, key);
   } catch (error) {
     // A malformed or undersized key is skipped, never trusted.
@@ -480,7 +496,9 @@ export class JwksKeySet {
     if (this.lastAttemptFailed) {
       this.settings.logger.debug(`JwtAuth: ${error.message} (still unavailable)`);
     } else {
-      this.settings.logger.warn(`JwtAuth: ${error.message} — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds`);
+      this.settings.logger.warn(
+        `JwtAuth: ${error.message} — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds`,
+      );
     }
     this.lastAttemptFailed = true;
     return error;
@@ -492,9 +510,12 @@ export class JwksKeySet {
    * refuses a URL with credentials by quoting it whole.
    */
   private unavailable(cause?: unknown): JwksUnavailableError {
-    const reason = cause instanceof Error
-      ? `: ${redactUrlCredentials(cause.message)}`
-      : cause === undefined ? ' (the last attempt failed)' : '';
+    const reason =
+      cause instanceof Error
+        ? `: ${redactUrlCredentials(cause.message)}`
+        : cause === undefined
+          ? ' (the last attempt failed)'
+          : '';
     return new JwksUnavailableError(`the JWK set at ${this.displayUrl} could not be fetched${reason}`, { cause });
   }
 }

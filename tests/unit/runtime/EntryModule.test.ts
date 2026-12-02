@@ -34,11 +34,15 @@ describe('entry module seam (#1563)', () => {
 
   test('the conventional module is actors.<ext> beside the entry, the entry’s own extension first', () => {
     expect(conventionalActorModuleCandidates(ENTRY).map((url) => url.pathname.split('/').pop())).toEqual([
-      'actors.ts', 'actors.js', 'actors.mjs',
+      'actors.ts',
+      'actors.js',
+      'actors.mjs',
     ]);
     const compiled = new URL('./main.js', ENTRY);
     expect(conventionalActorModuleCandidates(compiled).map((url) => url.pathname.split('/').pop())).toEqual([
-      'actors.js', 'actors.mjs', 'actors.ts',
+      'actors.js',
+      'actors.mjs',
+      'actors.ts',
     ]);
     expect(conventionalActorModule(ENTRY)!.href).toBe(new URL('./actors.ts', ENTRY).href);
     expect(conventionalActorModule(new URL('../../PathPattern.test.ts', ENTRY))).toBeNull();

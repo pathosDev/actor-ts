@@ -41,7 +41,10 @@ export class InboxActor extends Actor<KafkaRecord> {
 
 async function main(): Promise<void> {
   const bootstrap = requireEnv('KAFKA_BROKERS');
-  const brokers = bootstrap.split(',').map((s) => s.trim()).filter(Boolean);
+  const brokers = bootstrap
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
 
   // Wait for the first broker socket — same flake guard as the
   // other suites.  Redpanda's accept loop is up well before
@@ -50,23 +53,22 @@ async function main(): Promise<void> {
   const [hostPort] = brokers;
   const [host, port] = hostPort!.split(':');
   await waitForPort(host!, Number(port ?? '9092'), {
-    description: 'Redpanda Kafka API', deadlineMs: 30_000,
+    description: 'Redpanda Kafka API',
+    deadlineMs: 30_000,
   });
 
-  const system = ActorSystem.create('kafka-runner', ActorSystemOptions.create()
-    .withLogger(new JsonLogger())
-    .withLogLevel(LogLevel.Info));
-  process.on('SIGTERM', () => { void system.terminate(); });
+  const system = ActorSystem.create(
+    'kafka-runner',
+    ActorSystemOptions.create().withLogger(new JsonLogger()).withLogLevel(LogLevel.Info),
+  );
+  process.on('SIGTERM', () => {
+    void system.terminate();
+  });
 
   const context: KafkaContext = { env: process.env, brokers, system };
 
   try {
-    const scenarios: BrokerScenario<KafkaContext>[] = [
-      pubsubScenario,
-      groupScenario,
-      manualScenario,
-      headersScenario,
-    ];
+    const scenarios: BrokerScenario<KafkaContext>[] = [pubsubScenario, groupScenario, manualScenario, headersScenario];
     await runScenarios(scenarios, context);
   } finally {
     await system.terminate();
@@ -101,7 +103,8 @@ export function spawnKafka(context: KafkaContext, options: KafkaSpawnOpts = {}):
 }
 
 export function spawnInbox(context: KafkaContext): {
-  ref: ReturnType<ActorSystem['spawnAnonymous']>; inbox: InboxActor;
+  ref: ReturnType<ActorSystem['spawnAnonymous']>;
+  inbox: InboxActor;
 } {
   const inbox = new InboxActor();
   const ref = context.system.spawnAnonymous(() => inbox);

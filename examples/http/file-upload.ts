@@ -55,15 +55,20 @@ async function main(): Promise<void> {
     .withMaxParts(20)
     .withMaxFileBytes(256 * 1024 * 1024);
 
-  const routes = path('uploads', post(streamedBody(bodyOptions, async (request) => {
-    const fields: Record<string, string> = {};
-    const files: Array<{ name: string; bytes: number }> = [];
-    for await (const part of multipartParts(request, multipartOptions)) {
-      if (part.kind === 'field') fields[part.name] = part.value;
-      else files.push({ name: part.filename, bytes: await store(directory, part) });
-    }
-    return completeJson(Status.Created, { fields, files });
-  })));
+  const routes = path(
+    'uploads',
+    post(
+      streamedBody(bodyOptions, async (request) => {
+        const fields: Record<string, string> = {};
+        const files: Array<{ name: string; bytes: number }> = [];
+        for await (const part of multipartParts(request, multipartOptions)) {
+          if (part.kind === 'field') fields[part.name] = part.value;
+          else files.push({ name: part.filename, bytes: await store(directory, part) });
+        }
+        return completeJson(Status.Created, { fields, files });
+      }),
+    ),
+  );
 
   const binding = await system.http(0, { host: '127.0.0.1' }).bind(routes);
 
@@ -72,7 +77,7 @@ async function main(): Promise<void> {
   form.append('owner', 'ada');
   form.append('file', new Blob([new Uint8Array(3 * 1024 * 1024).fill(7)]), 'payload.bin');
   const response = await fetch(`http://${binding.host}:${binding.port}/uploads`, { method: 'POST', body: form });
-  const answer = await response.json() as { fields: Record<string, string>; files: Array<{ name: string; bytes: number }> };
+  const answer = (await response.json()) as { fields: Record<string, string>; files: Array<{ name: string; bytes: number }> };
   const onDisk = await stat(join(directory, 'payload.bin'));
   console.log(`upload answered ${response.status}: owner=${answer.fields.owner}`);
   console.log(`stored ${answer.files[0]!.name} (${answer.files[0]!.bytes} bytes, ${onDisk.size} on disk)`);

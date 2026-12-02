@@ -1,12 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
 import { CborDecoder, CborEncoder } from '../../../src/serialization/CborCodec.js';
-import {
-  decodeJsonTree,
-  encodeJsonTree,
-  FRAMING_TAGS,
-  TYPE_TAGS,
-} from '../../../src/serialization/JsonTree.js';
+import { decodeJsonTree, encodeJsonTree, FRAMING_TAGS, TYPE_TAGS } from '../../../src/serialization/JsonTree.js';
 import { BidirectionalMap } from '../../../src/util/BidirectionalMap.js';
 import { BidirectionalMultiMap } from '../../../src/util/BidirectionalMultiMap.js';
 
@@ -63,15 +58,12 @@ const cborDecoder = new CborDecoder();
  * The persistence `PayloadCodec` policy, and the one the parity suite compares
  * under — `'reject'` cannot carry the `__undefined__` fixtures at all.
  */
-const viaJsonTree = (value: unknown): unknown =>
-  decodeJsonTree(encodeJsonTree(value, { undefinedValues: 'omit' }));
+const viaJsonTree = (value: unknown): unknown => decodeJsonTree(encodeJsonTree(value, { undefinedValues: 'omit' }));
 const viaCbor = (value: unknown): unknown => cborDecoder.decode(cborEncoder.encode(value));
 
 /* ------------------------------ Generators ------------------------------- */
 
-const ERROR_CONSTRUCTORS = [
-  Error, TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError,
-] as const;
+const ERROR_CONSTRUCTORS = [Error, TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError] as const;
 
 /** `u` and `v` are mutually exclusive; every source below is `u`-safe. */
 const REGEXP_FLAGS = ['g', 'i', 'm', 's', 'u', 'y'] as const;
@@ -106,9 +98,7 @@ const anyDateArbitrary = fc.date({ noInvalidDate: true });
  * arbitrary back to {@link anyDateArbitrary} is the regression test for the
  * fix; it fails today.
  */
-const cborSafeDateArbitrary = fc
-  .integer({ min: -4_000_000_000, max: 4_000_000_000 })
-  .map((seconds) => new Date(seconds * 1000));
+const cborSafeDateArbitrary = fc.integer({ min: -4_000_000_000, max: 4_000_000_000 }).map((seconds) => new Date(seconds * 1000));
 
 const errorArbitrary = fc
   .tuple(fc.constantFrom(...ERROR_CONSTRUCTORS), fc.string({ maxLength: 20 }))
@@ -119,10 +109,7 @@ const aggregateErrorArbitrary = fc
   .map(([errors, message]) => new AggregateError(errors, message));
 
 const regexpArbitrary = fc
-  .tuple(
-    fc.constantFrom(...REGEXP_SOURCES),
-    fc.uniqueArray(fc.constantFrom(...REGEXP_FLAGS), { maxLength: REGEXP_FLAGS.length }),
-  )
+  .tuple(fc.constantFrom(...REGEXP_SOURCES), fc.uniqueArray(fc.constantFrom(...REGEXP_FLAGS), { maxLength: REGEXP_FLAGS.length }))
   .map(([source, flags]) => new RegExp(source, flags.join('')));
 
 /**
@@ -147,24 +134,25 @@ const binaryViewArbitrary = fc.oneof(
   fc.uint8Array({ maxLength: 6 }).map((bytes) => bytes.slice().buffer),
 );
 
-const buildLeafArbitrary = (dates: fc.Arbitrary<Date>): fc.Arbitrary<unknown> => fc.oneof(
-  fc.constant(null),
-  fc.boolean(),
-  fc.integer(),
-  fc.double({ noNaN: true, noDefaultInfinity: true }),
-  // The `__number__` tag's whole reason to exist: plain JSON turns these into
-  // `null` / `0`.  `-0` is included because `toStrictEqual` distinguishes it.
-  fc.constantFrom(NaN, Infinity, -Infinity, -0),
-  fc.string({ maxLength: 20 }),
-  fc.bigInt(),
-  dates,
-  fc.uint8Array({ maxLength: 8 }),
-  binaryViewArbitrary,
-  regexpArbitrary,
-  fc.webUrl().map((href) => new URL(href)),
-  errorArbitrary,
-  aggregateErrorArbitrary,
-);
+const buildLeafArbitrary = (dates: fc.Arbitrary<Date>): fc.Arbitrary<unknown> =>
+  fc.oneof(
+    fc.constant(null),
+    fc.boolean(),
+    fc.integer(),
+    fc.double({ noNaN: true, noDefaultInfinity: true }),
+    // The `__number__` tag's whole reason to exist: plain JSON turns these into
+    // `null` / `0`.  `-0` is included because `toStrictEqual` distinguishes it.
+    fc.constantFrom(NaN, Infinity, -Infinity, -0),
+    fc.string({ maxLength: 20 }),
+    fc.bigInt(),
+    dates,
+    fc.uint8Array({ maxLength: 8 }),
+    binaryViewArbitrary,
+    regexpArbitrary,
+    fc.webUrl().map((href) => new URL(href)),
+    errorArbitrary,
+    aggregateErrorArbitrary,
+  );
 
 /**
  * Object keys.  Reserved tag names are in the pool deliberately: a plain user
@@ -178,10 +166,7 @@ const buildLeafArbitrary = (dates: fc.Arbitrary<Date>): fc.Arbitrary<unknown> =>
  */
 const RESERVED_TAG_NAMES: readonly string[] = [...TYPE_TAGS, ...FRAMING_TAGS];
 
-const propertyKeyArbitrary = fc.oneof(
-  fc.string({ minLength: 1, maxLength: 8 }),
-  fc.constantFrom(...RESERVED_TAG_NAMES),
-);
+const propertyKeyArbitrary = fc.oneof(fc.string({ minLength: 1, maxLength: 8 }), fc.constantFrom(...RESERVED_TAG_NAMES));
 
 /**
  * Keys of keyed containers are primitives, and that is a constraint of the
@@ -205,15 +190,17 @@ const propertyKeyArbitrary = fc.oneof(
  * forward entries necessarily resolves to `+0`.
  */
 const buildKeyArbitrary = (allowUndefined: boolean): fc.Arbitrary<unknown> => {
-  const primitives = fc.oneof(
-    fc.constant(null),
-    fc.boolean(),
-    fc.integer(),
-    fc.double({ noNaN: true, noDefaultInfinity: true }),
-    fc.constantFrom(NaN, Infinity, -Infinity),
-    fc.string({ maxLength: 20 }),
-    fc.bigInt(),
-  ).filter((candidate) => !Object.is(candidate, -0));
+  const primitives = fc
+    .oneof(
+      fc.constant(null),
+      fc.boolean(),
+      fc.integer(),
+      fc.double({ noNaN: true, noDefaultInfinity: true }),
+      fc.constantFrom(NaN, Infinity, -Infinity),
+      fc.string({ maxLength: 20 }),
+      fc.bigInt(),
+    )
+    .filter((candidate) => !Object.is(candidate, -0));
   return allowUndefined ? fc.oneof(primitives, fc.constant(undefined)) : primitives;
 };
 
@@ -253,21 +240,15 @@ function buildRichValueArbitrary(options: RichValueOptions): fc.Arbitrary<unknow
       tie('bidirectionalMap'),
       tie('bidirectionalMultiMap'),
     ),
-    slot: options.allowUndefinedInValuePositions
-      ? fc.oneof(tie('value'), fc.constant(undefined))
-      : tie('value'),
+    slot: options.allowUndefinedInValuePositions ? fc.oneof(tie('value'), fc.constant(undefined)) : tie('value'),
     array: fc.array(tie('slot'), { maxLength: 4 }),
     // Spread so the model is a plain `Object.prototype`-backed object, which
     // is what the decoded side always is — `toStrictEqual` compares prototypes.
-    object: fc
-      .dictionary(propertyKeyArbitrary, tie('value'), { maxKeys: 4 })
-      .map((entries) => ({ ...entries })),
+    object: fc.dictionary(propertyKeyArbitrary, tie('value'), { maxKeys: 4 }).map((entries) => ({ ...entries })),
     // Members, not keys: a `Set`'s members ARE its values, so two equal
     // members leave nothing to pair up wrongly and arbitrary values are safe.
     set: fc.array(tie('slot'), { maxLength: 4 }).map((members) => new Set(members)),
-    map: fc
-      .array(fc.tuple(keyArbitrary, tie('slot')), { maxLength: 4 })
-      .map((entries) => new Map(entries)),
+    map: fc.array(fc.tuple(keyArbitrary, tie('slot')), { maxLength: 4 }).map((entries) => new Map(entries)),
     // The VALUE is a key too: `set(k, v)` writes `reverse[v] = k`, so an
     // object on either side would reintroduce the pairing ambiguity.
     bidirectionalMap: fc
@@ -351,9 +332,7 @@ describe('Serialization properties — object keys survive as keys', () => {
    * again if both sides walked the key the same way.
    */
   /** Genuine object keys only — a primitive key is the case the suite above covers. */
-  const objectKeyArbitrary = cborSafeValueArbitrary.filter(
-    (candidate) => typeof candidate === 'object' && candidate !== null,
-  );
+  const objectKeyArbitrary = cborSafeValueArbitrary.filter((candidate) => typeof candidate === 'object' && candidate !== null);
 
   test('a single object key round-trips through every keyed container', () => {
     fc.assert(
@@ -432,8 +411,9 @@ describe('Serialization properties — the undefined policies differ only on und
   test("'reject' and 'omit' agree on every value that holds no undefined", () => {
     fc.assert(
       fc.property(totalValueArbitrary, (value) => {
-        expect(encodeJsonTree(value, { undefinedValues: 'reject' }))
-          .toStrictEqual(encodeJsonTree(value, { undefinedValues: 'omit' }));
+        expect(encodeJsonTree(value, { undefinedValues: 'reject' })).toStrictEqual(
+          encodeJsonTree(value, { undefinedValues: 'omit' }),
+        );
       }),
       { numRuns: RUNS },
     );
@@ -452,15 +432,11 @@ describe('Serialization properties — user data cannot forge a tag', () => {
    */
   test('an object whose sole key is a reserved tag comes back as plain data', () => {
     fc.assert(
-      fc.property(
-        fc.constantFrom(...RESERVED_TAG_NAMES),
-        cborSafeValueArbitrary,
-        (tag, payload) => {
-          const source = { [tag]: payload };
-          expect(viaJsonTree(source)).toStrictEqual(source);
-          expect(viaCbor(source)).toStrictEqual(source);
-        },
-      ),
+      fc.property(fc.constantFrom(...RESERVED_TAG_NAMES), cborSafeValueArbitrary, (tag, payload) => {
+        const source = { [tag]: payload };
+        expect(viaJsonTree(source)).toStrictEqual(source);
+        expect(viaCbor(source)).toStrictEqual(source);
+      }),
       { numRuns: RUNS },
     );
   });
@@ -477,7 +453,10 @@ describe('Serialization properties — user data cannot forge a tag', () => {
       fc.property(cborSafeLeafArbitrary, (payload) => {
         const source: Record<string, unknown> = {};
         Object.defineProperty(source, '__proto__', {
-          value: payload, enumerable: true, writable: true, configurable: true,
+          value: payload,
+          enumerable: true,
+          writable: true,
+          configurable: true,
         });
 
         for (const decoded of [viaJsonTree(source), viaCbor(source)]) {

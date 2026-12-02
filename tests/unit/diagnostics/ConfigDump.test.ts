@@ -62,10 +62,13 @@ type DumpLine = {
  * value holds one.
  */
 const bodyOf = (text: string): DumpLine[] =>
-  text.split('\n').slice(1).map((line) => {
-    const at = line.indexOf(' = ');
-    return { path: line.slice(2, at), value: line.slice(at + 3).replace(/ {2}\[[^\]]*\]$/, '') };
-  });
+  text
+    .split('\n')
+    .slice(1)
+    .map((line) => {
+      const at = line.indexOf(' = ');
+      return { path: line.slice(2, at), value: line.slice(at + 3).replace(/ {2}\[[^\]]*\]$/, '') };
+    });
 
 /**
  * What one key printed, or a throw naming the key that has gone.
@@ -81,7 +84,9 @@ const printed = (text: string, path: string): string => {
 
 /** Every path the dump withheld, sorted as the dump sorts. */
 const withheld = (text: string): string[] =>
-  bodyOf(text).filter((line) => line.value === CONFIG_REDACTED).map((line) => line.path);
+  bodyOf(text)
+    .filter((line) => line.value === CONFIG_REDACTED)
+    .map((line) => line.path);
 
 /**
  * The value the merged tree itself holds at a dotted path, read around the
@@ -93,9 +98,11 @@ const valueAt = (tree: ConfigObject, path: string): ConfigValue =>
 
 describe('configDumpLines — the text the dump writes', () => {
   test('a value whose KEY says it is a secret is withheld', () => {
-    const text = configDumpLines(layered({
-      'actor-ts': { cache: { redis: { password: 'hunter2' } } },
-    }));
+    const text = configDumpLines(
+      layered({
+        'actor-ts': { cache: { redis: { password: 'hunter2' } } },
+      }),
+    );
 
     expect(text).toContain('actor-ts.cache.redis.password = <redacted>');
     expect(text).not.toContain('hunter2');
@@ -105,9 +112,11 @@ describe('configDumpLines — the text the dump writes', () => {
     // `dsn` matches none of the credential words, so no key-name rule
     // withholds it — but the userinfo of a URL says it is a credential by
     // syntax alone, and that is what goes.
-    const text = configDumpLines(layered({
-      'my-app': { database: { dsn: 'postgres://user:hunter2@db/app' } },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': { database: { dsn: 'postgres://user:hunter2@db/app' } },
+      }),
+    );
 
     expect(text).toContain('my-app.database.dsn = "postgres://***@db/app"');
     expect(text).not.toContain('hunter2');
@@ -119,28 +128,27 @@ describe('configDumpLines — the text the dump writes', () => {
     // list exactly these; this is the assertion that keeps the list true, in
     // both directions — a mask widened to cover one of them turns this red
     // until the pages say so too.
-    const text = configDumpLines(layered({
-      'my-app': {
-        // A password written out under a key called `dsn`.  The same value
-        // read out of `${DATABASE_PASSWORD}` is withheld by its variable —
-        // the case after this one (#1788).
-        database: { dsn: 'hunter2' },
-        ingest: {
-          endpoint: 'https://logs.example/ingest?authToken=hunter3',
-          'push-url': 'https://metrics.example/push?password=hunter4',
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          // A password written out under a key called `dsn`.  The same value
+          // read out of `${DATABASE_PASSWORD}` is withheld by its variable —
+          // the case after this one (#1788).
+          database: { dsn: 'hunter2' },
+          ingest: {
+            endpoint: 'https://logs.example/ingest?authToken=hunter3',
+            'push-url': 'https://metrics.example/push?password=hunter4',
+          },
+          mssql: { 'connection-string': 'Server=db,1433;Database=app;User Id=sa;Password=hunter5' },
+          memcached: { servers: 'memuser:hunter6@cache:11211,cache-2:11211' },
         },
-        mssql: { 'connection-string': 'Server=db,1433;Database=app;User Id=sa;Password=hunter5' },
-        memcached: { servers: 'memuser:hunter6@cache:11211,cache-2:11211' },
-      },
-    }));
+      }),
+    );
 
     expect(printed(text, 'my-app.database.dsn')).toBe('"hunter2"');
-    expect(printed(text, 'my-app.ingest.endpoint'))
-      .toBe('"https://logs.example/ingest?authToken=hunter3"');
-    expect(printed(text, 'my-app.ingest.push-url'))
-      .toBe('"https://metrics.example/push?password=hunter4"');
-    expect(printed(text, 'my-app.mssql.connection-string'))
-      .toBe('"Server=db,1433;Database=app;User Id=sa;Password=hunter5"');
+    expect(printed(text, 'my-app.ingest.endpoint')).toBe('"https://logs.example/ingest?authToken=hunter3"');
+    expect(printed(text, 'my-app.ingest.push-url')).toBe('"https://metrics.example/push?password=hunter4"');
+    expect(printed(text, 'my-app.mssql.connection-string')).toBe('"Server=db,1433;Database=app;User Id=sa;Password=hunter5"');
     expect(printed(text, 'my-app.memcached.servers')).toBe('"memuser:hunter6@cache:11211,cache-2:11211"');
   });
 
@@ -149,10 +157,12 @@ describe('configDumpLines — the text the dump writes', () => {
     const previous = process.env[variable];
     process.env[variable] = 'hunter2';
     try {
-      const text = configDumpLines(Config.load({
-        appConfPath: 'no-such-application.conf',
-        overrides: Config.parseString(`my-app.database.dsn = \${${variable}}`),
-      }));
+      const text = configDumpLines(
+        Config.load({
+          appConfPath: 'no-such-application.conf',
+          overrides: Config.parseString(`my-app.database.dsn = \${${variable}}`),
+        }),
+      );
 
       expect(text).toContain(`my-app.database.dsn = <redacted>  [override, from $${variable}]`);
       expect(text).not.toContain('hunter2');
@@ -166,54 +176,61 @@ describe('configDumpLines — the text the dump writes', () => {
     // Which Redis is configured is what the dump is read for, so the mask must
     // not normalise the rest of the string: no lower-cased host, no dropped
     // query, no added slash — the three things a `URL` round-trip does to it.
-    const text = configDumpLines(layered({
-      'my-app': {
-        cache: { endpoint: 'rediss://default:hunter2@Redis.Example:6380/0?ssl_cert_reqs=required' },
-      },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          cache: { endpoint: 'rediss://default:hunter2@Redis.Example:6380/0?ssl_cert_reqs=required' },
+        },
+      }),
+    );
 
-    expect(printed(text, 'my-app.cache.endpoint'))
-      .toBe('"rediss://***@Redis.Example:6380/0?ssl_cert_reqs=required"');
+    expect(printed(text, 'my-app.cache.endpoint')).toBe('"rediss://***@Redis.Example:6380/0?ssl_cert_reqs=required"');
   });
 
   test('every URL in a list is masked, and the list stays a list', () => {
     // A server list is the one shape that carries several credentials at once,
     // and a list is a single leaf — so the mask has to reach inside it.
-    const text = configDumpLines(layered({
-      'my-app': {
-        nats: { servers: ['nats://a:hunter2@h1:4222', 'nats://h2:4222', 'nats://c:hunter3@h3:4222'] },
-      },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          nats: { servers: ['nats://a:hunter2@h1:4222', 'nats://h2:4222', 'nats://c:hunter3@h3:4222'] },
+        },
+      }),
+    );
 
-    expect(printed(text, 'my-app.nats.servers'))
-      .toBe('["nats://***@h1:4222","nats://h2:4222","nats://***@h3:4222"]');
+    expect(printed(text, 'my-app.nats.servers')).toBe('["nats://***@h1:4222","nats://h2:4222","nats://***@h3:4222"]');
     expect(text).not.toContain('hunter');
   });
 
   test('a URL in an object inside a list is masked as well', () => {
     // A list of endpoints written as objects is still one leaf, and the
     // object's own key (`url`) names no secret either.
-    const text = configDumpLines(layered({
-      'my-app': {
-        replicas: [
-          { name: 'primary', url: 'redis://:hunter2@r1:6379' },
-          { name: 'replica', url: 'redis://r2:6379' },
-        ],
-      },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          replicas: [
+            { name: 'primary', url: 'redis://:hunter2@r1:6379' },
+            { name: 'replica', url: 'redis://r2:6379' },
+          ],
+        },
+      }),
+    );
 
-    expect(printed(text, 'my-app.replicas'))
-      .toBe('[{"name":"primary","url":"redis://***@r1:6379"},{"name":"replica","url":"redis://r2:6379"}]');
+    expect(printed(text, 'my-app.replicas')).toBe(
+      '[{"name":"primary","url":"redis://***@r1:6379"},{"name":"replica","url":"redis://r2:6379"}]',
+    );
   });
 
   test('a credential-named field of an object inside a list is withheld (found while #1458)', () => {
     // A list is one leaf, so the key rule read the path down to it and
     // stopped: `upstreams` names no secret, and the password printed in full.
     // The field's own name is read the way a path segment is.
-    const text = configDumpLines(Config.load({
-      appConfPath: 'no-such-application.conf',
-      overrides: Config.parseString('my-app.upstreams = [ { host = "db-1", password = "hunter2" } ]'),
-    }));
+    const text = configDumpLines(
+      Config.load({
+        appConfPath: 'no-such-application.conf',
+        overrides: Config.parseString('my-app.upstreams = [ { host = "db-1", password = "hunter2" } ]'),
+      }),
+    );
 
     expect(printed(text, 'my-app.upstreams')).toBe('[{"host":"db-1","password":"<redacted>"}]');
     expect(text).not.toContain('hunter2');
@@ -222,40 +239,44 @@ describe('configDumpLines — the text the dump writes', () => {
   test('a field inside a list is read by every word of its name, and a boolean is never withheld', () => {
     // The same three properties the path rule has: any whole word decides,
     // camel humps split, and a boolean carries nothing whatever it is called.
-    const text = configDumpLines(layered({
-      'my-app': {
-        upstreams: [
-          { host: 'db-2', 'api-key': 'sk-live-3', 'auth-header': 'Bearer y', passivation: 'idle' },
-          { host: 'db-3', clientSecret: 'hunter3', 'key-prefix': 'orders:', auth: false },
-        ],
-      },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          upstreams: [
+            { host: 'db-2', 'api-key': 'sk-live-3', 'auth-header': 'Bearer y', passivation: 'idle' },
+            { host: 'db-3', clientSecret: 'hunter3', 'key-prefix': 'orders:', auth: false },
+          ],
+        },
+      }),
+    );
 
     expect(printed(text, 'my-app.upstreams')).toBe(
       '[{"host":"db-2","api-key":"<redacted>","auth-header":"<redacted>","passivation":"idle"},'
-      + '{"host":"db-3","clientSecret":"<redacted>","key-prefix":"<redacted>","auth":false}]',
+        + '{"host":"db-3","clientSecret":"<redacted>","key-prefix":"<redacted>","auth":false}]',
     );
   });
 
   test('a credential-named field withholds what sits beneath it, nested lists included', () => {
     // A branch named like a credential declares its whole subtree, inside a
     // list exactly as outside one — except a boolean, which says nothing.
-    const text = configDumpLines(layered({
-      'my-app': {
-        clusters: [
-          {
-            name: 'eu',
-            credentials: { user: 'svc', 'rotate-on-start': true },
-            nodes: [{ host: 'n1', token: 'hunter4' }],
-            'api-keys': ['k1', 'k2'],
-          },
-        ],
-      },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          clusters: [
+            {
+              name: 'eu',
+              credentials: { user: 'svc', 'rotate-on-start': true },
+              nodes: [{ host: 'n1', token: 'hunter4' }],
+              'api-keys': ['k1', 'k2'],
+            },
+          ],
+        },
+      }),
+    );
 
     expect(printed(text, 'my-app.clusters')).toBe(
       '[{"name":"eu","credentials":{"user":"<redacted>","rotate-on-start":true},'
-      + '"nodes":[{"host":"n1","token":"<redacted>"}],"api-keys":"<redacted>"}]',
+        + '"nodes":[{"host":"n1","token":"<redacted>"}],"api-keys":"<redacted>"}]',
     );
     expect(text).not.toContain('hunter4');
     expect(text).not.toContain('"k1"');
@@ -275,8 +296,10 @@ describe('configDumpLines — the text the dump writes', () => {
     try {
       const text = configDumpLines(Config.load({ appConfPath: path }));
 
-      expect(text).toContain('actor-ts.cache.redis.url = "redis://***@redis.example:6379/0"'
-        + `  [application, overrides a lower layer, from $${variable}]`);
+      expect(text).toContain(
+        'actor-ts.cache.redis.url = "redis://***@redis.example:6379/0"'
+          + `  [application, overrides a lower layer, from $${variable}]`,
+      );
       expect(text).not.toContain('hunter2');
     } finally {
       if (previous === undefined) delete process.env[variable];
@@ -297,9 +320,11 @@ describe('configDumpLines — the text the dump writes', () => {
   });
 
   test('the header counts what it withheld and names the file it looked for', () => {
-    const text = configDumpLines(layered({
-      'actor-ts': { cache: { redis: { password: 'hunter2' } } },
-    }));
+    const text = configDumpLines(
+      layered({
+        'actor-ts': { cache: { redis: { password: 'hunter2' } } },
+      }),
+    );
     const head = text.split('\n')[0]!;
 
     expect(head).toContain('configuration in effect');
@@ -313,21 +338,23 @@ describe('configDumpLines — the text the dump writes', () => {
   });
 
   test('the header counts the values it masked apart from the keys it withheld (#1458)', () => {
-    const text = configDumpLines(layered({
-      'my-app': {
-        dsn: 'postgres://user:hunter2@db/app',
-        mirrors: ['redis://:hunter3@r1:6379', 'redis://r2:6379'],
-        health: 'https://status.example/health',
-        // Withheld by its key, so it is counted there and not a second time
-        // as masked: the two numbers add up to what the body hides.
-        password: 'redis://u:hunter4@r3:6379',
-      },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          dsn: 'postgres://user:hunter2@db/app',
+          mirrors: ['redis://:hunter3@r1:6379', 'redis://r2:6379'],
+          health: 'https://status.example/health',
+          // Withheld by its key, so it is counted there and not a second time
+          // as masked: the two numbers add up to what the body hides.
+          password: 'redis://u:hunter4@r3:6379',
+        },
+      }),
+    );
     const head = text.split('\n')[0]!;
 
     expect(head).toContain(
       `, ${STOCK_WITHHELD.length + 1} redacted by key name, 0 redacted from a secrets file,`
-      + ' 0 redacted by variable name, 0 with credential fields withheld, 2 with URL credentials masked;',
+        + ' 0 redacted by variable name, 0 with credential fields withheld, 2 with URL credentials masked;',
     );
   });
 
@@ -335,18 +362,20 @@ describe('configDumpLines — the text the dump writes', () => {
     // Three lists: one with a withheld field, one with a masked URL, one with
     // both.  A count is a number of keys per kind of hiding, so the third is
     // in both — and none of them is a key withheld by name.
-    const text = configDumpLines(layered({
-      'my-app': {
-        upstreams: [{ host: 'db-1', password: 'hunter2' }],
-        mirrors: ['redis://:hunter3@r1:6379'],
-        replicas: [{ url: 'redis://:hunter4@r2:6379', token: 'hunter5' }],
-      },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          upstreams: [{ host: 'db-1', password: 'hunter2' }],
+          mirrors: ['redis://:hunter3@r1:6379'],
+          replicas: [{ url: 'redis://:hunter4@r2:6379', token: 'hunter5' }],
+        },
+      }),
+    );
     const head = text.split('\n')[0]!;
 
     expect(head).toContain(
       `, ${STOCK_WITHHELD.length} redacted by key name, 0 redacted from a secrets file,`
-      + ' 0 redacted by variable name, 2 with credential fields withheld, 2 with URL credentials masked;',
+        + ' 0 redacted by variable name, 2 with credential fields withheld, 2 with URL credentials masked;',
     );
     expect(text).not.toContain('hunter');
   });
@@ -384,9 +413,11 @@ describe('configDumpLines — the text the dump writes', () => {
   test('a list stays a list', () => {
     // Flattening `seed-nodes` into `seed-nodes.0` and `seed-nodes.1` would
     // turn one setting nobody configured into two.
-    const text = configDumpLines(layered({
-      'actor-ts': { cluster: { 'seed-nodes': ['one', 'two'] } },
-    }));
+    const text = configDumpLines(
+      layered({
+        'actor-ts': { cluster: { 'seed-nodes': ['one', 'two'] } },
+      }),
+    );
 
     expect(text).toContain('actor-ts.cluster.seed-nodes = ["one","two"]');
   });
@@ -403,8 +434,7 @@ describe('the layers, their names, and the secrets file (#1546)', () => {
    */
   const PROFILED = {
     'application.conf': [
-      'my-app { set-by-application = "a", set-by-profile = "a", set-by-sealed = "a",'
-        + ' set-by-sealed-profile = "a" }',
+      'my-app { set-by-application = "a", set-by-profile = "a", set-by-sealed = "a",' + ' set-by-sealed-profile = "a" }',
       'profiles.production.my-app { set-by-profile = "b", set-by-sealed = "b", set-by-sealed-profile = "b" }',
     ].join('\n'),
     'secrets.conf': [
@@ -425,13 +455,17 @@ describe('the layers, their names, and the secrets file (#1546)', () => {
     }
   };
 
-  const profiledDump = (overrides: Record<string, unknown> = {}): string => inDirectory(PROFILED, (directory) =>
-    configDumpLines(Config.load({
-      appConfPath: join(directory, 'application.conf'),
-      secretsConfPath: join(directory, 'secrets.conf'),
-      profile: 'production',
-      overrides,
-    })));
+  const profiledDump = (overrides: Record<string, unknown> = {}): string =>
+    inDirectory(PROFILED, (directory) =>
+      configDumpLines(
+        Config.load({
+          appConfPath: join(directory, 'application.conf'),
+          secretsConfPath: join(directory, 'secrets.conf'),
+          profile: 'production',
+          overrides,
+        }),
+      ),
+    );
 
   /** The `[layer]` column of one body line. */
   const originOf = (text: string, path: string): string => {
@@ -487,14 +521,17 @@ describe('the layers, their names, and the secrets file (#1546)', () => {
     inDirectory({ 'application.conf': 'profiles.production {}' }, (directory) => {
       const application = join(directory, 'application.conf');
       const secrets = join(directory, 'secrets.conf');
-      const head = configDumpLines(Config.load({
-        appConfPath: application,
-        secretsConfPath: secrets,
-        profile: 'production',
-      })).split('\n')[0]!;
+      const head = configDumpLines(
+        Config.load({
+          appConfPath: application,
+          secretsConfPath: secrets,
+          profile: 'production',
+        }),
+      ).split('\n')[0]!;
 
-      expect(head).toContain(`; profile: production; application.conf: ${application}; `
-        + `secrets.conf: ${secrets} (not found)`);
+      expect(head).toContain(
+        `; profile: production; application.conf: ${application}; ` + `secrets.conf: ${secrets} (not found)`,
+      );
     });
   });
 
@@ -526,11 +563,16 @@ describe('the layers, their names, and the secrets file (#1546)', () => {
 
   const SECRETS_FILE_VALUES = ['dotted-root-1', 'dotted-nested-2', 'dotted-beside-3', 'dotted-profile-4'] as const;
 
-  const quotedConfig = <T>(body: (config: Config) => T): T => inDirectory(QUOTED, (directory) => body(Config.load({
-    appConfPath: join(directory, 'application.conf'),
-    secretsConfPath: join(directory, 'secrets.conf'),
-    profile: 'production',
-  })));
+  const quotedConfig = <T>(body: (config: Config) => T): T =>
+    inDirectory(QUOTED, (directory) =>
+      body(
+        Config.load({
+          appConfPath: join(directory, 'application.conf'),
+          secretsConfPath: join(directory, 'secrets.conf'),
+          profile: 'production',
+        }),
+      ),
+    );
 
   test('a secrets-file value under a quoted key holding a dot is withheld — at the root, nested, in a profile', () => {
     quotedConfig((config) => {
@@ -586,7 +628,10 @@ describe('the layers, their names, and the secrets file (#1546)', () => {
       const text = configDumpLines(worker);
 
       expect(secretLayerPaths(main)).toEqual([
-        '"db.dsn"', 'my-app."payments.v2"', 'my-app."region.name"', 'my-app."stripe.live"',
+        '"db.dsn"',
+        'my-app."payments.v2"',
+        'my-app."region.name"',
+        'my-app."stripe.live"',
       ]);
       for (const value of SECRETS_FILE_VALUES) expect(text).not.toContain(value);
       expect(text).toContain('\n  my-app.region.name = "eu"  [override]');
@@ -598,10 +643,12 @@ describe('the layers, their names, and the secrets file (#1546)', () => {
     // credential, because reference.conf says what it holds.  A key of the
     // application's own that only reads like it once joined with dots is
     // another key, and the name rule reads it.
-    const text = configDumpLines(Config.load({
-      appConfPath: 'no-such-application.conf',
-      overrides: Config.parseString('actor-ts { "distributed-data.durable-keys" = "sk-live-9" }'),
-    }));
+    const text = configDumpLines(
+      Config.load({
+        appConfPath: 'no-such-application.conf',
+        overrides: Config.parseString('actor-ts { "distributed-data.durable-keys" = "sk-live-9" }'),
+      }),
+    );
 
     expect(text).not.toContain('sk-live-9');
     expect(printed(text, 'actor-ts."distributed-data.durable-keys"')).toBe(CONFIG_REDACTED);
@@ -665,8 +712,7 @@ const STOCK_PRINTED: readonly (readonly [string, string])[] = [
   ['actor-ts.persistence.snapshot-store.cassandra.auto-create-keyspace', '"off"'],
   ['actor-ts.http.cors.credentials', '"off"'],
   ['actor-ts.management.auth-protect-health', 'false'],
-  ['actor-ts.coordination.lease.kubernetes.token-path',
-    '"/var/run/secrets/kubernetes.io/serviceaccount/token"'],
+  ['actor-ts.coordination.lease.kubernetes.token-path', '"/var/run/secrets/kubernetes.io/serviceaccount/token"'],
   ['actor-ts.coordination.lease.kubernetes.token-reload-interval', '"1m"'],
   ['actor-ts.persistence.snapshot-store.object-storage.encryption.kms-key-id', '""'],
 ];
@@ -722,13 +768,15 @@ describe('withheld by the variable that supplied the value (#1788)', () => {
     const directory = mkdtempSync(join(tmpdir(), 'actor-ts-config-dump-variables-'));
     try {
       for (const [name, content] of Object.entries(files)) writeFileSync(join(directory, name), content, 'utf8');
-      return configDumpLines(Config.load({
-        referenceConfPath: join(directory, 'reference.conf'),
-        appConfPath: join(directory, 'application.conf'),
-        secretsConfPath: join(directory, 'secrets.conf'),
-        environmentFilePath: join(directory, '.env'),
-        ...(overrides === undefined ? {} : { overrides }),
-      }));
+      return configDumpLines(
+        Config.load({
+          referenceConfPath: join(directory, 'reference.conf'),
+          appConfPath: join(directory, 'application.conf'),
+          secretsConfPath: join(directory, 'secrets.conf'),
+          environmentFilePath: join(directory, '.env'),
+          ...(overrides === undefined ? {} : { overrides }),
+        }),
+      );
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -843,17 +891,20 @@ describe('withheld by the variable that supplied the value (#1788)', () => {
   test('the project reference.conf and its profile report as project-reference, and the header names it and the .env file', () => {
     const directory = mkdtempSync(join(tmpdir(), 'actor-ts-config-dump-variables-'));
     try {
-      writeFileSync(join(directory, 'reference.conf'), [
-        'my-app { pool-size = 4, mode = "root" }',
-        'profiles.production.my-app.mode = "production"',
-      ].join('\n'), 'utf8');
-      const text = configDumpLines(Config.load({
-        referenceConfPath: join(directory, 'reference.conf'),
-        appConfPath: join(directory, 'application.conf'),
-        secretsConfPath: false,
-        environmentFilePath: join(directory, '.env'),
-        profile: 'production',
-      }));
+      writeFileSync(
+        join(directory, 'reference.conf'),
+        ['my-app { pool-size = 4, mode = "root" }', 'profiles.production.my-app.mode = "production"'].join('\n'),
+        'utf8',
+      );
+      const text = configDumpLines(
+        Config.load({
+          referenceConfPath: join(directory, 'reference.conf'),
+          appConfPath: join(directory, 'application.conf'),
+          secretsConfPath: false,
+          environmentFilePath: join(directory, '.env'),
+          profile: 'production',
+        }),
+      );
       const head = text.split('\n')[0]!;
 
       expect(text).toContain('my-app.pool-size = 4  [project-reference]');
@@ -881,13 +932,15 @@ describe('every stock key that takes a URL, audited in one pass (#1458)', () => 
     // One config, one dump: the audit the issue asked for is a single pass,
     // and a mask that depended on which subsystem a key belongs to would show
     // up here as the one line that still carries its secret.
-    const overlay = STOCK_URL_KEYS
-      .map((path, index) => `${path} = "https://audit-user:audit-secret-${index}@host-${index}.example:8443/base"`)
-      .join('\n');
-    const text = configDumpLines(Config.load({
-      appConfPath: 'no-such-application.conf',
-      overrides: Config.parseString(overlay),
-    }));
+    const overlay = STOCK_URL_KEYS.map(
+      (path, index) => `${path} = "https://audit-user:audit-secret-${index}@host-${index}.example:8443/base"`,
+    ).join('\n');
+    const text = configDumpLines(
+      Config.load({
+        appConfPath: 'no-such-application.conf',
+        overrides: Config.parseString(overlay),
+      }),
+    );
 
     STOCK_URL_KEYS.forEach((path, index) => {
       expect(printed(text, path)).toBe(`"https://***@host-${index}.example:8443/base"`);
@@ -931,9 +984,11 @@ describe('which key names count as naming a secret', () => {
   test('a secret word inside a longer word is not that word', () => {
     // `passivation` is not `pass` and `keyspace` is not `key`.  A substring
     // alternation cannot tell them apart; the tokens of the name can.
-    const text = configDumpLines(layered({
-      'my-app': { passivation: 'aggressive', keyspace: 'billing', authority: 'eu-west' },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': { passivation: 'aggressive', keyspace: 'billing', authority: 'eu-west' },
+      }),
+    );
 
     expect(printed(text, 'my-app.passivation')).toBe('"aggressive"');
     expect(printed(text, 'my-app.keyspace')).toBe('"billing"');
@@ -971,8 +1026,9 @@ describe('which key names count as naming a secret', () => {
   });
 
   test('a boolean under any of those names is still never withheld', () => {
-    const booleans = Object.fromEntries(Object.keys(CREDENTIAL_WORD_NOT_LAST).map((name, index) =>
-      [name, [true, 'off', 'yes'][index % 3]!]));
+    const booleans = Object.fromEntries(
+      Object.keys(CREDENTIAL_WORD_NOT_LAST).map((name, index) => [name, [true, 'off', 'yes'][index % 3]!]),
+    );
     const text = configDumpLines(layered({ 'my-app': booleans }));
 
     for (const [name, value] of Object.entries(booleans)) {
@@ -983,9 +1039,11 @@ describe('which key names count as naming a secret', () => {
   test('a camelCase key is read as words too, so it cannot slip through', () => {
     // Nothing forces an application subtree into kebab-case, and a redaction
     // that only understands one spelling is a redaction with a hole in it.
-    const text = configDumpLines(layered({
-      'my-app': { apiKey: 'sk-live-2', clientSecret: 'hunter2', keyPrefix: 'orders:', authHeader: 'Bearer x' },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': { apiKey: 'sk-live-2', clientSecret: 'hunter2', keyPrefix: 'orders:', authHeader: 'Bearer x' },
+      }),
+    );
 
     expect(printed(text, 'my-app.apiKey')).toBe(CONFIG_REDACTED);
     expect(printed(text, 'my-app.clientSecret')).toBe(CONFIG_REDACTED);
@@ -997,9 +1055,11 @@ describe('which key names count as naming a secret', () => {
     // Six spellings, all of them public.  `auth-protect-health = false` says
     // nothing a reader did not already know, whatever the key is called, and
     // a `<redacted>` there is pure noise.
-    const text = configDumpLines(layered({
-      'my-app': { password: 'off', 'api-token': false, 'client-secret': 'yes' },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': { password: 'off', 'api-token': false, 'client-secret': 'yes' },
+      }),
+    );
 
     expect(printed(text, 'my-app.password')).toBe('"off"');
     expect(printed(text, 'my-app.api-token')).toBe('false');
@@ -1007,20 +1067,22 @@ describe('which key names count as naming a secret', () => {
   });
 
   test('a real credential is still withheld under every spelling', () => {
-    const text = configDumpLines(layered({
-      'my-app': {
-        password: 'hunter2',
-        passphrase: 'correct horse',
-        secret: 's',
-        'client-secret': 's',
-        token: 't',
-        'auth-token': 't',
-        'api-key': 'k',
-        'private-key': 'k',
-        credentials: 'c',
-        'api-keys': ['k1', 'k2'],
-      },
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': {
+          password: 'hunter2',
+          passphrase: 'correct horse',
+          secret: 's',
+          'client-secret': 's',
+          token: 't',
+          'auth-token': 't',
+          'api-key': 'k',
+          'private-key': 'k',
+          credentials: 'c',
+          'api-keys': ['k1', 'k2'],
+        },
+      }),
+    );
 
     for (const line of bodyOf(text).filter((one) => one.path.startsWith('my-app.'))) {
       expect(line.value).toBe(CONFIG_REDACTED);
@@ -1035,8 +1097,22 @@ describe('which key names count as naming a secret', () => {
    * path: `my-app.pwd` is no lone `pwd`.
    */
   const GLUED_AND_NUMBERED = [
-    'password2', 'secret1', 'apiKey2', 'db-password1', 'apikey', 'apitoken', 'accesskey', 'secretkey',
-    'privatekey', 'authorization', 'pgpassword', 'clientsecret', 'ghtoken', 'mysql-pwd', 'pwd', 'pass',
+    'password2',
+    'secret1',
+    'apiKey2',
+    'db-password1',
+    'apikey',
+    'apitoken',
+    'accesskey',
+    'secretkey',
+    'privatekey',
+    'authorization',
+    'pgpassword',
+    'clientsecret',
+    'ghtoken',
+    'mysql-pwd',
+    'pwd',
+    'pass',
   ] as const;
 
   /**
@@ -1046,7 +1122,15 @@ describe('which key names count as naming a secret', () => {
    * the variable-name case below asserts.
    */
   const STILL_PRINTED = [
-    'monkey', 'turkey', 'keyspace', 'passivation-idle', 'compass', 'bypass', 'oauth', 'path', 'sshkey',
+    'monkey',
+    'turkey',
+    'keyspace',
+    'passivation-idle',
+    'compass',
+    'bypass',
+    'oauth',
+    'path',
+    'sshkey',
   ] as const;
 
   test('a pwd field of an object inside a list is withheld: its name goes on from the key (#1759)', () => {
@@ -1056,18 +1140,22 @@ describe('which key names count as naming a secret', () => {
   });
 
   test('a credential word numbered, glued onto another, or spelled pwd beside another word (#1759)', () => {
-    const text = configDumpLines(layered({
-      'my-app': Object.fromEntries(GLUED_AND_NUMBERED.map((name) => [name, `value-of-${name}`])),
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': Object.fromEntries(GLUED_AND_NUMBERED.map((name) => [name, `value-of-${name}`])),
+      }),
+    );
 
     for (const name of GLUED_AND_NUMBERED) expect(printed(text, `my-app.${name}`)).toBe(CONFIG_REDACTED);
     expect(text).not.toContain('value-of-');
   });
 
   test('the widened rule still prints what only ends on a credential word (#1759)', () => {
-    const text = configDumpLines(layered({
-      'my-app': Object.fromEntries(STILL_PRINTED.map((name) => [name, `value-of-${name}`])),
-    }));
+    const text = configDumpLines(
+      layered({
+        'my-app': Object.fromEntries(STILL_PRINTED.map((name) => [name, `value-of-${name}`])),
+      }),
+    );
 
     for (const name of STILL_PRINTED) expect(printed(text, `my-app.${name}`)).toBe(`"value-of-${name}"`);
   });
@@ -1077,9 +1165,14 @@ describe('which key names count as naming a secret', () => {
     const credentialNamed = ['PGPASSWORD', 'MYSQL_PWD', 'REDIS_PASS', 'APIKEY', 'CLIENTSECRET', 'GHTOKEN', 'DB_PASSWORD2'];
     const plainNamed = ['CONFIG_DUMP_PORT', 'CONFIG_DUMP_MONKEY', 'CONFIG_DUMP_PATH', 'PWD'];
     try {
-      writeFileSync(join(directory, '.env'), [...credentialNamed, ...plainNamed].map((name) => `${name}=from-${name}`).join('\n'));
-      writeFileSync(join(directory, 'application.conf'), [...credentialNamed, ...plainNamed]
-        .map((name, index) => `my-app.value-${index} = \${${name}}`).join('\n'));
+      writeFileSync(
+        join(directory, '.env'),
+        [...credentialNamed, ...plainNamed].map((name) => `${name}=from-${name}`).join('\n'),
+      );
+      writeFileSync(
+        join(directory, 'application.conf'),
+        [...credentialNamed, ...plainNamed].map((name, index) => `my-app.value-${index} = \${${name}}`).join('\n'),
+      );
       const config = Config.load({
         referenceConfPath: false,
         appConfPath: join(directory, 'application.conf'),
@@ -1134,9 +1227,7 @@ describe('actor-ts.diagnostics.log-config-on-start — the switch', () => {
   test('withDiagnostics turns it on too, so the explicit layer is reachable', async () => {
     const log = new RecordingLogger();
     const diagnosticsOptions = DiagnosticsOptions.create().withLogConfigOnStart();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withDiagnostics(diagnosticsOptions);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withDiagnostics(diagnosticsOptions);
     const system = ActorSystem.create('dump-on-code', systemOptions);
 
     expect(dumpOf(log)).toHaveLength(1);

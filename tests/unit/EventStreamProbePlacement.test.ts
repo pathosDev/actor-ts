@@ -16,9 +16,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   return system;
@@ -68,7 +66,9 @@ describe('subscribeToEventStream', () => {
     const probe = subscribeToEventStream(
       system,
       OrderPlaced,
-      (event) => { seen.push(event.orderId); },
+      (event) => {
+        seen.push(event.orderId);
+      },
       'orders',
     );
 

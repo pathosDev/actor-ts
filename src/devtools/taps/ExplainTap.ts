@@ -82,12 +82,7 @@ export class ExplainMethods {
   private async onFetch(parameters: unknown): Promise<ReturnType<typeof explainEntriesPayload>> {
     const path = requirePath((parameters as ExplainPathParameters | undefined)?.path);
     const cell = this.requireCell(path);
-    return explainEntriesPayload(
-      Date.now(),
-      path,
-      cell._explainCapacity(),
-      cell._explainEntries().map(toExplainEntry),
-    );
+    return explainEntriesPayload(Date.now(), path, cell._explainCapacity(), cell._explainEntries().map(toExplainEntry));
   }
 
   /** Resolve a path to a live cell, or explain why it cannot be. */

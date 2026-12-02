@@ -42,7 +42,9 @@ export class StartupFailedReason extends Reason {
     super();
   }
 
-  override toString(): string { return `StartupFailedReason(${this.phase}/${this.task})`; }
+  override toString(): string {
+    return `StartupFailedReason(${this.phase}/${this.task})`;
+  }
 }
 
 type RegisteredStartupTask = {
@@ -177,7 +179,7 @@ export class CoordinatedStartup implements Extension {
     if (definition.dependsOn.length === 0) {
       throw new Error(
         `CoordinatedStartup: phase "${definition.name}" must name the phase it runs after — one with no `
-        + `dependencies would sort to the front and run before "${StartupPhases.PersistenceStart}"`,
+          + `dependencies would sort to the front and run before "${StartupPhases.PersistenceStart}"`,
       );
     }
     for (const dependency of definition.dependsOn) {
@@ -200,19 +202,27 @@ export class CoordinatedStartup implements Extension {
   }
 
   /** True while the graph runs: from the end of `create` until its last phase, a failure or an abandonment. */
-  get isRunning(): boolean { return this.running; }
+  get isRunning(): boolean {
+    return this.running;
+  }
 
   /** True once every phase has run without a failure that stopped the run. */
-  get isComplete(): boolean { return this.completed; }
+  get isComplete(): boolean {
+    return this.completed;
+  }
 
   /** The phase running now, or `undefined` when none is. */
-  get runningPhase(): string | undefined { return this.running ? this.currentPhase : undefined; }
+  get runningPhase(): string | undefined {
+    return this.running ? this.currentPhase : undefined;
+  }
 
   /**
    * The error {@link whenReady} rejected with because a task failed, or
    * `undefined` — also after an abandonment, which is not a failure.
    */
-  get failure(): Error | undefined { return this.failureError; }
+  get failure(): Error | undefined {
+    return this.failureError;
+  }
 
   /**
    * Resolves once every phase has run; rejects with the error that stopped the
@@ -240,10 +250,7 @@ export class CoordinatedStartup implements Extension {
    * the second line behind the abandonment a run makes as it begins, asked
    * at every step the graph takes ({@link abandonedForShutdown}).
    */
-  _start(
-    onFailed: (reason: StartupFailedReason, error: Error) => void,
-    shutdownHasBegun: () => boolean,
-  ): void {
+  _start(onFailed: (reason: StartupFailedReason, error: Error) => void, shutdownHasBegun: () => boolean): void {
     if (this.sealed) return;
     this.sealed = true;
     this.shutdownHasBegun = shutdownHasBegun;
@@ -286,10 +293,7 @@ export class CoordinatedStartup implements Extension {
     this.rejectReadiness(error);
   }
 
-  private async run(
-    order: ReadonlyArray<string>,
-    onFailed: (reason: StartupFailedReason, error: Error) => void,
-  ): Promise<void> {
+  private async run(order: ReadonlyArray<string>, onFailed: (reason: StartupFailedReason, error: Error) => void): Promise<void> {
     await Promise.resolve();
     for (const phase of order) {
       if (this.abandonment !== undefined || this.abandonedForShutdown()) return;
@@ -335,10 +339,9 @@ export class CoordinatedStartup implements Extension {
     onFailed: (reason: StartupFailedReason, error: Error) => void,
   ): void {
     if (!this.running || this.abandonedForShutdown()) return;
-    const error = new Error(
-      `Startup task "${failure.task}" in phase "${phase}" failed: ${messageOf(failure.cause)}`,
-      { cause: failure.cause },
-    );
+    const error = new Error(`Startup task "${failure.task}" in phase "${phase}" failed: ${messageOf(failure.cause)}`, {
+      cause: failure.cause,
+    });
     this.running = false;
     this.failureError = error;
     this.rejectReadiness(error);
@@ -360,25 +363,25 @@ export class CoordinatedStartup implements Extension {
     if (registered.length === 0) return null;
     const launched = registered.map((entry) => this.launch(entry, definition));
     const result: { failure: StartupTaskFailure | null } = { failure: null };
-    await Promise.all(launched.map(async ({ flight, outcome }) => {
-      const failure = await outcome;
-      if (failure === null || this.abandonment !== undefined) return;
-      if (definition.recover) {
-        this.system.log.warn(
-          `[startup] task "${failure.task}" in phase "${definition.name}" failed and the phase recovers, `
-          + `so startup goes on: ${messageOf(failure.cause)}`,
-        );
-        return;
-      }
-      if (result.failure !== null) return;
-      result.failure = failure;
-      const siblingFailed = new Error(
-        `abandoned because task "${failure.task}" of phase "${definition.name}" failed`,
-      );
-      for (const other of launched) {
-        if (other.flight !== flight) this.abort(other.flight, siblingFailed);
-      }
-    }));
+    await Promise.all(
+      launched.map(async ({ flight, outcome }) => {
+        const failure = await outcome;
+        if (failure === null || this.abandonment !== undefined) return;
+        if (definition.recover) {
+          this.system.log.warn(
+            `[startup] task "${failure.task}" in phase "${definition.name}" failed and the phase recovers, `
+              + `so startup goes on: ${messageOf(failure.cause)}`,
+          );
+          return;
+        }
+        if (result.failure !== null) return;
+        result.failure = failure;
+        const siblingFailed = new Error(`abandoned because task "${failure.task}" of phase "${definition.name}" failed`);
+        for (const other of launched) {
+          if (other.flight !== flight) this.abort(other.flight, siblingFailed);
+        }
+      }),
+    );
     return result.failure;
   }
 
@@ -404,14 +407,19 @@ export class CoordinatedStartup implements Extension {
     const controller = new AbortController();
     const flight: StartupFlight = {
       controller,
-      budget: armChainedTimeout(
-        () => { controller.abort(new Error(`the phase's ${definition.timeoutMs} ms budget ran out`)); },
-        definition.timeoutMs,
-      ),
+      budget: armChainedTimeout(() => {
+        controller.abort(new Error(`the phase's ${definition.timeoutMs} ms budget ran out`));
+      }, definition.timeoutMs),
     };
     this.inFlight.add(flight);
     const aborted = new Promise<never>((_resolve, reject) => {
-      controller.signal.addEventListener('abort', () => { reject(controller.signal.reason); }, { once: true });
+      controller.signal.addEventListener(
+        'abort',
+        () => {
+          reject(controller.signal.reason);
+        },
+        { once: true },
+      );
     });
     const outcome = Promise.race([invoke(entry.task, controller.signal), aborted])
       .then(
@@ -434,7 +442,7 @@ export class CoordinatedStartup implements Extension {
     if (!this.sealed) return;
     throw new Error(
       `CoordinatedStartup.${method}: the startup graph was sealed when ActorSystem.create returned, so `
-      + 'nothing added now would ever run — pass it to ActorSystemOptions.withCoordinatedStartup(...) instead',
+        + 'nothing added now would ever run — pass it to ActorSystemOptions.withCoordinatedStartup(...) instead',
     );
   }
 
@@ -480,10 +488,7 @@ export class CoordinatedStartup implements Extension {
    * Every refusal is a `ConfigError` naming the path, raised while `create`
    * runs rather than by the startup the mistake would break.
    */
-  private applyConfiguredPhases(
-    entries: ReadonlyArray<StartupPhaseConfiguration>,
-    defaultPhaseTimeoutMs: number,
-  ): void {
+  private applyConfiguredPhases(entries: ReadonlyArray<StartupPhaseConfiguration>, defaultPhaseTimeoutMs: number): void {
     if (entries.length === 0) return;
     const path = ConfigKeys.coordinatedStartup.phases;
     const named: ReadonlySet<string> = new Set(entries.map((entry) => entry.name));
@@ -510,21 +515,21 @@ export class CoordinatedStartup implements Extension {
     if (entry.timeoutMs !== undefined && !(entry.timeoutMs > 0)) {
       throw new ConfigError(
         `${path}.${entry.name}.timeout must be a positive duration, got ${entry.timeoutMs} ms — `
-        + 'a phase with no budget fails every task it runs',
+          + 'a phase with no budget fails every task it runs',
       );
     }
     for (const dependency of entry.dependsOn ?? []) {
       if (!this.phases.has(dependency) && !named.has(dependency)) {
         throw new ConfigError(
           `${path}.${entry.name}.depends-on names "${dependency}", which is neither a startup phase `
-          + 'nor another phase declared here',
+            + 'nor another phase declared here',
         );
       }
     }
     if (!this.phases.has(entry.name) && (entry.dependsOn ?? []).length === 0) {
       throw new ConfigError(
         `${path}.${entry.name} declares a new phase, so it must name depends-on: a phase with no `
-        + `dependencies sorts to the front and would run before "${StartupPhases.PersistenceStart}"`,
+          + `dependencies sorts to the front and would run before "${StartupPhases.PersistenceStart}"`,
       );
     }
   }
@@ -544,10 +549,7 @@ export class CoordinatedStartup implements Extension {
    * over the file's as a whole — explicit options above HOCON, the order every
    * setting follows.
    */
-  private applyPhaseEntries(
-    entries: ReadonlyArray<PhaseDefinition>,
-    seeded: ReadonlyMap<string, PhaseDefinition>,
-  ): void {
+  private applyPhaseEntries(entries: ReadonlyArray<PhaseDefinition>, seeded: ReadonlyMap<string, PhaseDefinition>): void {
     for (const entry of entries) {
       const base = seeded.get(entry.name);
       const added = entry.dependsOn.filter((dependency) => !(base?.dependsOn.includes(dependency) ?? false));
@@ -596,7 +598,10 @@ export class CoordinatedStartup implements Extension {
         remaining.delete(name);
       }
       for (const [name, dependencies] of remaining) {
-        remaining.set(name, dependencies.filter((dependency) => !done.has(dependency)));
+        remaining.set(
+          name,
+          dependencies.filter((dependency) => !done.has(dependency)),
+        );
       }
     }
     return order;
@@ -621,12 +626,9 @@ function messageOf(cause: unknown): string {
  * demand would never be started, so a `whenReady()` from it would never
  * settle.
  */
-export const CoordinatedStartupId: ExtensionId<CoordinatedStartup> = extensionId<CoordinatedStartup>(
-  'CoordinatedStartup',
-  () => {
-    throw new Error(
-      'CoordinatedStartup is built by the ActorSystem constructor from ActorSystemOptions.withCoordinatedStartup '
+export const CoordinatedStartupId: ExtensionId<CoordinatedStartup> = extensionId<CoordinatedStartup>('CoordinatedStartup', () => {
+  throw new Error(
+    'CoordinatedStartup is built by the ActorSystem constructor from ActorSystemOptions.withCoordinatedStartup '
       + 'and cannot be created on demand',
-    );
-  },
-);
+  );
+});

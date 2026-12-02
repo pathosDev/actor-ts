@@ -149,16 +149,12 @@ function readCassandraDataCentersFromConfig(config: Config, path: string): Recor
   entries.forEach((entry, index) => {
     const entryPath = `${path}[${index}]`;
     if (!isPlainObject(entry)) {
-      throw new ConfigError(
-        `${entryPath} must be an object { name, replication-factor } (got ${JSON.stringify(entry)})`,
-      );
+      throw new ConfigError(`${entryPath} must be an object { name, replication-factor } (got ${JSON.stringify(entry)})`);
     }
     const fields: ConfigObject = entry;
     for (const field of Object.keys(fields)) {
       if (field !== 'name' && field !== 'replication-factor') {
-        throw new ConfigError(
-          `${entryPath}.${field} is not a data-center field: an entry takes name and replication-factor`,
-        );
+        throw new ConfigError(`${entryPath}.${field} is not a data-center field: an entry takes name and replication-factor`);
       }
     }
     const name = fields['name'];
@@ -204,7 +200,7 @@ function readCassandraReplicationFromConfig(
   if (dataCenters !== undefined && (replicationClass ?? DEFAULT_CASSANDRA_REPLICATION_CLASS) !== 'NetworkTopologyStrategy') {
     throw new ConfigError(
       `${at(keys.replicationDataCenters)} is only used when ${at(keys.replicationClass)} is network-topology-strategy: `
-      + 'under simple-strategy every data center would be ignored and the keyspace created in one ring',
+        + 'under simple-strategy every data center would be ignored and the keyspace created in one ring',
     );
   }
   if (replicationClass === undefined && replicationFactor === undefined && dataCenters === undefined) return undefined;
@@ -240,7 +236,7 @@ function readCassandraConnectionFromConfig(
   keys: CassandraConnectionKeys,
 ): Partial<CassandraConnection> {
   const out: {
-    -readonly [K in keyof CassandraConnection]?: CassandraConnection[K]
+    -readonly [K in keyof CassandraConnection]?: CassandraConnection[K];
   } = {};
   const contactPoints = readStoreStringList(config, at(keys.contactPoints));
   if (contactPoints !== undefined) out.contactPoints = contactPoints;
@@ -325,7 +321,7 @@ export function readCassandraSnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.cassandra;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof CassandraSnapshotStoreOptionsType]?: CassandraSnapshotStoreOptionsType[K]
+    -readonly [K in keyof CassandraSnapshotStoreOptionsType]?: CassandraSnapshotStoreOptionsType[K];
   } = { ...readCassandraConnectionFromConfig(config, at, keys) };
   const snapshotsTable = readStoreIdentifier(config, at(keys.snapshotsTable));
   if (snapshotsTable !== undefined) out.snapshotsTable = snapshotsTable;

@@ -4,7 +4,10 @@ import { Lazy, lazy } from '../../../src/util/Lazy.js';
 describe('Lazy', () => {
   test('runs the thunk on first get() and memoises the result', () => {
     let calls = 0;
-    const lazyValue = Lazy.of(() => { calls++; return 42; });
+    const lazyValue = Lazy.of(() => {
+      calls++;
+      return 42;
+    });
     expect(lazyValue.isEvaluated).toBe(false);
     expect(lazyValue.get()).toBe(42);
     expect(lazyValue.isEvaluated).toBe(true);
@@ -21,7 +24,10 @@ describe('Lazy', () => {
 
   test('thrown errors are cached and re-thrown on every subsequent get', () => {
     let calls = 0;
-    const boom = Lazy.of<number>(() => { calls++; throw new Error('nope'); });
+    const boom = Lazy.of<number>(() => {
+      calls++;
+      throw new Error('nope');
+    });
     expect(() => boom.get()).toThrow('nope');
     expect(() => boom.get()).toThrow('nope');
     expect(() => boom.get()).toThrow('nope');
@@ -38,7 +44,10 @@ describe('Lazy', () => {
 
   test('map defers computation — source is not forced until derived.get()', () => {
     let sourceCalls = 0;
-    const src = Lazy.of(() => { sourceCalls++; return 10; });
+    const src = Lazy.of(() => {
+      sourceCalls++;
+      return 10;
+    });
     const doubled = src.map((n) => n * 2);
     expect(sourceCalls).toBe(0);
     expect(doubled.get()).toBe(20);
@@ -49,7 +58,10 @@ describe('Lazy', () => {
 
   test('flatMap composes two Lazy values with full laziness', () => {
     let calls = 0;
-    const otherLazy = Lazy.of(() => { calls++; return 3; });
+    const otherLazy = Lazy.of(() => {
+      calls++;
+      return 3;
+    });
     const composed = otherLazy.flatMap((n) => Lazy.of(() => n + 4));
     expect(calls).toBe(0);
     expect(composed.get()).toBe(7);
@@ -59,13 +71,18 @@ describe('Lazy', () => {
   test('forEach forces evaluation and runs a side effect', () => {
     let seen = 0;
     const lazyValue = Lazy.of(() => 9);
-    lazyValue.forEach((n) => { seen = n; });
+    lazyValue.forEach((n) => {
+      seen = n;
+    });
     expect(seen).toBe(9);
   });
 
   test('reset forgets the cache so the next get re-runs the thunk', () => {
     let calls = 0;
-    const lazyValue = Lazy.of(() => { calls++; return calls; });
+    const lazyValue = Lazy.of(() => {
+      calls++;
+      return calls;
+    });
     expect(lazyValue.get()).toBe(1);
     expect(lazyValue.get()).toBe(1); // memoised
     lazyValue.reset();
@@ -75,7 +92,10 @@ describe('Lazy', () => {
 
   test('setOverride forces a specific value without running the thunk', () => {
     let calls = 0;
-    const lazyValue = Lazy.of(() => { calls++; return 'real'; });
+    const lazyValue = Lazy.of(() => {
+      calls++;
+      return 'real';
+    });
     lazyValue.setOverride('fake');
     expect(lazyValue.isEvaluated).toBe(true); // override counts as evaluated
     expect(lazyValue.peek()).toBe('fake');
@@ -89,10 +109,14 @@ describe('Lazy', () => {
 
   test('async thunk caches the Promise — concurrent callers share work', async () => {
     let calls = 0;
-    // A fixture: the initialiser has to still be in flight when the other two
-    // `get()` calls land, or 'concurrent callers share work' has no overlap to
-    // observe and `calls === 1` would hold for the wrong reason.
-    const lazyValue = Lazy.of(async () => { calls++; await Bun.sleep(5); return 'async-ok'; });
+    const lazyValue = Lazy.of(async () => {
+      calls++;
+      // A fixture: the initialiser has to still be in flight when the other two
+      // `get()` calls land, or 'concurrent callers share work' has no overlap to
+      // observe and `calls === 1` would hold for the wrong reason.
+      await Bun.sleep(5);
+      return 'async-ok';
+    });
     const [otherLazy, b, c] = await Promise.all([lazyValue.get(), lazyValue.get(), lazyValue.get()]);
     expect(otherLazy).toBe('async-ok');
     expect(b).toBe('async-ok');
@@ -125,14 +149,22 @@ describe('Lazy.getSync (#279)', () => {
   });
 
   test('re-throws the cached error from the thunk', () => {
-    const lazyValue = Lazy.of<number>(() => { throw new Error('boom'); });
-    try { lazyValue.get(); } catch { /* prime the cache */ }
+    const lazyValue = Lazy.of<number>(() => {
+      throw new Error('boom');
+    });
+    try {
+      lazyValue.get();
+    } catch {
+      /* prime the cache */
+    }
     expect(() => lazyValue.getSync()).toThrow('boom');
   });
 
   test('async Lazy: throws before the Promise settles', async () => {
     let resolveIt!: (v: string) => void;
-    const slow: Promise<string> = new Promise((r) => { resolveIt = r; });
+    const slow: Promise<string> = new Promise((r) => {
+      resolveIt = r;
+    });
     const lazyValue = Lazy.of(() => slow);
     void lazyValue.get(); // force, but don't await
     expect(() => lazyValue.getSync<string>()).toThrow(/has not resolved/);
@@ -154,7 +186,10 @@ describe('Lazy.getSync (#279)', () => {
 
   test('reset() clears the resolved-async-value too', async () => {
     let calls = 0;
-    const lazyValue = Lazy.of(async () => { calls++; return calls; });
+    const lazyValue = Lazy.of(async () => {
+      calls++;
+      return calls;
+    });
     await lazyValue.get();
     expect(lazyValue.getSync<number>()).toBe(1);
     lazyValue.reset();
@@ -166,10 +201,15 @@ describe('Lazy.getSync (#279)', () => {
   test('rejected async Lazy: getSync still throws the original error', async () => {
     // get() returns the Promise which rejects; getSync should
     // surface the same error rather than reporting "not resolved".
-    const lazyValue = Lazy.of(async () => { throw new Error('async-fail'); });
+    const lazyValue = Lazy.of(async () => {
+      throw new Error('async-fail');
+    });
     let caught: Error | null = null;
-    try { await lazyValue.get(); }
-    catch (e) { caught = e as Error; }
+    try {
+      await lazyValue.get();
+    } catch (e) {
+      caught = e as Error;
+    }
     expect(caught?.message).toBe('async-fail');
     // getSync now reports "not resolved" since we never recorded a
     // resolved value.  That's a defensible behaviour: rejection is

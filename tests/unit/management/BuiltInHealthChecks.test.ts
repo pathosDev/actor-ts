@@ -107,18 +107,15 @@ describe('transportReachesCluster — the isolation readiness predicate', () => 
   // turn the check green a few seconds into every partition, which is
   // exactly when the answer matters.
   test('an unreachable peer still counts as expected', () => {
-    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'unreachable')], self, []))
-      .toBe(false);
+    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'unreachable')], self, [])).toBe(false);
   });
 
   test('a downed peer does not — the survivor is legitimately alone', () => {
-    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'down')], self, []))
-      .toBe(true);
+    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'down')], self, [])).toBe(true);
   });
 
   test('a removed peer does not either', () => {
-    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'removed')], self, []))
-      .toBe(true);
+    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'removed')], self, [])).toBe(true);
   });
 
   test('self is never counted as a peer it should be connected to', () => {
@@ -128,9 +125,7 @@ describe('transportReachesCluster — the isolation readiness predicate', () => 
 
 describe('healthChecksOf — the per-system registry (#655)', () => {
   async function startNode(port: number): Promise<{ system: ActorSystem; cluster: Cluster }> {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('checks', systemOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -142,16 +137,18 @@ describe('healthChecksOf — the per-system registry (#655)', () => {
   }
 
   test('the same instance comes back every time', () => {
-    const system = ActorSystem.create('checks-identity', ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off));
+    const system = ActorSystem.create(
+      'checks-identity',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     expect(healthChecksOf(system)).toBe(healthChecksOf(system));
   });
 
   test('a system with no cluster still carries the framework liveness check', async () => {
-    const system = ActorSystem.create('checks-local', ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off));
+    const system = ActorSystem.create(
+      'checks-local',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     const liveness = await healthChecksOf(system).checkLiveness();
     expect(liveness.map((r) => r.name)).toEqual([ACTOR_SYSTEM_LIVENESS_CHECK_NAME]);
     expect(liveness[0]!.status).toBe(true);
@@ -162,9 +159,10 @@ describe('healthChecksOf — the per-system registry (#655)', () => {
   });
 
   test('a terminated system reports liveness DOWN', async () => {
-    const system = ActorSystem.create('checks-dead', ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off));
+    const system = ActorSystem.create(
+      'checks-dead',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     const health = healthChecksOf(system);
     await system.terminate();
     const liveness = await health.checkLiveness();
@@ -177,9 +175,9 @@ describe('healthChecksOf — the per-system registry (#655)', () => {
   test('Cluster.join registers its readiness checks without any management route', async () => {
     const { system, cluster } = await startNode(55_900 + Math.floor(Math.random() * 90));
     const readiness = await healthChecksOf(system).checkReadiness();
-    expect(readiness.map((r) => r.name).sort())
-      .toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
-    await cluster.leave(); await system.terminate();
+    expect(readiness.map((r) => r.name).sort()).toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
+    await cluster.leave();
+    await system.terminate();
   });
 
   // Leaving deliberately does *not* take them back out.  A registry that
@@ -191,8 +189,7 @@ describe('healthChecksOf — the per-system registry (#655)', () => {
     const { system, cluster } = await startNode(56_100 + Math.floor(Math.random() * 90));
     await cluster.leave();
     const readiness = await healthChecksOf(system).checkReadiness();
-    expect(readiness.map((r) => r.name).sort())
-      .toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
+    expect(readiness.map((r) => r.name).sort()).toEqual([CLUSTER_MEMBERSHIP_CHECK_NAME, CLUSTER_TRANSPORT_CHECK_NAME].sort());
     expect(readiness.find((r) => r.name === CLUSTER_MEMBERSHIP_CHECK_NAME)?.status).toBe(false);
     expect(isHealthy(readiness)).toBe(false);
     await system.terminate();
@@ -201,9 +198,7 @@ describe('healthChecksOf — the per-system registry (#655)', () => {
   // A node still in `joining` is running fine but holds nothing, so the
   // membership check is the one that keeps traffic off it.
   test('the membership check is DOWN while self has not been admitted', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('checks-joining', systemOptions);
     const port = 56_300 + Math.floor(Math.random() * 90);
     const clusterOptions = ClusterOptions.create()
@@ -222,7 +217,8 @@ describe('healthChecksOf — the per-system registry (#655)', () => {
     expect(membership?.status).toBe(false);
     expect(membership?.detail).toContain('joining');
 
-    await cluster.leave(); await system.terminate();
+    await cluster.leave();
+    await system.terminate();
   });
 });
 
@@ -245,9 +241,7 @@ class DisconnectedTransport extends InMemoryTransport {
 
 describe('/ready gates on the transport check end-to-end (#655)', () => {
   test('a node that sees a peer but has no connection to it answers 503', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('isolated', systemOptions);
     const port = 56_500 + Math.floor(Math.random() * 90);
     const peerPort = port + 1;
@@ -261,9 +255,10 @@ describe('/ready gates on the transport check end-to-end (#655)', () => {
     // A second node, so the first has a peer it expects to reach.  Its own
     // transport is ordinary — only the node under test reports no
     // connections.
-    const peerSystem = ActorSystem.create('isolated', ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off));
+    const peerSystem = ActorSystem.create(
+      'isolated',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     const peerOptions = ClusterOptions.create()
       .withHost('h')
       .withPort(peerPort)
@@ -287,7 +282,7 @@ describe('/ready gates on the transport check end-to-end (#655)', () => {
     }
     expect(cluster.getMembers().length).toBe(2);
 
-    const body = await response.json() as {
+    const body = (await response.json()) as {
       status: string;
       clusterReady: boolean;
       checks: Array<{ name: string; status: boolean; detail?: string }>;
@@ -306,8 +301,10 @@ describe('/ready gates on the transport check end-to-end (#655)', () => {
     expect(liveness.status).toBe(200);
 
     await binding.unbind();
-    await cluster.leave(); await peerCluster.leave();
-    await system.terminate(); await peerSystem.terminate();
+    await cluster.leave();
+    await peerCluster.leave();
+    await system.terminate();
+    await peerSystem.terminate();
   });
 });
 
@@ -330,7 +327,9 @@ describe('the shard-region readiness checks (#1465)', () => {
         .exhaustive();
     }
 
-    private onWork(): void { /* the entity's existence is all a case needs */ }
+    private onWork(): void {
+      /* the entity's existence is all a case needs */
+    }
   }
 
   /** A transport that remembers whether `join` ever started it. */
@@ -380,19 +379,22 @@ describe('the shard-region readiness checks (#1465)', () => {
     const cluster = await join(system, 56_700 + Math.floor(Math.random() * 90));
 
     const readiness = await healthChecksOf(system).checkReadiness();
-    expect(readiness.map((r) => r.name).sort()).toEqual([
-      CLUSTER_MEMBERSHIP_CHECK_NAME,
-      CLUSTER_TRANSPORT_CHECK_NAME,
-      shardRegionCheckName('billing'),
-      shardRegionCheckName('orders'),
-    ].sort());
+    expect(readiness.map((r) => r.name).sort()).toEqual(
+      [
+        CLUSTER_MEMBERSHIP_CHECK_NAME,
+        CLUSTER_TRANSPORT_CHECK_NAME,
+        shardRegionCheckName('billing'),
+        shardRegionCheckName('orders'),
+      ].sort(),
+    );
     for (const result of shardChecks(readiness)) {
       expect(result.status).toBe(false);
       expect(result.detail).toContain('is running on this node: it was never started here');
     }
     expect(isHealthy(readiness)).toBe(false);
 
-    await cluster.leave(); await system.terminate();
+    await cluster.leave();
+    await system.terminate();
   }, 20_000);
 
   test('a named type passes once its region registers, and the other keeps failing', async () => {
@@ -401,24 +403,25 @@ describe('the shard-region readiness checks (#1465)', () => {
     startOrders(cluster);
 
     const orders = shardRegionCheckName('orders');
-    await awaitCondition(async () =>
-      (await healthChecksOf(system).checkReadiness()).find((r) => r.name === orders)?.status === true, {
-      timeoutMs: 4_000,
-      label: 'the orders check passed once its region registered',
-    });
+    await awaitCondition(
+      async () => (await healthChecksOf(system).checkReadiness()).find((r) => r.name === orders)?.status === true,
+      {
+        timeoutMs: 4_000,
+        label: 'the orders check passed once its region registered',
+      },
+    );
     const readiness = await healthChecksOf(system).checkReadiness();
     expect(readiness.find((r) => r.name === shardRegionCheckName('billing'))?.status).toBe(false);
     expect(isHealthy(readiness)).toBe(false);
 
-    await cluster.leave(); await system.terminate();
+    await cluster.leave();
+    await system.terminate();
   }, 20_000);
 
   test('/ready carries each named result, and answers 200 once every one passes', async () => {
     const system = systemWith('shard-checks-http', `${ConfigKeys.sharding.healthcheck.names} = ["orders"]`);
     const cluster = await join(system, 56_900 + Math.floor(Math.random() * 90));
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(managementRoutes(system, cluster));
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(managementRoutes(system, cluster));
 
     // Membership first, so the only check left failing is the one under test.
     await awaitCondition(() => selfIsFullMember(cluster.getMembers(), cluster.selfAddress), {
@@ -426,21 +429,25 @@ describe('the shard-region readiness checks (#1465)', () => {
       label: 'self is up',
     });
     const before = await fetch(`http://127.0.0.1:${binding.port}/ready`);
-    const body = await before.json() as { checks: Array<{ name: string; status: boolean; detail?: string }> };
+    const body = (await before.json()) as { checks: Array<{ name: string; status: boolean; detail?: string }> };
     expect(before.status).toBe(503);
     const orders = body.checks.find((check) => check.name === shardRegionCheckName('orders'));
     expect(orders?.status).toBe(false);
     expect(orders?.detail).toContain("no shard region for 'orders' is running");
 
     startOrders(cluster);
-    await awaitCondition(async () => {
-      const response = await fetch(`http://127.0.0.1:${binding.port}/ready`);
-      await response.body?.cancel();
-      return response.status === 200;
-    }, { timeoutMs: 4_000, label: '/ready answered 200 once the orders region registered' });
+    await awaitCondition(
+      async () => {
+        const response = await fetch(`http://127.0.0.1:${binding.port}/ready`);
+        await response.body?.cancel();
+        return response.status === 200;
+      },
+      { timeoutMs: 4_000, label: '/ready answered 200 once the orders region registered' },
+    );
 
     await binding.unbind();
-    await cluster.leave(); await system.terminate();
+    await cluster.leave();
+    await system.terminate();
   }, 20_000);
 
   test('leaving leaves them registered, and a second join retires them with the cluster pair', async () => {
@@ -449,21 +456,27 @@ describe('the shard-region readiness checks (#1465)', () => {
     const first = await join(system, port);
     await first.leave();
     const afterLeave = await healthChecksOf(system).checkReadiness();
-    expect(shardChecks(afterLeave).map((r) => r.name).sort())
-      .toEqual([shardRegionCheckName('billing'), shardRegionCheckName('orders')]);
+    expect(
+      shardChecks(afterLeave)
+        .map((r) => r.name)
+        .sort(),
+    ).toEqual([shardRegionCheckName('billing'), shardRegionCheckName('orders')]);
 
     const second = await join(system, port + 1);
     const afterRejoin = await healthChecksOf(system).checkReadiness();
     // One per type, not two: the re-join's undo took the first incarnation's
     // out with the pair, and installed its own.
-    expect(afterRejoin.map((r) => r.name).sort()).toEqual([
-      CLUSTER_MEMBERSHIP_CHECK_NAME,
-      CLUSTER_TRANSPORT_CHECK_NAME,
-      shardRegionCheckName('billing'),
-      shardRegionCheckName('orders'),
-    ].sort());
+    expect(afterRejoin.map((r) => r.name).sort()).toEqual(
+      [
+        CLUSTER_MEMBERSHIP_CHECK_NAME,
+        CLUSTER_TRANSPORT_CHECK_NAME,
+        shardRegionCheckName('billing'),
+        shardRegionCheckName('orders'),
+      ].sort(),
+    );
 
-    await second.leave(); await system.terminate();
+    await second.leave();
+    await system.terminate();
   }, 20_000);
 
   test('a list that cannot be read fails the join before the transport starts', async () => {
@@ -502,15 +515,17 @@ describe('the startup readiness check (#1473)', () => {
   type Gate = { readonly promise: Promise<void>; readonly open: () => void };
   const gate = (): Gate => {
     let open: () => void = () => {};
-    const promise = new Promise<void>((resolve) => { open = resolve; });
+    const promise = new Promise<void>((resolve) => {
+      open = resolve;
+    });
     return { promise, open };
   };
 
   const systemWithStartup = (name: string, startupOptions: CoordinatedStartupOptions): ActorSystem =>
-    ActorSystem.create(name, ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-      .withCoordinatedStartup(startupOptions));
+    ActorSystem.create(
+      name,
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withCoordinatedStartup(startupOptions),
+    );
 
   test('is false while the graph runs, naming the phase, and true once it completes', async () => {
     const started = gate();
@@ -519,7 +534,10 @@ describe('the startup readiness check (#1473)', () => {
       {
         phase: StartupPhases.BeforeSystemReady,
         name: 'warm-cache',
-        task: async () => { started.open(); await release.promise; },
+        task: async () => {
+          started.open();
+          await release.promise;
+        },
       },
     ]);
     const system = systemWithStartup('startup-check-running', startupOptions);
@@ -543,7 +561,9 @@ describe('the startup readiness check (#1473)', () => {
       {
         phase: StartupPhases.PersistenceStart,
         name: 'open-journal',
-        task: async () => { throw new Error('connection refused'); },
+        task: async () => {
+          throw new Error('connection refused');
+        },
       },
     ]);
     const system = systemWithStartup('startup-check-failed', startupOptions);
@@ -570,8 +590,7 @@ describe('the startup readiness check (#1473)', () => {
     ]);
     const system = systemWithStartup('startup-check-late', startupOptions);
     await system.whenReady();
-    expect(await healthChecksOf(system).checkReadiness())
-      .toEqual([{ name: STARTUP_READINESS_CHECK_NAME, status: true }]);
+    expect(await healthChecksOf(system).checkReadiness()).toEqual([{ name: STARTUP_READINESS_CHECK_NAME, status: true }]);
     await system.terminate();
   });
 
@@ -582,13 +601,14 @@ describe('the startup readiness check (#1473)', () => {
       {
         phase: StartupPhases.PersistenceStart,
         name: 'open-journal',
-        task: async () => { started.open(); await release.promise; },
+        task: async () => {
+          started.open();
+          await release.promise;
+        },
       },
     ]);
     const system = systemWithStartup('startup-check-http', startupOptions);
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(managementRoutes(system, null));
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(managementRoutes(system, null));
     await started.promise;
 
     const during = await fetch(`http://127.0.0.1:${binding.port}/ready`);

@@ -53,7 +53,10 @@ const BACKLOG = 60;
  * A bare sleep, not a poll: `.mjs` cases cannot import the TypeScript
  * `awaitCondition`, and this is only the poll step of the bounded loop below.
  */
-const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const sleep = (ms) =>
+  new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 
 /** Poll `predicate` until true or the budget runs out; returns whether it held. */
 async function awaitUntil(predicate, budgetMs) {
@@ -71,7 +74,9 @@ export async function run({ actorTs, runtime, loadEntry }) {
 
   /** Parks the first message so a known backlog can build behind it. */
   let releaseGate = () => {};
-  const gate = new Promise((resolve) => { releaseGate = resolve; });
+  const gate = new Promise((resolve) => {
+    releaseGate = resolve;
+  });
   class Gated extends Actor {
     async onReceive(message) {
       if (message === 'hold') await gate;
@@ -81,38 +86,40 @@ export async function run({ actorTs, runtime, loadEntry }) {
   class Occupying extends Actor {
     onReceive() {
       const until = performance.now() + SPIN_MS;
-      while (performance.now() < until) { /* hold the loop */ }
+      while (performance.now() < until) {
+        /* hold the loop */
+      }
     }
   }
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-saturation', systemOptions);
   const extension = system.extension(MetricsExtensionId);
   const registry = extension.enable();
 
   const samplesOf = (metricName) => registry.collect().filter((s) => s.name === metricName);
   const summaryOf = (metricName, dispatcherId) => {
-    const found = samplesOf(metricName).find((s) => s.count !== undefined
-      && (dispatcherId === undefined || s.labels.dispatcher === dispatcherId));
+    const found = samplesOf(metricName).find(
+      (s) => s.count !== undefined && (dispatcherId === undefined || s.labels.dispatcher === dispatcherId),
+    );
     return { count: found?.count ?? 0, sum: found?.sum ?? 0 };
   };
   const cumulativeAt = (metricName, boundary, dispatcherId) =>
-    samplesOf(metricName).find((s) => s.bucket === boundary
-      && (dispatcherId === undefined || s.labels.dispatcher === dispatcherId))?.value ?? 0;
+    samplesOf(metricName).find(
+      (s) => s.bucket === boundary && (dispatcherId === undefined || s.labels.dispatcher === dispatcherId),
+    )?.value ?? 0;
 
   try {
     /* ---- actor_mailbox_depth: a distribution, not an instant ------------ */
 
     const gatedRef = system.spawn(Gated, 'gated');
     gatedRef.tell('hold');
-    if (!await awaitUntil(() => summaryOf('actor_mailbox_depth').count >= 1, 4_000)) {
+    if (!(await awaitUntil(() => summaryOf('actor_mailbox_depth').count >= 1, 4_000))) {
       throw new Error('actor_mailbox_depth recorded nothing at all');
     }
     for (let i = 0; i < BACKLOG; i++) gatedRef.tell('drain');
     releaseGate();
-    if (!await awaitUntil(() => summaryOf('actor_mailbox_depth').count >= BACKLOG + 1, 8_000)) {
+    if (!(await awaitUntil(() => summaryOf('actor_mailbox_depth').count >= BACKLOG + 1, 8_000))) {
       const { count } = summaryOf('actor_mailbox_depth');
       throw new Error(`actor_mailbox_depth saw ${count} of ${BACKLOG + 1} deliveries`);
     }
@@ -151,7 +158,7 @@ export async function run({ actorTs, runtime, loadEntry }) {
     for (let i = 0; i < BURST; i++) {
       system.spawn(Occupying, `occupying-${i}`, saturatedOptions).tell(i);
     }
-    if (!await awaitUntil(() => summaryOf('actor_dispatcher_queue_delay_seconds', 'smoke-saturated').count >= BURST, 10_000)) {
+    if (!(await awaitUntil(() => summaryOf('actor_dispatcher_queue_delay_seconds', 'smoke-saturated').count >= BURST, 10_000))) {
       const { count } = summaryOf('actor_dispatcher_queue_delay_seconds', 'smoke-saturated');
       throw new Error(`actor_dispatcher_queue_delay_seconds saw ${count} of ${BURST} turns`);
     }
@@ -171,7 +178,7 @@ export async function run({ actorTs, runtime, loadEntry }) {
     if (!(meanSeconds > floorSeconds)) {
       throw new Error(
         `delay mean ${meanSeconds.toFixed(6)}s did not exceed ${floorSeconds.toFixed(6)}s — `
-        + 'a backed-up dispatcher read as idle',
+          + 'a backed-up dispatcher read as idle',
       );
     }
     // …and it is a distribution, so at least half of the turns land past 10 ms
@@ -195,16 +202,19 @@ export async function run({ actorTs, runtime, loadEntry }) {
     if (typeof performance.eventLoopUtilization === 'function') {
       const before = performance.eventLoopUtilization();
       const until = Date.now() + 60;
-      while (Date.now() < until) { /* give the loop something to have been busy with */ }
+      while (Date.now() < until) {
+        /* give the loop something to have been busy with */
+      }
       await sleep(20);
       const delta = performance.eventLoopUtilization(before);
-      utilizationVerdict = (delta.idle === 0 && delta.active === 0)
-        ? 'present but hard-zero (a stub)'
-        : `present and live (utilization=${delta.utilization})`;
+      utilizationVerdict =
+        delta.idle === 0 && delta.active === 0
+          ? 'present but hard-zero (a stub)'
+          : `present and live (utilization=${delta.utilization})`;
     }
     console.log(
       `  ${runtime}: performance.eventLoopUtilization is ${utilizationVerdict}; `
-      + `queue delay mean=${(meanSeconds * 1_000).toFixed(2)}ms over ${delaySummary.count} turns`,
+        + `queue delay mean=${(meanSeconds * 1_000).toFixed(2)}ms over ${delaySummary.count} turns`,
     );
   } finally {
     // Disable before terminate so the mailbox-depth sampler's fixed-rate timer

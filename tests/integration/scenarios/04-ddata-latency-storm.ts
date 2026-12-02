@@ -23,8 +23,11 @@ import { sleep, waitFor, type Scenario } from './Types.js';
 const KEY = 'shared-state';
 
 async function write(
-  host: string, controlPort: number,
-  key: string, value: string, consistency: string = 'majority',
+  host: string,
+  controlPort: number,
+  key: string,
+  value: string,
+  consistency: string = 'majority',
 ): Promise<{ elapsedMs: number }> {
   const response = await fetch(
     `http://${host}:${controlPort}/test/ddata/write?key=${encodeURIComponent(key)}`
@@ -32,12 +35,14 @@ async function write(
     { method: 'POST' },
   );
   if (!response.ok) throw new Error(`ddata write on ${host} → ${response.status}: ${await response.text()}`);
-  return await response.json() as { elapsedMs: number };
+  return (await response.json()) as { elapsedMs: number };
 }
 
 async function read(
-  host: string, controlPort: number,
-  key: string, consistency: string = 'majority',
+  host: string,
+  controlPort: number,
+  key: string,
+  consistency: string = 'majority',
 ): Promise<{ value: string | null; elapsedMs: number; status: number }> {
   const response = await fetch(
     `http://${host}:${controlPort}/test/ddata/read?key=${encodeURIComponent(key)}&consistency=${consistency}`,
@@ -45,7 +50,7 @@ async function read(
   if (!response.ok && response.status !== 404) {
     throw new Error(`ddata read on ${host} → ${response.status}: ${await response.text()}`);
   }
-  const body = await response.json() as { value?: string | null; elapsedMs: number };
+  const body = (await response.json()) as { value?: string | null; elapsedMs: number };
   return { value: body.value ?? null, elapsedMs: body.elapsedMs, status: response.status };
 }
 
@@ -65,17 +70,19 @@ export const scenario: Scenario = {
 
     // 2. Verify every node sees `initial` via majority read.
     console.log('[04] verifying every node reads "initial" via majority...');
-    await Promise.all(context.nodes.map(async (h) => {
-      await waitFor(
-        `${h} reads "initial"`,
-        async () => {
-          const readResult = await read(h, context.controlPort, KEY, 'majority');
-          return readResult.value === 'initial';
-        },
-        15_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      context.nodes.map(async (h) => {
+        await waitFor(
+          `${h} reads "initial"`,
+          async () => {
+            const readResult = await read(h, context.controlPort, KEY, 'majority');
+            return readResult.value === 'initial';
+          },
+          15_000,
+          300,
+        );
+      }),
+    );
     const baselineReadMs: number[] = [];
     for (const h of context.nodes) {
       const readResult = await read(h, context.controlPort, KEY, 'majority');
@@ -86,9 +93,7 @@ export const scenario: Scenario = {
 
     // 3. Install 50ms egress delay on every node.
     console.log('[04] installing 50ms egress delay on every node...');
-    const delayCalls = context.nodes.map((h) =>
-      fetch(`http://${h}:${context.controlPort}/test/delay?ms=50`, { method: 'POST' }),
-    );
+    const delayCalls = context.nodes.map((h) => fetch(`http://${h}:${context.controlPort}/test/delay?ms=50`, { method: 'POST' }));
     const delayResponses = await Promise.all(delayCalls);
     for (const response of delayResponses) if (!response.ok) throw new Error(`[04] delay install failed: ${response.status}`);
 
@@ -122,7 +127,9 @@ export const scenario: Scenario = {
       // Diagnostic — measurable slowdown is expected, but we don't
       // assert a hard ratio because CI noise.
       if (stormRead.elapsedMs <= baselineAvg) {
-        console.warn(`[04] note: storm read (${stormRead.elapsedMs}ms) was not slower than baseline (${baselineAvg}ms) — netem delay may not be effective`);
+        console.warn(
+          `[04] note: storm read (${stormRead.elapsedMs}ms) was not slower than baseline (${baselineAvg}ms) — netem delay may not be effective`,
+        );
       }
     } finally {
       // 6. Always clear the delay so the next scenario starts clean.
@@ -135,17 +142,19 @@ export const scenario: Scenario = {
 
     // Final sanity check: post-storm, every node sees 'updated'.
     console.log('[04] post-storm: verifying every node reads "updated"...');
-    await Promise.all(context.nodes.map(async (h) => {
-      await waitFor(
-        `${h} sees "updated" post-storm`,
-        async () => {
-          const readResult = await read(h, context.controlPort, KEY, 'majority');
-          return readResult.value === 'updated';
-        },
-        10_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      context.nodes.map(async (h) => {
+        await waitFor(
+          `${h} sees "updated" post-storm`,
+          async () => {
+            const readResult = await read(h, context.controlPort, KEY, 'majority');
+            return readResult.value === 'updated';
+          },
+          10_000,
+          300,
+        );
+      }),
+    );
     console.log('[04] post-storm convergence verified');
   },
 };

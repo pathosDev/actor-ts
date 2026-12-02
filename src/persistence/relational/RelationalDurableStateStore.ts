@@ -1,20 +1,11 @@
-import {
-  DurableStateConcurrencyError,
-  type DurableStateRecord,
-  type DurableStateStore,
-} from '../DurableStateStore.js';
+import { DurableStateConcurrencyError, type DurableStateRecord, type DurableStateStore } from '../DurableStateStore.js';
 import { JournalError } from '../JournalTypes.js';
 import type { PersistenceOptionSupport } from '../PersistenceCapabilities.js';
 import type { PersistenceOptions } from '../PersistenceOptions.js';
 import { none, some, type Option } from '../../util/Option.js';
 import { DEFAULT_DURABLE_STATE_TABLE } from '../Constants.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
-import {
-  durableStatePayloadContext,
-  openPayload,
-  sealPayload,
-  type SealedPayloadReadPolicy,
-} from '../storage/SealedPayload.js';
+import { durableStatePayloadContext, openPayload, sealPayload, type SealedPayloadReadPolicy } from '../storage/SealedPayload.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 import { expandPlaceholders } from './SqlDialect.js';
 import { RelationalStore, type RelationalStoreConfig } from './RelationalStore.js';
@@ -96,9 +87,7 @@ export class RelationalDurableStateStore extends RelationalStore implements Dura
     const expand = (sql: string): string => expandPlaceholders(sql, config.dialect);
     this.statements = {
       insert: config.dialect.insertStateSql(table),
-      update: expand(
-        `UPDATE ${table} SET revision = ?, payload = ?, timestamp = ? WHERE persistence_id = ? AND revision = ?`,
-      ),
+      update: expand(`UPDATE ${table} SET revision = ?, payload = ?, timestamp = ? WHERE persistence_id = ? AND revision = ?`),
       load: expand(`SELECT revision, payload, timestamp FROM ${table} WHERE persistence_id = ?`),
       revision: expand(`SELECT revision FROM ${table} WHERE persistence_id = ?`),
       deleteRow: expand(`DELETE FROM ${table} WHERE persistence_id = ?`),
@@ -133,23 +122,24 @@ export class RelationalDurableStateStore extends RelationalStore implements Dura
     let payload: string;
     try {
       payload = await sealPayload(
-        encodePayload(state, this.serializer), persistenceId, durableStatePayloadContext(persistenceId, newRevision), options,
+        encodePayload(state, this.serializer),
+        persistenceId,
+        durableStatePayloadContext(persistenceId, newRevision),
+        options,
       );
     } catch (e) {
-      throw new JournalError(
-        `${this.storeName}.upsert: cannot seal the state of ${persistenceId}: ${(e as Error).message}`, e,
-      );
+      throw new JournalError(`${this.storeName}.upsert: cannot seal the state of ${persistenceId}: ${(e as Error).message}`, e);
     }
     try {
       if (expectedRevision === 0) {
         await this.insert(pool, persistenceId, newRevision, payload, now, expectedRevision);
       } else {
-        const result = await pool.query(this.statements.update, [
-          newRevision, payload, now, persistenceId, expectedRevision,
-        ]);
+        const result = await pool.query(this.statements.update, [newRevision, payload, now, persistenceId, expectedRevision]);
         if (result.affectedRows === 0) {
           throw new DurableStateConcurrencyError(
-            persistenceId, expectedRevision, await this.currentRevision(pool, persistenceId),
+            persistenceId,
+            expectedRevision,
+            await this.currentRevision(pool, persistenceId),
           );
         }
       }
@@ -180,11 +170,16 @@ export class RelationalDurableStateStore extends RelationalStore implements Dura
     let json: string;
     try {
       json = await openPayload(
-        row.payload, persistenceId, durableStatePayloadContext(persistenceId, revision), options, this.readPolicy,
+        row.payload,
+        persistenceId,
+        durableStatePayloadContext(persistenceId, revision),
+        options,
+        this.readPolicy,
       );
     } catch (e) {
       throw new JournalError(
-        `${this.storeName}: durable state of ${persistenceId}@${revision} refused: ${(e as Error).message}`, e,
+        `${this.storeName}: durable state of ${persistenceId}@${revision} refused: ${(e as Error).message}`,
+        e,
       );
     }
     return some({
@@ -215,9 +210,7 @@ export class RelationalDurableStateStore extends RelationalStore implements Dura
     if (this.dialect.stateInsertConflictSignal === 'affected-rows') {
       const result = await pool.query(this.statements.insert, params);
       if (result.affectedRows === 0) {
-        throw new DurableStateConcurrencyError(
-          persistenceId, expectedRevision, await this.currentRevision(pool, persistenceId),
-        );
+        throw new DurableStateConcurrencyError(persistenceId, expectedRevision, await this.currentRevision(pool, persistenceId));
       }
       return;
     }
@@ -225,9 +218,7 @@ export class RelationalDurableStateStore extends RelationalStore implements Dura
       await pool.query(this.statements.insert, params);
     } catch (e) {
       if (this.dialect.isDuplicateKeyError(e)) {
-        throw new DurableStateConcurrencyError(
-          persistenceId, expectedRevision, await this.currentRevision(pool, persistenceId),
-        );
+        throw new DurableStateConcurrencyError(persistenceId, expectedRevision, await this.currentRevision(pool, persistenceId));
       }
       throw e;
     }

@@ -66,7 +66,10 @@ class CompiledPathPattern implements PathPattern {
   /** The matchers when no segment is `**` — then segment `i` of a path meets matcher `i`. */
   private readonly oneToOne: ReadonlyArray<OneSegmentMatcher> | null;
 
-  constructor(readonly source: string, private readonly matchers: ReadonlyArray<SegmentMatcher>) {
+  constructor(
+    readonly source: string,
+    private readonly matchers: ReadonlyArray<SegmentMatcher>,
+  ) {
     this.oneToOne = matchers.every(isOneSegmentMatcher) ? matchers : null;
   }
 

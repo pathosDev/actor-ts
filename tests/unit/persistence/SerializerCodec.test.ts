@@ -7,10 +7,7 @@ import { decodePayload, encodePayload } from '../../../src/persistence/storage/P
 import { AvroSerializer } from '../../../src/serialization/AvroSerializer.js';
 import { AvroSerializerOptions, type AvroType } from '../../../src/serialization/AvroSerializerOptions.js';
 import { ProtobufSerializer } from '../../../src/serialization/ProtobufSerializer.js';
-import {
-  ProtobufSerializerOptions,
-  type ProtobufMessageType,
-} from '../../../src/serialization/ProtobufSerializerOptions.js';
+import { ProtobufSerializerOptions, type ProtobufMessageType } from '../../../src/serialization/ProtobufSerializerOptions.js';
 import { SerializationError, type SerializedValue } from '../../../src/serialization/Serializer.js';
 
 const MANIFEST = 'BankAccount.Deposited';
@@ -24,9 +21,7 @@ const depositedV1Type: AvroType<DepositedV1> = avsc.Type.forSchema({
   type: 'record',
   fields: [{ name: 'amount', type: 'int' }],
 });
-const avroOptions = AvroSerializerOptions.create<DepositedV1>()
-  .withAvroType(depositedV1Type)
-  .withId(100);
+const avroOptions = AvroSerializerOptions.create<DepositedV1>().withAvroType(depositedV1Type).withId(100);
 const avroSerializer = new AvroSerializer(avroOptions);
 
 /* v2 is Protobuf — a different wire format for the same manifest. */
@@ -36,9 +31,7 @@ const protobufRoot = protobuf.parse(`
   message DepositedV2 { int32 amount = 1; string currency = 2; }
 `).root;
 const depositedV2Type: ProtobufMessageType<DepositedV2> = protobufRoot.lookupType('bank.DepositedV2');
-const protobufOptions = ProtobufSerializerOptions.create<DepositedV2>()
-  .withMessageType(depositedV2Type)
-  .withId(101);
+const protobufOptions = ProtobufSerializerOptions.create<DepositedV2>().withMessageType(depositedV2Type).withId(101);
 const protobufSerializer = new ProtobufSerializer(protobufOptions);
 
 function registryWithBothFormats(): InMemorySchemaRegistry {
@@ -90,14 +83,12 @@ describe('serializerCodec', () => {
     const protobufCodec = serializerCodec(protobufSerializer);
     const wire = protobufCodec.encode({ amount: 3, currency: 'EUR' });
     expect(() => avroCodec.decode(wire)).toThrow(SerializationError);
-    expect(() => avroCodec.decode(wire))
-      .toThrow(/written by serializer id 101 .*but this codec holds 'avro' \(id 100\)/);
+    expect(() => avroCodec.decode(wire)).toThrow(/written by serializer id 101 .*but this codec holds 'avro' \(id 100\)/);
   });
 
   test('a plain-JSON row from before the switch fails with a readable message', () => {
     const codec = serializerCodec(avroSerializer);
-    expect(() => codec.decode({ amount: 25 }))
-      .toThrow(/payload is not a serialized frame/);
+    expect(() => codec.decode({ amount: 25 })).toThrow(/payload is not a serialized frame/);
     expect(() => codec.decode('not-an-object')).toThrow(/expected a serialized payload object/);
   });
 });
@@ -112,15 +103,15 @@ describe('serializerCodec + SchemaRegistry — one manifest, two wire formats', 
     // A row written before v2 existed: Avro bytes, version 1.
     const legacyRegistry = new InMemorySchemaRegistry();
     legacyRegistry.register<DepositedV1>(MANIFEST, 1, { codec: serializerCodec(avroSerializer) });
-    const legacyFrame = legacyRegistry
-      .eventAdapter<DepositedV1, SerializedValue>(MANIFEST)
-      .toJournal({ amount: 25 });
+    const legacyFrame = legacyRegistry.eventAdapter<DepositedV1, SerializedValue>(MANIFEST).toJournal({ amount: 25 });
     expect(legacyFrame.version).toBe(1);
 
     // Through the journal's string form, exactly as a store would hold it.
     const storedPayload = decodePayload(encodePayload(legacyFrame.payload));
     const brought = adapter.fromJournal({
-      manifest: MANIFEST, version: 1, payload: storedPayload,
+      manifest: MANIFEST,
+      version: 1,
+      payload: storedPayload,
     });
     expect(brought).toEqual({ amount: 25, currency: 'USD' });
 
@@ -128,36 +119,42 @@ describe('serializerCodec + SchemaRegistry — one manifest, two wire formats', 
     const fresh = adapter.toJournal({ amount: 40, currency: 'EUR' });
     expect(fresh.version).toBe(2);
     expect(fresh.payload.serializerId).toBe(101);
-    expect(adapter.fromJournal({ manifest: MANIFEST, version: 2, payload: fresh.payload }))
-      .toEqual({ amount: 40, currency: 'EUR' });
+    expect(adapter.fromJournal({ manifest: MANIFEST, version: 2, payload: fresh.payload })).toEqual({
+      amount: 40,
+      currency: 'EUR',
+    });
   });
 
   test('the sample compatibility check runs the Avro→Protobuf hop at register time', () => {
     const registry = new InMemorySchemaRegistry();
     registry.register<DepositedV1>(MANIFEST, 1, { codec: serializerCodec(avroSerializer) });
-    expect(() => registry.register<DepositedV2, DepositedV2>(MANIFEST, 2, {
-      codec: serializerCodec(protobufSerializer),
-      upcastFromPrev: (previous: unknown): DepositedV2 => ({
-        ...(previous as DepositedV1),
-        currency: 'USD',
+    expect(() =>
+      registry.register<DepositedV2, DepositedV2>(MANIFEST, 2, {
+        codec: serializerCodec(protobufSerializer),
+        upcastFromPrev: (previous: unknown): DepositedV2 => ({
+          ...(previous as DepositedV1),
+          currency: 'USD',
+        }),
+        compatibility: 'sample',
+        sample: { amount: 25 },
       }),
-      compatibility: 'sample',
-      sample: { amount: 25 },
-    })).not.toThrow();
+    ).not.toThrow();
   });
 
   test('an upcaster that produces a schema-invalid value is caught at register time', () => {
     const registry = new InMemorySchemaRegistry();
     registry.register<DepositedV1>(MANIFEST, 1, { codec: serializerCodec(avroSerializer) });
-    expect(() => registry.register<DepositedV2, DepositedV2>(MANIFEST, 2, {
-      codec: serializerCodec(protobufSerializer),
-      // `currency` must be a string — protobufjs's verify catches it.
-      upcastFromPrev: (previous: unknown): DepositedV2 => ({
-        ...(previous as DepositedV1),
-        currency: 99 as unknown as string,
+    expect(() =>
+      registry.register<DepositedV2, DepositedV2>(MANIFEST, 2, {
+        codec: serializerCodec(protobufSerializer),
+        // `currency` must be a string — protobufjs's verify catches it.
+        upcastFromPrev: (previous: unknown): DepositedV2 => ({
+          ...(previous as DepositedV1),
+          currency: 99 as unknown as string,
+        }),
+        compatibility: 'sample',
+        sample: { amount: 25 },
       }),
-      compatibility: 'sample',
-      sample: { amount: 25 },
-    })).toThrow(/currency: string expected/);
+    ).toThrow(/currency: string expected/);
   });
 });

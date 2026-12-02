@@ -204,7 +204,7 @@ describe('zstd read resolution — the fzstd fallback rung (#780)', () => {
     expect(
       output,
       'With both native candidates suppressed the fzstd rung is the only one '
-      + 'left, so a correct decode here IS that rung executing.',
+        + 'left, so a correct decode here IS that rung executing.',
     ).toEqual(PAYLOAD);
 
     // `fzstd` sizes its own output buffer and takes no bound, so the post-decode
@@ -212,8 +212,7 @@ describe('zstd read resolution — the fzstd fallback rung (#780)', () => {
     // operator's cap and a bomb on this rung. An `(aborted before …)` here would
     // mean a capped native decoder served the call — the suppression did not
     // happen, and the assertion above was never about fzstd.
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(MEASURED_AFTER_DECODING);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(MEASURED_AFTER_DECODING);
 
     // The same fact stated where another suite can read it. `decodeLog` below
     // observes the rung only through an injected fake, and the message tails
@@ -236,12 +235,13 @@ describe('zstd read resolution — the fzstd fallback rung (#780)', () => {
     // expects a promise from — which is exactly how the real binding fails.
     const frame = await nativeZstdFrame();
     setNativeZstdDecompressCandidatesOverride({
-      nodeZlib: () => { throw new TypeError('binding.ZstdDecompress is not a constructor'); },
+      nodeZlib: () => {
+        throw new TypeError('binding.ZstdDecompress is not a constructor');
+      },
     });
 
     expect(await compressorFor('zstd').decompress(frame)).toEqual(PAYLOAD);
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(MEASURED_AFTER_DECODING);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(MEASURED_AFTER_DECODING);
   });
 
   test('a runtime global that throws is skipped too, and fzstd catches that fall as well', async () => {
@@ -253,12 +253,13 @@ describe('zstd read resolution — the fzstd fallback rung (#780)', () => {
     // resolver's promise is that a candidate is accepted by being CALLED.
     const frame = await nativeZstdFrame();
     setNativeZstdDecompressCandidatesOverride({
-      bunGlobal: () => { throw new TypeError('binding.ZstdDecompress is not a constructor'); },
+      bunGlobal: () => {
+        throw new TypeError('binding.ZstdDecompress is not a constructor');
+      },
     });
 
     expect(await compressorFor('zstd').decompress(frame)).toEqual(PAYLOAD);
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(MEASURED_AFTER_DECODING);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(MEASURED_AFTER_DECODING);
   });
 
   test('resetCompressionCache drops the override, not just the memoised resolution', async () => {
@@ -272,8 +273,7 @@ describe('zstd read resolution — the fzstd fallback rung (#780)', () => {
     setNativeZstdDecompressCandidatesOverride({
       nodeZlib: fakeNativeDecoder(decodeLog, { label: 'node:zlib', enforcesCap: false }),
     });
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(MEASURED_AFTER_DECODING);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(MEASURED_AFTER_DECODING);
     const callsBeforeReset = decodeLog.length;
     expect(callsBeforeReset).toBeGreaterThan(0);
 
@@ -282,12 +282,10 @@ describe('zstd read resolution — the fzstd fallback rung (#780)', () => {
     // Real detection is back, so the read is served by a decoder that takes the
     // bound — two independent readings of that: the wording flips to the
     // allocation-time one, and the fake is never called again.
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
-    expect(
-      decodeLog.length,
-      'the substituted decoder ran again, so the override outlived resetCompressionCache',
-    ).toBe(callsBeforeReset);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
+    expect(decodeLog.length, 'the substituted decoder ran again, so the override outlived resetCompressionCache').toBe(
+      callsBeforeReset,
+    );
   });
 });
 
@@ -346,7 +344,7 @@ describe('zstd read resolution — the fzstd rung is the real peer, not just the
     ).toEqual(PAYLOAD);
   });
 
-  test('a truncated frame comes back through the fzstd rung in fzstd\'s own error vocabulary', async () => {
+  test("a truncated frame comes back through the fzstd rung in fzstd's own error vocabulary", async () => {
     const frame = await nativeZstdFrame();
     const truncatedFrame = frame.subarray(0, frame.length - 3);
     expect(
@@ -359,7 +357,7 @@ describe('zstd read resolution — the fzstd rung is the real peer, not just the
     expect(failure).toBeInstanceOf(Error);
     expect(
       (failure as { code?: unknown }).code,
-      'the rung reported in some other decoder\'s vocabulary, so its body is not fzstd',
+      "the rung reported in some other decoder's vocabulary, so its body is not fzstd",
     ).toBe(ZstdErrorCode.UnexpectedEOF);
   });
 });
@@ -404,18 +402,13 @@ describe('zstd read resolution — the arm below the last rung (#1419)', () => {
 
     // The premises first, because each of them failing would leave the assertion
     // below passing for a reason that has nothing to do with the arm.
-    expect(
-      output,
-      'the child could not write a zstd frame, so it never had native zstd to suppress',
-    ).toMatch(/^wrote=\d+$/m);
-    expect(
-      output,
-      'a missing fzstd broke the NATIVE read, so the peer is being consulted above the natives',
-    ).toContain('native-read=ok');
-    expect(
-      output,
-      'the resolver plugin did not fire, so the child still had fzstd and proved nothing',
-    ).toContain('peer-import=failed');
+    expect(output, 'the child could not write a zstd frame, so it never had native zstd to suppress').toMatch(/^wrote=\d+$/m);
+    expect(output, 'a missing fzstd broke the NATIVE read, so the peer is being consulted above the natives').toContain(
+      'native-read=ok',
+    );
+    expect(output, 'the resolver plugin did not fire, so the child still had fzstd and proved nothing').toContain(
+      'peer-import=failed',
+    );
 
     const armLine = output.split(/\r?\n/).find((line) => line.startsWith('no-decompressor='));
     expect(armLine, `the fixture printed no verdict; stdout: ${output}`).toBeDefined();
@@ -423,16 +416,14 @@ describe('zstd read resolution — the arm below the last rung (#1419)', () => {
     // At the START, not somewhere inside: the arm exists to REPLACE the loader's
     // error, and one that merely appended this would read the same to a grep.
     expect(message).toMatch(/^No zstd decompressor available\./);
-    expect(
-      message,
-      'the arm named no way forward, which is the whole of what it adds over rethrowing',
-    ).toContain('npm install fzstd');
+    expect(message, 'the arm named no way forward, which is the whole of what it adds over rethrowing').toContain(
+      'npm install fzstd',
+    );
     // …and the loader's own text survives as the cause, so "the peer is not
     // installed" stays distinguishable from "the peer is installed and broken".
-    expect(
-      message,
-      'the arm discarded the underlying failure, leaving nothing to tell the two apart',
-    ).toContain("suppressed by the fixture's resolver plugin");
+    expect(message, 'the arm discarded the underlying failure, leaving nothing to tell the two apart').toContain(
+      "suppressed by the fixture's resolver plugin",
+    );
   }, 45_000);
 });
 
@@ -448,8 +439,7 @@ describe('zstd read resolution — rung order (#580)', () => {
     expect(await compressorFor('zstd').decompress(frame)).toEqual(PAYLOAD);
     expect(decodeLog.at(-1)).toBe('node:zlib');
     expect(await zstdDecompressorRung()).toBe('node-zlib');
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(ABORTED_BEFORE_ALLOCATION);
   });
 
   test("Bun's global serves the read when node:zlib has no zstd decoder", async () => {
@@ -463,8 +453,7 @@ describe('zstd read resolution — rung order (#580)', () => {
     expect(decodeLog.at(-1)).toBe('Bun');
     expect(await zstdDecompressorRung()).toBe('bun-global');
     // No options parameter to carry a bound, so this rung is a post-mortem too.
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(MEASURED_AFTER_DECODING);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(MEASURED_AFTER_DECODING);
   });
 
   test('a node:zlib that decodes but ignores the bound still serves the read', async () => {
@@ -486,8 +475,7 @@ describe('zstd read resolution — rung order (#580)', () => {
 
     expect(await compressorFor('zstd').decompress(frame)).toEqual(PAYLOAD);
     expect(decodeLog.at(-1)).toBe('node:zlib');
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(MEASURED_AFTER_DECODING);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(MEASURED_AFTER_DECODING);
   });
 });
 
@@ -557,13 +545,11 @@ describe('zstd read resolution — the runtime read behind the Bun rung (#780)',
     const truncated = frame.subarray(0, frame.length - 3);
     const failure = await failureOf(() => compressorFor('zstd').decompress(truncated));
     expect(failure).toBeInstanceOf(Error);
-    expect(
-      (failure as { code?: unknown }).code,
-      'the read fell through to fzstd, so nothing read the Bun global',
-    ).not.toBe(ZstdErrorCode.UnexpectedEOF);
+    expect((failure as { code?: unknown }).code, 'the read fell through to fzstd, so nothing read the Bun global').not.toBe(
+      ZstdErrorCode.UnexpectedEOF,
+    );
     // No options parameter to carry a bound, so this rung is a post-mortem.
-    await expect(compressorFor('zstd').decompress(frame, 16))
-      .rejects.toThrow(MEASURED_AFTER_DECODING);
+    await expect(compressorFor('zstd').decompress(frame, 16)).rejects.toThrow(MEASURED_AFTER_DECODING);
   });
 
   test('and it verifies the content checksum, which the pure-JS fallback does not', async () => {
@@ -576,10 +562,9 @@ describe('zstd read resolution — the runtime read behind the Bun rung (#780)',
     });
     const corruptedFrame = Uint8Array.from(checksummedFrame);
     corruptedFrame[corruptedFrame.length - 1] ^= 0xff;
-    expect(
-      fzstdDecompress(corruptedFrame),
-      'fzstd refused these bytes, so they no longer separate the two rungs',
-    ).toEqual(PAYLOAD);
+    expect(fzstdDecompress(corruptedFrame), 'fzstd refused these bytes, so they no longer separate the two rungs').toEqual(
+      PAYLOAD,
+    );
 
     suppressNodeZlibZstd();
     await expect(compressorFor('zstd').decompress(corruptedFrame)).rejects.toThrow();

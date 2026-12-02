@@ -1,11 +1,5 @@
 import { describe, expect, it, afterEach } from 'bun:test';
-import {
-  ConsoleLogger,
-  DISPLAY_NAME_FIELD,
-  JsonLogger,
-  LogLevel,
-  type JsonLogSink,
-} from '../../../src/Logger.js';
+import { ConsoleLogger, DISPLAY_NAME_FIELD, JsonLogger, LogLevel, type JsonLogSink } from '../../../src/Logger.js';
 import { LogContext, type LogContextData } from '../../../src/LogContext.js';
 import { formatJsonLine, formatTextLine } from '../../../src/logging/LogFormat.js';
 import type { LogRecord } from '../../../src/logging/LogRecord.js';
@@ -36,17 +30,14 @@ function withoutTimestamp(line: string): string {
 }
 
 /** Capture what `ConsoleLogger` passes to `console.*` for one call. */
-function consoleLoggerLine(
-  level: LogLevel,
-  source: string,
-  staticFields: LogContextData,
-  message: string,
-): string {
+function consoleLoggerLine(level: LogLevel, source: string, staticFields: LogContextData, message: string): string {
   const captured: string[] = [];
   const methods = ['debug', 'log', 'warn', 'error'] as const;
   const originals = methods.map((method) => console[method]);
   for (const method of methods) {
-    console[method] = ((line: string) => { captured.push(line); }) as typeof console.log;
+    console[method] = ((line: string) => {
+      captured.push(line);
+    }) as typeof console.log;
   }
   try {
     const logger = new ConsoleLogger(LogLevel.Debug, source, staticFields);
@@ -55,20 +46,21 @@ function consoleLoggerLine(
     else if (level === LogLevel.Warn) logger.warn(message);
     else logger.error(message);
   } finally {
-    methods.forEach((method, index) => { console[method] = originals[index]!; });
+    methods.forEach((method, index) => {
+      console[method] = originals[index]!;
+    });
   }
   return captured[0]!;
 }
 
 /** Capture the NDJSON line `JsonLogger` writes for one call. */
-function jsonLoggerLine(
-  source: string,
-  staticFields: LogContextData,
-  message: string,
-  args: unknown[],
-): string {
+function jsonLoggerLine(source: string, staticFields: LogContextData, message: string, args: unknown[]): string {
   const lines: string[] = [];
-  const sink: JsonLogSink = { write: (line) => { lines.push(line); } };
+  const sink: JsonLogSink = {
+    write: (line) => {
+      lines.push(line);
+    },
+  };
   const logger = new JsonLogger(LogLevel.Debug, source, staticFields, sink);
   logger.info(message, ...args);
   return lines[0]!.slice(0, -1); // strip the '\n' JsonLogger appends
@@ -80,11 +72,13 @@ describe('formatTextLine', () => {
   });
 
   it('renders source, display name and the field suffix', () => {
-    const line = formatTextLine(record({
-      source: 'actor-ts://app/user/order',
-      displayName: 'Order 42',
-      fields: { [DISPLAY_NAME_FIELD]: 'Order 42', correlationId: 'abc' },
-    }));
+    const line = formatTextLine(
+      record({
+        source: 'actor-ts://app/user/order',
+        displayName: 'Order 42',
+        fields: { [DISPLAY_NAME_FIELD]: 'Order 42', correlationId: 'abc' },
+      }),
+    );
     expect(line).toBe(
       '[2026-08-12T09:41:02.113Z] INFO  actor-ts://app/user/order - Order 42 - placing order {correlationId=abc}',
     );
@@ -101,11 +95,13 @@ describe('formatTextLine', () => {
   });
 
   it('keeps a dynamic display name in the suffix when it differs from the static one', () => {
-    const line = formatTextLine(record({
-      source: 'actor-ts://app/user/order',
-      displayName: 'Order 42',
-      fields: { [DISPLAY_NAME_FIELD]: 'spoofed' },
-    }));
+    const line = formatTextLine(
+      record({
+        source: 'actor-ts://app/user/order',
+        displayName: 'Order 42',
+        fields: { [DISPLAY_NAME_FIELD]: 'spoofed' },
+      }),
+    );
     expect(line).toContain('- Order 42 - placing order');
     expect(line).toEndWith('{displayName=spoofed}');
   });
@@ -132,13 +128,17 @@ describe('formatTextLine', () => {
     it('matches with a source, a display name and static fields', () => {
       const source = 'actor-ts://app/user/order';
       const staticFields = { [DISPLAY_NAME_FIELD]: 'Order 42', shardId: 7 };
-      expect(withoutTimestamp(formatTextLine(record({
-        source,
-        displayName: 'Order 42',
-        fields: staticFields,
-      })))).toBe(
-        withoutTimestamp(consoleLoggerLine(LogLevel.Info, source, staticFields, 'placing order')),
-      );
+      expect(
+        withoutTimestamp(
+          formatTextLine(
+            record({
+              source,
+              displayName: 'Order 42',
+              fields: staticFields,
+            }),
+          ),
+        ),
+      ).toBe(withoutTimestamp(consoleLoggerLine(LogLevel.Info, source, staticFields, 'placing order')));
     });
 
     it('matches for every level', () => {
@@ -152,25 +152,32 @@ describe('formatTextLine', () => {
     it('matches when the MDC contributes fields', () => {
       const staticFields = { component: 'orders' };
       const dynamic = { correlationId: 'abc-123' };
-      const line = LogContext.run(dynamic, () =>
-        consoleLoggerLine(LogLevel.Info, 'src', staticFields, 'placing order'));
-      expect(withoutTimestamp(formatTextLine(record({
-        source: 'src',
-        fields: { ...staticFields, ...dynamic },
-      })))).toBe(withoutTimestamp(line));
+      const line = LogContext.run(dynamic, () => consoleLoggerLine(LogLevel.Info, 'src', staticFields, 'placing order'));
+      expect(
+        withoutTimestamp(
+          formatTextLine(
+            record({
+              source: 'src',
+              fields: { ...staticFields, ...dynamic },
+            }),
+          ),
+        ),
+      ).toBe(withoutTimestamp(line));
     });
   });
 });
 
 describe('formatJsonLine', () => {
   it('emits ts, level, source, msg and the merged fields in order', () => {
-    const line = formatJsonLine(record({
-      source: 'actor-ts://app/user/order',
-      fields: { correlationId: 'abc' },
-    }));
+    const line = formatJsonLine(
+      record({
+        source: 'actor-ts://app/user/order',
+        fields: { correlationId: 'abc' },
+      }),
+    );
     expect(line).toBe(
       '{"ts":"2026-08-12T09:41:02.113Z","level":"info","source":"actor-ts://app/user/order",'
-      + '"msg":"placing order","correlationId":"abc"}',
+        + '"msg":"placing order","correlationId":"abc"}',
     );
   });
 
@@ -193,9 +200,13 @@ describe('formatJsonLine', () => {
   it('survives BigInt, circular and function values', () => {
     const circular: Record<string, unknown> = { id: 1 };
     circular['self'] = circular;
-    const parsed = JSON.parse(formatJsonLine(record({
-      args: [{ big: 10n, fn: () => {}, circular }],
-    })));
+    const parsed = JSON.parse(
+      formatJsonLine(
+        record({
+          args: [{ big: 10n, fn: () => {}, circular }],
+        }),
+      ),
+    );
     expect(parsed.args[0].big).toBe('10');
     expect(parsed.args[0]).not.toHaveProperty('fn');
     expect(parsed.args[0].circular.self).toBe('[Circular]');
@@ -206,13 +217,14 @@ describe('formatJsonLine', () => {
       const source = 'actor-ts://app/user/order';
       const staticFields = { component: 'orders', shardId: 7 };
       const dynamic = { correlationId: 'abc-123' };
-      const legacy = LogContext.run(dynamic, () =>
-        jsonLoggerLine(source, staticFields, 'placing order', [{ items: 42 }]));
-      const mine = formatJsonLine(record({
-        source,
-        fields: { ...staticFields, ...dynamic },
-        args: [{ items: 42 }],
-      }));
+      const legacy = LogContext.run(dynamic, () => jsonLoggerLine(source, staticFields, 'placing order', [{ items: 42 }]));
+      const mine = formatJsonLine(
+        record({
+          source,
+          fields: { ...staticFields, ...dynamic },
+          args: [{ items: 42 }],
+        }),
+      );
       // Same keys, same order — a parser that reads positionally keeps working.
       expect(Object.keys(JSON.parse(mine))).toEqual(Object.keys(JSON.parse(legacy)));
       const stripTimestamp = (line: string) => line.replace(/"ts":"[^"]+"/, '"ts":"[ts]"');

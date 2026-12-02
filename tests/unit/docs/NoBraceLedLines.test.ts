@@ -117,9 +117,7 @@ function braceLedLines(source: string): ReadonlyArray<{ line: number; text: stri
 }
 
 const pages = documentationPages(DOCS_ROOT);
-const sources: ReadonlyMap<string, string> = new Map(
-  pages.map((page) => [page, readFileSync(join(DOCS_ROOT, page), 'utf8')]),
-);
+const sources: ReadonlyMap<string, string> = new Map(pages.map((page) => [page, readFileSync(join(DOCS_ROOT, page), 'utf8')]));
 
 describe('documentation lines never start with `{` outside a code fence', () => {
   test('the scanner saw the documentation, both languages, and fences it had to skip', () => {
@@ -135,11 +133,17 @@ describe('documentation lines never start with `{` outside a code fence', () => 
   });
 
   test('the shapes that broke, or nearly broke, the build are what the scanner flags', () => {
-    expect(braceLedLines('text: `pool.run(task, [bytes.buffer],\n{ transfer: [bytes.buffer] })`.  More.\n'))
-      .toEqual([{ line: 2, text: '{ transfer: [bytes.buffer] })`.  More.' }]);
-    expect(braceLedLines('1. The mediator looks up `Map<topic,\n   { local, remoteNodes }>`.\n'))
-      .toEqual([{ line: 2, text: '   { local, remoteNodes }>`.' }]);
-    expect(braceLedLines('---\ntitle: "{ not: mdx }"\n---\n\nprose\n\n```ts\n{ a: 1 }\n```\n\n````md\n```\n{ nested: fence }\n```\n````\n')).toEqual([]);
+    expect(braceLedLines('text: `pool.run(task, [bytes.buffer],\n{ transfer: [bytes.buffer] })`.  More.\n')).toEqual([
+      { line: 2, text: '{ transfer: [bytes.buffer] })`.  More.' },
+    ]);
+    expect(braceLedLines('1. The mediator looks up `Map<topic,\n   { local, remoteNodes }>`.\n')).toEqual([
+      { line: 2, text: '   { local, remoteNodes }>`.' },
+    ]);
+    expect(
+      braceLedLines(
+        '---\ntitle: "{ not: mdx }"\n---\n\nprose\n\n```ts\n{ a: 1 }\n```\n\n````md\n```\n{ nested: fence }\n```\n````\n',
+      ),
+    ).toEqual([]);
   });
 
   test('no page has one, outside the allow-list', () => {
@@ -150,14 +154,12 @@ describe('documentation lines never start with `{` outside a code fence', () => 
         offences.push({ page, line: hit.line, text: hit.text });
       }
     }
-    const report = offences
-      .map((o) => `  ${o.page}:${o.line}: ${o.text.trim()}`)
-      .join('\n');
+    const report = offences.map((o) => `  ${o.page}:${o.line}: ${o.text.trim()}`).join('\n');
     expect(
       offences,
       `${offences.length} documentation line(s) start with '{' outside a code fence — MDX parses such a line `
-      + 'as a flow expression before it looks at inline code, so a wrapped code span there breaks or '
-      + `mis-renders the page. Rewrap so the '{' is not first on its line:\n${report}`,
+        + 'as a flow expression before it looks at inline code, so a wrapped code span there breaks or '
+        + `mis-renders the page. Rewrap so the '{' is not first on its line:\n${report}`,
     ).toEqual([]);
   });
 

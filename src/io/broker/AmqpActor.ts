@@ -166,9 +166,13 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
   /** Names a target that never acknowledges, once — across reconnects (#1877). */
   private readonly silentTargets = new BrokerSilentTargetWatch('AmqpActor', (line) => this.log.warn(line));
 
-  constructor(options: AmqpOptions = {}) { super(options); }
+  constructor(options: AmqpOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.amqp.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.amqp.root;
+  }
   protected builtInDefaultOptions(): Partial<AmqpOptionsType> {
     return {
       prefetch: 1,
@@ -180,13 +184,23 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
   protected readOptionsFromConfig(config: Config): Partial<AmqpOptionsType> {
     return readAmqpOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_AMQP_LEAVES; }
-  protected requiredOptions(): ReadonlyArray<keyof AmqpOptionsType> { return ['url']; }
-  protected override optionsValidator(): AmqpOptionsValidator { return new AmqpOptionsValidator(); }
-  protected endpointLabel(): string { return this.options.url ?? '<unknown>'; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_AMQP_LEAVES;
+  }
+  protected requiredOptions(): ReadonlyArray<keyof AmqpOptionsType> {
+    return ['url'];
+  }
+  protected override optionsValidator(): AmqpOptionsValidator {
+    return new AmqpOptionsValidator();
+  }
+  protected endpointLabel(): string {
+    return this.options.url ?? '<unknown>';
+  }
 
   /** @internal Test seam — override to inject a fake amqplib module. */
-  protected amqpModule(): Promise<AmqpModuleLike> { return amqpLazy.get(); }
+  protected amqpModule(): Promise<AmqpModuleLike> {
+    return amqpLazy.get();
+  }
 
   protected async connectImplementation(): Promise<void> {
     const amqp = await this.amqpModule();
@@ -212,10 +226,14 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
       }
       const target = binding.target;
       const queueName = binding.queue;
-      await channel.consume(queueName, (message) => {
-        if (!message) return;
-        this.onDelivery(channel, queueName, target, message);
-      }, { noAck: false });
+      await channel.consume(
+        queueName,
+        (message) => {
+          if (!message) return;
+          this.onDelivery(channel, queueName, target, message);
+        },
+        { noAck: false },
+      );
     }
   }
 
@@ -224,12 +242,7 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
    * say.  Runs on amqplib's callback, not the actor thread — it touches only
    * the channel it was handed and the tracker of that connection.
    */
-  private onDelivery(
-    channel: AmqpChannelLike,
-    queue: string,
-    target: ActorRef<AmqpDelivery>,
-    message: AmqpRawMessage,
-  ): void {
+  private onDelivery(channel: AmqpChannelLike, queue: string, target: ActorRef<AmqpDelivery>, message: AmqpRawMessage): void {
     const ackToken = this.nextAcknowledgmentToken++;
     const attempt = this.attemptOf(queue, message);
     const delivery: AmqpDelivery = {
@@ -287,11 +300,14 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
    * Returns whether it did; `false` leaves the caller to requeue as before.
    */
   private giveUpIfExhausted(
-    channel: AmqpChannelLike, delivery: AmqpDelivery, message: AmqpRawMessage, attempt: AmqpDeliveryAttempt,
+    channel: AmqpChannelLike,
+    delivery: AmqpDelivery,
+    message: AmqpRawMessage,
+    attempt: AmqpDeliveryAttempt,
   ): boolean {
     const policy = this.poisonMessagePolicy;
     if (policy === null || channel !== this.channel) return false;
-    const failed = attempt.key === null ? attempt.number ?? 1 : this.attempts.recordFailure(attempt.key);
+    const failed = attempt.key === null ? (attempt.number ?? 1) : this.attempts.recordFailure(attempt.key);
     if (failed < policy.maxAttempts) return false;
     if (attempt.key !== null) this.attempts.forget(attempt.key);
     try {
@@ -348,8 +364,16 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
     this.acknowledgments?.cancelAll('AmqpActor: disconnecting before the target replied');
     this.acknowledgments = null;
     this.pendingAcks.clear();
-    try { await channel?.close(); } catch { /* ignore */ }
-    try { await this.connection?.close(); } catch { /* ignore */ }
+    try {
+      await channel?.close();
+    } catch {
+      /* ignore */
+    }
+    try {
+      await this.connection?.close();
+    } catch {
+      /* ignore */
+    }
     this.connection = null;
   }
 
@@ -367,9 +391,12 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
     // but never throws back from `publish()`.  We surface that
     // here by coercing to Buffer; Buffer IS a Uint8Array subclass
     // so the public contract still holds.
-    const content = typeof publish.content === 'string'
-      ? Buffer.from(publish.content)
-      : Buffer.isBuffer(publish.content) ? publish.content : Buffer.from(publish.content);
+    const content =
+      typeof publish.content === 'string'
+        ? Buffer.from(publish.content)
+        : Buffer.isBuffer(publish.content)
+          ? publish.content
+          : Buffer.from(publish.content);
     const ok = channel.publish(publish.exchange, publish.routingKey, content, {
       persistent: publish.persistent ?? true,
       headers: publish.headers,
@@ -382,7 +409,9 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
    * How long a full channel buffer may stay full before the channel is given
    * up on.  A method so a test can shorten it; see {@link AMQP_DRAIN_TIMEOUT_MS}.
    */
-  protected drainTimeoutMs(): number { return AMQP_DRAIN_TIMEOUT_MS; }
+  protected drainTimeoutMs(): number {
+    return AMQP_DRAIN_TIMEOUT_MS;
+  }
 
   /**
    * Wait out channel-side backpressure: resolve on `drain`, reject on the
@@ -409,13 +438,13 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
       };
       const onDrain = (): void => settle(null);
       const onClose = (): void => settle(new Error('AmqpActor: channel closed while waiting for drain'));
-      const onError = (cause?: unknown): void => settle(new Error(
-        `AmqpActor: channel failed while waiting for drain: ${cause instanceof Error ? cause.message : String(cause)}`,
-      ));
-      const timer = setTimeout(
-        () => settle(new Error(`AmqpActor: channel did not drain within ${timeoutMs} ms`)),
-        timeoutMs,
-      );
+      const onError = (cause?: unknown): void =>
+        settle(
+          new Error(
+            `AmqpActor: channel failed while waiting for drain: ${cause instanceof Error ? cause.message : String(cause)}`,
+          ),
+        );
+      const timer = setTimeout(() => settle(new Error(`AmqpActor: channel did not drain within ${timeoutMs} ms`)), timeoutMs);
       channel.once('drain', onDrain);
       channel.once('close', onClose);
       channel.once('error', onError);
@@ -470,9 +499,7 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
       try {
         this.channel.nack(pending.message, false, requeue);
       } catch (error) {
-        this.reportAcknowledgmentFailure(
-          command.delivery.queue, error instanceof Error ? error : new Error(String(error)),
-        );
+        this.reportAcknowledgmentFailure(command.delivery.queue, error instanceof Error ? error : new Error(String(error)));
       }
     }
   }
@@ -571,17 +598,19 @@ export interface AmqpChannelLike {
   assertQueue(
     queue: string,
     options: {
-      durable?: boolean; autoDelete?: boolean; exclusive?: boolean;
-      deadLetterExchange?: string; deadLetterRoutingKey?: string;
+      durable?: boolean;
+      autoDelete?: boolean;
+      exclusive?: boolean;
+      deadLetterExchange?: string;
+      deadLetterRoutingKey?: string;
     },
   ): Promise<unknown>;
   bindQueue(queue: string, exchange: string, routingKey: string): Promise<unknown>;
-  consume(
-    queue: string, onMessage: (message: AmqpRawMessage | null) => void,
-    options: { noAck?: boolean },
-  ): Promise<unknown>;
+  consume(queue: string, onMessage: (message: AmqpRawMessage | null) => void, options: { noAck?: boolean }): Promise<unknown>;
   publish(
-    exchange: string, routingKey: string, content: Uint8Array,
+    exchange: string,
+    routingKey: string,
+    content: Uint8Array,
     options: { persistent?: boolean; headers?: Readonly<Record<string, unknown>>; contentType?: string },
   ): boolean;
   ack(message: AmqpRawMessage): void;
@@ -606,6 +635,6 @@ export interface AmqpModuleLike {
   connect(url: string, socketOptions?: BrokerDriverTlsOptions): Promise<AmqpConnectionLike>;
 }
 
-const amqpLazy: Lazy<Promise<AmqpModuleLike>> = Lazy.of(
-  () => lazyImportModule<AmqpModuleLike>('amqplib', { context: 'AmqpActor' }),
+const amqpLazy: Lazy<Promise<AmqpModuleLike>> = Lazy.of(() =>
+  lazyImportModule<AmqpModuleLike>('amqplib', { context: 'AmqpActor' }),
 );

@@ -46,7 +46,9 @@ function mockSocket(): MockSocket {
   return {
     ended: false,
     write(): void {},
-    end(): void { this.ended = true; },
+    end(): void {
+      this.ended = true;
+    },
   };
 }
 
@@ -56,10 +58,16 @@ class RecordingLogger implements Logger {
   constructor(private readonly root: RecordingLogger | null = null) {}
   debug(): void {}
   info(): void {}
-  warn(message: string): void { (this.root ?? this).warnings.push(message); }
+  warn(message: string): void {
+    (this.root ?? this).warnings.push(message);
+  }
   error(): void {}
-  withSource(): Logger { return new RecordingLogger(this.root ?? this); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.root ?? this); }
+  withSource(): Logger {
+    return new RecordingLogger(this.root ?? this);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.root ?? this);
+  }
 }
 
 interface TransportInternals {
@@ -78,26 +86,28 @@ function handBuiltFrame(message: unknown): Uint8Array {
 
 /** One value per tag name; each is encoded by the real encoder, so the tag is well-formed. */
 const SAMPLES: Readonly<Record<JsonTreeTagName, unknown>> = {
-  'date': new Date(0),
-  'bytes': new Uint8Array([1]),
-  'map': new Map([['a', 1]]),
-  'set': new Set([1]),
+  date: new Date(0),
+  bytes: new Uint8Array([1]),
+  map: new Map([['a', 1]]),
+  set: new Set([1]),
   'bidirectional-map': new BidirectionalMap([['a', 1]]),
   'bidirectional-multi-map': new BidirectionalMultiMap([['a', 1]]),
-  'bigint': 1n,
-  'number': Number.NaN,
-  'undefined': [undefined],
+  bigint: 1n,
+  number: Number.NaN,
+  undefined: [undefined],
   // Deliberately catastrophic (js/redos): the test proves this pattern is refused
   // before it is ever compiled, so it has to be one that would backtrack.
-  'regexp': /(a+)+$/g,
-  'url': new URL('file:///etc/passwd'),
-  'error': new TypeError('x'),
+  regexp: /(a+)+$/g,
+  url: new URL('file:///etc/passwd'),
+  error: new TypeError('x'),
   'typed-array': new Float64Array([1]),
 };
 
 function envelopeCarrying(name: JsonTreeTagName): unknown {
   return {
-    kind: 'envelope', to: '/user/target', from: null,
+    kind: 'envelope',
+    to: '/user/target',
+    from: null,
     body: { value: encodeJsonTree(SAMPLES[name], { undefinedValues: 'omit' }) },
   };
 }
@@ -117,17 +127,34 @@ function receiver(options?: TcpTransportOptions): {
   const socket = mockSocket();
   const internals = transport as unknown as TransportInternals;
   internals.attachInbound(socket);
-  internals.onData(socket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peer.toJSON() }));
+  internals.onData(
+    socket,
+    encodeFrame({
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: peer.toJSON(),
+    }),
+  );
   const received: WireMessage[] = [];
-  transport.setHandler((_from, message) => { received.push(message); });
+  transport.setHandler((_from, message) => {
+    received.push(message);
+  });
   return { transport, socket, log, received, feed: (frame) => internals.onData(socket, frame) };
 }
 
 describe('the default allow-list — data tags only', () => {
   test('is exactly the data tags: RegExp, undefined, URL and Error are out', () => {
     expect([...DEFAULT_WIRE_ADMITTED_TAGS].sort()).toEqual([
-      'bidirectional-map', 'bidirectional-multi-map', 'bigint', 'bytes', 'date',
-      'map', 'number', 'set', 'typed-array',
+      'bidirectional-map',
+      'bidirectional-multi-map',
+      'bigint',
+      'bytes',
+      'date',
+      'map',
+      'number',
+      'set',
+      'typed-array',
     ]);
   });
 
@@ -177,7 +204,9 @@ describe('the default allow-list — data tags only', () => {
     const log = new RecordingLogger();
     const transport = new TcpTransport(self, log);
     const received: WireMessage[] = [];
-    transport.setHandler((_from, message) => { received.push(message); });
+    transport.setHandler((_from, message) => {
+      received.push(message);
+    });
     try {
       transport.send(self, { kind: 'envelope', to: '/user/target', from: null, body: /x/ });
       await new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -204,7 +233,7 @@ describe('the allow-list is configurable', () => {
     }
   });
 
-  test('FrameDecoder counts what it refused and names the last push\'s refusals', () => {
+  test("FrameDecoder counts what it refused and names the last push's refusals", () => {
     const decoder = new FrameDecoder(undefined, {}, { admittedTags: ['date'] });
     const out = decoder.push(handBuiltFrame(envelopeCarrying('map')));
     expect(out).toEqual([]);
@@ -228,8 +257,7 @@ describe('the allow-list is configurable', () => {
   });
 
   test('an unknown name is refused when the decoder is built, not at the first frame', () => {
-    expect(() => new FrameDecoder(undefined, {}, { admittedTags: ['regex' as JsonTreeTagName] }))
-      .toThrow(/regex/);
+    expect(() => new FrameDecoder(undefined, {}, { admittedTags: ['regex' as JsonTreeTagName] })).toThrow(/regex/);
   });
 });
 
@@ -269,7 +297,8 @@ describe('Cluster reads actor-ts.serialization.wire into the transport it builds
   });
 
   test('a list that admits regexp does not', () => {
-    expect(refusalsUnder(`actor-ts.serialization.wire.admitted-tags = [${[...DEFAULT_WIRE_ADMITTED_TAGS, 'regexp'].join(', ')}]`))
-      .toEqual([]);
+    expect(
+      refusalsUnder(`actor-ts.serialization.wire.admitted-tags = [${[...DEFAULT_WIRE_ADMITTED_TAGS, 'regexp'].join(', ')}]`),
+    ).toEqual([]);
   });
 });

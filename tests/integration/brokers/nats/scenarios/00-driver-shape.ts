@@ -33,10 +33,10 @@ function expectFunction(owner: string, holder: Record<string, unknown>, name: st
 export const scenario: BrokerScenario<NatsContext> = {
   name: 'driver shape — the real modules carry what the stubs declare',
   async run(context) {
-    const transport = await import('@nats-io/transport-node') as unknown as Record<string, unknown>;
-    const jetStream = await import('@nats-io/jetstream') as unknown as Record<string, unknown>;
-    const keyValue = await import('@nats-io/kv') as unknown as Record<string, unknown>;
-    const objectStore = await import('@nats-io/obj') as unknown as Record<string, unknown>;
+    const transport = (await import('@nats-io/transport-node')) as unknown as Record<string, unknown>;
+    const jetStream = (await import('@nats-io/jetstream')) as unknown as Record<string, unknown>;
+    const keyValue = (await import('@nats-io/kv')) as unknown as Record<string, unknown>;
+    const objectStore = (await import('@nats-io/obj')) as unknown as Record<string, unknown>;
 
     // NatsModuleLike / the two JetStream free functions.
     expectFunction('@nats-io/transport-node', transport, 'connect');
@@ -58,8 +58,8 @@ export const scenario: BrokerScenario<NatsContext> = {
       if ('jetstream' in connection) {
         throw new Error(
           'NatsConnection.jetstream() is back. It was removed in v3, and the adapters now '
-          + 'call the free function; if the connection carries it again the two shapes have '
-          + 'diverged and JetStreamActor should be reconsidered rather than left as is.',
+            + 'call the free function; if the connection carries it again the two shapes have '
+            + 'diverged and JetStreamActor should be reconsidered rather than left as is.',
         );
       }
 
@@ -73,7 +73,10 @@ export const scenario: BrokerScenario<NatsContext> = {
       expectFunction('JetStreamClient.consumers', consumers, 'getPushConsumer');
 
       const manager = await (jetStream['jetstreamManager'] as (c: unknown) => Promise<Record<string, unknown>>)(connection);
-      for (const [group, methods] of [['streams', ['add', 'update']], ['consumers', ['add', 'update']]] as const) {
+      for (const [group, methods] of [
+        ['streams', ['add', 'update']],
+        ['consumers', ['add', 'update']],
+      ] as const) {
         const api = manager[group] as Record<string, unknown>;
         for (const method of methods) expectFunction(`JetStreamManager.${group}`, api, method);
       }

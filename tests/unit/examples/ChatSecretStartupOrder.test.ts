@@ -63,7 +63,9 @@ afterAll(() => {
   for (const directory of scratchDirectories) {
     try {
       rmSync(directory, { recursive: true, force: true });
-    } catch { /* the whole point is that it usually is not there */ }
+    } catch {
+      /* the whole point is that it usually is not there */
+    }
   }
 });
 
@@ -104,82 +106,98 @@ async function runBackendWithoutSecret(extraArguments: ReadonlyArray<string> = [
   delete environment[TOKEN_SECRET_VARIABLE];
   delete environment[DEMO_SECRET_OPT_IN_VARIABLE];
 
-  const child = spawn('bun', [
-    backendEntryPoint,
-    '--port', String(await freePort()),
-    '--http-port', String(await freePort()),
-    // Explicitly empty: the port scan would otherwise find whatever cluster
-    // the machine running this already has up.
-    '--seeds', '',
-    '--data-dir', dataDir,
-    ...extraArguments,
-  ], {
-    cwd: repositoryRoot,
-    env: environment,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    // No `shell`, deliberately: `cmd.exe` drops the empty `--seeds ""`
-    // argument, and `--data-dir` then lands in the seed list — the node
-    // fails validating seeds instead of reaching the thing under test.
-  });
+  const child = spawn(
+    'bun',
+    [
+      backendEntryPoint,
+      '--port',
+      String(await freePort()),
+      '--http-port',
+      String(await freePort()),
+      // Explicitly empty: the port scan would otherwise find whatever cluster
+      // the machine running this already has up.
+      '--seeds',
+      '',
+      '--data-dir',
+      dataDir,
+      ...extraArguments,
+    ],
+    {
+      cwd: repositoryRoot,
+      env: environment,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      // No `shell`, deliberately: `cmd.exe` drops the empty `--seeds ""`
+      // argument, and `--data-dir` then lands in the seed list — the node
+      // fails validating seeds instead of reaching the thing under test.
+    },
+  );
 
   let stdout = '';
   let stderr = '';
-  child.stdout.on('data', (chunk: Buffer) => { stdout += chunk.toString('utf-8'); });
-  child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf-8'); });
+  child.stdout.on('data', (chunk: Buffer) => {
+    stdout += chunk.toString('utf-8');
+  });
+  child.stderr.on('data', (chunk: Buffer) => {
+    stderr += chunk.toString('utf-8');
+  });
 
-  const { exitCode, timedOut } = await new Promise<{ exitCode: number | null; timedOut: boolean }>(
-    (resolve) => {
-      const watchdog = setTimeout(() => {
-        try { child.kill('SIGKILL'); } catch { /* already gone */ }
-        resolve({ exitCode: null, timedOut: true });
-      }, CHILD_BUDGET_MS);
-      child.on('exit', (code) => {
-        clearTimeout(watchdog);
-        resolve({ exitCode: code, timedOut: false });
-      });
-    },
-  );
+  const { exitCode, timedOut } = await new Promise<{ exitCode: number | null; timedOut: boolean }>((resolve) => {
+    const watchdog = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        /* already gone */
+      }
+      resolve({ exitCode: null, timedOut: true });
+    }, CHILD_BUDGET_MS);
+    child.on('exit', (code) => {
+      clearTimeout(watchdog);
+      resolve({ exitCode: code, timedOut: false });
+    });
+  });
 
   return { exitCode, stdout, stderr, timedOut, dataDir };
 }
 
 describe('chat sample start-up order for the session secret (#791)', () => {
-  test('a node with no secret stops before it touches anything', async () => {
-    const run = await runBackendWithoutSecret();
+  test(
+    'a node with no secret stops before it touches anything',
+    async () => {
+      const run = await runBackendWithoutSecret();
 
-    expect(run.timedOut, `the backend never exited within ${CHILD_BUDGET_MS}ms`).toBe(false);
-    expect(
-      run.stderr,
-      'the refusal must name the variable the operator has to set',
-    ).toContain(`${TOKEN_SECRET_VARIABLE} is not set`);
-    expect(run.exitCode).toBe(1);
+      expect(run.timedOut, `the backend never exited within ${CHILD_BUDGET_MS}ms`).toBe(false);
+      expect(run.stderr, 'the refusal must name the variable the operator has to set').toContain(
+        `${TOKEN_SECRET_VARIABLE} is not set`,
+      );
+      expect(run.exitCode).toBe(1);
 
-    // The three observable side effects the old ordering left behind.  Each is
-    // a separate way for the check to be "present but too late", so each is
-    // asserted rather than folded into one.
-    expect(
-      run.stdout,
-      'the node bound its cluster transport before deciding it had no secret',
-    ).not.toContain(TRANSPORT_BOUND_LINE);
-    expect(
-      existsSync(run.dataDir),
-      'the node created its data directory before deciding it had no secret',
-    ).toBe(false);
-    expect(
-      run.stdout,
-      'the node registered its SQLite plugins before deciding it had no secret',
-    ).not.toContain('SQLite journal');
-  }, CHILD_BUDGET_MS + 15_000);
+      // The three observable side effects the old ordering left behind.  Each is
+      // a separate way for the check to be "present but too late", so each is
+      // asserted rather than folded into one.
+      expect(run.stdout, 'the node bound its cluster transport before deciding it had no secret').not.toContain(
+        TRANSPORT_BOUND_LINE,
+      );
+      expect(existsSync(run.dataDir), 'the node created its data directory before deciding it had no secret').toBe(false);
+      expect(run.stdout, 'the node registered its SQLite plugins before deciding it had no secret').not.toContain(
+        'SQLite journal',
+      );
+    },
+    CHILD_BUDGET_MS + 15_000,
+  );
 
-  test('`--help` still answers without a secret, because it is the answer', async () => {
-    // The plausible over-broad fix is a module-level check, which would make
-    // the one command that explains the variables the one command that needs
-    // them.  `parseArguments` prints usage and exits 0 before the resolve.
-    const run = await runBackendWithoutSecret(['--help']);
+  test(
+    '`--help` still answers without a secret, because it is the answer',
+    async () => {
+      // The plausible over-broad fix is a module-level check, which would make
+      // the one command that explains the variables the one command that needs
+      // them.  `parseArguments` prints usage and exits 0 before the resolve.
+      const run = await runBackendWithoutSecret(['--help']);
 
-    expect(run.timedOut).toBe(false);
-    expect(run.exitCode).toBe(0);
-    expect(run.stdout).toContain('Usage: bun examples/chat/backend/main.ts');
-    expect(run.stderr).not.toContain(`${TOKEN_SECRET_VARIABLE} is not set`);
-  }, CHILD_BUDGET_MS + 15_000);
+      expect(run.timedOut).toBe(false);
+      expect(run.exitCode).toBe(0);
+      expect(run.stdout).toContain('Usage: bun examples/chat/backend/main.ts');
+      expect(run.stderr).not.toContain(`${TOKEN_SECRET_VARIABLE} is not set`);
+    },
+    CHILD_BUDGET_MS + 15_000,
+  );
 });

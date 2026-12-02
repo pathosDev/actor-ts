@@ -48,9 +48,7 @@ describe('Encryption — deriveSubkey', () => {
    * exact defect this issue removed, only invisible.
    */
   test('rejects a missing info (the JavaScript-caller path)', async () => {
-    const untyped = deriveSubkey as unknown as (
-      key: Uint8Array, pid: string, info?: string,
-    ) => Promise<Uint8Array>;
+    const untyped = deriveSubkey as unknown as (key: Uint8Array, pid: string, info?: string) => Promise<Uint8Array>;
     await expect(untyped(masterKey, 'pid')).rejects.toThrow(/info must be a non-empty string/);
   });
 
@@ -61,9 +59,7 @@ describe('Encryption — deriveSubkey', () => {
   test('a missing info does not silently derive the same subkey as the string "undefined"', async () => {
     // Belt-and-braces: were the guard ever removed, this is what the
     // corpus would quietly be encrypted under.
-    const untyped = deriveSubkey as unknown as (
-      key: Uint8Array, pid: string, info?: string,
-    ) => Promise<Uint8Array>;
+    const untyped = deriveSubkey as unknown as (key: Uint8Array, pid: string, info?: string) => Promise<Uint8Array>;
     await expect(untyped(masterKey, 'pid')).rejects.toThrow();
     const literal = await deriveSubkey(masterKey, 'pid', 'undefined');
     expect(literal.byteLength).toBe(32);
@@ -151,8 +147,7 @@ describe('Encryption — aesGcmEncryptSafe', () => {
   });
 
   test('rejects a wrong-sized subkey', async () => {
-    await expect(aesGcmEncryptSafe(new Uint8Array(16), new Uint8Array([1, 2, 3])))
-      .rejects.toThrow(/32 bytes/);
+    await expect(aesGcmEncryptSafe(new Uint8Array(16), new Uint8Array([1, 2, 3]))).rejects.toThrow(/32 bytes/);
   });
 });
 

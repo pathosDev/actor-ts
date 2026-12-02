@@ -32,7 +32,11 @@ const address = (port: number): NodeAddress => new NodeAddress('sys', 'h', port)
 const key = (port: number): string => address(port).toString();
 
 /** What `Cluster` hands a provider: unreachable peers carry the `unreachable` status. */
-function viewFrom(self: number, unreachablePorts: readonly number[], statuses: Record<number, MemberStatus> = {}): ClusterPartitionView {
+function viewFrom(
+  self: number,
+  unreachablePorts: readonly number[],
+  statuses: Record<number, MemberStatus> = {},
+): ClusterPartitionView {
   const members = [1, 2, 3, 4].map((port) => {
     const status = statuses[port] ?? (unreachablePorts.includes(port) ? 'unreachable' : 'up');
     return new Member(address(port), status, 0, []);
@@ -68,8 +72,8 @@ async function decideTwice(strategy: LeaseMajority, view: ClusterPartitionView):
   return strategy.decide(view);
 }
 
-describe('LeaseMajority on an even split keeps the holder\'s whole side (#1824)', () => {
-  test('only each side\'s lowest member acquires; its side-mate neither acquires nor downs its side', async () => {
+describe("LeaseMajority on an even split keeps the holder's whole side (#1824)", () => {
+  test("only each side's lowest member acquires; its side-mate neither acquires nor downs its side", async () => {
     inMemoryLeaseStore._clear();
     const scheduler = new ManualScheduler();
     const nodes = [1, 2, 3, 4].map((port) => strategyOwnedBy(port, scheduler));
@@ -140,7 +144,7 @@ describe('LeaseMajority on an even split keeps the holder\'s whole side (#1824)'
     }
   });
 
-  test('the holder\'s side-mate survives once the holder\'s decision reaches it as tombstones', async () => {
+  test("the holder's side-mate survives once the holder's decision reaches it as tombstones", async () => {
     inMemoryLeaseStore._clear();
     const scheduler = new ManualScheduler();
     const leftMate = strategyOwnedBy(2, scheduler);

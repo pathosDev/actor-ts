@@ -19,12 +19,7 @@ import { DEFAULT_MAX_RETRY_DELAY_MS } from './Constants.js';
  * `.message` is unaffected.
  */
 function refuse(field: string, reason: string, value: unknown): never {
-  throw new OptionsError(
-    `retry: ${field} ${reason} (got ${OptionsError.renderValue(value)})`,
-    'retry',
-    field,
-    value,
-  );
+  throw new OptionsError(`retry: ${field} ${reason} (got ${OptionsError.renderValue(value)})`, 'retry', field, value);
 }
 
 export type RetryOptions = {
@@ -86,8 +81,7 @@ export type RetryOptions = {
   readonly scheduler?: Scheduler;
 };
 
-const setTimeoutSleep = (ms: number): Promise<void> =>
-  new Promise(resolve => setTimeout(resolve, ms));
+const setTimeoutSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Invoke `factory` up to `options.attempts` times with configurable
@@ -156,12 +150,16 @@ export async function retry<T>(factory: () => Promise<T>, options: RetryOptions)
   // `sleep` first: it is the lower-level door, and a caller who supplied one
   // meant it. A scheduler is the same thing without the adapter (#1424).
   const scheduler = options.scheduler;
-  const sleep = options.sleep
+  const sleep =
+    options.sleep
     ?? (scheduler === undefined
       ? setTimeoutSleep
-      : (ms: number): Promise<void> => new Promise((resolve) => {
-        scheduler.scheduleOnceFunction(ms, () => { resolve(); });
-      }));
+      : (ms: number): Promise<void> =>
+          new Promise((resolve) => {
+            scheduler.scheduleOnceFunction(ms, () => {
+              resolve();
+            });
+          }));
 
   let lastError: unknown;
   for (let attempt = 1; attempt <= max; attempt++) {

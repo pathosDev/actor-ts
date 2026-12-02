@@ -48,9 +48,7 @@ async function startNode(
   } = {},
 ): Promise<Node> {
   const log = new RecordingLogger();
-  let systemOptions = ActorSystemOptions.create()
-    .withLogger(log)
-    .withLogLevel(LogLevel.Info);
+  let systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Info);
   if (options.config !== undefined) systemOptions = systemOptions.withConfig(options.config);
   const system = ActorSystem.create(systemName, systemOptions);
   // Auto-down off and a stability window shorter than one detector round, so
@@ -81,10 +79,11 @@ async function formPair(
 ): Promise<{ seed: Node; peer: Node }> {
   const seed = await startNode(systemName, seedPort, seedOptions);
   const peer = await startNode(systemName, seedPort + 1, { seeds: [`${systemName}@h:${seedPort}`] });
-  await awaitCondition(
-    () => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2,
-    { timeoutMs: 3_000, intervalMs: 25, label: 'both nodes saw a two-member cluster' },
-  );
+  await awaitCondition(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2, {
+    timeoutMs: 3_000,
+    intervalMs: 25,
+    label: 'both nodes saw a two-member cluster',
+  });
   return { seed, peer };
 }
 
@@ -114,10 +113,11 @@ describe('run-coordinated-shutdown-when-down, beyond the self-down (#1456)', () 
     await peer.cluster.transport.shutdown();
     // Gone from the view is the decision applied: it downs and tombstones the
     // peer in one step, and a self-down in the same step would already show.
-    await awaitCondition(
-      () => !seed.cluster.getMembers().some((member) => member.address.toString() === peerKey),
-      { timeoutMs: 4_000, intervalMs: 20, label: 'the seed downed and removed the silent peer' },
-    );
+    await awaitCondition(() => !seed.cluster.getMembers().some((member) => member.address.toString() === peerKey), {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the seed downed and removed the silent peer',
+    });
 
     expect(selfStatusOf(seed)).toBe('up');
     expect(reasons).toEqual([]);
@@ -141,7 +141,9 @@ describe('run-coordinated-shutdown-when-down, beyond the self-down (#1456)', () 
       throw new Error('the broker would not close');
     });
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
     process.on('unhandledRejection', onUnhandled);
 
     try {
@@ -149,7 +151,7 @@ describe('run-coordinated-shutdown-when-down, beyond the self-down (#1456)', () 
       await awaitCondition(() => seed.system.isTerminated, {
         timeoutMs: 4_000,
         intervalMs: 20,
-        label: 'the downed node\'s halted run still ended in the teardown',
+        label: "the downed node's halted run still ended in the teardown",
       });
     } finally {
       process.off('unhandledRejection', onUnhandled);

@@ -57,19 +57,28 @@ describe('the request deadline bounds the header phase', () => {
         for (const waiter of destroyWaiters) waiter();
       },
       once: (): unknown => socket,
-      end: (data?: string): unknown => { wrote += data ?? ''; return socket; },
+      end: (data?: string): unknown => {
+        wrote += data ?? '';
+        return socket;
+      },
     };
     for (const listener of listeners.get('connection') ?? []) listener(socket);
     return {
       server,
-      get wrote() { return wrote; },
+      get wrote() {
+        return wrote;
+      },
       /** Resolve `true` as soon as the guard hangs up, `false` if `withinMs` passes first. */
-      cutWithin: (withinMs: number): Promise<boolean> => new Promise((resolve) => {
-        if (destroyed) { resolve(true); return; }
-        destroyWaiters.push(() => resolve(true));
-        const timer = setTimeout(() => resolve(false), withinMs);
-        (timer as { unref?: () => void }).unref?.();
-      }),
+      cutWithin: (withinMs: number): Promise<boolean> =>
+        new Promise((resolve) => {
+          if (destroyed) {
+            resolve(true);
+            return;
+          }
+          destroyWaiters.push(() => resolve(true));
+          const timer = setTimeout(() => resolve(false), withinMs);
+          (timer as { unref?: () => void }).unref?.();
+        }),
     };
   }
 

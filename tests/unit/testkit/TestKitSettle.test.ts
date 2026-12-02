@@ -21,7 +21,9 @@ import { TestKit } from '../../../src/testkit/TestKit.js';
 /** Records what it is told, so an assertion can be synchronous. */
 class Recorder extends Actor<string> {
   static readonly seen: string[] = [];
-  override onReceive(message: string): void { Recorder.seen.push(message); }
+  override onReceive(message: string): void {
+    Recorder.seen.push(message);
+  }
 }
 
 /**

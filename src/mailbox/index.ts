@@ -21,7 +21,11 @@ export { BoundedMailbox } from './BoundedMailbox.js';
 export { BoundedMailboxOptions, BoundedMailboxOptionsBuilder, BoundedMailboxOptionsValidator } from './BoundedMailboxOptions.js';
 export type { BoundedMailboxOptionsType, BoundedMailboxOverflow } from './BoundedMailboxOptions.js';
 export { PriorityMailbox } from './PriorityMailbox.js';
-export { PriorityMailboxOptions, PriorityMailboxOptionsBuilder, PriorityMailboxOptionsValidator } from './PriorityMailboxOptions.js';
+export {
+  PriorityMailboxOptions,
+  PriorityMailboxOptionsBuilder,
+  PriorityMailboxOptionsValidator,
+} from './PriorityMailboxOptions.js';
 export type { PriorityMailboxOptionsType, PriorityMailboxOverflow } from './PriorityMailboxOptions.js';
 export type { PriorityFunction } from './PriorityMailbox.js';
 export { ControlAwareMailbox } from './ControlAwareMailbox.js';

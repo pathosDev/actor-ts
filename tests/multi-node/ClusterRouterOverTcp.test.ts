@@ -43,26 +43,26 @@ function freePort(): Promise<number> {
 }
 
 async function startNode(systemName: string, port: number, seeds: string[]): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(systemName, systemOptions);
-  const clusterOptions = ClusterOptions.create()
-    .withHost(HOST)
-    .withPort(port)
-    .withSeeds(seeds)
-    .withGossipIntervalMs(30);
+  const clusterOptions = ClusterOptions.create().withHost(HOST).withPort(port).withSeeds(seeds).withGossipIntervalMs(30);
   const cluster = await Cluster.join(sys, clusterOptions);
   const received: string[] = [];
   class Sink extends Actor<string> {
-    override onReceive(message: string): void { received.push(message); }
+    override onReceive(message: string): void {
+      received.push(message);
+    }
   }
   sys.spawn(Sink, 'sink');
   return { sys, cluster, received };
 }
 
 async function stop(node: Node): Promise<void> {
-  try { await node.cluster.leave(); } catch { /* already gone */ }
+  try {
+    await node.cluster.leave();
+  } catch {
+    /* already gone */
+  }
   await node.sys.terminate();
 }
 
@@ -77,7 +77,9 @@ describe('ClusterRouter over TcpTransport (#1813)', () => {
       own.tell('three');
 
       await awaitCondition(() => node.received.length === 3, {
-        timeoutMs: 5_000, intervalMs: 20, label: 'three tells to the local node arrived',
+        timeoutMs: 5_000,
+        intervalMs: 20,
+        label: 'three tells to the local node arrived',
       });
       expect(node.received).toEqual(['one', 'two', 'three']);
     } finally {
@@ -92,7 +94,9 @@ describe('ClusterRouter over TcpTransport (#1813)', () => {
     const nodeB = await startNode(systemName, await freePort(), [`${systemName}@${HOST}:${portA}`]);
     try {
       await awaitCondition(() => nodeA.cluster.upMembers().length === 2, {
-        timeoutMs: 10_000, intervalMs: 25, label: 'both nodes are up in A\'s view',
+        timeoutMs: 10_000,
+        intervalMs: 25,
+        label: "both nodes are up in A's view",
       });
       const routerOptions = ClusterRouterOptions.create<string>()
         .withCluster(nodeA.cluster)
@@ -104,10 +108,13 @@ describe('ClusterRouter over TcpTransport (#1813)', () => {
       // until a delivery lands on each node.  A warm-up still in flight is
       // filtered out of the count below, and the ten are consecutive in the
       // router's mailbox, so round-robin alternates them strictly.
-      await awaitCondition(() => {
-        router.tell('warm-up');
-        return nodeA.received.includes('warm-up') && nodeB.received.includes('warm-up');
-      }, { timeoutMs: 10_000, intervalMs: 50, label: 'the router reached both nodes' });
+      await awaitCondition(
+        () => {
+          router.tell('warm-up');
+          return nodeA.received.includes('warm-up') && nodeB.received.includes('warm-up');
+        },
+        { timeoutMs: 10_000, intervalMs: 50, label: 'the router reached both nodes' },
+      );
 
       for (let i = 0; i < 10; i++) router.tell(`m${i}`);
 

@@ -78,7 +78,9 @@ function harness(name: string, options: Partial<ConsumerControllerOptionsType<st
   const consumer = kit.system.spawn<Delivery<string>>(() => {
     constructions++;
     controller = new FaultableConsumer({
-      handler: (body) => { handled.push(body); },
+      handler: (body) => {
+        handled.push(body);
+      },
       producerIdleTtlMs: IDLE_TTL_MS,
       maxOutOfOrder: MAX_OUT_OF_ORDER,
       ...options,
@@ -128,7 +130,7 @@ async function deliverAndAwaitAcknowledgment(
   floor: number = seq,
 ): Promise<void> {
   deliver(h, producerId, incarnation, seq, floor);
-  const acknowledgment = await h.acknowledgments.receiveOne(4_000) as Acknowledgment;
+  const acknowledgment = (await h.acknowledgments.receiveOne(4_000)) as Acknowledgment;
   expect(acknowledgment.incarnation).toBe(incarnation);
   expect(acknowledgment.seq).toBe(seq);
 }
@@ -230,7 +232,7 @@ describe('ConsumerController — a producer resuming after its window was droppe
 });
 
 describe('ConsumerController — what a floor may not do (#1862)', () => {
-  test('a floor under an unknown incarnation moves only that incarnation\'s held window, never the live one', async () => {
+  test("a floor under an unknown incarnation moves only that incarnation's held window, never the live one", async () => {
     const h = harness('floor-forged-incarnation');
     await acknowledgeFirstSequences(h);
 
@@ -259,7 +261,7 @@ describe('ConsumerController — what a floor may not do (#1862)', () => {
 
     for (const floor of [5, 0, -1, 1.5, Number.NaN, '4' as unknown as number]) {
       deliver(h, PRODUCER, LIVE, 4, floor);
-      const letter = await h.deadLetters.receiveOne(4_000) as DeadLetter;
+      const letter = (await h.deadLetters.receiveOne(4_000)) as DeadLetter;
       expect((letter.message as Delivery<string>).floor).toBe(floor);
     }
     await h.acknowledgments.expectNoMessage(50);
@@ -305,7 +307,7 @@ describe('ConsumerController — what a floor may not do (#1862)', () => {
       body: bodyOf(PRODUCER, LIVE, ACKNOWLEDGED_BEFORE + 1),
       replyTo: h.acknowledgments as never,
     } as never);
-    const acknowledgment = await h.acknowledgments.receiveOne(4_000) as Acknowledgment;
+    const acknowledgment = (await h.acknowledgments.receiveOne(4_000)) as Acknowledgment;
     expect(acknowledgment.seq).toBe(ACKNOWLEDGED_BEFORE + 1);
     // Admitted out of order into a window waiting at 0, exactly as before.
     expect(h.controller().outOfOrderFor(PRODUCER)).toBe(1);
@@ -342,7 +344,9 @@ describe('ProducerController and ConsumerController — the floor end to end (#1
     );
     const handled: string[] = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (body) => { handled.push(body); },
+      handler: (body) => {
+        handled.push(body);
+      },
       producerIdleTtlMs: IDLE_TTL_MS,
       maxOutOfOrder: MAX_OUT_OF_ORDER,
     });
@@ -369,7 +373,9 @@ describe('ProducerController and ConsumerController — the floor end to end (#1
 
     const settled: Array<string | null> = [];
     const send = (body: string): void => {
-      producer.tell(body, (err) => { settled.push(err === null ? null : err.message); });
+      producer.tell(body, (err) => {
+        settled.push(err === null ? null : err.message);
+      });
     };
     for (let index = 1; index <= ACKNOWLEDGED_BEFORE; index++) send(`m${index}`);
     await awaitCondition(() => settled.length === ACKNOWLEDGED_BEFORE, {
@@ -377,7 +383,11 @@ describe('ProducerController and ConsumerController — the floor end to end (#1
       label: 'the first sends were confirmed',
     });
     // Each first send went out before any acknowledgment came back, so all carry floor 1.
-    expect(floors).toEqual([[1, 1], [2, 1], [3, 1]]);
+    expect(floors).toEqual([
+      [1, 1],
+      [2, 1],
+      [3, 1],
+    ]);
 
     scheduler.advance(IDLE_TTL_MS);
     for (let index = ACKNOWLEDGED_BEFORE + 1; index <= ACKNOWLEDGED_BEFORE + RESUMED; index++) send(`m${index}`);

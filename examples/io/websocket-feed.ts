@@ -8,9 +8,7 @@
  * `websocket('/ws', ref)`, and a `WebsocketClientActor` that dials it and
  * inherits reconnect-with-backoff + outbound buffering from BrokerActor.
  */
-import {
-  ActorSystem,
-} from '../../src/index.js';
+import { ActorSystem } from '../../src/index.js';
 import {
   HttpExtensionId,
   WebsocketClientActor,
@@ -20,8 +18,8 @@ import {
   websocketSend,
 } from '../../src/http/index.js';
 
-type Up = { kind: 'tick'; n: number };   // client → server
-type Down = { kind: 'ack'; n: number };  // server → client
+type Up = { kind: 'tick'; n: number }; // client → server
+type Down = { kind: 'ack'; n: number }; // server → client
 
 class EchoServer extends WebsocketServerActor<Down, Up> {
   override onMessage(message: Up): void {
@@ -34,8 +32,12 @@ class Feed extends WebsocketClientActor<Up, Down> {
     const clientOptions = WebsocketClientOptions.create<Up, Down>().withUrl(url);
     super(clientOptions);
   }
-  override onConnected(): void { console.log('[client] connected'); }
-  override onMessage(message: Down): void { console.log('[client] ← ack', message.n); }
+  override onConnected(): void {
+    console.log('[client] connected');
+  }
+  override onMessage(message: Down): void {
+    console.log('[client] ← ack', message.n);
+  }
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

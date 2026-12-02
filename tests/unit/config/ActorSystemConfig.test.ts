@@ -6,13 +6,15 @@ import { MicrotaskDispatcher, ThroughputDispatcher } from '../../../src/Dispatch
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { DEFAULT_ASK_TIMEOUT_MS } from '../../../src/util/Constants.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
-import { DEFAULT_SCATTER_GATHER_TIMEOUT_MS, MINIMUM_ASK_TIMEOUT_FOR_SCATTER_GATHER_MS } from '../../../src/ScatterGatherOptions.js';
+import {
+  DEFAULT_SCATTER_GATHER_TIMEOUT_MS,
+  MINIMUM_ASK_TIMEOUT_FOR_SCATTER_GATHER_MS,
+} from '../../../src/ScatterGatherOptions.js';
 import { RecordingLogger } from '../../util/RecordingLogger.js';
 
 describe('ActorSystem — config integration', () => {
   test('exposes the merged config on `.config`', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger());
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger());
     const sys = ActorSystem.create('cfg', sysOptions);
     // Reference defaults survive.
     expect(sys.config.getString('actor-ts.system.name')).toBe('default');
@@ -23,7 +25,7 @@ describe('ActorSystem — config integration', () => {
   test('accepts a plain object of overrides', async () => {
     const sysOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
-      .withConfig({ 'actor-ts': { cluster: { 'gossip-interval': '100ms' }, sharding: { 'number-of-shards': 32 }, }, });
+      .withConfig({ 'actor-ts': { cluster: { 'gossip-interval': '100ms' }, sharding: { 'number-of-shards': 32 } } });
     const sys = ActorSystem.create('cfg', sysOptions);
     expect(sys.config.getDuration('actor-ts.cluster.gossip-interval')).toBe(100);
     expect(sys.config.getInt('actor-ts.sharding.number-of-shards')).toBe(32);
@@ -34,9 +36,7 @@ describe('ActorSystem — config integration', () => {
 
   test('accepts a Config instance', async () => {
     const overrides = Config.parseString('actor-ts.logger.level = "error"');
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withConfig(overrides);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withConfig(overrides);
     const sys = ActorSystem.create('cfg', sysOptions);
     expect(sys.config.getString('actor-ts.logger.level')).toBe('error');
     await sys.terminate();
@@ -111,7 +111,11 @@ describe('ActorSystem — config integration', () => {
         .withLogger(new NoopLogger())
         .withConfig({ 'actor-ts': { actor: { 'ask-timeout': bad } } });
       let caught: unknown = null;
-      try { ActorSystem.create('cfg', badOptions); } catch (e) { caught = e; }
+      try {
+        ActorSystem.create('cfg', badOptions);
+      } catch (e) {
+        caught = e;
+      }
       expect(caught).toBeInstanceOf(OptionsError);
       expect((caught as OptionsError).field).toBe('ask-timeout');
       expect((caught as OptionsError).message).toContain('actor-ts.actor.ask-timeout');
@@ -206,7 +210,11 @@ describe('ActorSystem — config integration', () => {
         .withConfig({ 'actor-ts': { mailbox: { default: block } } });
       let caught: unknown = null;
       let started: ActorSystem | null = null;
-      try { started = ActorSystem.create('cfg', badOptions); } catch (e) { caught = e; }
+      try {
+        started = ActorSystem.create('cfg', badOptions);
+      } catch (e) {
+        caught = e;
+      }
       await started?.terminate();
       expect(caught).toBeInstanceOf(ConfigError);
       const message = (caught as ConfigError).message;
@@ -242,8 +250,16 @@ describe('ActorSystem — config integration', () => {
       .withConfig({ 'actor-ts': { logger: { level: 'warn' } } })
       .withLogger({
         level: LogLevel.Off, // unused in this assertion
-        debug() {}, info() {}, warn() {}, error() {},
-        withSource() { return this; }, withFields() { return this; },
+        debug() {},
+        info() {},
+        warn() {},
+        error() {},
+        withSource() {
+          return this;
+        },
+        withFields() {
+          return this;
+        },
       });
     const sys = ActorSystem.create('cfg', sysOptions);
     void captured;
@@ -259,7 +275,7 @@ describe('ActorSystem — config integration', () => {
     const sysOptions = ActorSystemOptions.create()
       .withLogger(customLogger)
       .withDispatcher(customDispatcher)
-      .withConfig({ 'actor-ts': { logger: { level: 'debug' }, dispatcher: { default: 'throughput' }, }, });
+      .withConfig({ 'actor-ts': { logger: { level: 'debug' }, dispatcher: { default: 'throughput' } } });
     const sys = ActorSystem.create('cfg', sysOptions);
     expect(sys.log).toBe(customLogger);
     expect(sys.dispatcher).toBe(customDispatcher);
@@ -279,7 +295,11 @@ describe('ActorSystem — config integration', () => {
         .withLogger(new NoopLogger())
         .withConfig({ 'actor-ts': { system: { 'shutdown-drain-timeout': bad } } });
       let caught: unknown = null;
-      try { ActorSystem.create('cfg', badOptions); } catch (e) { caught = e; }
+      try {
+        ActorSystem.create('cfg', badOptions);
+      } catch (e) {
+        caught = e;
+      }
       expect(caught).toBeInstanceOf(ConfigError);
       expect((caught as ConfigError).message).toContain('actor-ts.system.shutdown-drain-timeout');
       expect((caught as ConfigError).message).toContain('finite duration');
@@ -323,12 +343,10 @@ describe('ActorSystem — config integration', () => {
         },
       });
     const sys = ActorSystem.create('cfg', sysOptions);
-    expect(sys.config.getDuration('actor-ts.http.websocket.accept-timeout')).toBe(
+    expect(sys.config.getDuration('actor-ts.http.websocket.accept-timeout')).toBe(Number.POSITIVE_INFINITY);
+    expect(sys.config.getBytes('actor-ts.persistence.snapshot-store.object-storage.max-decompressed-bytes')).toBe(
       Number.POSITIVE_INFINITY,
     );
-    expect(
-      sys.config.getBytes('actor-ts.persistence.snapshot-store.object-storage.max-decompressed-bytes'),
-    ).toBe(Number.POSITIVE_INFINITY);
     // The neighbouring leaves of both blocks keep their shipped finite values,
     // so the opt-out did not arrive as "this block is unchecked".  Compared
     // against the reference layer rather than a literal: the assertion is that
@@ -337,15 +355,14 @@ describe('ActorSystem — config integration', () => {
     expect(sys.config.getBytes('actor-ts.http.websocket.max-frame-bytes')).toBe(
       reference.getBytes('actor-ts.http.websocket.max-frame-bytes'),
     );
-    expect(
-      sys.config.getInt('actor-ts.persistence.snapshot-store.object-storage.keep-n'),
-    ).toBe(reference.getInt('actor-ts.persistence.snapshot-store.object-storage.keep-n'));
+    expect(sys.config.getInt('actor-ts.persistence.snapshot-store.object-storage.keep-n')).toBe(
+      reference.getInt('actor-ts.persistence.snapshot-store.object-storage.keep-n'),
+    );
     await sys.terminate();
   });
 
   test('uses reference defaults when nothing is provided', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger());
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger());
     const sys = ActorSystem.create('cfg', sysOptions);
     // Default dispatcher is "hybrid" (per reference.conf): microtask wakeups
     // with a macrotask yield every 64 units.

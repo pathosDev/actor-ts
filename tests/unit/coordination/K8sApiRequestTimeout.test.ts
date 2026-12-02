@@ -1,11 +1,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { createServer, type Server, type Socket } from 'node:net';
-import {
-  k8sRequest,
-  type K8sFetchClient,
-  type K8sLeaseObject,
-} from '../../../src/coordination/leases/K8sApi.js';
+import { k8sRequest, type K8sFetchClient, type K8sLeaseObject } from '../../../src/coordination/leases/K8sApi.js';
 import { KubernetesLease } from '../../../src/coordination/leases/KubernetesLease.js';
 import { KubernetesLeaseOptions } from '../../../src/coordination/leases/KubernetesLeaseOptions.js';
 import { assertCompletesWithin } from '../../util/AsyncAssertions.js';
@@ -54,7 +50,9 @@ const CA = readFileSync(new URL('../../fixtures/tls/test-ca.pem', import.meta.ur
 /** Accepts connections and holds every socket open without writing a byte. */
 async function serverThatNeverAnswers(): Promise<{ port: number; server: Server; sockets: Set<Socket> }> {
   const sockets = new Set<Socket>();
-  const server = createServer((socket) => { sockets.add(socket); });
+  const server = createServer((socket) => {
+    sockets.add(socket);
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('expected a TCP address');
@@ -63,7 +61,9 @@ async function serverThatNeverAnswers(): Promise<{ port: number; server: Server;
 
 describe('K8sApi — a request the API server never answers (#1529)', () => {
   const cleanups: Array<() => Promise<void>> = [];
-  afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0)) await cleanup();
+  });
 
   async function stalledApiServer(): Promise<number> {
     const { port, server, sockets } = await serverThatNeverAnswers();
@@ -74,67 +74,84 @@ describe('K8sApi — a request the API server never answers (#1529)', () => {
     return port;
   }
 
-  test('the default client rejects within operation-timeout instead of pending', async () => {
-    const port = await stalledApiServer();
-    const started = performance.now();
+  test(
+    'the default client rejects within operation-timeout instead of pending',
+    async () => {
+      const port = await stalledApiServer();
+      const started = performance.now();
 
-    const outcome = k8sRequest(
-      { apiServerUrl: `https://127.0.0.1:${port}`, authToken: 'irrelevant', caCert: CA },
-      { method: 'GET', path: '/apis/coordination.k8s.io/v1/namespaces/default/leases/x', timeoutMs: CEILING_MS },
-    );
+      const outcome = k8sRequest(
+        { apiServerUrl: `https://127.0.0.1:${port}`, authToken: 'irrelevant', caCert: CA },
+        { method: 'GET', path: '/apis/coordination.k8s.io/v1/namespaces/default/leases/x', timeoutMs: CEILING_MS },
+      );
 
-    await expect(assertCompletesWithin(
-      outcome, CEILING_MS + SLACK_MS, 'HUNG: the request was still pending — the bound never fired',
-    )).rejects.toThrow(/k8s request timeout: no answer from 127\.0\.0\.1:\d+ within 300ms/);
-    // Rejected because the deadline fired and not because something failed
-    // first: a refusal or a bad option would come back at once.  Only the
-    // lower bound — the fixture cap above already holds the upper one.
-    expect(performance.now() - started).toBeGreaterThanOrEqual(CEILING_MS * 0.5);
-  }, CEILING_MS + SLACK_MS + 2_000);
+      await expect(
+        assertCompletesWithin(outcome, CEILING_MS + SLACK_MS, 'HUNG: the request was still pending — the bound never fired'),
+      ).rejects.toThrow(/k8s request timeout: no answer from 127\.0\.0\.1:\d+ within 300ms/);
+      // Rejected because the deadline fired and not because something failed
+      // first: a refusal or a bad option would come back at once.  Only the
+      // lower bound — the fixture cap above already holds the upper one.
+      expect(performance.now() - started).toBeGreaterThanOrEqual(CEILING_MS * 0.5);
+    },
+    CEILING_MS + SLACK_MS + 2_000,
+  );
 
-  test('a holder whose API server stalls mid-handshake loses the lease rather than wedging', async () => {
-    // The property the issue names, on the real socket.  Acquire goes through
-    // a stand-in that answers — no lease yet, then created — so the holder
-    // has a lease and a renewal loop; the renewal PUT alone is handed to the
-    // real `node:https` client, aimed at the server that never answers.
-    const port = await stalledApiServer();
-    const acquireAnswered: K8sFetchClient = {
-      request: async (credentials, options) => {
-        if (options.method === 'PUT') {
-          return k8sRequest(credentials, {
-            method: options.method, path: options.path, body: options.body, timeoutMs: options.timeoutMs,
-          });
-        }
-        if (options.method === 'GET') return { status: 404, body: null };
-        if (options.method === 'POST') {
-          const created = options.body as K8sLeaseObject;
-          return { status: 201, body: { ...created, metadata: { ...created.metadata, resourceVersion: '1' } } };
-        }
-        return { status: 200, body: null };
-      },
-    };
-    const options = KubernetesLeaseOptions.create()
-      .withName('stalled-api-server')
-      .withOwner('pod-a')
-      .withNamespace('default')
-      .withTtlMs(15_000)
-      .withRenewalIntervalMs(RENEWAL_MS)
-      .withOperationTimeoutMs(CEILING_MS)
-      .withApiServerUrl(`https://127.0.0.1:${port}`)
-      .withAuthToken('irrelevant')
-      .withCaCert(CA)
-      .withClient(acquireAnswered);
-    const lease = new KubernetesLease(options);
-    cleanups.push(async () => { await lease.release(); });
-    const lost = new Promise<string>((resolve) => { lease.onLost(resolve); });
+  test(
+    'a holder whose API server stalls mid-handshake loses the lease rather than wedging',
+    async () => {
+      // The property the issue names, on the real socket.  Acquire goes through
+      // a stand-in that answers — no lease yet, then created — so the holder
+      // has a lease and a renewal loop; the renewal PUT alone is handed to the
+      // real `node:https` client, aimed at the server that never answers.
+      const port = await stalledApiServer();
+      const acquireAnswered: K8sFetchClient = {
+        request: async (credentials, options) => {
+          if (options.method === 'PUT') {
+            return k8sRequest(credentials, {
+              method: options.method,
+              path: options.path,
+              body: options.body,
+              timeoutMs: options.timeoutMs,
+            });
+          }
+          if (options.method === 'GET') return { status: 404, body: null };
+          if (options.method === 'POST') {
+            const created = options.body as K8sLeaseObject;
+            return { status: 201, body: { ...created, metadata: { ...created.metadata, resourceVersion: '1' } } };
+          }
+          return { status: 200, body: null };
+        },
+      };
+      const options = KubernetesLeaseOptions.create()
+        .withName('stalled-api-server')
+        .withOwner('pod-a')
+        .withNamespace('default')
+        .withTtlMs(15_000)
+        .withRenewalIntervalMs(RENEWAL_MS)
+        .withOperationTimeoutMs(CEILING_MS)
+        .withApiServerUrl(`https://127.0.0.1:${port}`)
+        .withAuthToken('irrelevant')
+        .withCaCert(CA)
+        .withClient(acquireAnswered);
+      const lease = new KubernetesLease(options);
+      cleanups.push(async () => {
+        await lease.release();
+      });
+      const lost = new Promise<string>((resolve) => {
+        lease.onLost(resolve);
+      });
 
-    expect(await lease.acquire()).toBe(true);
-    expect(lease.checkAlive()).toBe(true);
+      expect(await lease.acquire()).toBe(true);
+      expect(lease.checkAlive()).toBe(true);
 
-    const reason = await assertCompletesWithin(
-      lost, RENEWAL_MS + CEILING_MS + SLACK_MS, 'HUNG: the renewal never settled, so onLost never fired',
-    );
-    expect(reason).toMatch(/^renewal error: k8s request timeout: no answer from 127\.0\.0\.1:\d+ within 300ms$/);
-    expect(lease.checkAlive()).toBe(false);
-  }, RENEWAL_MS + CEILING_MS + SLACK_MS + 2_000);
+      const reason = await assertCompletesWithin(
+        lost,
+        RENEWAL_MS + CEILING_MS + SLACK_MS,
+        'HUNG: the renewal never settled, so onLost never fired',
+      );
+      expect(reason).toMatch(/^renewal error: k8s request timeout: no answer from 127\.0\.0\.1:\d+ within 300ms$/);
+      expect(lease.checkAlive()).toBe(false);
+    },
+    RENEWAL_MS + CEILING_MS + SLACK_MS + 2_000,
+  );
 });

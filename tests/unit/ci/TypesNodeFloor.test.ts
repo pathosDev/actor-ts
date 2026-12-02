@@ -54,10 +54,9 @@ function floorMajorOf(manifest: Manifest): number {
   return Number(match[1]);
 }
 
-const dependabotLines: readonly string[] = readFileSync(
-  join(REPOSITORY_ROOT, '.github', 'dependabot.yml'),
-  'utf8',
-).split(/\r?\n/);
+const dependabotLines: readonly string[] = readFileSync(join(REPOSITORY_ROOT, '.github', 'dependabot.yml'), 'utf8').split(
+  /\r?\n/,
+);
 
 type ManifestEntry = {
   /** `bun` or `npm` — the two ecosystems that read a `package.json`. */
@@ -91,13 +90,24 @@ function manifestEntries(): ManifestEntry[] {
     for (const line of lines.slice(1)) {
       if (line.trim() === '' || line.trim().startsWith('#')) continue;
       const single = /^\s*directory:\s*"([^"]+)"\s*$/.exec(line);
-      if (single !== null) { directories.push(single[1]!); inDirectories = false; continue; }
-      if (/^\s*directories:\s*$/.test(line)) { inDirectories = true; continue; }
+      if (single !== null) {
+        directories.push(single[1]!);
+        inDirectories = false;
+        continue;
+      }
+      if (/^\s*directories:\s*$/.test(line)) {
+        inDirectories = true;
+        continue;
+      }
       const item = /^\s*-\s*"([^"]+)"\s*$/.exec(line);
-      if (inDirectories && item !== null) { directories.push(item[1]!); continue; }
+      if (inDirectories && item !== null) {
+        directories.push(item[1]!);
+        continue;
+      }
       inDirectories = false;
     }
-    if (directories.length === 0) throw new Error(`dependabot.yml line ${start + 1}: a ${ecosystem} entry that names no directory`);
+    if (directories.length === 0)
+      throw new Error(`dependabot.yml line ${start + 1}: a ${ecosystem} entry that names no directory`);
     for (const directory of directories) entries.push({ ecosystem, directory, lines });
   });
   return entries;
@@ -165,8 +175,8 @@ describe('@types/node tracks the engines floor in every manifest Dependabot watc
       expect(
         major === undefined ? null : Number(major),
         `${entry.directory} declares @types/node ${JSON.stringify(range)}; the floor is Node ${floor} `
-        + '(package.json engines.node), and types for a newer Node than the toolchain runs on make '
-        + 'newer-Node APIs representable at compile time. Raise the floor and the pins together, or revert the bump.',
+          + '(package.json engines.node), and types for a newer Node than the toolchain runs on make '
+          + 'newer-Node APIs representable at compile time. Raise the floor and the pins together, or revert the bump.',
       ).toBe(floor);
     }
   });
@@ -176,8 +186,8 @@ describe('@types/node tracks the engines floor in every manifest Dependabot watc
       expect(
         ignoresTypesNodeMajors(entry),
         `the Dependabot entry for ${entry.directory} declares @types/node but carries no `
-        + '`ignore: - dependency-name: "@types/node" / version-update:semver-major` rule — '
-        + 'the next major bump arrives tomorrow, merges green and moves the types off the floor (#1601).',
+          + '`ignore: - dependency-name: "@types/node" / version-update:semver-major` rule — '
+          + 'the next major bump arrives tomorrow, merges green and moves the types off the floor (#1601).',
       ).toBe(true);
     }
   });
@@ -191,7 +201,7 @@ describe('@types/node tracks the engines floor in every manifest Dependabot watc
       expect(
         Number(value.split('.')[0]),
         `${file} sets up node-version ${value}; the engines floor is ${floor}, and every leg runs the floor `
-        + 'so that what the types describe is what the runtime is.',
+          + 'so that what the types describe is what the runtime is.',
       ).toBe(floor);
     }
   });

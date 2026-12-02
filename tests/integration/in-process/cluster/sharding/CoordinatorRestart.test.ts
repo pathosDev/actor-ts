@@ -74,7 +74,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(message: WorkCommand): void { delivered.push(message.id); }
+  private onWork(message: WorkCommand): void {
+    delivered.push(message.id);
+  }
 }
 
 /** Records every eviction notice a coordinator sends, so a case can say none went out. */
@@ -130,9 +132,13 @@ class ThrowsOnceWhenArmed implements AllocationStrategy {
 class LatestSnapshotStore implements CoordinatorStateStore {
   latest: CoordinatorStateData | null = null;
 
-  async load(): Promise<CoordinatorStateData | null> { return this.latest; }
+  async load(): Promise<CoordinatorStateData | null> {
+    return this.latest;
+  }
 
-  async save(_typeName: string, state: CoordinatorStateData): Promise<void> { this.latest = state; }
+  async save(_typeName: string, state: CoordinatorStateData): Promise<void> {
+    this.latest = state;
+  }
 }
 
 type JoinedNode = {
@@ -165,16 +171,18 @@ const running: JoinedNode[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    await node.cluster.leave().catch(() => { /* best-effort */ });
-    await node.system.terminate().catch(() => { /* best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
   delivered.length = 0;
 });
 
 async function joinNode(systemName: string, port: number, seeds: string[]): Promise<JoinedNode> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const transport = new RecordingTransport(new NodeAddress(systemName, 'h', port));
   const clusterOptions = ClusterOptions.create()
@@ -228,15 +236,16 @@ function registersEvery(coordinator: CoordinatorView | undefined, addresses: Rea
 }
 
 function hostsEntity(node: JoinedNode, shardId: number, entityId: string): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME), `shard-${shardId}`, entityName(entityId),
-  ]).isSome();
+  return node.system
+    ._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${shardId}`, entityName(entityId)])
+    .isSome();
 }
 
 /** An id whose shard satisfies `wanted`, drawn from a fixed, deterministic list. */
 function entityIdWhere(prefix: string, wanted: (shardId: number) => boolean): string {
-  const id = Array.from({ length: 256 }, (_, i) => `${prefix}-${i}`)
-    .find((candidate) => wanted(hashShardId(candidate, NUM_SHARDS)));
+  const id = Array.from({ length: 256 }, (_, i) => `${prefix}-${i}`).find((candidate) =>
+    wanted(hashShardId(candidate, NUM_SHARDS)),
+  );
   if (id === undefined) throw new Error(`no '${prefix}' id hashes to a wanted shard`);
   return id;
 }
@@ -253,10 +262,13 @@ async function restartCoordinator(seed: Node, strategy: ThrowsOnceWhenArmed): Pr
   const freshId = entityIdWhere('fresh', (shardId) => !homed.has(shardId));
   strategy.armed = true;
   seed.region.tell({ id: freshId, kind: 'work' });
-  await awaitCondition(() => {
-    const now = coordinatorOn(seed);
-    return now !== undefined && now !== before;
-  }, { timeoutMs: 4_000, label: 'the coordinator was restarted (a fresh instance runs)' });
+  await awaitCondition(
+    () => {
+      const now = coordinatorOn(seed);
+      return now !== undefined && now !== before;
+    },
+    { timeoutMs: 4_000, label: 'the coordinator was restarted (a fresh instance runs)' },
+  );
   expect(strategy.throws).toBe(1);
   return freshId;
 }
@@ -270,21 +282,24 @@ async function restartCoordinator(seed: Node, strategy: ThrowsOnceWhenArmed): Pr
  * cached that shard's home and has to ask the coordinator for it.
  */
 async function twoNodes(
-  systemName: string, base: number, otherDetects: boolean, store: CoordinatorStateStore | null,
+  systemName: string,
+  base: number,
+  otherDetects: boolean,
+  store: CoordinatorStateStore | null,
 ): Promise<{ seed: Node; other: Node; strategy: ThrowsOnceWhenArmed; entityId: string; shardId: number }> {
   const strategy = new ThrowsOnceWhenArmed();
   const seedJoined = await joinNode(systemName, base, []);
   const otherJoined = await joinNode(systemName, base + 1, [`${systemName}@h:${base}`]);
-  await awaitCondition(
-    () => seedJoined.cluster.upMembers().length === 2 && otherJoined.cluster.upMembers().length === 2,
-    { timeoutMs: 4_000, label: 'the two-node cluster converged' },
-  );
+  await awaitCondition(() => seedJoined.cluster.upMembers().length === 2 && otherJoined.cluster.upMembers().length === 2, {
+    timeoutMs: 4_000,
+    label: 'the two-node cluster converged',
+  });
   const seed = startRegion(seedJoined, { detect: true, store, strategy });
   const other = startRegion(otherJoined, { detect: otherDetects, store, strategy });
-  await awaitCondition(
-    () => seed.cluster.sharding.isRegistered(TYPE_NAME) && other.cluster.sharding.isRegistered(TYPE_NAME),
-    { timeoutMs: 4_000, label: 'both regions registered' },
-  );
+  await awaitCondition(() => seed.cluster.sharding.isRegistered(TYPE_NAME) && other.cluster.sharding.isRegistered(TYPE_NAME), {
+    timeoutMs: 4_000,
+    label: 'both regions registered',
+  });
   const entityId = entityIdWhere('resident', (shardId) => shardId % 2 === 1);
   const shardId = hashShardId(entityId, NUM_SHARDS);
   other.region.tell({ id: entityId, kind: 'work' });
@@ -302,11 +317,15 @@ describe('a coordinator restarted from a coordinator-state snapshot (#853)', () 
       const store = new LatestSnapshotStore();
       const base = otherDetects ? 62_110 : 62_100;
       const { seed, other, strategy, entityId, shardId } = await twoNodes(
-        `coordinator-restart-seeded-${label}`, base, otherDetects, store,
+        `coordinator-restart-seeded-${label}`,
+        base,
+        otherDetects,
+        store,
       );
       const otherAddress = other.cluster.selfAddress;
       await awaitCondition(
-        () => (store.latest?.regions ?? []).some((region) => region.node.port === otherAddress.port)
+        () =>
+          (store.latest?.regions ?? []).some((region) => region.node.port === otherAddress.port)
           && (store.latest?.shardHome ?? []).some(([homed]) => homed === shardId),
         { timeoutMs: 4_000, label: 'a snapshot naming the second region and its shard was saved' },
       );
@@ -320,15 +339,21 @@ describe('a coordinator restarted from a coordinator-state snapshot (#853)', () 
       // entry is a sweep candidate whatever its beat record, a registration is
       // not.
       const registration: { againAt: number | null } = { againAt: null };
-      await awaitCondition(() => {
-        if (registration.againAt === null
-          && registersEvery(coordinatorOn(seed), [seed.cluster.selfAddress, otherAddress])) {
-          registration.againAt = Date.now();
-        }
-        return seed.transport.evictionNoticesTo.length > 0 || !hostsEntity(other, shardId, entityId);
-      }, { timeoutMs: EVICTION_WATCH_MS, intervalMs: 20, label: 'an eviction after the restart (not expected)' }).then(
-        () => { throw new Error(`a live region was evicted: notices to ${seed.transport.evictionNoticesTo.join(', ')}`); },
-        () => { /* the window ran out with nobody evicted */ },
+      await awaitCondition(
+        () => {
+          if (registration.againAt === null && registersEvery(coordinatorOn(seed), [seed.cluster.selfAddress, otherAddress])) {
+            registration.againAt = Date.now();
+          }
+          return seed.transport.evictionNoticesTo.length > 0 || !hostsEntity(other, shardId, entityId);
+        },
+        { timeoutMs: EVICTION_WATCH_MS, intervalMs: 20, label: 'an eviction after the restart (not expected)' },
+      ).then(
+        () => {
+          throw new Error(`a live region was evicted: notices to ${seed.transport.evictionNoticesTo.join(', ')}`);
+        },
+        () => {
+          /* the window ran out with nobody evicted */
+        },
       );
       expect(seed.transport.evictionNoticesTo).toEqual([]);
       expect(hostsEntity(other, shardId, entityId)).toBe(true);
@@ -340,17 +365,15 @@ describe('a coordinator restarted from a coordinator-state snapshot (#853)', () 
 
 describe('a coordinator restarted with no coordinator-state store (#849)', () => {
   test('knows every live region again, and routes a message for an existing entity', async () => {
-    const { seed, other, strategy, entityId, shardId } = await twoNodes(
-      'coordinator-restart-headless', 62_120, false, null,
-    );
+    const { seed, other, strategy, entityId, shardId } = await twoNodes('coordinator-restart-headless', 62_120, false, null);
 
     await restartCoordinator(seed, strategy);
     const restartedAt = Date.now();
 
-    await awaitCondition(
-      () => registersEvery(coordinatorOn(seed), [seed.cluster.selfAddress, other.cluster.selfAddress]),
-      { timeoutMs: AFTER_RESTART_WITHIN_MS, label: 'every live region registered with the restarted coordinator' },
-    );
+    await awaitCondition(() => registersEvery(coordinatorOn(seed), [seed.cluster.selfAddress, other.cluster.selfAddress]), {
+      timeoutMs: AFTER_RESTART_WITHIN_MS,
+      label: 'every live region registered with the restarted coordinator',
+    });
 
     // The seed's region has never routed to this shard, so it has to ask the
     // coordinator — which knows the answer only from the owner's registration.
@@ -369,7 +392,9 @@ describe('a coordinator restarted with no coordinator-state store (#849)', () =>
   test('delivers on a single node: the message that failed, and every one sent after it', async () => {
     const strategy = new ThrowsOnceWhenArmed();
     const node = startRegion(await joinNode('coordinator-restart-single', 62_130, []), {
-      detect: false, store: null, strategy,
+      detect: false,
+      store: null,
+      strategy,
     });
     await awaitCondition(() => node.cluster.sharding.isRegistered(TYPE_NAME), {
       timeoutMs: 4_000,
@@ -384,13 +409,10 @@ describe('a coordinator restarted with no coordinator-state store (#849)', () =>
     const restartedAt = Date.now();
     for (const id of ['user-2', 'user-3', 'user-4', 'user-5']) node.region.tell({ id, kind: 'work' });
 
-    await awaitCondition(
-      () => ['user-1', 'user-2', 'user-3', 'user-4', 'user-5'].every((id) => delivered.includes(id)),
-      {
-        timeoutMs: AFTER_RESTART_WITHIN_MS,
-        label: 'every message was delivered after the coordinator restart',
-      },
-    );
+    await awaitCondition(() => ['user-1', 'user-2', 'user-3', 'user-4', 'user-5'].every((id) => delivered.includes(id)), {
+      timeoutMs: AFTER_RESTART_WITHIN_MS,
+      label: 'every message was delivered after the coordinator restart',
+    });
     expect(Date.now() - restartedAt).toBeLessThan(AFTER_RESTART_WITHIN_MS * 2);
     expect(registersEvery(coordinatorOn(node), [node.cluster.selfAddress])).toBe(true);
   }, 15_000);

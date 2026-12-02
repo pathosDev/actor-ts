@@ -34,7 +34,9 @@ function withFactor(value: string | undefined, body: () => void): void {
   }
 }
 
-afterEach(() => { resetTimeFactorForTest(); });
+afterEach(() => {
+  resetTimeFactorForTest();
+});
 
 describe('the factor is 1 unless somebody says otherwise', () => {
   test('an unset variable is no scaling', () => {
@@ -47,7 +49,9 @@ describe('the factor is 1 unless somebody says otherwise', () => {
   test('an empty variable is no scaling either', () => {
     // `ACTOR_TS_TEST_TIME_FACTOR=` in a workflow is how a variable ends up
     // present and empty, and it means "unset" rather than "zero".
-    withFactor('', () => { expect(testTimeFactor()).toBe(DEFAULT_TEST_TIME_FACTOR); });
+    withFactor('', () => {
+      expect(testTimeFactor()).toBe(DEFAULT_TEST_TIME_FACTOR);
+    });
   });
 
   test('at the default the deadline is returned untouched, not recomputed', () => {
@@ -77,7 +81,9 @@ describe('a raised factor scales every deadline through it', () => {
   });
 
   test('a factor below 1 is allowed — a fast machine may tighten', () => {
-    withFactor('0.5', () => { expect(scaledMs(1_000)).toBe(500); });
+    withFactor('0.5', () => {
+      expect(scaledMs(1_000)).toBe(500);
+    });
   });
 });
 
@@ -115,7 +121,9 @@ describe('a failure message names the factor, and only when there is one', () =>
   test('the default says nothing', () => {
     // A message mentioning a factor nobody set sends the reader after a
     // setting that is not the cause.
-    withFactor(undefined, () => { expect(describeTimeFactor()).toBe(''); });
+    withFactor(undefined, () => {
+      expect(describeTimeFactor()).toBe('');
+    });
   });
 
   test('a raised factor names itself and the variable that set it', () => {

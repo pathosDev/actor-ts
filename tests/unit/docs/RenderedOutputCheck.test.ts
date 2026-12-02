@@ -17,15 +17,17 @@ import { auditDist, auditPage } from '../../../docs/scripts/check-rendered-outpu
  */
 
 /** A rendered mermaid diagram as the healthy build emits it: stylesheet in the element body. */
-const HEALTHY_DIAGRAM = '<svg id="mermaid-0" aria-roledescription="flowchart-v2" viewBox="0 0 100 40">'
-  + '<style>#mermaid-0{font-family:\'JetBrains Mono\',ui-monospace,monospace;fill:#ccc;}</style>'
+const HEALTHY_DIAGRAM =
+  '<svg id="mermaid-0" aria-roledescription="flowchart-v2" viewBox="0 0 100 40">'
+  + "<style>#mermaid-0{font-family:'JetBrains Mono',ui-monospace,monospace;fill:#ccc;}</style>"
   + '<g><rect/><text>discovery</text></g></svg>';
 
 /**
  * The #1527 shape, verbatim from the broken build: the same stylesheet, but as
  * the value of a `set:html` attribute, with the element body empty.
  */
-const BROKEN_1527_DIAGRAM = '<svg id="mermaid-0" aria-roledescription="flowchart-v2" viewBox="0 0 100 40">'
+const BROKEN_1527_DIAGRAM =
+  '<svg id="mermaid-0" aria-roledescription="flowchart-v2" viewBox="0 0 100 40">'
   + '<style set:html="#mermaid-0{font-family:&#x27;JetBrains Mono&#x27;,ui-monospace,monospace;fill:#ccc;}"></style>'
   + '<g><rect/><text>discovery</text></g></svg>';
 
@@ -47,9 +49,7 @@ describe('check-rendered-output — auditPage', () => {
   });
 
   test('a fence the rehype plugin never turned into an SVG is reported', () => {
-    const { findings } = auditPage(page(
-      '<pre class="astro-code" data-language="mermaid"><code>graph LR; A-->B</code></pre>',
-    ));
+    const { findings } = auditPage(page('<pre class="astro-code" data-language="mermaid"><code>graph LR; A-->B</code></pre>'));
     expect(findings).toEqual(['mermaid-unrendered: 1 fence(s) survived as a code block instead of an SVG']);
   });
 
@@ -64,15 +64,17 @@ describe('check-rendered-output — auditPage', () => {
     // The docs may legitimately *talk about* directives.  Text is not markup:
     // in prose the tag closed before the mention, and in a code sample the
     // angle brackets are entities.  Neither is the failure shape.
-    const { findings } = auditPage(page(
-      '<p>Astro consumes the <code>set:html</code> directive at compile time.</p>'
-      + '<pre><code>&lt;div set:html={raw} /&gt;</code></pre>'
-      + '<p>Also seen as set:html= in a log line.</p>',
-    ));
+    const { findings } = auditPage(
+      page(
+        '<p>Astro consumes the <code>set:html</code> directive at compile time.</p>'
+          + '<pre><code>&lt;div set:html={raw} /&gt;</code></pre>'
+          + '<p>Also seen as set:html= in a log line.</p>',
+      ),
+    );
     expect(findings).toEqual([]);
   });
 
-  test('a page whose <style> is not mermaid\'s, and has no diagram, is fine', () => {
+  test("a page whose <style> is not mermaid's, and has no diagram, is fine", () => {
     const { findings, svgs } = auditPage(page('<style>.card{color:red}</style><p>no diagrams here</p>'));
     expect(findings).toEqual([]);
     expect(svgs).toBe(0);
@@ -95,7 +97,9 @@ describe('check-rendered-output — auditDist', () => {
     mkdirSync(join(content, 'api'), { recursive: true });
     return { dist, content };
   };
-  afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
+  afterEach(() => {
+    for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  });
 
   test('a build with a healthy diagram for a source fence is ok', () => {
     const { dist, content } = scratch();

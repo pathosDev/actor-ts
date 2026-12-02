@@ -15,9 +15,7 @@ import type { SqliteDb, SqliteDriver, SqliteStatement } from './SqliteDriver.js'
 export class BetterSqliteDriver implements SqliteDriver {
   open(path: string): SqliteDb {
     if (!ctorLazy.isEvaluated) {
-      throw new Error(
-        'BetterSqliteDriver: call `await BetterSqliteDriver.preload()` once before opening a database.',
-      );
+      throw new Error('BetterSqliteDriver: call `await BetterSqliteDriver.preload()` once before opening a database.');
     }
     const db = new (ctorLazy.get())(path);
     return new BetterSqliteDb(db);
@@ -30,14 +28,13 @@ export class BetterSqliteDriver implements SqliteDriver {
       const name = 'better-sqlite3';
       const mod = (await import(name)) as { default?: BetterSqliteConstructor } | BetterSqliteConstructor;
       const ctor: BetterSqliteConstructor =
-        typeof mod === 'function' ? (mod as BetterSqliteConstructor)
-        : (mod as { default: BetterSqliteConstructor }).default;
+        typeof mod === 'function' ? (mod as BetterSqliteConstructor) : (mod as { default: BetterSqliteConstructor }).default;
       ctorLazy.setOverride(ctor);
     } catch (e) {
       throw new Error(
         'BetterSqliteDriver requires the "better-sqlite3" package.  Install it with: '
-        + 'npm install better-sqlite3\nOriginal error: '
-        + (e instanceof Error ? e.message : String(e)),
+          + 'npm install better-sqlite3\nOriginal error: '
+          + (e instanceof Error ? e.message : String(e)),
       );
     }
   }
@@ -64,14 +61,14 @@ type BetterSqliteConstructor = new (path: string) => BetterSqliteNative;
 // the user forgets to call it — the open() guard catches that first,
 // so in practice this error is defensive.
 const ctorLazy: Lazy<BetterSqliteConstructor> = Lazy.of<BetterSqliteConstructor>(() => {
-  throw new Error(
-    'BetterSqliteDriver: call `await BetterSqliteDriver.preload()` before opening a database.',
-  );
+  throw new Error('BetterSqliteDriver: call `await BetterSqliteDriver.preload()` before opening a database.');
 });
 
 class BetterSqliteDb implements SqliteDb {
   constructor(private readonly native: BetterSqliteNative) {}
-  exec(sql: string): void { this.native.exec(sql); }
+  exec(sql: string): void {
+    this.native.exec(sql);
+  }
   prepare(sql: string): SqliteStatement {
     const stmt = this.native.prepare(sql);
     return {
@@ -83,5 +80,7 @@ class BetterSqliteDb implements SqliteDb {
   transaction<F extends (...args: never[]) => unknown>(body: F): F {
     return this.native.transaction(body);
   }
-  close(): void { this.native.close(); }
+  close(): void {
+    this.native.close();
+  }
 }

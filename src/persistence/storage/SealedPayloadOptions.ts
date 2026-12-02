@@ -27,9 +27,7 @@ export type SealedPayloadOptionsBase = StoreSerializerOptionsBase & {
  * Builder half — one `withAllowPlaintextRows` for all twelve SQL store
  * builders.  Same generic-cast pattern as {@link StoreSerializerOptionsBuilder}.
  */
-export abstract class SealedPayloadOptionsBuilder<
-  T extends SealedPayloadOptionsBase,
-> extends StoreSerializerOptionsBuilder<T> {
+export abstract class SealedPayloadOptionsBuilder<T extends SealedPayloadOptionsBase> extends StoreSerializerOptionsBuilder<T> {
   /** Re-admit unprotected rows for the hook-migration window (#1802).  Default `false`. */
   withAllowPlaintextRows(allowPlaintextRows: boolean): this {
     return this.set('allowPlaintextRows' as keyof T, allowPlaintextRows as T[keyof T]);

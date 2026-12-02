@@ -90,7 +90,7 @@ export class FileSink extends BatchingSink {
     this.compressRotated = settings.compressRotated ?? false;
     this.ownFilePattern = new RegExp(
       `^${escapeForRegExp(this.prefix)}-(\\d{4}-\\d{2}-\\d{2}-\\d{2}-\\d{2}-\\d{2})(?:-\\d+)?\\.`
-      + `${escapeForRegExp(this.extension)}(?:\\.gz)?$`,
+        + `${escapeForRegExp(this.extension)}(?:\\.gz)?$`,
     );
   }
 
@@ -244,8 +244,10 @@ function validated(options: FileSinkOptions): Partial<FileSinkOptionsType> {
 function stampFor(timestampMs: number): string {
   const at = new Date(timestampMs);
   const pad = (value: number): string => String(value).padStart(2, '0');
-  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
-    + `-${pad(at.getHours())}-${pad(at.getMinutes())}-${pad(at.getSeconds())}`;
+  return (
+    `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
+    + `-${pad(at.getHours())}-${pad(at.getMinutes())}-${pad(at.getSeconds())}`
+  );
 }
 
 /**
@@ -262,7 +264,12 @@ function periodKeyFor(timestampMs: number, interval: FileRotateInterval): string
 /** Turn a `yyyy-MM-dd-HH-mm-ss` stamp back into epoch milliseconds. */
 function parseStamp(stamp: string): number {
   const [year, month, day, hour, minute, second] = stamp.split('-').map(Number) as [
-    number, number, number, number, number, number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
   ];
   return new Date(year, month - 1, day, hour, minute, second).getTime();
 }

@@ -24,10 +24,7 @@ import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import { Config, ConfigError } from '../../../../../src/config/Config.js';
 import { _substituteLeaseBackendForTest } from '../../../../../src/coordination/LeaseFromConfig.js';
 import type { ConfiguredLeaseOptions } from '../../../../../src/coordination/LeaseFromConfig.js';
-import {
-  InMemoryLease,
-  inMemoryLeaseStore,
-} from '../../../../../src/coordination/leases/InMemoryLease.js';
+import { InMemoryLease, inMemoryLeaseStore } from '../../../../../src/coordination/leases/InMemoryLease.js';
 import { LeaseOptions } from '../../../../../src/coordination/LeaseOptions.js';
 import type { Lease } from '../../../../../src/coordination/Lease.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
@@ -62,16 +59,29 @@ class GatedLease implements Lease {
 
   acquire(): Promise<boolean> {
     return new Promise<boolean>((resolve) => {
-      this.letThrough = () => { this.held = true; resolve(true); };
+      this.letThrough = () => {
+        this.held = true;
+        resolve(true);
+      };
     });
   }
 
-  async release(): Promise<void> { this.held = false; }
-  checkAlive(): boolean { return this.held; }
-  onLost(): () => void { return () => { /* never lost in this fixture */ }; }
+  async release(): Promise<void> {
+    this.held = false;
+  }
+  checkAlive(): boolean {
+    return this.held;
+  }
+  onLost(): () => void {
+    return () => {
+      /* never lost in this fixture */
+    };
+  }
 
   /** Whether an `acquire()` is currently blocked, waiting to be granted. */
-  get acquiring(): boolean { return this.letThrough !== null; }
+  get acquiring(): boolean {
+    return this.letThrough !== null;
+  }
 
   /** Let the pending `acquire()` succeed. */
   grant(): void {
@@ -83,9 +93,7 @@ class GatedLease implements Lease {
 
 type NodeSetup = { kit: TestKit; cluster: Cluster };
 
-async function startNode(
-  systemName: string, host: string, port: number,
-): Promise<NodeSetup> {
+async function startNode(systemName: string, host: string, port: number): Promise<NodeSetup> {
   const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const kit = TestKit.create(systemName, kitOptions);
   const clusterOptions = ClusterOptions.create()
@@ -104,9 +112,7 @@ async function stop(node: NodeSetup): Promise<void> {
 }
 
 /** A node whose system config is `hocon`, laid over the reference (#1454). */
-async function startNodeFromConfig(
-  systemName: string, host: string, port: number, hocon: string,
-): Promise<NodeSetup> {
+async function startNodeFromConfig(systemName: string, host: string, port: number, hocon: string): Promise<NodeSetup> {
   const kitOptions = TestKitOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off)
@@ -128,15 +134,16 @@ describe('ClusterSingleton + Lease', () => {
     const nodeA = await startNode('sng-lease-1', 'h', 60_001);
     const probe = nodeA.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
-      override onReceive(m: string): void { probe.tell(`got:${m}`); }
+      override preStart(): void {
+        probe.tell('started');
+      }
+      override onReceive(m: string): void {
+        probe.tell(`got:${m}`);
+      }
     }
     const leaseOptions = LeaseOptions.create().withName('sng-lease-1').withOwner('a').withTtlMs(5_000);
     const lease = new InMemoryLease(leaseOptions);
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo)
-      .withLease(lease);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo).withLease(lease);
     const singletonRef = nodeA.cluster.singleton.start(singletonOptions);
     await waitFor(() => nodeA.cluster.leader().nonEmpty);
     // Child preStart fires once acquire resolves — give the mailbox
@@ -161,7 +168,9 @@ describe('ClusterSingleton + Lease', () => {
     const nodeA = await startNode('sng-lease-2', 'h', 60_002);
     const probe = nodeA.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
+      override preStart(): void {
+        probe.tell('started');
+      }
       override onReceive(): void {}
     }
     const leaseOptions = LeaseOptions.create().withName('sng-lease-2').withOwner('a').withTtlMs(5_000);
@@ -170,7 +179,7 @@ describe('ClusterSingleton + Lease', () => {
       .withTypeName('echo')
       .withActor(Echo)
       .withLease(lease)
-      .withAcquireRetryIntervalMs(100);   // tighter so the test isn't slow
+      .withAcquireRetryIntervalMs(100); // tighter so the test isn't slow
     const singletonRef = nodeA.cluster.singleton.start(singletonOptions);
     await waitFor(() => nodeA.cluster.leader().nonEmpty);
 
@@ -192,11 +201,18 @@ describe('ClusterSingleton + Lease', () => {
     const nodeA = await startNode('sng-lease-3', 'h', 60_003);
     const probe = nodeA.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
-      override postStop(): void { probe.tell('stopped'); }
+      override preStart(): void {
+        probe.tell('started');
+      }
+      override postStop(): void {
+        probe.tell('stopped');
+      }
       override onReceive(): void {}
     }
-    const leaseOptions = LeaseOptions.create().withName('sng-lease-3').withOwner('a').withTtlMs(5_000)
+    const leaseOptions = LeaseOptions.create()
+      .withName('sng-lease-3')
+      .withOwner('a')
+      .withTtlMs(5_000)
       // Tight renewal so the simulated "lost" path fires fast.
       .withRenewalIntervalMs(60);
     const lease = new InMemoryLease(leaseOptions);
@@ -234,15 +250,14 @@ describe('ClusterSingleton + Lease', () => {
     const nodeA = await startNode('sng-lease-4', 'h', 60_004);
     const probe = nodeA.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
+      override preStart(): void {
+        probe.tell('started');
+      }
       override onReceive(): void {}
     }
     const leaseOptions = LeaseOptions.create().withName('sng-lease-4').withOwner('a').withTtlMs(5_000);
     const lease = new InMemoryLease(leaseOptions);
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo)
-      .withLease(lease);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo).withLease(lease);
     const singletonRef = nodeA.cluster.singleton.start(singletonOptions);
     await probe.expectMessage('started', 1_000);
     expect(lease.checkAlive()).toBe(true);
@@ -263,13 +278,15 @@ describe('ClusterSingleton + Lease', () => {
     const nodeA = await startNode('sng-lease-5', 'h', 60_005);
     const probe = nodeA.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
-      override onReceive(m: string): void { probe.tell(`got:${m}`); }
+      override preStart(): void {
+        probe.tell('started');
+      }
+      override onReceive(m: string): void {
+        probe.tell(`got:${m}`);
+      }
     }
     // no lease!
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo);
     const singletonRef = nodeA.cluster.singleton.start(singletonOptions);
     await waitFor(() => nodeA.cluster.leader().nonEmpty);
     // No lease → child should be spawned synchronously the moment
@@ -308,12 +325,18 @@ describe('ClusterSingleton + Lease', () => {
     const nodeA = await startNode('sng-lease-6', 'h', 60_006);
     const received: string[] = [];
     class Recorder extends Actor<string> {
-      override onReceive(message: string): void { received.push(message); }
+      override onReceive(message: string): void {
+        received.push(message);
+      }
     }
     const dead: unknown[] = [];
     class DeadLetterCollector extends Actor<DeadLetter> {
-      override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
-      override onReceive(message: DeadLetter): void { dead.push(message.message); }
+      override preStart(): void {
+        this.system.eventStream.subscribe(this.self, DeadLetter);
+      }
+      override onReceive(message: DeadLetter): void {
+        dead.push(message.message);
+      }
     }
     nodeA.kit.system.spawn(() => new DeadLetterCollector(), 'dead-letter-collector');
 
@@ -368,7 +391,9 @@ describe('ClusterSingleton + a lease configured from HOCON alone (#1454)', () =>
       return new InMemoryLease(options, config);
     });
   });
-  afterEach(() => { restore(); });
+  afterEach(() => {
+    restore();
+  });
 
   const leaseFromConfig = `
     actor-ts.coordination.lease { backend = kubernetes, ttl = 5s }
@@ -387,12 +412,12 @@ describe('ClusterSingleton + a lease configured from HOCON alone (#1454)', () =>
     const nodeA = await startNodeFromConfig('sng-lease-hocon', 'h', 60_007, leaseFromConfig);
     const probe = nodeA.kit.createTestProbe();
     class Echo extends Actor<string> {
-      override preStart(): void { probe.tell('started'); }
+      override preStart(): void {
+        probe.tell('started');
+      }
       override onReceive(): void {}
     }
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo);
     nodeA.cluster.singleton.start(singletonOptions);
     await waitFor(() => nodeA.cluster.leader().nonEmpty);
 
@@ -414,9 +439,7 @@ describe('ClusterSingleton + a lease configured from HOCON alone (#1454)', () =>
     class Idle extends Actor<string> {
       override onReceive(): void {}
     }
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('idle')
-      .withActor(Idle);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('idle').withActor(Idle);
 
     expect(() => nodeA.cluster.singleton.start(singletonOptions)).toThrow(ConfigError);
     expect(() => nodeA.cluster.singleton.start(singletonOptions)).toThrow(

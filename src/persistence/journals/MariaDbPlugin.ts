@@ -56,35 +56,56 @@ export function registerMariaDbPlugins(
   ext: PersistenceExtension,
   options: RegisterMariaDbPluginsOptions = {},
 ): MariaDbPluginHandles {
-  const resolvedOptions = (options as RegisterMariaDbPluginsOptionsType);
+  const resolvedOptions = options as RegisterMariaDbPluginsOptionsType;
   const { pool, serializer } = resolvedOptions;
   const journal = mergeLeafOptions<Partial<MariaDbJournalOptionsType>>(resolvedOptions.journal, { pool }, { serializer });
-  const snapshotStore = mergeLeafOptions<Partial<MariaDbSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, { pool }, { serializer });
-  const durableState = mergeLeafOptions<Partial<MariaDbDurableStateStoreOptionsType>>(resolvedOptions.durableStateStore, { pool }, { serializer });
+  const snapshotStore = mergeLeafOptions<Partial<MariaDbSnapshotStoreOptionsType>>(
+    resolvedOptions.snapshotStore,
+    { pool },
+    { serializer },
+  );
+  const durableState = mergeLeafOptions<Partial<MariaDbDurableStateStoreOptionsType>>(
+    resolvedOptions.durableStateStore,
+    { pool },
+    { serializer },
+  );
 
   ext.registerJournal(
     MARIADB_JOURNAL_PLUGIN_ID,
-    (system: ActorSystem) => new MariaDbJournal(mergeOptions<MariaDbJournalOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMariaDbJournalOptionsFromConfig(system.config, MARIADB_JOURNAL_PLUGIN_ID),
-      journal,
-    )),
+    (system: ActorSystem) =>
+      new MariaDbJournal(
+        mergeOptions<MariaDbJournalOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMariaDbJournalOptionsFromConfig(system.config, MARIADB_JOURNAL_PLUGIN_ID),
+          journal,
+        ),
+      ),
   );
   ext.registerSnapshotStore(
     MARIADB_SNAPSHOT_PLUGIN_ID,
-    (system: ActorSystem) => new MariaDbSnapshotStore(mergeOptions<MariaDbSnapshotStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMariaDbSnapshotStoreOptionsFromConfig(system.config, MARIADB_SNAPSHOT_PLUGIN_ID),
-      snapshotStore,
-    )),
+    (system: ActorSystem) =>
+      new MariaDbSnapshotStore(
+        mergeOptions<MariaDbSnapshotStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMariaDbSnapshotStoreOptionsFromConfig(system.config, MARIADB_SNAPSHOT_PLUGIN_ID),
+          snapshotStore,
+        ),
+      ),
   );
-  const durableStateStoreLazy = Lazy.of(() => new MariaDbDurableStateStore(
-    mergeOptions<MariaDbDurableStateStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readMariaDbDurableStateStoreOptionsFromConfig(ext.config, MARIADB_DURABLE_STATE_PLUGIN_ID),
-      durableState,
-    ),
-  ));
+  const durableStateStoreLazy = Lazy.of(
+    () =>
+      new MariaDbDurableStateStore(
+        mergeOptions<MariaDbDurableStateStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readMariaDbDurableStateStoreOptionsFromConfig(ext.config, MARIADB_DURABLE_STATE_PLUGIN_ID),
+          durableState,
+        ),
+      ),
+  );
   ext.registerDurableStateStore(MARIADB_DURABLE_STATE_PLUGIN_ID, () => durableStateStoreLazy.get());
-  return { get durableStateStore(): MariaDbDurableStateStore { return durableStateStoreLazy.get(); } };
+  return {
+    get durableStateStore(): MariaDbDurableStateStore {
+      return durableStateStoreLazy.get();
+    },
+  };
 }

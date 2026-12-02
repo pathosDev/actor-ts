@@ -22,11 +22,7 @@
  *   Error: GetState should complete fast: did not complete within
  *   500ms (waited 502ms)
  */
-export async function assertCompletesWithin<T>(
-  promise: Promise<T>,
-  ms: number,
-  label: string,
-): Promise<T> {
+export async function assertCompletesWithin<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   if (!Number.isFinite(ms) || ms <= 0) {
     throw new Error(`assertCompletesWithin: ms must be a positive finite number, got ${ms}`);
   }
@@ -37,10 +33,9 @@ export async function assertCompletesWithin<T>(
       promise,
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          reject(new Error(
-            `${label}: did not complete within ${ms}ms ` +
-            `(waited ${(performance.now() - start).toFixed(0)}ms)`,
-          ));
+          reject(
+            new Error(`${label}: did not complete within ${ms}ms ` + `(waited ${(performance.now() - start).toFixed(0)}ms)`),
+          );
         }, ms);
       }),
     ]);
@@ -63,11 +58,7 @@ export async function assertCompletesWithin<T>(
  * If the promise resolves before `ms` elapses, throws.  If it
  * doesn't, returns normally after `ms`.
  */
-export async function assertDoesNotCompleteWithin<T>(
-  promise: Promise<T>,
-  ms: number,
-  label: string,
-): Promise<void> {
+export async function assertDoesNotCompleteWithin<T>(promise: Promise<T>, ms: number, label: string): Promise<void> {
   if (!Number.isFinite(ms) || ms <= 0) {
     throw new Error(`assertDoesNotCompleteWithin: ms must be a positive finite number, got ${ms}`);
   }
@@ -78,8 +69,13 @@ export async function assertDoesNotCompleteWithin<T>(
   let earlyValue: T | undefined;
   await Promise.race([
     promise.then(
-      (v) => { settledEarly = true; earlyValue = v; },
-      () => { settledEarly = true; },  // rejection counts as "completed early"
+      (v) => {
+        settledEarly = true;
+        earlyValue = v;
+      },
+      () => {
+        settledEarly = true;
+      }, // rejection counts as "completed early"
     ),
     new Promise<void>((resolve) => {
       timer = setTimeout(resolve, ms);
@@ -89,8 +85,8 @@ export async function assertDoesNotCompleteWithin<T>(
   if (settledEarly) {
     const elapsed = (performance.now() - start).toFixed(0);
     throw new Error(
-      `${label}: settled within ${elapsed}ms (expected to not complete within ${ms}ms)` +
-      (earlyValue !== undefined ? ` — settled with: ${String(earlyValue)}` : ''),
+      `${label}: settled within ${elapsed}ms (expected to not complete within ${ms}ms)`
+        + (earlyValue !== undefined ? ` — settled with: ${String(earlyValue)}` : ''),
     );
   }
 }

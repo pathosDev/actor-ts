@@ -35,14 +35,16 @@ export const scenario: Scenario = {
     const right = [nodeC!, nodeD!, nodeE!];
 
     // 1. Pre-flight: confirm the cluster is converged before we partition.
-    await Promise.all(context.nodes.map(async (host) => {
-      await waitFor(
-        `${host} sees ${context.nodes.length} up (pre-partition)`,
-        async () => (await upCountFrom(host, context.controlPort)) === context.nodes.length,
-        15_000,
-        200,
-      );
-    }));
+    await Promise.all(
+      context.nodes.map(async (host) => {
+        await waitFor(
+          `${host} sees ${context.nodes.length} up (pre-partition)`,
+          async () => (await upCountFrom(host, context.controlPort)) === context.nodes.length,
+          15_000,
+          200,
+        );
+      }),
+    );
 
     // 2. Apply the partition: every node on the left side drops
     //    every node on the right (and vice versa).  Symmetric so
@@ -67,19 +69,21 @@ export const scenario: Scenario = {
     //    The failure detector at unreachableAfterMs=1500 means we
     //    should converge within ~3-5 seconds.
     console.log('[02] waiting for majority side to converge on 3 up + 2 unreachable...');
-    await Promise.all(right.map(async (host) => {
-      await waitFor(
-        `${host} sees 3 up, 2 unreachable`,
-        async () => {
-          const members = await membersFrom(host, context.controlPort);
-          const up = members.filter((m) => m.status === 'up').length;
-          const unreachable = members.filter((m) => m.status === 'unreachable').length;
-          return up === 3 && unreachable === 2;
-        },
-        20_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      right.map(async (host) => {
+        await waitFor(
+          `${host} sees 3 up, 2 unreachable`,
+          async () => {
+            const members = await membersFrom(host, context.controlPort);
+            const up = members.filter((m) => m.status === 'up').length;
+            const unreachable = members.filter((m) => m.status === 'unreachable').length;
+            return up === 3 && unreachable === 2;
+          },
+          20_000,
+          300,
+        );
+      }),
+    );
     console.log('[02] majority side converged on partition view');
 
     // 4. The minority side ({a, b}) should also see the partition —
@@ -87,18 +91,20 @@ export const scenario: Scenario = {
     //    where with a downing strategy plugged in they'd down
     //    themselves; with the default no-op downing they just stay
     //    in the partitioned-but-alive state.
-    await Promise.all(left.map(async (host) => {
-      await waitFor(
-        `${host} sees the 3 majority peers as unreachable`,
-        async () => {
-          const members = await membersFrom(host, context.controlPort);
-          const unreachable = members.filter((m) => m.status === 'unreachable').length;
-          return unreachable === 3;
-        },
-        20_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      left.map(async (host) => {
+        await waitFor(
+          `${host} sees the 3 majority peers as unreachable`,
+          async () => {
+            const members = await membersFrom(host, context.controlPort);
+            const unreachable = members.filter((m) => m.status === 'unreachable').length;
+            return unreachable === 3;
+          },
+          20_000,
+          300,
+        );
+      }),
+    );
     console.log('[02] minority side correctly sees majority as unreachable');
 
     // 5. Heal the partition: remove the iptables drops on every node.
@@ -122,14 +128,16 @@ export const scenario: Scenario = {
     //    `removed` via downing — for the default no-op downing
     //    strategy that doesn't happen, all 5 should rejoin.
     console.log('[02] waiting for cluster to re-converge on 5 up...');
-    await Promise.all(context.nodes.map(async (host) => {
-      await waitFor(
-        `${host} re-converges on 5 up after heal`,
-        async () => (await upCountFrom(host, context.controlPort)) === context.nodes.length,
-        30_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      context.nodes.map(async (host) => {
+        await waitFor(
+          `${host} re-converges on 5 up after heal`,
+          async () => (await upCountFrom(host, context.controlPort)) === context.nodes.length,
+          30_000,
+          300,
+        );
+      }),
+    );
     console.log('[02] cluster re-converged on full membership after heal');
   },
 };

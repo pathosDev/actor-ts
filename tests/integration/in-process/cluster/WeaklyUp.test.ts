@@ -35,10 +35,12 @@ describe('Cluster — WeaklyUp', () => {
     // once the gossip and seed-retry timers are competing for a loaded event
     // loop.  Waiting for the event itself keeps the lower bound the config
     // already enforces and removes the upper one (#418).
-    await awaitCondition(() => events.some(e => e.startsWith('weaklyUp:wup@h:55001')), {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the joining member was promoted to weakly-up',
+    await awaitCondition(() => events.some((e) => e.startsWith('weaklyUp:wup@h:55001')), {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the joining member was promoted to weakly-up',
     });
-    expect(events.some(e => e.startsWith('weaklyUp:wup@h:55001'))).toBe(true);
+    expect(events.some((e) => e.startsWith('weaklyUp:wup@h:55001'))).toBe(true);
 
     await cluster.leave();
     await sys.terminate();
@@ -78,13 +80,17 @@ describe('Cluster — WeaklyUp', () => {
     // by the time Up arrives.  That makes the negative assertion sound
     // without a second fixed window.
     await awaitCondition(() => eventsB.includes('MemberUp'), {
-      timeoutMs: 4_000, intervalMs: 20, label: 'B reached Up via leader convergence',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'B reached Up via leader convergence',
     });
     expect(eventsB.includes('MemberUp')).toBe(true);
     expect(eventsB.includes('MemberWeaklyUp')).toBe(false);
 
-    await nodeA.leave(); await sysA.terminate();
-    await nodeB.leave(); await sysB.terminate();
+    await nodeA.leave();
+    await sysA.terminate();
+    await nodeB.leave();
+    await sysB.terminate();
   });
 
   test('a member weakly-up before its seed has started reaches up once the seed does (#1493)', async () => {
@@ -93,9 +99,7 @@ describe('Cluster — WeaklyUp', () => {
     // ever go to members already in the map, so from then on the seed-retry
     // loop is the one thing that can still introduce A to B: it has to outlive
     // the promotion, or A waits, weakly-up and unknown, for good.
-    const systemOptionsA = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptionsA = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const systemA = ActorSystem.create('wup-3', systemOptionsA);
     const clusterOptionsA = ClusterOptions.create()
       .withHost('h')
@@ -110,14 +114,14 @@ describe('Cluster — WeaklyUp', () => {
     let nodeB: Cluster | null = null;
     try {
       await awaitCondition(() => nodeA.selfMember()?.status === 'weakly-up', {
-        timeoutMs: 4_000, intervalMs: 5, label: 'A was promoted to weakly-up by its own timer',
+        timeoutMs: 4_000,
+        intervalMs: 5,
+        label: 'A was promoted to weakly-up by its own timer',
       });
 
       // B arrives late and with no seeds of its own: it forms the cluster and
       // leads it, but it has never heard of A and has no reason to look.
-      const systemOptionsB = ActorSystemOptions.create()
-        .withLogger(new NoopLogger())
-        .withLogLevel(LogLevel.Off);
+      const systemOptionsB = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
       systemB = ActorSystem.create('wup-3', systemOptionsB);
       const clusterOptionsB = ClusterOptions.create()
         .withHost('h')
@@ -127,7 +131,9 @@ describe('Cluster — WeaklyUp', () => {
       nodeB = await Cluster.join(systemB, clusterOptionsB);
 
       await awaitCondition(() => nodeA.selfMember()?.status === 'up', {
-        timeoutMs: 4_000, intervalMs: 20, label: 'A reached up through the seed that started late',
+        timeoutMs: 4_000,
+        intervalMs: 20,
+        label: 'A reached up through the seed that started late',
       });
       expect(nodeA.selfMember()?.status).toBe('up');
       expect(nodeB.getMembers().some((member) => member.address.equals(nodeA.selfAddress))).toBe(true);
@@ -158,7 +164,9 @@ describe('Cluster — WeaklyUp', () => {
     let nodeA: Cluster | null = null;
     try {
       await awaitCondition(() => nodeB.selfMember()?.status === 'up', {
-        timeoutMs: 4_000, intervalMs: 5, label: 'the seed formed its cluster',
+        timeoutMs: 4_000,
+        intervalMs: 5,
+        label: 'the seed formed its cluster',
       });
 
       const systemOptionsA = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
@@ -171,10 +179,12 @@ describe('Cluster — WeaklyUp', () => {
         .withWeaklyUpAfterMs(1)
         .withSeedRetryIntervalMs(50)
         .withGossipIntervalMs(60);
-      const joined = nodeA = await Cluster.join(systemA, clusterOptionsA);
+      const joined = (nodeA = await Cluster.join(systemA, clusterOptionsA));
 
       await awaitCondition(() => joined.selfMember()?.status === 'up', {
-        timeoutMs: 4_000, intervalMs: 10, label: 'the node reached up in its own view',
+        timeoutMs: 4_000,
+        intervalMs: 10,
+        label: 'the node reached up in its own view',
       });
       expect(joined.isReady()).toBe(true);
       expect(nodeB.getMembers().find((member) => member.address.equals(joined.selfAddress))?.status).toBe('up');

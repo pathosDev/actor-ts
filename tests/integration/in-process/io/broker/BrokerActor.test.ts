@@ -15,10 +15,7 @@ import {
 } from '../../../../../src/io/broker/BrokerEvents.js';
 import { CircuitBreakerTimeoutError } from '../../../../../src/pattern/CircuitBreaker.js';
 import { CircuitBreakerExtensionId } from '../../../../../src/pattern/CircuitBreakerExtension.js';
-import {
-  BrokerOptionsError,
-  type BrokerCommonOptionsType,
-} from '../../../../../src/io/broker/BrokerOptions.js';
+import { BrokerOptionsError, type BrokerCommonOptionsType } from '../../../../../src/io/broker/BrokerOptions.js';
 import { ConfigError, type Config } from '../../../../../src/config/Config.js';
 import type { RetiredLeaves } from '../../../../../src/config/RetiredKeys.js';
 import type { ActorRef } from '../../../../../src/ActorRef.js';
@@ -119,10 +116,16 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
   /** Every handle `disconnectImplementation` actually closed, in order. */
   closedHandles: string[] = [];
 
-  constructor(options: Partial<FakeOptions> = {}) { super(options); }
+  constructor(options: Partial<FakeOptions> = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return 'actor-ts.io.broker.fake'; }
-  protected builtInDefaultOptions(): Partial<FakeOptions> { return { tag: 'default' }; }
+  protected configKey(): string {
+    return 'actor-ts.io.broker.fake';
+  }
+  protected builtInDefaultOptions(): Partial<FakeOptions> {
+    return { tag: 'default' };
+  }
   /** The system config, read at full paths under `configKey()` — the hook's contract. */
   protected readOptionsFromConfig(c: Config): Partial<FakeOptions> {
     const root = this.configKey();
@@ -131,14 +134,20 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
       tag: c.hasPath(`${root}.tag`) ? c.getString(`${root}.tag`) : undefined,
     };
   }
-  protected requiredOptions(): ReadonlyArray<keyof FakeOptions> { return ['endpoint']; }
-  protected endpointLabel(): string { return this.options.endpoint ?? '<none>'; }
+  protected requiredOptions(): ReadonlyArray<keyof FakeOptions> {
+    return ['endpoint'];
+  }
+  protected endpointLabel(): string {
+    return this.options.endpoint ?? '<none>';
+  }
 
   protected async connectImplementation(): Promise<void> {
     this.connectAttempts++;
     if (this.hangNextConnect) {
       this.hangNextConnect = false;
-      await new Promise<never>((_resolve, reject) => { this.rejectHungConnect = reject; });
+      await new Promise<never>((_resolve, reject) => {
+        this.rejectHungConnect = reject;
+      });
     }
     if (this.failNextConnects > 0) {
       this.failNextConnects--;
@@ -146,9 +155,11 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
       // amqplib and mqtt.js both name the target they were dialling in the
       // error they throw, so the raw options string — credential included —
       // ends up in a message the base class never built.
-      const failure = new Error(this.connectFailureEmbedsEndpoint
-        ? `connect ECONNREFUSED ${this.options.endpoint ?? ''}`
-        : `simulated connect failure (${this.connectAttempts})`);
+      const failure = new Error(
+        this.connectFailureEmbedsEndpoint
+          ? `connect ECONNREFUSED ${this.options.endpoint ?? ''}`
+          : `simulated connect failure (${this.connectAttempts})`,
+      );
       failure.name = this.connectFailureName;
       throw failure;
     }
@@ -189,7 +200,9 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
   }
 
   /** Whether a connect is hanging right now. */
-  get connectIsHanging(): boolean { return this.rejectHungConnect !== null; }
+  get connectIsHanging(): boolean {
+    return this.rejectHungConnect !== null;
+  }
 
   protected override initialSubscriptions(): Iterable<readonly [string, string]> {
     return this.configuredSubscriptions;
@@ -217,20 +230,42 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
   }
 
   // Test surface — expose protected helpers for assertion / driving the actor.
-  publicEnqueue(payload: string): boolean { return this.enqueueOutbound(payload); }
-  publicSubscribe(topic: string, ref: ActorRef<unknown>): void { this.subscribeRef(topic, ref); }
-  publicUnsubscribe(topic: string, ref: ActorRef<unknown>): void { this.unsubscribeRef(topic, ref); }
-  publicFanOut(topic: string, message: unknown): void { this.fanOutToTopic(topic, message); }
-  publicSimulateLoss(): void { this.handleConnectionLost(new Error('simulated loss')); }
-  publicSimulateLossWith(cause: Error): void { this.handleConnectionLost(cause); }
-  publicConnectionState(): string { return this.connectionState; }
-  publicBufferSize(): number { return this.outboundBufferSize; }
-  publicSubscriberCount(topic: string): number { return this.subscriberCountForTopic(topic); }
+  publicEnqueue(payload: string): boolean {
+    return this.enqueueOutbound(payload);
+  }
+  publicSubscribe(topic: string, ref: ActorRef<unknown>): void {
+    this.subscribeRef(topic, ref);
+  }
+  publicUnsubscribe(topic: string, ref: ActorRef<unknown>): void {
+    this.unsubscribeRef(topic, ref);
+  }
+  publicFanOut(topic: string, message: unknown): void {
+    this.fanOutToTopic(topic, message);
+  }
+  publicSimulateLoss(): void {
+    this.handleConnectionLost(new Error('simulated loss'));
+  }
+  publicSimulateLossWith(cause: Error): void {
+    this.handleConnectionLost(cause);
+  }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
+  publicBufferSize(): number {
+    return this.outboundBufferSize;
+  }
+  publicSubscriberCount(topic: string): number {
+    return this.subscriberCountForTopic(topic);
+  }
   publicRemember(key: string, subscription: string): Promise<void> {
     return this.rememberSubscription(key, subscription);
   }
-  publicForget(key: string): Promise<void> { return this.forgetSubscription(key); }
-  publicDesiredCount(): number { return this.desiredSubscriptionCount; }
+  publicForget(key: string): Promise<void> {
+    return this.forgetSubscription(key);
+  }
+  publicDesiredCount(): number {
+    return this.desiredSubscriptionCount;
+  }
 
   /**
    * How many `Terminated` signals the sealed dispatch handed on (#1111, #709).
@@ -283,7 +318,9 @@ class FakeBroker extends BrokerActor<FakeOptions, FakeCommand, string, string> {
 
 class ProbeActor extends Actor<unknown> {
   received: unknown[] = [];
-  override onReceive(m: unknown): void { this.received.push(m); }
+  override onReceive(m: unknown): void {
+    this.received.push(m);
+  }
 }
 
 /**
@@ -296,10 +333,16 @@ class CapturingLogger implements Logger {
   readonly warnings: string[] = [];
   debug(): void {}
   info(): void {}
-  warn(message: string): void { this.warnings.push(message); }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
   error(): void {}
-  withSource(): Logger { return this; }
-  withFields(): Logger { return this; }
+  withSource(): Logger {
+    return this;
+  }
+  withFields(): Logger {
+    return this;
+  }
 }
 
 function makeSystem(name = 'broker-test', config?: ConfigObject): ActorSystem {
@@ -322,7 +365,9 @@ function spawnFake(
   configure: (broker: FakeBroker) => void = () => {},
 ): { ref: ActorRef<FakeCommand>; brokerReady: Promise<FakeBroker> } {
   let resolve!: (broker: FakeBroker) => void;
-  const brokerReady = new Promise<FakeBroker>((r) => { resolve = r; });
+  const brokerReady = new Promise<FakeBroker>((r) => {
+    resolve = r;
+  });
   const ref = sys.spawnAnonymous(() => {
     const broker = new FakeBroker(options);
     configure(broker);
@@ -342,14 +387,16 @@ function spawnFake(
  */
 function awaitFirstConnect(broker: FakeBroker): Promise<void> {
   return awaitCondition(() => broker.firstConnectSettled, {
-    timeoutMs: 4_000, label: "the broker's first connect attempt settled",
+    timeoutMs: 4_000,
+    label: "the broker's first connect attempt settled",
   });
 }
 
 /** Wait for a `stop()` to have run all the way through `postStop`. */
 function awaitStopped(broker: FakeBroker, expected = 1): Promise<void> {
   return awaitCondition(() => broker.postStopCalls >= expected, {
-    timeoutMs: 4_000, label: 'the broker finished postStop',
+    timeoutMs: 4_000,
+    label: 'the broker finished postStop',
   });
 }
 
@@ -389,7 +436,7 @@ describe('BrokerActor — options resolution', () => {
     const broker = await brokerReady;
     await awaitFirstConnect(broker);
     const options = (broker as unknown as { options: FakeOptions }).options;
-    expect(options.tag).toBe('default');  // from builtInDefaultOptions
+    expect(options.tag).toBe('default'); // from builtInDefaultOptions
     await sys.terminate();
   });
 
@@ -397,17 +444,21 @@ describe('BrokerActor — options resolution', () => {
     const sys = makeSystem('cfg-4');
     let captured: Error | null = null;
     sys.spawnAnonymous(() => {
-      const broker = new FakeBroker();  // no endpoint anywhere
+      const broker = new FakeBroker(); // no endpoint anywhere
       // Intercept preStart to capture the error.
       const orig = broker.preStart.bind(broker);
       broker.preStart = async (): Promise<void> => {
-        try { await orig(); }
-        catch (e) { captured = e as Error; }
+        try {
+          await orig();
+        } catch (e) {
+          captured = e as Error;
+        }
       };
       return broker as unknown as Actor<FakeCommand>;
     });
     await awaitCondition(() => captured !== null, {
-      timeoutMs: 4_000, label: 'preStart rejected the incomplete options',
+      timeoutMs: 4_000,
+      label: 'preStart rejected the incomplete options',
     });
     expect(captured).toBeInstanceOf(BrokerOptionsError);
     expect((captured as unknown as Error).message).toContain('missing required options');
@@ -425,8 +476,12 @@ describe('BrokerActor — options resolution', () => {
  */
 class OutOfTreeBroker extends FakeBroker {
   static readonly ROOT = 'acme.messaging.orders';
-  protected override configKey(): string { return OutOfTreeBroker.ROOT; }
-  protected override retiredLeaves(): RetiredLeaves { return { legacyEndpoint: 'endpoint' }; }
+  protected override configKey(): string {
+    return OutOfTreeBroker.ROOT;
+  }
+  protected override retiredLeaves(): RetiredLeaves {
+    return { legacyEndpoint: 'endpoint' };
+  }
 }
 
 /** Start an {@link OutOfTreeBroker} over `block` and report how its `preStart` ended. */
@@ -440,13 +495,17 @@ async function startOutOfTree(name: string, block: ConfigObject): Promise<{ fail
     started = broker;
     const preStart = broker.preStart.bind(broker);
     broker.preStart = async (): Promise<void> => {
-      try { await preStart(); }
-      catch (e) { failure = e; }
-      finally { settled = true; }
+      try {
+        await preStart();
+      } catch (e) {
+        failure = e;
+      } finally {
+        settled = true;
+      }
     };
     return broker as unknown as Actor<FakeCommand>;
   });
-  await awaitCondition(() => settled, { timeoutMs: 4_000, label: 'the out-of-tree broker\'s preStart settled' });
+  await awaitCondition(() => settled, { timeoutMs: 4_000, label: "the out-of-tree broker's preStart settled" });
   await sys.terminate();
   return { failure, broker: started! };
 }
@@ -455,13 +514,25 @@ describe('BrokerActor — a retired spelling is refused under a root outside the
   const root = OutOfTreeBroker.ROOT;
 
   test.each<{ label: string; block: ConfigObject; retired: string; current: string }>([
-    { label: 'a shared reconnect leaf', block: { reconnect: { initialDelayMs: 100 } },
-      retired: 'reconnect.initialDelayMs', current: 'reconnect.initial-delay' },
+    {
+      label: 'a shared reconnect leaf',
+      block: { reconnect: { initialDelayMs: 100 } },
+      retired: 'reconnect.initialDelayMs',
+      current: 'reconnect.initial-delay',
+    },
     { label: 'the outbound buffer', block: { outboundBuffer: 5 }, retired: 'outboundBuffer', current: 'outbound-buffer' },
-    { label: 'the old breaker group', block: { circuitBreaker: { failureThreshold: 3 } },
-      retired: 'circuitBreaker', current: 'circuit-breaker' },
-    { label: 'a leaf the subclass itself retired', block: { legacyEndpoint: 'h:2' },
-      retired: 'legacyEndpoint', current: 'endpoint' },
+    {
+      label: 'the old breaker group',
+      block: { circuitBreaker: { failureThreshold: 3 } },
+      retired: 'circuitBreaker',
+      current: 'circuit-breaker',
+    },
+    {
+      label: 'a leaf the subclass itself retired',
+      block: { legacyEndpoint: 'h:2' },
+      retired: 'legacyEndpoint',
+      current: 'endpoint',
+    },
   ])('$label fails preStart, naming both paths under that root', async ({ block, retired, current }) => {
     const { failure, broker } = await startOutOfTree(`oot-${retired.replace(/\W/g, '-')}`, { endpoint: 'h:1', ...block });
     expect(failure).toBeInstanceOf(ConfigError);
@@ -489,9 +560,14 @@ describe('BrokerActor — lifecycle', () => {
     const sys = makeSystem('lc-1');
     let connectedCount = 0;
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(_: unknown): void { connectedCount++; }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(_: unknown): void {
+              connectedCount++;
+            }
+          })(),
+      ),
       BrokerConnected,
     );
     const { brokerReady } = spawnFake(sys, { endpoint: 'host:1' });
@@ -500,7 +576,8 @@ describe('BrokerActor — lifecycle', () => {
     // a turn *after* the connect — which makes it the furthest-downstream of
     // the three things asserted below.
     await awaitCondition(() => connectedCount >= 1, {
-      timeoutMs: 4_000, label: 'BrokerConnected reached its subscriber',
+      timeoutMs: 4_000,
+      label: 'BrokerConnected reached its subscriber',
     });
     expect(broker.connectAttempts).toBe(1);
     expect(broker.publicConnectionState()).toBe('connected');
@@ -512,9 +589,14 @@ describe('BrokerActor — lifecycle', () => {
     const sys = makeSystem('lc-2');
     let disconnectedCount = 0;
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(_: unknown): void { disconnectedCount++; }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(_: unknown): void {
+              disconnectedCount++;
+            }
+          })(),
+      ),
       BrokerDisconnected,
     );
     const { ref, brokerReady } = spawnFake(sys, { endpoint: 'host:1' });
@@ -524,7 +606,7 @@ describe('BrokerActor — lifecycle', () => {
     await awaitStopped(broker);
     expect(broker.disconnects).toBe(1);
     expect(broker.publicConnectionState()).toBe('disconnected');
-    void disconnectedCount;  // BrokerDisconnected only on connection-lost, not graceful stop
+    void disconnectedCount; // BrokerDisconnected only on connection-lost, not graceful stop
     await sys.terminate();
   });
 });
@@ -543,10 +625,10 @@ describe('BrokerActor — reconnect', () => {
     // Attempt 1 fails, ~30 ms wait, attempt 2 fails, ~60 ms wait, attempt 3 is
     // let through — so the third attempt landing is the observable, not the
     // ~200 ms the backoff schedule happens to add up to.
-    await awaitCondition(
-      () => broker.connectAttempts >= 3 && broker.publicConnectionState() === 'connected',
-      { timeoutMs: 4_000, label: 'the third connect attempt succeeded' },
-    );
+    await awaitCondition(() => broker.connectAttempts >= 3 && broker.publicConnectionState() === 'connected', {
+      timeoutMs: 4_000,
+      label: 'the third connect attempt succeeded',
+    });
     expect(broker.connectAttempts).toBeGreaterThanOrEqual(3);
     expect(broker.publicConnectionState()).toBe('connected');
     await sys.terminate();
@@ -555,41 +637,62 @@ describe('BrokerActor — reconnect', () => {
   test.each([
     { maxAttempts: 1, connects: 2 },
     { maxAttempts: 2, connects: 3 },
-  ])('reconnect.max-attempts = $maxAttempts counts reconnects: $connects connects in all, then BrokerReconnectFailed', async ({
-    maxAttempts, connects,
-  }) => {
-    // The count is of *re*connects — the first connect is not one — so the
-    // smallest value HOCON accepts still retries once.  Only the constructor's
-    // `reconnect: false` makes no second attempt (the case below).
-    const sys = makeSystem(`rc-max-${maxAttempts}`, { 'actor-ts': { io: { broker: { fake: {
-      endpoint: 'host:1',
-      reconnect: { 'initial-delay': 5, 'max-delay': 5, 'random-factor': 0, 'max-attempts': maxAttempts },
-    } } } } });
-    const attempts: number[] = [];
-    const failures: BrokerReconnectFailed[] = [];
-    sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(event: unknown): void { attempts.push((event as BrokerReconnectAttempt).attempt); }
-      })()),
-      BrokerReconnectAttempt,
-    );
-    sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(event: unknown): void { failures.push(event as BrokerReconnectFailed); }
-      })()),
-      BrokerReconnectFailed,
-    );
-    const { brokerReady } = spawnFake(sys, {}, (broker) => { broker.failNextConnects = 1_000; });
-    const broker = await brokerReady;
-    await awaitCondition(() => failures.length >= 1, { timeoutMs: 4_000, label: 'BrokerReconnectFailed' });
-    // Exact without a settle window: giving up schedules nothing, so no
-    // further connect is reachable once the failure is published.
-    expect(broker.connectAttempts).toBe(connects);
-    expect(attempts).toEqual(Array.from({ length: maxAttempts }, (_, index) => index + 1));
-    expect(failures[0]!.attempts).toBe(maxAttempts);
-    expect(broker.publicConnectionState()).toBe('disconnected');
-    await sys.terminate();
-  });
+  ])(
+    'reconnect.max-attempts = $maxAttempts counts reconnects: $connects connects in all, then BrokerReconnectFailed',
+    async ({ maxAttempts, connects }) => {
+      // The count is of *re*connects — the first connect is not one — so the
+      // smallest value HOCON accepts still retries once.  Only the constructor's
+      // `reconnect: false` makes no second attempt (the case below).
+      const sys = makeSystem(`rc-max-${maxAttempts}`, {
+        'actor-ts': {
+          io: {
+            broker: {
+              fake: {
+                endpoint: 'host:1',
+                reconnect: { 'initial-delay': 5, 'max-delay': 5, 'random-factor': 0, 'max-attempts': maxAttempts },
+              },
+            },
+          },
+        },
+      });
+      const attempts: number[] = [];
+      const failures: BrokerReconnectFailed[] = [];
+      sys.eventStream.subscribe(
+        sys.spawnAnonymous(
+          () =>
+            new (class extends Actor<unknown> {
+              override onReceive(event: unknown): void {
+                attempts.push((event as BrokerReconnectAttempt).attempt);
+              }
+            })(),
+        ),
+        BrokerReconnectAttempt,
+      );
+      sys.eventStream.subscribe(
+        sys.spawnAnonymous(
+          () =>
+            new (class extends Actor<unknown> {
+              override onReceive(event: unknown): void {
+                failures.push(event as BrokerReconnectFailed);
+              }
+            })(),
+        ),
+        BrokerReconnectFailed,
+      );
+      const { brokerReady } = spawnFake(sys, {}, (broker) => {
+        broker.failNextConnects = 1_000;
+      });
+      const broker = await brokerReady;
+      await awaitCondition(() => failures.length >= 1, { timeoutMs: 4_000, label: 'BrokerReconnectFailed' });
+      // Exact without a settle window: giving up schedules nothing, so no
+      // further connect is reachable once the failure is published.
+      expect(broker.connectAttempts).toBe(connects);
+      expect(attempts).toEqual(Array.from({ length: maxAttempts }, (_, index) => index + 1));
+      expect(failures[0]!.attempts).toBe(maxAttempts);
+      expect(broker.publicConnectionState()).toBe('disconnected');
+      await sys.terminate();
+    },
+  );
 
   test('reconnect: false disables reconnect after a connect failure', async () => {
     const sys = makeSystem('rc-2');
@@ -616,9 +719,14 @@ describe('BrokerActor — reconnect', () => {
     const sys = makeSystem('rc-3');
     let reconnectAttempts = 0;
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(_: unknown): void { reconnectAttempts++; }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(_: unknown): void {
+              reconnectAttempts++;
+            }
+          })(),
+      ),
       BrokerReconnectAttempt,
     );
     const { brokerReady } = spawnFake(sys, {
@@ -631,8 +739,7 @@ describe('BrokerActor — reconnect', () => {
     broker.publicSimulateLoss();
     expect(broker.publicConnectionState()).toBe('disconnected');
     await awaitCondition(
-      () => broker.connectAttempts >= 2 && broker.publicConnectionState() === 'connected'
-        && reconnectAttempts >= 1,
+      () => broker.connectAttempts >= 2 && broker.publicConnectionState() === 'connected' && reconnectAttempts >= 1,
       { timeoutMs: 4_000, label: 'the steady-state loss was followed by a successful reconnect' },
     );
     expect(broker.connectAttempts).toBeGreaterThanOrEqual(2);
@@ -677,12 +784,15 @@ class RecordingManualScheduler extends ManualScheduler {
 function recordFirstDelayPerEndpoint(sys: ActorSystem): Map<string, number> {
   const firstDelays = new Map<string, number>();
   sys.eventStream.subscribe(
-    sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(m: unknown): void {
-        const attempt = m as BrokerReconnectAttempt;
-        if (!firstDelays.has(attempt.endpoint)) firstDelays.set(attempt.endpoint, attempt.delayMs);
-      }
-    })()),
+    sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(m: unknown): void {
+            const attempt = m as BrokerReconnectAttempt;
+            if (!firstDelays.has(attempt.endpoint)) firstDelays.set(attempt.endpoint, attempt.delayMs);
+          }
+        })(),
+    ),
     BrokerReconnectAttempt,
   );
   return firstDelays;
@@ -697,7 +807,9 @@ describe('BrokerActor — reconnect jitter (#652)', () => {
     // hit the recovering broker together on every wave.
     const policy = { initialDelayMs: 100, maxDelayMs: 100, factor: 1, randomFactor: 0.5 } as const;
     for (const endpoint of ['herd-a', 'herd-b']) {
-      spawnFake(sys, { endpoint, reconnect: policy }, (broker) => { broker.failNextConnects = 1; });
+      spawnFake(sys, { endpoint, reconnect: policy }, (broker) => {
+        broker.failNextConnects = 1;
+      });
     }
 
     await awaitCondition(() => firstDelays.size === 2, { label: 'both brokers scheduled a reconnect' });
@@ -717,10 +829,12 @@ describe('BrokerActor — reconnect jitter (#652)', () => {
     const firstDelays = recordFirstDelayPerEndpoint(sys);
     const base = { initialDelayMs: 100, maxDelayMs: 100, factor: 1, randomFactor: 0.25 } as const;
     // random() === 1 maps to the top of the band, random() === 0 to the bottom.
-    spawnFake(sys, { endpoint: 'top', reconnect: { ...base, random: () => 1 } },
-      (broker) => { broker.failNextConnects = 1; });
-    spawnFake(sys, { endpoint: 'bottom', reconnect: { ...base, random: () => 0 } },
-      (broker) => { broker.failNextConnects = 1; });
+    spawnFake(sys, { endpoint: 'top', reconnect: { ...base, random: () => 1 } }, (broker) => {
+      broker.failNextConnects = 1;
+    });
+    spawnFake(sys, { endpoint: 'bottom', reconnect: { ...base, random: () => 0 } }, (broker) => {
+      broker.failNextConnects = 1;
+    });
 
     await awaitCondition(() => firstDelays.size === 2, { label: 'both brokers scheduled a reconnect' });
     expect(firstDelays.get('top')).toBe(125);
@@ -732,9 +846,14 @@ describe('BrokerActor — reconnect jitter (#652)', () => {
     const sys = makeSystem('jit-3');
     const delays: number[] = [];
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(m: unknown): void { delays.push((m as BrokerReconnectAttempt).delayMs); }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(m: unknown): void {
+              delays.push((m as BrokerReconnectAttempt).delayMs);
+            }
+          })(),
+      ),
       BrokerReconnectAttempt,
     );
     // factor 3 — a base `exponentialBackoff` cannot express, which is why
@@ -742,7 +861,9 @@ describe('BrokerActor — reconnect jitter (#652)', () => {
     const { brokerReady } = spawnFake(
       sys,
       { endpoint: 'host:1', reconnect: { initialDelayMs: 40, maxDelayMs: 10_000, factor: 3, randomFactor: 0 } },
-      (broker) => { broker.failNextConnects = 2; },
+      (broker) => {
+        broker.failNextConnects = 2;
+      },
     );
     await brokerReady;
 
@@ -765,7 +886,9 @@ describe('BrokerActor — reconnect jitter (#652)', () => {
       },
     });
     const firstDelays = recordFirstDelayPerEndpoint(sys);
-    spawnFake(sys, {}, (broker) => { broker.failNextConnects = 1; });
+    spawnFake(sys, {}, (broker) => {
+      broker.failNextConnects = 1;
+    });
 
     await awaitCondition(() => firstDelays.size === 1, { label: 'the broker scheduled a reconnect' });
     // Exactly 100 only if the leaf was read: an unset randomFactor falls
@@ -787,7 +910,9 @@ describe('BrokerActor — reconnect jitter (#652)', () => {
         circuitBreaker: 'jit-5',
         reconnect: { initialDelayMs: 5, maxDelayMs: 5, factor: 1, randomFactor: 1, random: () => 1 },
       },
-      (broker) => { broker.failNextConnects = 5; },
+      (broker) => {
+        broker.failNextConnects = 5;
+      },
     );
 
     await awaitCondition(() => scheduler.delays.some((d) => d > 400), {
@@ -814,7 +939,9 @@ describe('BrokerActor — reconnect jitter (#652)', () => {
         circuitBreaker: 'jit-6',
         reconnect: { initialDelayMs: 5, maxDelayMs: 5, factor: 1, randomFactor: 0 },
       },
-      (broker) => { broker.failNextConnects = 5; },
+      (broker) => {
+        broker.failNextConnects = 5;
+      },
     );
 
     await awaitCondition(() => scheduler.delays.some((d) => d > 300), {
@@ -832,12 +959,7 @@ describe('BrokerActor — reconnect jitter (#652)', () => {
  * A system whose config holds `breakers` under `actor-ts.circuit-breaker`,
  * and `fake` as the fake broker's own block.
  */
-function systemWithBreakers(
-  name: string,
-  scheduler: Scheduler,
-  breakers: ConfigObject,
-  fake: ConfigObject = {},
-): ActorSystem {
+function systemWithBreakers(name: string, scheduler: Scheduler, breakers: ConfigObject, fake: ConfigObject = {}): ActorSystem {
   return createTestActorSystem({
     name,
     scheduler,
@@ -846,7 +968,10 @@ function systemWithBreakers(
 }
 
 /** One full turn of the event loop, so every microtask already queued has run. */
-const nextTurn = (): Promise<void> => new Promise<void>((resolve) => { setImmediate(resolve); });
+const nextTurn = (): Promise<void> =>
+  new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 
 /**
  * The broker breaker end to end: when it opens, what it lets through once its
@@ -870,19 +995,27 @@ describe('BrokerActor — circuit breaker', () => {
   /** Wait until the scheduler has been asked for `count` breaker windows. */
   async function awaitWindows(scheduler: RecordingScheduler, count: number): Promise<void> {
     await awaitCondition(() => scheduler.delays.filter((d) => d > WINDOW_SCHEDULED).length >= count, {
-      timeoutMs: 4_000, label: `breaker window ${count} was scheduled`,
+      timeoutMs: 4_000,
+      label: `breaker window ${count} was scheduled`,
     });
   }
 
   /** Published after the event under test, so its arrival proves the stream has delivered everything before it. */
-  class Sentinel { constructor(readonly label: string) {} }
+  class Sentinel {
+    constructor(readonly label: string) {}
+  }
 
   /** Record every `BrokerCircuitBreakerStateChanged` the stream delivers, and every `Sentinel`. */
   function recordBreakerEvents(sys: ActorSystem): Array<BrokerCircuitBreakerStateChanged | Sentinel> {
     const seen: Array<BrokerCircuitBreakerStateChanged | Sentinel> = [];
-    const recorder = sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-      override onReceive(m: unknown): void { seen.push(m as BrokerCircuitBreakerStateChanged | Sentinel); }
-    })());
+    const recorder = sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<unknown> {
+          override onReceive(m: unknown): void {
+            seen.push(m as BrokerCircuitBreakerStateChanged | Sentinel);
+          }
+        })(),
+    );
     sys.eventStream.subscribe(recorder, BrokerCircuitBreakerStateChanged);
     sys.eventStream.subscribe(recorder, Sentinel);
     return seen;
@@ -891,11 +1024,9 @@ describe('BrokerActor — circuit breaker', () => {
   test('opens after max-failures consecutive connect failures', async () => {
     const scheduler = new RecordingScheduler();
     const sys = systemWithBreakers('cb-1', scheduler, { 'cb-1': { 'max-failures': 3, 'reset-timeout': 300 } });
-    const { brokerReady } = spawnFake(
-      sys,
-      { endpoint: 'host:1', circuitBreaker: 'cb-1', reconnect: FLAT_BACKOFF },
-      (broker) => { broker.failNextConnects = 1_000; },
-    );
+    const { brokerReady } = spawnFake(sys, { endpoint: 'host:1', circuitBreaker: 'cb-1', reconnect: FLAT_BACKOFF }, (broker) => {
+      broker.failNextConnects = 1_000;
+    });
     const broker = await brokerReady;
     await awaitWindows(scheduler, 1);
     // Three attempts failed, the third opened the breaker, and the next
@@ -907,11 +1038,9 @@ describe('BrokerActor — circuit breaker', () => {
   test('after the window, one probe goes through, and its failure opens the breaker again', async () => {
     const scheduler = new RecordingScheduler();
     const sys = systemWithBreakers('cb-2', scheduler, { 'cb-2': { 'max-failures': 3, 'reset-timeout': 200 } });
-    const { brokerReady } = spawnFake(
-      sys,
-      { endpoint: 'host:1', circuitBreaker: 'cb-2', reconnect: FLAT_BACKOFF },
-      (broker) => { broker.failNextConnects = 1_000; },
-    );
+    const { brokerReady } = spawnFake(sys, { endpoint: 'host:1', circuitBreaker: 'cb-2', reconnect: FLAT_BACKOFF }, (broker) => {
+      broker.failNextConnects = 1_000;
+    });
     const broker = await brokerReady;
     await awaitWindows(scheduler, 1);
     expect(broker.connectAttempts).toBe(3);
@@ -930,7 +1059,9 @@ describe('BrokerActor — circuit breaker', () => {
       { 'fake-broker': { 'max-failures': 2, 'reset-timeout': '300ms' } },
       { endpoint: 'cfg.local', 'circuit-breaker': 'fake-broker', reconnect: FLAT_BACKOFF_LEAVES },
     );
-    const { brokerReady } = spawnFake(sys, {}, (broker) => { broker.failNextConnects = 1_000; });
+    const { brokerReady } = spawnFake(sys, {}, (broker) => {
+      broker.failNextConnects = 1_000;
+    });
     const broker = await brokerReady;
     await awaitWindows(scheduler, 1);
     expect(broker.connectAttempts).toBe(2);
@@ -943,7 +1074,9 @@ describe('BrokerActor — circuit breaker', () => {
     const { brokerReady } = spawnFake(
       sys,
       { endpoint: 'host:1', circuitBreaker: 'named-without-a-block', reconnect: FLAT_BACKOFF },
-      (broker) => { broker.failNextConnects = 1_000; },
+      (broker) => {
+        broker.failNextConnects = 1_000;
+      },
     );
     const broker = await brokerReady;
     await awaitWindows(scheduler, 1);
@@ -954,15 +1087,16 @@ describe('BrokerActor — circuit breaker', () => {
   test('without an id there is no breaker, whatever the default block says', async () => {
     const scheduler = new RecordingScheduler();
     const sys = systemWithBreakers('cb-5', scheduler, { default: { 'max-failures': 1, 'reset-timeout': '60s' } });
-    const unset = spawnFake(sys, { endpoint: 'unset', reconnect: FLAT_BACKOFF }, (b) => { b.failNextConnects = 8; });
-    const empty = spawnFake(
-      sys,
-      { endpoint: 'empty', circuitBreaker: '', reconnect: FLAT_BACKOFF },
-      (b) => { b.failNextConnects = 8; },
-    );
+    const unset = spawnFake(sys, { endpoint: 'unset', reconnect: FLAT_BACKOFF }, (b) => {
+      b.failNextConnects = 8;
+    });
+    const empty = spawnFake(sys, { endpoint: 'empty', circuitBreaker: '', reconnect: FLAT_BACKOFF }, (b) => {
+      b.failNextConnects = 8;
+    });
     const brokers = await Promise.all([unset.brokerReady, empty.brokerReady]);
     await awaitCondition(() => brokers.every((b) => b.publicConnectionState() === 'connected'), {
-      timeoutMs: 4_000, label: 'both brokers retried through eight failures and connected',
+      timeoutMs: 4_000,
+      label: 'both brokers retried through eight failures and connected',
     });
     // Eight failures in a row and not one window: the breaker is opt-in.
     for (const broker of brokers) expect(broker.connectAttempts).toBe(9);
@@ -974,11 +1108,9 @@ describe('BrokerActor — circuit breaker', () => {
   test('actors naming the same id share one verdict: an open breaker refuses an actor that never tried', async () => {
     const scheduler = new RecordingScheduler();
     const sys = systemWithBreakers('cb-6', scheduler, { shared: { 'max-failures': 1, 'reset-timeout': '300ms' } });
-    const first = spawnFake(
-      sys,
-      { endpoint: 'first', circuitBreaker: 'shared', reconnect: FLAT_BACKOFF },
-      (b) => { b.failNextConnects = 1_000; },
-    );
+    const first = spawnFake(sys, { endpoint: 'first', circuitBreaker: 'shared', reconnect: FLAT_BACKOFF }, (b) => {
+      b.failNextConnects = 1_000;
+    });
     const opener = await first.brokerReady;
     await awaitWindows(scheduler, 1);
     expect(opener.connectAttempts).toBe(1);
@@ -996,24 +1128,23 @@ describe('BrokerActor — circuit breaker', () => {
     sys.stop(first.ref);
     await awaitStopped(opener);
     await awaitCondition(() => latecomer.publicConnectionState() === 'connected', {
-      timeoutMs: 4_000, label: 'the latecomer probed after the window and connected',
+      timeoutMs: 4_000,
+      label: 'the latecomer probed after the window and connected',
     });
     expect(latecomer.connectAttempts).toBe(1);
     expect(sys.extension(CircuitBreakerExtensionId).breaker('shared').state).toBe('closed');
     await sys.terminate();
   });
 
-  test('an actor refused mid-window comes back when the window ends, by the breaker\'s clock', async () => {
+  test("an actor refused mid-window comes back when the window ends, by the breaker's clock", async () => {
     // Virtual time, so the window is exact: the breaker resolved by id reads
     // the system scheduler, and the wake-up it asks for is the time left on
     // the window it refused in — not a fresh window from the refusal.
     const scheduler = new ManualScheduler();
     const sys = systemWithBreakers('cb-12', scheduler, { 'cb-12': { 'max-failures': 1, 'reset-timeout': 1_000 } });
-    const first = spawnFake(
-      sys,
-      { endpoint: 'first', circuitBreaker: 'cb-12', reconnect: FLAT_BACKOFF },
-      (b) => { b.failNextConnects = 1_000; },
-    );
+    const first = spawnFake(sys, { endpoint: 'first', circuitBreaker: 'cb-12', reconnect: FLAT_BACKOFF }, (b) => {
+      b.failNextConnects = 1_000;
+    });
     const opener = await first.brokerReady;
     await awaitFirstConnect(opener);
     // Failed at t = 0, so the breaker refuses until t = 1000.
@@ -1033,7 +1164,8 @@ describe('BrokerActor — circuit breaker', () => {
     expect(latecomer.connectAttempts).toBe(0);
     scheduler.advance(1);
     await awaitCondition(() => latecomer.publicConnectionState() === 'connected', {
-      timeoutMs: 4_000, label: 'the latecomer probed at t = 1000 and connected',
+      timeoutMs: 4_000,
+      label: 'the latecomer probed at t = 1000 and connected',
     });
     expect(latecomer.connectAttempts).toBe(1);
     await sys.terminate();
@@ -1045,18 +1177,19 @@ describe('BrokerActor — circuit breaker', () => {
    * the window's end spread forwards by a draw of its own: 1000, 1200 and
    * 1400 ms.  Virtual time, so every wake-up is exact.
    */
-  async function fleetAfterAnOpen(name: string, hang: boolean): Promise<{
+  async function fleetAfterAnOpen(
+    name: string,
+    hang: boolean,
+  ): Promise<{
     readonly scheduler: RecordingManualScheduler;
     readonly sys: ActorSystem;
     readonly sharers: readonly FakeBroker[];
   }> {
     const scheduler = new RecordingManualScheduler();
     const sys = systemWithBreakers(name, scheduler, { fleet: { 'max-failures': 1, 'reset-timeout': 1_000 } });
-    const opener = spawnFake(
-      sys,
-      { endpoint: 'opener', circuitBreaker: 'fleet', reconnect: FLAT_BACKOFF },
-      (b) => { b.failNextConnects = 1_000; },
-    );
+    const opener = spawnFake(sys, { endpoint: 'opener', circuitBreaker: 'fleet', reconnect: FLAT_BACKOFF }, (b) => {
+      b.failNextConnects = 1_000;
+    });
     const openerBroker = await opener.brokerReady;
     const breaker = sys.extension(CircuitBreakerExtensionId).breaker('fleet');
     await awaitCondition(() => breaker.state === 'open', { timeoutMs: 4_000, label: 'the opener opened the breaker' });
@@ -1064,14 +1197,18 @@ describe('BrokerActor — circuit breaker', () => {
     await awaitStopped(openerBroker);
     const sharers: FakeBroker[] = [];
     for (const [index, draw] of [0, 0.4, 0.8].entries()) {
-      const { brokerReady } = spawnFake(sys, {
-        endpoint: `sharer-${index}`,
-        circuitBreaker: 'fleet',
-        reconnect: { initialDelayMs: 5, maxDelayMs: 5, factor: 1, randomFactor: 0.5, random: () => draw },
-      }, (b) => {
-        b.failNextConnects = 1_000;
-        b.hangNextConnect = hang;
-      });
+      const { brokerReady } = spawnFake(
+        sys,
+        {
+          endpoint: `sharer-${index}`,
+          circuitBreaker: 'fleet',
+          reconnect: { initialDelayMs: 5, maxDelayMs: 5, factor: 1, randomFactor: 0.5, random: () => draw },
+        },
+        (b) => {
+          b.failNextConnects = 1_000;
+          b.hangNextConnect = hang;
+        },
+      );
       const sharer = await brokerReady;
       await awaitFirstConnect(sharer);
       sharers.push(sharer);
@@ -1086,7 +1223,8 @@ describe('BrokerActor — circuit breaker', () => {
     const breaker = sys.extension(CircuitBreakerExtensionId).breaker('fleet');
     scheduler.advance(1_000);
     await awaitCondition(() => sharers[0]!.connectAttempts === 1 && breaker.state === 'open', {
-      timeoutMs: 4_000, label: 'the first sharer probed, failed, and reopened the breaker',
+      timeoutMs: 4_000,
+      label: 'the first sharer probed, failed, and reopened the breaker',
     });
     // The other two wake into the reopened window and are refused — each
     // waits out what is left of it, spread forwards again (800 × 1.2, 600 × 1.4).
@@ -1109,7 +1247,8 @@ describe('BrokerActor — circuit breaker', () => {
     for (const [index, step] of [1_000, 200, 200].entries()) {
       scheduler.advance(step);
       await awaitCondition(() => sharers[index]!.connectIsHanging, {
-        timeoutMs: 4_000, label: `sharer ${index} is probing`,
+        timeoutMs: 4_000,
+        label: `sharer ${index} is probing`,
       });
     }
     expect(sharers.map((sharer) => sharer.connectAttempts)).toEqual([1, 1, 1]);
@@ -1119,13 +1258,15 @@ describe('BrokerActor — circuit breaker', () => {
     const base = scheduler.delays.length;
     for (const sharer of sharers) sharer.failHungConnect(new Error('no route to host'));
     await awaitCondition(() => scheduler.delays.length >= base + 3, {
-      timeoutMs: 4_000, label: 'every failed probe scheduled its retry',
+      timeoutMs: 4_000,
+      label: 'every failed probe scheduled its retry',
     });
     expect(breaker.state).toBe('open');
     // … which lands inside the reopened window and is refused rather than made.
     scheduler.advance(10);
     await awaitCondition(() => scheduler.delays.length >= base + 6, {
-      timeoutMs: 4_000, label: 'every retry was refused and waits for the window',
+      timeoutMs: 4_000,
+      label: 'every retry was refused and waits for the window',
     });
     expect(sharers.map((sharer) => sharer.connectAttempts)).toEqual([1, 1, 1]);
     await sys.terminate();
@@ -1142,7 +1283,8 @@ describe('BrokerActor — circuit breaker', () => {
     });
     const broker = await listed.brokerReady;
     await awaitCondition(() => broker.publicConnectionState() === 'connected', {
-      timeoutMs: 4_000, label: 'six excused failures, then a connect',
+      timeoutMs: 4_000,
+      label: 'six excused failures, then a connect',
     });
     expect(broker.connectAttempts).toBe(7);
     expect(scheduler.delays.filter((d) => d > WINDOW_SCHEDULED)).toEqual([]);
@@ -1163,14 +1305,13 @@ describe('BrokerActor — circuit breaker', () => {
     const sys = systemWithBreakers('cb-8', scheduler, { 'cb-8': { 'max-failures': 1, 'reset-timeout': '150ms' } });
     const seen = recordBreakerEvents(sys);
     // Fails, probes and fails, probes and connects.
-    const { ref, brokerReady } = spawnFake(
-      sys,
-      { endpoint: 'host:1', circuitBreaker: 'cb-8', reconnect: FLAT_BACKOFF },
-      (b) => { b.failNextConnects = 2; },
-    );
+    const { ref, brokerReady } = spawnFake(sys, { endpoint: 'host:1', circuitBreaker: 'cb-8', reconnect: FLAT_BACKOFF }, (b) => {
+      b.failNextConnects = 2;
+    });
     const broker = await brokerReady;
     await awaitCondition(() => broker.publicConnectionState() === 'connected' && seen.length >= 5, {
-      timeoutMs: 4_000, label: 'the breaker opened, reopened and closed, and the stream delivered all five',
+      timeoutMs: 4_000,
+      label: 'the breaker opened, reopened and closed, and the stream delivered all five',
     });
     const events = seen as BrokerCircuitBreakerStateChanged[];
     expect(events.map((e) => e.state)).toEqual(['open', 'half-open', 'open', 'half-open', 'closed']);
@@ -1193,7 +1334,9 @@ describe('BrokerActor — circuit breaker', () => {
     spawnFake(
       sys,
       { endpoint: 'amqp://operator:S3CRET@broker.internal:5672/orders', circuitBreaker: 'cb-10', reconnect: FLAT_BACKOFF },
-      (b) => { b.failNextConnects = 1_000; },
+      (b) => {
+        b.failNextConnects = 1_000;
+      },
     );
     await awaitCondition(() => seen.length >= 1, { timeoutMs: 4_000, label: 'the breaker opened and the stream delivered it' });
     const opened = seen[0] as BrokerCircuitBreakerStateChanged;
@@ -1217,7 +1360,8 @@ describe('BrokerActor — circuit breaker', () => {
     sys.extension(CircuitBreakerExtensionId).breaker('cb-9').setState('open');
     sys.eventStream.publish(new Sentinel('after the transition'));
     await awaitCondition(() => seen.some((e) => e instanceof Sentinel), {
-      timeoutMs: 4_000, label: 'the sentinel published after the transition arrived',
+      timeoutMs: 4_000,
+      label: 'the sentinel published after the transition arrived',
     });
     const transitions = seen.filter((e): e is BrokerCircuitBreakerStateChanged => e instanceof BrokerCircuitBreakerStateChanged);
     expect(transitions.map((e) => e.endpoint)).toEqual(['stays']);
@@ -1253,11 +1397,9 @@ describe('BrokerActor — circuit breaker', () => {
     const sys = systemWithBreakers('cb-11', scheduler, {
       'cb-11': { 'max-failures': 1, 'reset-timeout': '60s', 'call-timeout': '50ms' },
     });
-    const { brokerReady } = spawnFake(
-      sys,
-      { endpoint: 'host:1', circuitBreaker: 'cb-11', reconnect: FLAT_BACKOFF },
-      (b) => { b.hangNextConnect = true; },
-    );
+    const { brokerReady } = spawnFake(sys, { endpoint: 'host:1', circuitBreaker: 'cb-11', reconnect: FLAT_BACKOFF }, (b) => {
+      b.hangNextConnect = true;
+    });
     const broker = await brokerReady;
     await awaitWindows(scheduler, 1);
     // The breaker gave up on the hanging connect, poked it through the same
@@ -1283,9 +1425,13 @@ describe('BrokerActor — circuit breaker', () => {
       scheduler,
       logger,
       logLevel: LogLevel.Warn,
-      config: { 'actor-ts': { 'circuit-breaker': {
-        'cb-13': { 'max-failures': 1, 'reset-timeout': '60s', 'call-timeout': '50ms' },
-      } } },
+      config: {
+        'actor-ts': {
+          'circuit-breaker': {
+            'cb-13': { 'max-failures': 1, 'reset-timeout': '60s', 'call-timeout': '50ms' },
+          },
+        },
+      },
     });
     let broker: UnabortableFakeBroker | null = null;
     sys.spawnAnonymous(() => {
@@ -1296,10 +1442,10 @@ describe('BrokerActor — circuit breaker', () => {
     });
     const breaker = sys.extension(CircuitBreakerExtensionId).breaker('cb-13');
     await awaitCondition(() => breaker.state === 'open', { timeoutMs: 4_000, label: 'the call-timeout opened the breaker' });
-    await awaitCondition(
-      () => logger.warnings.some((warning) => warning.includes('cannot abort an in-flight connect')),
-      { timeoutMs: 4_000, label: 'the unabortable call-timeout was reported' },
-    );
+    await awaitCondition(() => logger.warnings.some((warning) => warning.includes('cannot abort an in-flight connect')), {
+      timeoutMs: 4_000,
+      label: 'the unabortable call-timeout was reported',
+    });
     const hanging = broker as unknown as UnabortableFakeBroker;
     expect(hanging.connectIsHanging).toBe(true);
     const warning = logger.warnings.find((line) => line.includes('cannot abort an in-flight connect'))!;
@@ -1318,8 +1464,7 @@ describe('BrokerActor — circuit breaker', () => {
  */
 class UnabortableFakeBroker extends FakeBroker {
   protected override abortConnectAttempt(cause: Error): void {
-    const baseHook = (BrokerActor.prototype as unknown as { abortConnectAttempt: (cause: Error) => void })
-      .abortConnectAttempt;
+    const baseHook = (BrokerActor.prototype as unknown as { abortConnectAttempt: (cause: Error) => void }).abortConnectAttempt;
     baseHook.call(this, cause);
   }
 }
@@ -1340,10 +1485,10 @@ describe('BrokerActor — transport teardown (#504)', () => {
     expect(broker.disconnects).toBe(0);
 
     broker.publicSimulateLoss();
-    await awaitCondition(
-      () => broker.publicConnectionState() === 'connected' && broker.connectAttempts >= 2,
-      { timeoutMs: 4_000, label: 'the second connect attempt completed' },
-    );
+    await awaitCondition(() => broker.publicConnectionState() === 'connected' && broker.connectAttempts >= 2, {
+      timeoutMs: 4_000,
+      label: 'the second connect attempt completed',
+    });
     // Both counts below are exact; see SETTLE_MS.
     await sleep(SETTLE_MS);
     expect(broker.publicConnectionState()).toBe('connected');
@@ -1358,13 +1503,15 @@ describe('BrokerActor — transport teardown (#504)', () => {
     const { brokerReady } = spawnFake(
       sys,
       { endpoint: 'host:1', reconnect: { initialDelayMs: 10, maxDelayMs: 20, factor: 1 } },
-      (broker) => { broker.failNextConnects = 2; },
+      (broker) => {
+        broker.failNextConnects = 2;
+      },
     );
     const broker = await brokerReady;
-    await awaitCondition(
-      () => broker.publicConnectionState() === 'connected' && broker.connectAttempts >= 3,
-      { timeoutMs: 4_000, label: 'the third attempt connected after two teardowns' },
-    );
+    await awaitCondition(() => broker.publicConnectionState() === 'connected' && broker.connectAttempts >= 3, {
+      timeoutMs: 4_000,
+      label: 'the third attempt connected after two teardowns',
+    });
     expect(broker.publicConnectionState()).toBe('connected');
     expect(broker.connectAttempts).toBeGreaterThanOrEqual(3);
     // Attempts 2 and 3 each cleaned up after the previous failure.
@@ -1401,7 +1548,12 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
     const { brokerReady } = spawnFake(
       sys,
       { endpoint: 'host:1', reconnect: { initialDelayMs: 10, maxDelayMs: 20, factor: 1 } },
-      (broker) => { broker.configuredSubscriptions = [['orders', 'a'], ['audit', 'b']]; },
+      (broker) => {
+        broker.configuredSubscriptions = [
+          ['orders', 'a'],
+          ['audit', 'b'],
+        ];
+      },
     );
     const broker = await brokerReady;
     await awaitFirstConnect(broker);
@@ -1409,10 +1561,10 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
     expect(broker.publicDesiredCount()).toBe(2);
 
     broker.publicSimulateLoss();
-    await awaitCondition(
-      () => broker.publicConnectionState() === 'connected',
-      { timeoutMs: 4_000, label: 'the reconnect finished its subscription replay pass' },
-    );
+    await awaitCondition(() => broker.publicConnectionState() === 'connected', {
+      timeoutMs: 4_000,
+      label: 'the reconnect finished its subscription replay pass',
+    });
     // The subscription list is asserted exactly; see SETTLE_MS.
     await sleep(SETTLE_MS);
     expect(broker.appliedSubscriptions).toEqual(['orders=a', 'audit=b']);
@@ -1431,10 +1583,10 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
     expect(broker.appliedSubscriptions).toEqual(['runtime=x']);
 
     broker.publicSimulateLoss();
-    await awaitCondition(
-      () => broker.publicConnectionState() === 'connected',
-      { timeoutMs: 4_000, label: 'the reconnect finished its subscription replay pass' },
-    );
+    await awaitCondition(() => broker.publicConnectionState() === 'connected', {
+      timeoutMs: 4_000,
+      label: 'the reconnect finished its subscription replay pass',
+    });
     // The subscription list is asserted exactly; see SETTLE_MS.
     await sleep(SETTLE_MS);
     expect(broker.appliedSubscriptions).toEqual(['runtime=x']);
@@ -1446,7 +1598,9 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
     const { brokerReady } = spawnFake(
       sys,
       { endpoint: 'host:1', reconnect: { initialDelayMs: 60, maxDelayMs: 60, factor: 1 } },
-      (broker) => { broker.failNextConnects = 1; },
+      (broker) => {
+        broker.failNextConnects = 1;
+      },
     );
     const broker = await brokerReady;
     // The first connect is configured to fail, so this settles into
@@ -1459,10 +1613,10 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
     expect(broker.publicDesiredCount()).toBe(1);
     expect(broker.appliedSubscriptions).toEqual([]);
 
-    await awaitCondition(
-      () => broker.publicConnectionState() === 'connected',
-      { timeoutMs: 4_000, label: 'the backoff retry connected and replayed the offline entry' },
-    );
+    await awaitCondition(() => broker.publicConnectionState() === 'connected', {
+      timeoutMs: 4_000,
+      label: 'the backoff retry connected and replayed the offline entry',
+    });
     // The subscription list is asserted exactly; see SETTLE_MS.
     await sleep(SETTLE_MS);
     expect(broker.publicConnectionState()).toBe('connected');
@@ -1488,7 +1642,9 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
     const { brokerReady } = spawnFake(
       sys,
       { endpoint: 'host:1', reconnect: { initialDelayMs: 10, maxDelayMs: 20, factor: 1 } },
-      (broker) => { broker.configuredSubscriptions = [['orders', 'a']]; },
+      (broker) => {
+        broker.configuredSubscriptions = [['orders', 'a']];
+      },
     );
     const broker = await brokerReady;
     await awaitFirstConnect(broker);
@@ -1497,10 +1653,10 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
     expect(broker.publicDesiredCount()).toBe(0);
 
     broker.publicSimulateLoss();
-    await awaitCondition(
-      () => broker.publicConnectionState() === 'connected',
-      { timeoutMs: 4_000, label: 'the reconnect finished its subscription replay pass' },
-    );
+    await awaitCondition(() => broker.publicConnectionState() === 'connected', {
+      timeoutMs: 4_000,
+      label: 'the reconnect finished its subscription replay pass',
+    });
     // The subscription list is asserted exactly; see SETTLE_MS.
     await sleep(SETTLE_MS);
     // Seeding is once-only, so the options don't bring it back.
@@ -1523,26 +1679,28 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
     // land in exactly this window — it must apply now rather than wait for
     // the next reconnect.
     let releaseConnect!: () => void;
-    broker.connectGate = new Promise<void>((resolve) => { releaseConnect = resolve; });
+    broker.connectGate = new Promise<void>((resolve) => {
+      releaseConnect = resolve;
+    });
     broker.publicSimulateLoss();
     // The hand-rolled 40x5 ms loop this replaces fell through silently.  Both
     // halves matter: the second attempt must have started AND the actor must
     // still be inside it — `connecting` is only reachable while the connect is
     // parked on the gate.
-    await awaitCondition(
-      () => broker.connectAttempts >= 2 && broker.publicConnectionState() === 'connecting',
-      { timeoutMs: 4_000, label: 'the second connect parked after its replay pass' },
-    );
+    await awaitCondition(() => broker.connectAttempts >= 2 && broker.publicConnectionState() === 'connecting', {
+      timeoutMs: 4_000,
+      label: 'the second connect parked after its replay pass',
+    });
     expect(broker.publicConnectionState()).toBe('connecting');
 
     await broker.publicRemember('in-the-gap', 'z');
     expect(broker.appliedSubscriptions).toEqual(['in-the-gap=z']);
 
     releaseConnect();
-    await awaitCondition(
-      () => broker.publicConnectionState() === 'connected',
-      { timeoutMs: 4_000, label: 'the parked connect completed once released' },
-    );
+    await awaitCondition(() => broker.publicConnectionState() === 'connected', {
+      timeoutMs: 4_000,
+      label: 'the parked connect completed once released',
+    });
     expect(broker.publicConnectionState()).toBe('connected');
     await sys.terminate();
   });
@@ -1560,22 +1718,21 @@ describe('BrokerActor — desired subscriptions (#504)', () => {
   test('a failing subscription warns and leaves the connection + siblings intact', async () => {
     const logger = new CapturingLogger();
     const sys = createTestActorSystem({ name: 'ds-7', logger, logLevel: LogLevel.Warn });
-    const { brokerReady } = spawnFake(
-      sys,
-      { endpoint: 'host:1' },
-      (broker) => {
-        broker.configuredSubscriptions = [['good', 'a'], ['bad', 'b'], ['also-good', 'c']];
-        broker.failSubscriptionKeys.add('bad');
-      },
-    );
+    const { brokerReady } = spawnFake(sys, { endpoint: 'host:1' }, (broker) => {
+      broker.configuredSubscriptions = [
+        ['good', 'a'],
+        ['bad', 'b'],
+        ['also-good', 'c'],
+      ];
+      broker.failSubscriptionKeys.add('bad');
+    });
     const broker = await brokerReady;
     await awaitFirstConnect(broker);
     // One bad subject must not fail the connection or block its siblings.
     expect(broker.publicConnectionState()).toBe('connected');
     expect(broker.appliedSubscriptions).toEqual(['good=a', 'also-good=c']);
     // But it must not be silent, either — that is the whole point (#504).
-    expect(logger.warnings.some((w) => w.includes("could not establish subscription 'bad'")))
-      .toBe(true);
+    expect(logger.warnings.some((w) => w.includes("could not establish subscription 'bad'"))).toBe(true);
     await sys.terminate();
   });
 });
@@ -1599,10 +1756,10 @@ describe('BrokerActor — outbound buffer', () => {
     broker.publicEnqueue('m1');
     broker.publicEnqueue('m2');
     expect(broker.publicBufferSize()).toBe(2);
-    await awaitCondition(
-      () => broker.publicConnectionState() === 'connected' && broker.dispatched.length >= 2,
-      { timeoutMs: 4_000, label: 'the reconnect drained both buffered messages' },
-    );
+    await awaitCondition(() => broker.publicConnectionState() === 'connected' && broker.dispatched.length >= 2, {
+      timeoutMs: 4_000,
+      label: 'the reconnect drained both buffered messages',
+    });
     // The dispatched list is asserted exactly; see SETTLE_MS.
     await sleep(SETTLE_MS);
     expect(broker.publicConnectionState()).toBe('connected');
@@ -1615,25 +1772,31 @@ describe('BrokerActor — outbound buffer', () => {
     const sys = makeSystem('ob-2');
     let overflows = 0;
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(_: unknown): void { overflows++; }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(_: unknown): void {
+              overflows++;
+            }
+          })(),
+      ),
       BrokerBufferOverflow,
     );
     const { brokerReady } = spawnFake(sys, {
       endpoint: 'host:1',
-      reconnect: { initialDelayMs: 1_000 },  // long → won't reconnect during test
+      reconnect: { initialDelayMs: 1_000 }, // long → won't reconnect during test
       outboundBuffer: 2,
     });
     const broker = await brokerReady;
-    broker.failNextConnects = 1;  // stay disconnected
+    broker.failNextConnects = 1; // stay disconnected
     await awaitFirstConnect(broker);
     expect(broker.publicEnqueue('a')).toBe(true);
     expect(broker.publicEnqueue('b')).toBe(true);
-    expect(broker.publicEnqueue('c')).toBe(true);  // overflow → drop 'a'
+    expect(broker.publicEnqueue('c')).toBe(true); // overflow → drop 'a'
     expect(broker.publicBufferSize()).toBe(2);
     await awaitCondition(() => overflows >= 1, {
-      timeoutMs: 4_000, label: 'BrokerBufferOverflow reached its subscriber',
+      timeoutMs: 4_000,
+      label: 'BrokerBufferOverflow reached its subscriber',
     });
     // One overflow, not one per enqueue; see SETTLE_MS.
     await sleep(SETTLE_MS);
@@ -1645,9 +1808,14 @@ describe('BrokerActor — outbound buffer', () => {
     const sys = makeSystem('ob-3');
     let notConnected = 0;
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(_: unknown): void { notConnected++; }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(_: unknown): void {
+              notConnected++;
+            }
+          })(),
+      ),
       BrokerNotConnected,
     );
     const { brokerReady } = spawnFake(sys, {
@@ -1661,7 +1829,8 @@ describe('BrokerActor — outbound buffer', () => {
     expect(broker.publicEnqueue('a')).toBe(false);
     expect(broker.publicBufferSize()).toBe(0);
     await awaitCondition(() => notConnected >= 1, {
-      timeoutMs: 4_000, label: 'BrokerNotConnected reached its subscriber',
+      timeoutMs: 4_000,
+      label: 'BrokerNotConnected reached its subscriber',
     });
     // One event, not one per retry; see SETTLE_MS.
     await sleep(SETTLE_MS);
@@ -1676,9 +1845,7 @@ describe('BrokerActor — subscribers', () => {
   test('subscribers receive fanOut for matching topic', async () => {
     const sys = makeSystem('sub-1');
     const probes = [new ProbeActor(), new ProbeActor()];
-    const refs = probes.map((p, i) =>
-      sys.spawn(() => p as unknown as Actor<unknown>, `p${i}`),
-    );
+    const refs = probes.map((p, i) => sys.spawn(() => p as unknown as Actor<unknown>, `p${i}`));
     const { brokerReady } = spawnFake(sys, { endpoint: 'h' });
     const broker = await brokerReady;
     await awaitFirstConnect(broker);
@@ -1690,7 +1857,8 @@ describe('BrokerActor — subscribers', () => {
     // The second probe is the one that must see both topics, so its count is
     // the last thing the two fan-outs produce.
     await awaitCondition(() => probes[1]!.received.length >= 2, {
-      timeoutMs: 4_000, label: 'both fan-outs reached the probe subscribed to both topics',
+      timeoutMs: 4_000,
+      label: 'both fan-outs reached the probe subscribed to both topics',
     });
     // Both lists are asserted exactly; see SETTLE_MS.
     await sleep(SETTLE_MS);
@@ -1713,9 +1881,10 @@ describe('BrokerActor — subscribers', () => {
     // Waiting on the first message is what makes 'and not the second' mean
     // anything: an empty probe could otherwise mean neither had arrived yet.
     await awaitCondition(() => probe.received.length >= 1, {
-      timeoutMs: 4_000, label: 'the fan-out before the unsubscribe reached the probe',
+      timeoutMs: 4_000,
+      label: 'the fan-out before the unsubscribe reached the probe',
     });
-    await sleep(SETTLE_MS);  // the second fan-out must NOT arrive; see SETTLE_MS
+    await sleep(SETTLE_MS); // the second fan-out must NOT arrive; see SETTLE_MS
     expect(probe.received).toEqual([1]);
     expect(broker.publicSubscriberCount('foo')).toBe(0);
     await sys.terminate();
@@ -1733,7 +1902,8 @@ describe('BrokerActor — subscribers', () => {
     broker.publicFanOut('a', 1);
     broker.publicFanOut('b', 2);
     await awaitCondition(() => probe.received.length >= 2, {
-      timeoutMs: 4_000, label: 'both topics fanned out to the one ref',
+      timeoutMs: 4_000,
+      label: 'both topics fanned out to the one ref',
     });
     // The received list is asserted exactly; see SETTLE_MS.
     await sleep(SETTLE_MS);
@@ -1767,7 +1937,9 @@ describe('BrokerActor — subscribers', () => {
 
     doomedRef.stop();
     await awaitCondition(() => broker.terminatedSignals === 1, {
-      timeoutMs: 4_000, intervalMs: 25, label: 'the broker processed Terminated for the stopped subscriber',
+      timeoutMs: 4_000,
+      intervalMs: 25,
+      label: 'the broker processed Terminated for the stopped subscriber',
     });
 
     // Gone from both topics, not just the one that still has a subscriber.
@@ -1779,15 +1951,15 @@ describe('BrokerActor — subscribers', () => {
     // The survivor's message is the observable; the pruned subscriber seeing
     // nothing is the absence that only means something once it has arrived.
     await awaitCondition(() => survivor.received.length >= 1, {
-      timeoutMs: 4_000, label: 'the fan-out after the prune reached the survivor',
+      timeoutMs: 4_000,
+      label: 'the fan-out after the prune reached the survivor',
     });
-    await sleep(SETTLE_MS);  // the pruned subscriber must stay empty; see SETTLE_MS
+    await sleep(SETTLE_MS); // the pruned subscriber must stay empty; see SETTLE_MS
     expect(survivor.received).toEqual(['after']);
     expect(doomed.received).toEqual([]);
 
     await sys.terminate();
   });
-
 });
 
 /* ------------------- Stop during an in-flight reconnect ----------------- */
@@ -1807,7 +1979,10 @@ describe('BrokerActor — subscribers', () => {
  * unguarded `_handleReconnect` re-arms synchronously from the catch block.
  */
 const RECONNECT_EVERY_20_MS = {
-  initialDelayMs: 20, maxDelayMs: 20, factor: 1, randomFactor: 0,
+  initialDelayMs: 20,
+  maxDelayMs: 20,
+  factor: 1,
+  randomFactor: 0,
 } as const;
 
 describe('BrokerActor — stop during an in-flight reconnect (#708)', () => {
@@ -1815,9 +1990,14 @@ describe('BrokerActor — stop during an in-flight reconnect (#708)', () => {
     const sys = makeSystem('stop-race-resolve');
     let connectedEvents = 0;
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(_: unknown): void { connectedEvents++; }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(_: unknown): void {
+              connectedEvents++;
+            }
+          })(),
+      ),
       BrokerConnected,
     );
     const { ref, brokerReady } = spawnFake(
@@ -1825,13 +2005,17 @@ describe('BrokerActor — stop during an in-flight reconnect (#708)', () => {
       { endpoint: 'host:1', reconnect: RECONNECT_EVERY_20_MS },
       // Fail attempt 1 so attempt 2 runs on the scheduler, where a stop can
       // interleave with it.
-      (broker) => { broker.failNextConnects = 1; },
+      (broker) => {
+        broker.failNextConnects = 1;
+      },
     );
     const broker = await brokerReady;
 
     // Park attempt 2 inside `connectImplementation`, after its replay pass.
     let releaseConnect!: () => void;
-    broker.connectGate = new Promise<void>((resolve) => { releaseConnect = resolve; });
+    broker.connectGate = new Promise<void>((resolve) => {
+      releaseConnect = resolve;
+    });
     await awaitCondition(() => broker.connectAttempts === 2, {
       label: 'the scheduled reconnect entered connectImplementation',
     });
@@ -1847,10 +2031,9 @@ describe('BrokerActor — stop during an in-flight reconnect (#708)', () => {
     releaseConnect();
     // Settles either way: the guard closes the connection it just opened,
     // the unguarded version adopts it.
-    await awaitCondition(
-      () => broker.closedHandles.length === 1 || broker.publicConnectionState() === 'connected',
-      { label: 'the resumed connect finished one way or the other' },
-    );
+    await awaitCondition(() => broker.closedHandles.length === 1 || broker.publicConnectionState() === 'connected', {
+      label: 'the resumed connect finished one way or the other',
+    });
 
     // The handle the subclass acquired post-mortem was released…
     expect(broker.closedHandles).toEqual(['client-2']);
@@ -1865,18 +2048,17 @@ describe('BrokerActor — stop during an in-flight reconnect (#708)', () => {
   test('a connect that rejects after the stop arms no further attempt', async () => {
     const scheduler = new RecordingScheduler();
     const sys = createTestActorSystem({ name: 'stop-race-reject', scheduler });
-    const twentyMillisecondWakeUps = (): number =>
-      scheduler.delays.filter((delay) => delay === 20).length;
+    const twentyMillisecondWakeUps = (): number => scheduler.delays.filter((delay) => delay === 20).length;
 
-    const { ref, brokerReady } = spawnFake(
-      sys,
-      { endpoint: 'host:1', reconnect: RECONNECT_EVERY_20_MS },
-      (broker) => { broker.failNextConnects = 1; },
-    );
+    const { ref, brokerReady } = spawnFake(sys, { endpoint: 'host:1', reconnect: RECONNECT_EVERY_20_MS }, (broker) => {
+      broker.failNextConnects = 1;
+    });
     const broker = await brokerReady;
 
     let rejectConnect!: (cause: Error) => void;
-    broker.connectGate = new Promise<void>((_, reject) => { rejectConnect = reject; });
+    broker.connectGate = new Promise<void>((_, reject) => {
+      rejectConnect = reject;
+    });
     await awaitCondition(() => broker.connectAttempts === 2, {
       label: 'the scheduled reconnect entered connectImplementation',
     });
@@ -1914,21 +2096,26 @@ describe('BrokerActor — stop during an in-flight reconnect (#708)', () => {
     const sys = makeSystem('stop-race-teardown');
     let connectedEvents = 0;
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(_: unknown): void { connectedEvents++; }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(_: unknown): void {
+              connectedEvents++;
+            }
+          })(),
+      ),
       BrokerConnected,
     );
-    const { ref, brokerReady } = spawnFake(
-      sys,
-      { endpoint: 'host:1', reconnect: RECONNECT_EVERY_20_MS },
-      (broker) => { broker.failNextConnects = 1; },
-    );
+    const { ref, brokerReady } = spawnFake(sys, { endpoint: 'host:1', reconnect: RECONNECT_EVERY_20_MS }, (broker) => {
+      broker.failNextConnects = 1;
+    });
     const broker = await brokerReady;
 
     // Park attempt 2 in the teardown that precedes its connect.
     let releaseDisconnect!: () => void;
-    broker.disconnectGate = new Promise<void>((resolve) => { releaseDisconnect = resolve; });
+    broker.disconnectGate = new Promise<void>((resolve) => {
+      releaseDisconnect = resolve;
+    });
     await awaitCondition(() => broker.disconnects === 1, {
       label: 'the scheduled reconnect entered disconnectImplementation',
     });
@@ -1987,17 +2174,35 @@ class RecipeBroker extends BrokerActor<FakeOptions, RecipeCommand, string, strin
   static connects = 0;
   static prunes = 0;
 
-  constructor(options: Partial<FakeOptions> = {}) { super(options); }
+  constructor(options: Partial<FakeOptions> = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return 'actor-ts.io.broker.recipe'; }
-  protected builtInDefaultOptions(): Partial<FakeOptions> { return { endpoint: 'recipe:1' }; }
-  protected readOptionsFromConfig(_config: Config): Partial<FakeOptions> { return {}; }
-  protected requiredOptions(): ReadonlyArray<keyof FakeOptions> { return ['endpoint']; }
-  protected endpointLabel(): string { return this.options.endpoint ?? '<none>'; }
+  protected configKey(): string {
+    return 'actor-ts.io.broker.recipe';
+  }
+  protected builtInDefaultOptions(): Partial<FakeOptions> {
+    return { endpoint: 'recipe:1' };
+  }
+  protected readOptionsFromConfig(_config: Config): Partial<FakeOptions> {
+    return {};
+  }
+  protected requiredOptions(): ReadonlyArray<keyof FakeOptions> {
+    return ['endpoint'];
+  }
+  protected endpointLabel(): string {
+    return this.options.endpoint ?? '<none>';
+  }
 
-  protected async connectImplementation(): Promise<void> { RecipeBroker.connects++; }
-  protected async disconnectImplementation(): Promise<void> { /* nothing to close */ }
-  protected async dispatchOutgoing(): Promise<void> { /* never sends */ }
+  protected async connectImplementation(): Promise<void> {
+    RecipeBroker.connects++;
+  }
+  protected async disconnectImplementation(): Promise<void> {
+    /* nothing to close */
+  }
+  protected async dispatchOutgoing(): Promise<void> {
+    /* never sends */
+  }
 
   protected override onCommand(command: RecipeCommand): void {
     match(command)
@@ -2018,8 +2223,12 @@ class RecipeBroker extends BrokerActor<FakeOptions, RecipeCommand, string, strin
     this.fanOutToTopic(command.topic, command.payload);
   }
 
-  publicSubscriberCount(topic: string): number { return this.subscriberCountForTopic(topic); }
-  publicConnectionState(): string { return this.connectionState; }
+  publicSubscriberCount(topic: string): number {
+    return this.subscriberCountForTopic(topic);
+  }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
 }
 
 describe('BrokerActor — the documented subclass recipe (#709)', () => {
@@ -2037,7 +2246,9 @@ describe('BrokerActor — the documented subclass recipe (#709)', () => {
     const sys = makeSystem('recipe-terminated');
 
     let resolveBroker!: (broker: RecipeBroker) => void;
-    const brokerReady = new Promise<RecipeBroker>((resolve) => { resolveBroker = resolve; });
+    const brokerReady = new Promise<RecipeBroker>((resolve) => {
+      resolveBroker = resolve;
+    });
     const ref = sys.spawnAnonymous(() => {
       const broker = new RecipeBroker();
       resolveBroker(broker);
@@ -2100,9 +2311,14 @@ describe('BrokerActor — a lifecycle event carries no credential (#741)', () =>
   function connectedEndpoints(sys: ActorSystem): string[] {
     const seen: string[] = [];
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(m: unknown): void { seen.push((m as BrokerConnected).endpoint); }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(m: unknown): void {
+              seen.push((m as BrokerConnected).endpoint);
+            }
+          })(),
+      ),
       BrokerConnected,
     );
     return seen;
@@ -2114,7 +2330,8 @@ describe('BrokerActor — a lifecycle event carries no credential (#741)', () =>
     const { brokerReady } = spawnFake(sys, { endpoint: SECRET_URL });
     await brokerReady;
     await awaitCondition(() => seen.length >= 1, {
-      timeoutMs: 4_000, label: 'BrokerConnected reached its subscriber',
+      timeoutMs: 4_000,
+      label: 'BrokerConnected reached its subscriber',
     });
 
     // Host, port and path stay: without them the field says nothing, and
@@ -2129,19 +2346,23 @@ describe('BrokerActor — a lifecycle event carries no credential (#741)', () =>
     const sys = makeSystem('redact-reconnect');
     const seen: string[] = [];
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(m: unknown): void { seen.push((m as BrokerReconnectAttempt).endpoint); }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(m: unknown): void {
+              seen.push((m as BrokerReconnectAttempt).endpoint);
+            }
+          })(),
+      ),
       BrokerReconnectAttempt,
     );
-    const { brokerReady } = spawnFake(
-      sys,
-      { endpoint: SECRET_URL, reconnect: RECONNECT_EVERY_20_MS },
-      (broker) => { broker.failNextConnects = 2; },
-    );
+    const { brokerReady } = spawnFake(sys, { endpoint: SECRET_URL, reconnect: RECONNECT_EVERY_20_MS }, (broker) => {
+      broker.failNextConnects = 2;
+    });
     await brokerReady;
     await awaitCondition(() => seen.length >= 2, {
-      timeoutMs: 4_000, label: 'two reconnect attempts published',
+      timeoutMs: 4_000,
+      label: 'two reconnect attempts published',
     });
 
     for (const endpoint of seen) expect(endpoint).not.toContain('S3cr3tPw');
@@ -2159,7 +2380,8 @@ describe('BrokerActor — a lifecycle event carries no credential (#741)', () =>
     const { brokerReady } = spawnFake(sys, { endpoint: 'nats://u:pw@a:4222,nats://u:pw@b:4222' });
     await brokerReady;
     await awaitCondition(() => seen.length >= 1, {
-      timeoutMs: 4_000, label: 'BrokerConnected reached its subscriber',
+      timeoutMs: 4_000,
+      label: 'BrokerConnected reached its subscriber',
     });
 
     expect(seen[0]).toBe('nats://***@a:4222,nats://***@b:4222');
@@ -2172,7 +2394,8 @@ describe('BrokerActor — a lifecycle event carries no credential (#741)', () =>
     const { brokerReady } = spawnFake(sys, { endpoint: 'tcp://10.0.0.4:9000' });
     await brokerReady;
     await awaitCondition(() => seen.length >= 1, {
-      timeoutMs: 4_000, label: 'BrokerConnected reached its subscriber',
+      timeoutMs: 4_000,
+      label: 'BrokerConnected reached its subscriber',
     });
 
     // The guard against the opposite defect.  Redaction that also ate the
@@ -2202,19 +2425,21 @@ describe('BrokerActor — the published cause carries no credential (#1388)', ()
     const sys = makeSystem('cred-1');
     const seen: BrokerDisconnected[] = [];
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(event: unknown): void { seen.push(event as BrokerDisconnected); }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(event: unknown): void {
+              seen.push(event as BrokerDisconnected);
+            }
+          })(),
+      ),
       BrokerDisconnected,
     );
     const { brokerReady } = spawnFake(sys, { endpoint: dsn, reconnect: false });
     const broker = await brokerReady;
     await awaitFirstConnect(broker);
 
-    const driverError = Object.assign(
-      new Error(`connect ECONNREFUSED ${dsn}`),
-      { code: 'ECONNREFUSED' },
-    );
+    const driverError = Object.assign(new Error(`connect ECONNREFUSED ${dsn}`), { code: 'ECONNREFUSED' });
     broker.publicSimulateLossWith(driverError);
 
     await awaitCondition(() => seen.length >= 1, { timeoutMs: 4_000, label: 'BrokerDisconnected' });
@@ -2232,9 +2457,14 @@ describe('BrokerActor — the published cause carries no credential (#1388)', ()
     const sys = makeSystem('cred-2');
     const seen: BrokerReconnectFailed[] = [];
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(event: unknown): void { seen.push(event as BrokerReconnectFailed); }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(event: unknown): void {
+              seen.push(event as BrokerReconnectFailed);
+            }
+          })(),
+      ),
       BrokerReconnectFailed,
     );
     // The cause on *this* event is not the one handed to `handleConnectionLost`
@@ -2242,13 +2472,17 @@ describe('BrokerActor — the published cause carries no credential (#1388)', ()
     // failure has to embed the endpoint rather than the initial loss.  Written
     // the other way round the assertion held against the unfixed tree, because
     // the credential-bearing error was never the one published.
-    const { brokerReady } = spawnFake(sys, {
-      endpoint: dsn,
-      reconnect: { initialDelayMs: 10, maxDelayMs: 10, maxAttempts: 1 },
-    }, (broker) => {
-      broker.failNextConnects = 5;
-      broker.connectFailureEmbedsEndpoint = true;
-    });
+    const { brokerReady } = spawnFake(
+      sys,
+      {
+        endpoint: dsn,
+        reconnect: { initialDelayMs: 10, maxDelayMs: 10, maxAttempts: 1 },
+      },
+      (broker) => {
+        broker.failNextConnects = 5;
+        broker.connectFailureEmbedsEndpoint = true;
+      },
+    );
     const broker = await brokerReady;
 
     broker.publicSimulateLossWith(new Error('connection reset'));
@@ -2262,7 +2496,7 @@ describe('BrokerActor — the published cause carries no credential (#1388)', ()
 });
 
 describe('a broker actor that gives up or stops leaves nothing behind (#988, #989)', () => {
-  test('#988 reconnect: false — the failed attempt\'s transport is torn down when the actor gives up', async () => {
+  test("#988 reconnect: false — the failed attempt's transport is torn down when the actor gives up", async () => {
     const sys = makeSystem('988-no-reconnect');
     const { brokerReady } = spawnFake(sys, { endpoint: 'host:1', reconnect: false });
     const broker = await brokerReady;
@@ -2275,19 +2509,34 @@ describe('a broker actor that gives up or stops leaves nothing behind (#988, #98
     await sys.terminate();
   });
 
-  test('#988 budget spent — the last attempt\'s transport is torn down with BrokerReconnectFailed', async () => {
-    const sys = makeSystem('988-budget', { 'actor-ts': { io: { broker: { fake: {
-      endpoint: 'host:1',
-      reconnect: { 'initial-delay': 5, 'max-delay': 5, 'random-factor': 0, 'max-attempts': 1 },
-    } } } } });
+  test("#988 budget spent — the last attempt's transport is torn down with BrokerReconnectFailed", async () => {
+    const sys = makeSystem('988-budget', {
+      'actor-ts': {
+        io: {
+          broker: {
+            fake: {
+              endpoint: 'host:1',
+              reconnect: { 'initial-delay': 5, 'max-delay': 5, 'random-factor': 0, 'max-attempts': 1 },
+            },
+          },
+        },
+      },
+    });
     const failures: BrokerReconnectFailed[] = [];
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(event: unknown): void { failures.push(event as BrokerReconnectFailed); }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(event: unknown): void {
+              failures.push(event as BrokerReconnectFailed);
+            }
+          })(),
+      ),
       BrokerReconnectFailed,
     );
-    const { brokerReady } = spawnFake(sys, {}, (broker) => { broker.failNextConnects = 1_000; });
+    const { brokerReady } = spawnFake(sys, {}, (broker) => {
+      broker.failNextConnects = 1_000;
+    });
     const broker = await brokerReady;
     await awaitCondition(() => failures.length >= 1, { timeoutMs: 4_000, label: 'BrokerReconnectFailed' });
     // Two attempts, each torn down: the first by the second's own cleanup, the
@@ -2301,9 +2550,14 @@ describe('a broker actor that gives up or stops leaves nothing behind (#988, #98
     const sys = makeSystem('989-stop-buffer');
     const letters: DeadLetter[] = [];
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(event: unknown): void { letters.push(event as DeadLetter); }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(event: unknown): void {
+              letters.push(event as DeadLetter);
+            }
+          })(),
+      ),
       DeadLetter,
     );
     const { ref, brokerReady } = spawnFake(sys, { endpoint: 'host:1', reconnect: false });
@@ -2337,7 +2591,8 @@ describe('outbound order while dispatches overlap (#987)', () => {
     broker.publicEnqueue('b');
     broker.publicEnqueue('c');
     await awaitCondition(() => broker.heldDispatches.has('b') && broker.dispatched.includes('c'), {
-      timeoutMs: 2_000, label: 'a and b are in flight, c went through',
+      timeoutMs: 2_000,
+      label: 'a and b are in flight, c went through',
     });
 
     // 'b' fails while 'a' is still unconfirmed.  Both go back, in the order
@@ -2345,7 +2600,8 @@ describe('outbound order while dispatches overlap (#987)', () => {
     broker.holdPayloads.clear();
     broker.heldDispatches.get('b')!.fail(new Error('write failed'));
     await awaitCondition(() => broker.dispatched.length === 3, {
-      timeoutMs: 4_000, label: 'the re-parked messages were sent after the reconnect',
+      timeoutMs: 4_000,
+      label: 'the re-parked messages were sent after the reconnect',
     });
     expect(broker.dispatched).toEqual(['c', 'a', 'b']);
     await sys.terminate();
@@ -2364,7 +2620,8 @@ describe('outbound order while dispatches overlap (#987)', () => {
 
     // The drain has taken 'y', the last buffered message, and is waiting on it.
     await awaitCondition(() => broker.heldDispatches.has('y'), {
-      timeoutMs: 4_000, label: 'the drain reached the last buffered message',
+      timeoutMs: 4_000,
+      label: 'the drain reached the last buffered message',
     });
     broker.publicEnqueue('z');
     broker.heldDispatches.get('y')!.release();

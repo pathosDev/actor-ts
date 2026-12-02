@@ -13,10 +13,7 @@
  */
 import { TEST_USERS, type TestUser } from '../../shared/users.js';
 
-export function validateCredentials(
-  username: string,
-  password: string,
-): TestUser | null {
+export function validateCredentials(username: string, password: string): TestUser | null {
   for (const u of TEST_USERS) {
     if (u.username === username && u.password === password) return u;
   }

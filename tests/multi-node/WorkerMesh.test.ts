@@ -46,8 +46,7 @@ describe('WorkerMesh on real worker threads', () => {
       expect(mesh.workers.map((w) => w.actors)).toEqual([['Where'], ['Where']]);
 
       const answers = await Promise.all(
-        mesh.addresses.map((address) =>
-          mesh.refFor<WhereCommand>(address, '/user/where').ask<string>({ kind: 'where' }, 10_000)),
+        mesh.addresses.map((address) => mesh.refFor<WhereCommand>(address, '/user/where').ask<string>({ kind: 'where' }, 10_000)),
       );
       expect(answers.sort()).toEqual(['real-mesh@worker:2', 'real-mesh@worker:3']);
     } finally {

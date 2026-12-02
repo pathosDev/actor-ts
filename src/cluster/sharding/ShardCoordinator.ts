@@ -31,16 +31,9 @@ import type { Member } from '../Member.js';
 import { NodeAddress, type NodeAddressData } from '../NodeAddress.js';
 import type { EnvelopeMessage } from '../Protocol.js';
 import { RemoteActorRef } from '../RemoteActorRef.js';
-import {
-  sanitizeNodeAddressForLog,
-  sanitizeWireKindForLog,
-  sanitizeWireTextForLog,
-} from '../WireValidation.js';
+import { sanitizeNodeAddressForLog, sanitizeWireKindForLog, sanitizeWireTextForLog } from '../WireValidation.js';
 import { HashAllocationStrategy } from './AllocationStrategy.js';
-import type {
-  CoordinatorStateData,
-  RegionInfoData,
-} from './CoordinatorState.js';
+import type { CoordinatorStateData, RegionInfoData } from './CoordinatorState.js';
 import { AuthenticatedShardingMessage, isShardingMessage, isShardToken } from './ShardingProtocol.js';
 import type {
   BeginHandOffAcknowledgment,
@@ -90,12 +83,19 @@ class ReconcileEvent extends CoordinatorEventBase {
 
 class LeaseAcquireResultEvent extends CoordinatorEventBase {
   readonly kind = 'lease-acquire-result' as const;
-  constructor(readonly got: boolean, readonly error?: Error) { super(); }
+  constructor(
+    readonly got: boolean,
+    readonly error?: Error,
+  ) {
+    super();
+  }
 }
 
 class LeaseLostEvent extends CoordinatorEventBase {
   readonly kind = 'lease-lost' as const;
-  constructor(readonly reason: string) { super(); }
+  constructor(readonly reason: string) {
+    super();
+  }
 }
 
 class AcquireRetryEvent extends CoordinatorEventBase {
@@ -111,7 +111,9 @@ type RegionAddress = { readonly path: string; readonly node: NodeAddressData };
  */
 class RequestRegistrationsEvent extends CoordinatorEventBase {
   readonly kind = 'request-registrations' as const;
-  constructor(readonly regions: ReadonlyArray<RegionAddress>) { super(); }
+  constructor(readonly regions: ReadonlyArray<RegionAddress>) {
+    super();
+  }
 }
 
 /** The registration barrier ran out — see `ShardCoordinator.beginRegistrationBarrier`. */
@@ -122,7 +124,9 @@ class RegistrationBarrierTimeoutEvent extends CoordinatorEventBase {
 /** Time to repeat a conflict release — see `ShardCoordinator.trackConflictRelease`. */
 class ConflictReleaseRetryEvent extends CoordinatorEventBase {
   readonly kind = 'conflict-release-retry' as const;
-  constructor(readonly shardId: number) { super(); }
+  constructor(readonly shardId: number) {
+    super();
+  }
 }
 
 /** The cluster's leader moved — handled in the mailbox, not in the cluster's callback (#952). */
@@ -133,13 +137,20 @@ class LeaderChangedEvent extends CoordinatorEventBase {
 /** The coordinator-state load of leader term `term` finished — see `ShardCoordinator.startCoordinatorStateLoad`. */
 class CoordinatorStateLoadedEvent extends CoordinatorEventBase {
   readonly kind = 'coordinator-state-loaded' as const;
-  constructor(readonly term: number, readonly data: CoordinatorStateData | null) { super(); }
+  constructor(
+    readonly term: number,
+    readonly data: CoordinatorStateData | null,
+  ) {
+    super();
+  }
 }
 
 /** The coordinator-state load of leader term `term` took longer than `coordinatorStateLoadTimeoutMs`. */
 class CoordinatorStateLoadTimeoutEvent extends CoordinatorEventBase {
   readonly kind = 'coordinator-state-load-timeout' as const;
-  constructor(readonly term: number) { super(); }
+  constructor(readonly term: number) {
+    super();
+  }
 }
 
 type CoordinatorEvent =
@@ -210,12 +221,7 @@ class MemberRemovedReceived {
   constructor(readonly address: NodeAddress) {}
 }
 
-type CoordinatorTick =
-  | RebalanceTick
-  | HandOffTimeoutTick
-  | StatsQueryTimeoutTick
-  | ShardMapPublishTick
-  | MemberRemovedReceived;
+type CoordinatorTick = RebalanceTick | HandOffTimeoutTick | StatsQueryTimeoutTick | ShardMapPublishTick | MemberRemovedReceived;
 
 type CoordinatorInbox = ShardingMessage | AuthenticatedShardingMessage | CoordinatorEvent | CoordinatorTick;
 
@@ -287,9 +293,7 @@ function claimedNode(message: ShardingMessage): NodeAddressData | null {
  */
 function namesPeer(claimed: NodeAddressData, peer: NodeAddress): boolean {
   if (typeof claimed !== 'object' || claimed === null) return false;
-  return claimed.systemName === peer.systemName
-    && claimed.host === peer.host
-    && claimed.port === peer.port;
+  return claimed.systemName === peer.systemName && claimed.host === peer.host && claimed.port === peer.port;
 }
 
 /**
@@ -654,9 +658,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     //    sender at all — throwing away the one field of an inbound frame the
     //    sender cannot choose, and the only thing that could have told a
     //    region's own claims apart from a peer's claims about it (#712).
-    this.unsubscribeEnvelope = this.options.cluster._registerEnvelopeHandler(
-      this.self.path.toString(),
-      (envelope, from) => this.onRemoteEnvelope(envelope, from),
+    this.unsubscribeEnvelope = this.options.cluster._registerEnvelopeHandler(this.self.path.toString(), (envelope, from) =>
+      this.onRemoteEnvelope(envelope, from),
     );
 
     // 1. Replay the persisted remembered-entities log so the
@@ -666,14 +669,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     //    re-register entities lazily as messages arrive.
     if (this.options.rememberEntities && this.options.rememberEntitiesStore) {
       try {
-        const events = await this.options.rememberEntitiesStore
-          .load(this.options.typeName);
+        const events = await this.options.rememberEntitiesStore.load(this.options.typeName);
         for (const ev of events) this.applyRememberEvent(ev);
       } catch (err) {
-        this.system.log.warn(
-          `[sharding] failed to load remembered entities for '${this.options.typeName}'`,
-          err,
-        );
+        this.system.log.warn(`[sharding] failed to load remembered entities for '${this.options.typeName}'`, err);
       }
     }
 
@@ -682,7 +681,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     // coordinator's whole life (#1467).
     this.membershipSettleWindowMs = this.options.cluster._membershipSettleWindowMs;
 
-    this.unsubscribeCluster = this.options.cluster.subscribe(evt =>
+    this.unsubscribeCluster = this.options.cluster.subscribe((evt) =>
       match(evt)
         // Through the mailbox too (#1750): re-homing the departed regions'
         // shards must not run ahead of a frame already queued.
@@ -705,7 +704,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       rebalanceIntervalMs,
       rebalanceIntervalMs,
       // Only ever *sends* — see `RebalanceTick` (#1750).
-      () => { this.self.tell(REBALANCE_TICK); },
+      () => {
+        this.self.tell(REBALANCE_TICK);
+      },
     );
   }
 
@@ -713,9 +714,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    *  map.  Used by both the preStart replay AND
    *  `onEntityStarted` / `onEntityStopped` so the in-memory
    *  derivation rule lives in exactly one place. */
-  private applyRememberEvent(
-    ev: { kind: 'started' | 'stopped'; shardId: number; entityId: string },
-  ): void {
+  private applyRememberEvent(ev: { kind: 'started' | 'stopped'; shardId: number; entityId: string }): void {
     if (ev.kind === 'started') {
       const set = this.entitiesPerShard.get(ev.shardId) ?? new Set();
       set.add(ev.entityId);
@@ -741,7 +740,11 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     for (const query of this.statsQueries.values()) query.timer?.cancel();
     this.statsQueries.clear();
     if (this.options.lease && this.leaseState === 'held') {
-      try { await this.options.lease.release(); } catch { /* best-effort */ }
+      try {
+        await this.options.lease.release();
+      } catch {
+        /* best-effort */
+      }
       this.leaseState = 'none';
     }
   }
@@ -766,10 +769,13 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    * instance whose handler has just failed.
    */
   override async preRestart(reason: Error, message?: CoordinatorInbox): Promise<void> {
-    const regions = Array.from(this.regions.values(), (info): RegionAddress => ({
-      path: info.path,
-      node: info.node.toJSON(),
-    }));
+    const regions = Array.from(
+      this.regions.values(),
+      (info): RegionAddress => ({
+        path: info.path,
+        node: info.node.toJSON(),
+      }),
+    );
     if (regions.length > 0) {
       this.self.tell(new RequestRegistrationsEvent(regions));
     }
@@ -825,7 +831,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (!isShardingMessage(envelope.body)) {
       this.log.debug(
         `[sharding] dropping a non-sharding envelope addressed to the '${this.options.typeName}' `
-        + `coordinator from ${sanitizeNodeAddressForLog(from)}`,
+          + `coordinator from ${sanitizeNodeAddressForLog(from)}`,
       );
       return;
     }
@@ -900,8 +906,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (peer === null) {
       this.log.warn(
         `[sharding] refusing an unattributed '${sanitizeWireKindForLog(message.kind)}' for type `
-        + `"${this.options.typeName}" — a coordinator directive has to arrive on an `
-        + `authenticated connection`,
+          + `"${this.options.typeName}" — a coordinator directive has to arrive on an `
+          + `authenticated connection`,
       );
       return false;
     }
@@ -913,8 +919,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     // the sender.
     this.log.warn(
       `[sharding] refusing '${sanitizeWireKindForLog(message.kind)}' for type "${this.options.typeName}" `
-      + `from ${sanitizeNodeAddressForLog(peer)} — `
-      + `it names a different node, and only that node may speak for its region`,
+        + `from ${sanitizeNodeAddressForLog(peer)} — `
+        + `it names a different node, and only that node may speak for its region`,
     );
     return false;
   }
@@ -939,7 +945,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       .otherwise((m) => this.onUnhandled(m));
   }
 
-  private isLeader(): boolean { return this.options.cluster.isLeader(); }
+  private isLeader(): boolean {
+    return this.options.cluster.isLeader();
+  }
 
   /**
    * True iff this coordinator is the authoritative one — i.e. should
@@ -981,8 +989,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (!this.options.lease) return;
     const wantActive = this.isLeader();
     if (wantActive) {
-      if (this.leaseState === 'held') return;        // already active
-      if (this.leaseState === 'acquiring') return;   // already trying
+      if (this.leaseState === 'held') return; // already active
+      if (this.leaseState === 'acquiring') return; // already trying
       this.acquireRetryTimer?.cancel();
       this.acquireRetryTimer = null;
       this.leaseState = 'acquiring';
@@ -991,8 +999,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       if (this.leaseState === 'held') {
         // Stepped down — release so a follower can pick up faster
         // than waiting for the TTL to expire.
-        void this.options.lease.release().catch((e) =>
-          this.system.log.warn(`[sharding] lease release failed`, e));
+        void this.options.lease.release().catch((e) => this.system.log.warn(`[sharding] lease release failed`, e));
         this.leaseState = 'none';
         // Falling out of `held` already triggers our standard
         // "not-leader" cleanup via onLeaderChanged below — no extra
@@ -1019,7 +1026,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
   private onLeaseAcquireResult(result: LeaseAcquireResultEvent): void {
     if (this.leaseState !== 'acquiring') {
       // Spurious result — release if we somehow got it.
-      if (result.got) void this.options.lease!.release().catch(() => { /* ignore */ });
+      if (result.got)
+        void this.options.lease!.release().catch(() => {
+          /* ignore */
+        });
       return;
     }
     if (!result.got) {
@@ -1031,14 +1041,14 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (!this.isLeader()) {
       // Lost leadership during the acquire — release and let the
       // new leader (if any) take over.
-      void this.options.lease!.release().catch(() => { /* ignore */ });
+      void this.options.lease!.release().catch(() => {
+        /* ignore */
+      });
       this.leaseState = 'none';
       return;
     }
     this.leaseState = 'held';
-    this.system.log.info(
-      `[sharding] coordinator '${this.options.typeName}' became active (lease acquired)`,
-    );
+    this.system.log.info(`[sharding] coordinator '${this.options.typeName}' became active (lease acquired)`);
     // Drain any messages that arrived while we were acquiring.
     // Regions don't retry on a timer — they only re-ask on cluster
     // events — so without this drain a region that asked during
@@ -1052,9 +1062,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
 
   private onLeaseLost(message: LeaseLostEvent): void {
     if (this.leaseState !== 'held') return;
-    this.system.log.warn(
-      `[sharding] coordinator '${this.options.typeName}' lost lease — ${message.reason}; stepping down`,
-    );
+    this.system.log.warn(`[sharding] coordinator '${this.options.typeName}' lost lease — ${message.reason}; stepping down`);
     this.leaseState = 'none';
     // Cancel any in-flight rebalance handoff timers — those would
     // fire force-reallocations that we shouldn't be doing while
@@ -1227,14 +1235,14 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
   private warnRoleMatchesNoRegion(): void {
     const role = this.options.role;
     if (!role || this.roleMismatchWarned) return;
-    const registered = Array.from(this.regions.values()).filter(r => !r.proxy).length;
+    const registered = Array.from(this.regions.values()).filter((r) => !r.proxy).length;
     if (registered === 0) return;
     this.roleMismatchWarned = true;
     this.log.warn(
       `[sharding] no member hosting type "${this.options.typeName}" carries role "${role}", so none of `
-      + `the ${registered} registered region(s) can be allocated a shard; every message for the type will `
-      + 'buffer until one does. Set actor-ts.sharding.role (or withRole) to a role the hosting nodes '
-      + 'actually declare, or declare it on them with actor-ts.cluster.roles (or ClusterOptions.withRoles)',
+        + `the ${registered} registered region(s) can be allocated a shard; every message for the type will `
+        + 'buffer until one does. Set actor-ts.sharding.role (or withRole) to a role the hosting nodes '
+        + 'actually declare, or declare it on them with actor-ts.cluster.roles (or ClusterOptions.withRoles)',
     );
   }
 
@@ -1266,12 +1274,12 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     const failureDetectorKeys = ConfigKeys.cluster.failureDetector;
     this.log.warn(
       `[sharding] none of the ${candidateCount} registered region(s) that can host type `
-      + `"${this.options.typeName}" is on a member that is up, so no new shard of the type can be `
-      + 'allocated and its messages buffer until one is. A member that stopped answering is back once '
-      + 'it is heard from again, or is removed: by the split-brain strategy when one is configured '
-      + `(${ConfigKeys.cluster.splitBrainResolver.activeStrategy}), and otherwise by the failure detector `
-      + `at ${failureDetectorKeys.downAfter} when ${failureDetectorKeys.autoDown} is on, or by an `
-      + 'operator (Cluster.down, POST /cluster/down) when it is off',
+        + `"${this.options.typeName}" is on a member that is up, so no new shard of the type can be `
+        + 'allocated and its messages buffer until one is. A member that stopped answering is back once '
+        + 'it is heard from again, or is removed: by the split-brain strategy when one is configured '
+        + `(${ConfigKeys.cluster.splitBrainResolver.activeStrategy}), and otherwise by the failure detector `
+        + `at ${failureDetectorKeys.downAfter} when ${failureDetectorKeys.autoDown} is on, or by an `
+        + 'operator (Cluster.down, POST /cluster/down) when it is off',
     );
   }
 
@@ -1379,7 +1387,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    * `tests/multi-node/ShardingUnhandledArms.test.ts` holds the counter at zero
    * through a rebalance, a region stop and a leader failover.
    */
-  private onUnhandled(message: ShardingMessage): void { this.unhandled(message); }
+  private onUnhandled(message: ShardingMessage): void {
+    this.unhandled(message);
+  }
 
   /**
    * A region claiming a different shard count than this coordinator governs is
@@ -1410,10 +1420,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     this.refusedRegions.add(key);
     this.log.error(
       `refusing to register region ${sanitizeWireTextForLog(message.region)} `
-      + `on ${sanitizeNodeAddressForLog(NodeAddress.fromJSON(message.node))} `
-      + `for type "${this.options.typeName}": it hashes with numShards=${sanitizeWireTextForLog(message.numShards)} but this `
-      + `coordinator governs the type with numShards=${this.options.numShards}. Routing would split `
-      + `and the same entity id would run on both nodes at once.`,
+        + `on ${sanitizeNodeAddressForLog(NodeAddress.fromJSON(message.node))} `
+        + `for type "${this.options.typeName}": it hashes with numShards=${sanitizeWireTextForLog(message.numShards)} but this `
+        + `coordinator governs the type with numShards=${this.options.numShards}. Routing would split `
+        + `and the same entity id would run on both nodes at once.`,
     );
     const refusal: RegisterRefused = {
       kind: 'sharding.RegisterRefused',
@@ -1528,7 +1538,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (released === 0) return;
     this.log.info(
       `[sharding] ${node} restarted since the coordinator-state snapshot of "${this.options.typeName}" was `
-      + `taken; releasing the ${released} shard home(s) the snapshot gave its previous run`,
+        + `taken; releasing the ${released} shard home(s) the snapshot gave its previous run`,
     );
   }
 
@@ -1582,13 +1592,18 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     const loading = this.options.coordinatorStateStore !== undefined;
     if (awaiting.size === 0 && !loading) return;
     const timeoutMs = this.registrationWindowMs();
-    const windowTimer = awaiting.size === 0 ? null : this.system.scheduler.scheduleOnceFunction(timeoutMs, () => {
-      this.self.tell(new RegistrationBarrierTimeoutEvent());
-    });
+    const windowTimer =
+      awaiting.size === 0
+        ? null
+        : this.system.scheduler.scheduleOnceFunction(timeoutMs, () => {
+            this.self.tell(new RegistrationBarrierTimeoutEvent());
+          });
     const term = this.leaderTerm;
-    const loadTimer = !loading ? null : this.system.scheduler.scheduleOnceFunction(this.coordinatorStateLoadTimeoutMs(), () => {
-      this.self.tell(new CoordinatorStateLoadTimeoutEvent(term));
-    });
+    const loadTimer = !loading
+      ? null
+      : this.system.scheduler.scheduleOnceFunction(this.coordinatorStateLoadTimeoutMs(), () => {
+          this.self.tell(new CoordinatorStateLoadTimeoutEvent(term));
+        });
     this.registrationBarrier = {
       awaiting,
       considered,
@@ -1600,8 +1615,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     };
     this.log.debug(
       `[sharding] coordinator '${this.options.typeName}' became leader; holding shard placement until `
-      + `${awaiting.size} member(s) have registered (at most ${timeoutMs} ms)`
-      + (loading ? ` and its coordinator state has loaded (at most ${this.coordinatorStateLoadTimeoutMs()} ms)` : ''),
+        + `${awaiting.size} member(s) have registered (at most ${timeoutMs} ms)`
+        + (loading ? ` and its coordinator state has loaded (at most ${this.coordinatorStateLoadTimeoutMs()} ms)` : ''),
     );
   }
 
@@ -1637,8 +1652,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    * on any hand-off.
    */
   private registrationWindowMs(): number {
-    const propagation = COORDINATOR_REGISTRATION_GOSSIP_ROUNDS * this.options.cluster._gossipIntervalMs
-      + DEFAULT_REGISTER_RETRY_INTERVAL_MS;
+    const propagation =
+      COORDINATOR_REGISTRATION_GOSSIP_ROUNDS * this.options.cluster._gossipIntervalMs + DEFAULT_REGISTER_RETRY_INTERVAL_MS;
     return Math.min(propagation, this.options.handOffTimeoutMs ?? DEFAULT_HAND_OFF_TIMEOUT_MS);
   }
 
@@ -1691,9 +1706,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     // every leader change.
     this.log.info(
       `[sharding] coordinator '${this.options.typeName}' places shards without a registration from `
-      + `${missing.join(', ')}, ${barrier.waitedMs} ms after becoming leader. If one of them runs `
-      + 'the type, a shard it still hosts may be started a second time until its registration releases it; '
-      + 'a lease on the coordinator is what rules that out.',
+        + `${missing.join(', ')}, ${barrier.waitedMs} ms after becoming leader. If one of them runs `
+        + 'the type, a shard it still hosts may be started a second time until its registration releases it; '
+        + 'a lease on the coordinator is what rules that out.',
     );
     this.endRegistrationBarrierIfDone();
   }
@@ -1711,7 +1726,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     });
     this.log.debug(
       `[sharding] coordinator '${this.options.typeName}' heard of ${newcomers.slice().sort().join(', ')} during `
-      + `its registration window; holding shard placement ${windowMs} ms longer`,
+        + `its registration window; holding shard placement ${windowMs} ms longer`,
     );
   }
 
@@ -1844,9 +1859,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    * the map corruption — and the next registration releases it once the
    * rebalance has finished.
    */
-  private releaseConflictingShards(
-    key: string, message: RegisterRegion, conflicting: ReadonlySet<number>,
-  ): void {
+  private releaseConflictingShards(key: string, message: RegisterRegion, conflicting: ReadonlySet<number>): void {
     if (conflicting.size === 0) return;
     const owners = new Set<string>();
     let released = 0;
@@ -1867,10 +1880,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     // caller-sized, and a stale region re-registers on every membership event.
     this.log.warn(
       `[sharding] region ${sanitizeWireTextForLog(message.region)} `
-      + `on ${sanitizeNodeAddressForLog(NodeAddress.fromJSON(message.node))} claimed `
-      + `${conflicting.size} shard(s) of type "${this.options.typeName}" that ${Array.from(owners).sort().join(', ')} `
-      + `already own${owners.size === 1 ? 's' : ''}; ownership stays put and ${released} hand-off(s) were sent `
-      + `to give the stale copies up`,
+        + `on ${sanitizeNodeAddressForLog(NodeAddress.fromJSON(message.node))} claimed `
+        + `${conflicting.size} shard(s) of type "${this.options.typeName}" that ${Array.from(owners).sort().join(', ')} `
+        + `already own${owners.size === 1 ? 's' : ''}; ownership stays put and ${released} hand-off(s) were sent `
+        + `to give the stale copies up`,
     );
   }
 
@@ -1927,7 +1940,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       const claimantNode = this.regions.get(release.claimant)?.node.toString() ?? 'a departed region';
       this.log.warn(
         `[sharding] ${claimantNode} has not given up shard ${event.shardId} of "${this.options.typeName}" after `
-        + `${release.attempts} hand-off(s); its stale copy may still run until it registers again`,
+          + `${release.attempts} hand-off(s); its stale copy may still run until it registers again`,
       );
       this.endConflictRelease(event.shardId);
       return;
@@ -2000,9 +2013,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       // so a per-id warning is itself the amplification.
       this.log.warn(
         `[sharding] region ${sanitizeWireTextForLog(message.region)} claimed ${claimed.length} `
-        + `hosted shard(s) for type `
-        + `"${this.options.typeName}"; keeping ${accepted.size} after scanning ${scanned} — the rest `
-        + `were duplicates or outside 0..${this.options.numShards - 1}`,
+          + `hosted shard(s) for type `
+          + `"${this.options.typeName}"; keeping ${accepted.size} after scanning ${scanned} — the rest `
+          + `were duplicates or outside 0..${this.options.numShards - 1}`,
       );
     }
     return accepted;
@@ -2076,7 +2089,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     const scanned = reported.slice(0, this.options.numShards);
     let skipped = reported.length - scanned.length;
     for (const entry of scanned) {
-      const [shardId, token] = Array.isArray(entry) ? entry as unknown[] : [];
+      const [shardId, token] = Array.isArray(entry) ? (entry as unknown[]) : [];
       if (!this.isShardIdInRange(shardId) || !isShardToken(token) || token > ceiling) {
         skipped += 1;
         continue;
@@ -2086,8 +2099,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (skipped > 0) {
       this.log.warn(
         `[sharding] region ${sanitizeWireTextForLog(message.region)} reported ${reported.length} shard `
-        + `token(s) for type "${this.options.typeName}"; skipped ${skipped} — out of range, not a token, `
-        + `beyond the first ${this.options.numShards}, or more than ${MAX_WALL_CLOCK_SKEW_MS} ms ahead of this clock`,
+          + `token(s) for type "${this.options.typeName}"; skipped ${skipped} — out of range, not a token, `
+          + `beyond the first ${this.options.numShards}, or more than ${MAX_WALL_CLOCK_SKEW_MS} ms ahead of this clock`,
       );
     }
   }
@@ -2113,7 +2126,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (this.isShardIdInRange(shardId)) return true;
     this.log.warn(
       `ignoring a shard request for id ${sanitizeWireTextForLog(shardId)} — outside 0..${this.options.numShards - 1} `
-      + `for type "${this.options.typeName}"`,
+        + `for type "${this.options.typeName}"`,
     );
     return false;
   }
@@ -2125,8 +2138,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    * than `number` because the wire is free to put anything in either field.
    */
   private isShardIdInRange(shardId: unknown): shardId is number {
-    return typeof shardId === 'number' && Number.isInteger(shardId)
-      && shardId >= 0 && shardId < this.options.numShards;
+    return typeof shardId === 'number' && Number.isInteger(shardId) && shardId >= 0 && shardId < this.options.numShards;
   }
 
   private onGetShardHome(message: GetShardHome): void {
@@ -2174,8 +2186,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    */
   private enqueuePendingShardHome(message: GetShardHome): void {
     const list = this.pending.get(message.shardId) ?? [];
-    const repeat = list.some((waiting) =>
-      waiting.requester === message.requester && namesSameNode(waiting.requesterNode, message.requesterNode));
+    const repeat = list.some(
+      (waiting) => waiting.requester === message.requester && namesSameNode(waiting.requesterNode, message.requesterNode),
+    );
     if (repeat) return;
     if (list.length >= MAX_PENDING_SHARD_HOME_REQUESTS) {
       this.system.deadLetters.tell(new DeadLetter(message, null, this.self));
@@ -2183,8 +2196,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
         this.pendingOverflowWarned.add(message.shardId);
         this.log.warn(
           `[sharding] ${MAX_PENDING_SHARD_HOME_REQUESTS} regions are already waiting for a home for shard `
-          + `${message.shardId} of type "${this.options.typeName}"; further GetShardHome requests go to dead `
-          + `letters until it is placed — check why no region can take it`,
+            + `${message.shardId} of type "${this.options.typeName}"; further GetShardHome requests go to dead `
+            + `letters until it is placed — check why no region can take it`,
         );
       }
       return;
@@ -2327,10 +2340,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     this.offCandidatePickWarned.add(shardId);
     this.log.warn(
       `[sharding] the allocation strategy of type "${this.options.typeName}" picked ${pick} for shard `
-      + `${shardId}, which is not one of the ${asked.length} candidate(s) it was handed `
-      + `(${nodesOf(asked).join(', ')}); the pick is dropped, since a shard is only placed on a candidate `
-      + 'the strategy was asked over, and the shard waits, its messages buffering, until an ask for it is '
-      + 'answered with one',
+        + `${shardId}, which is not one of the ${asked.length} candidate(s) it was handed `
+        + `(${nodesOf(asked).join(', ')}); the pick is dropped, since a shard is only placed on a candidate `
+        + 'the strategy was asked over, and the shard waits, its messages buffering, until an ask for it is '
+        + 'answered with one',
     );
   }
 
@@ -2433,7 +2446,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     const entityId: unknown = message.entityId;
     if (typeof entityId !== 'string' || entityId.length === 0 || entityId.length > MAX_REMEMBERED_ENTITY_ID_LENGTH) {
       return this.refuseReport(
-        message, peer, `sent an entity id that is not a string of 1..${MAX_REMEMBERED_ENTITY_ID_LENGTH} characters`,
+        message,
+        peer,
+        `sent an entity id that is not a string of 1..${MAX_REMEMBERED_ENTITY_ID_LENGTH} characters`,
       );
     }
     return true;
@@ -2442,7 +2457,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
   private refuseReport(message: EntityStarted | EntityStopped, peer: NodeAddress, reason: string): false {
     this.log.warn(
       `[sharding] refusing '${message.kind}' for type "${this.options.typeName}" from `
-      + `${sanitizeNodeAddressForLog(peer)} — it ${reason}`,
+        + `${sanitizeNodeAddressForLog(peer)} — it ${reason}`,
     );
     return false;
   }
@@ -2463,8 +2478,8 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       this.rememberedCapWarned.add(shardId);
       this.log.warn(
         `[sharding] shard ${shardId} of type "${this.options.typeName}" already has `
-        + `${MAX_REMEMBERED_ENTITIES_PER_SHARD} remembered entities; further entities started on it are not `
-        + `remembered until some stop — a type with this many entities per shard wants more shards`,
+          + `${MAX_REMEMBERED_ENTITIES_PER_SHARD} remembered entities; further entities started on it are not `
+          + `remembered until some stop — a type with this many entities per shard wants more shards`,
       );
     }
     return false;
@@ -2477,7 +2492,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       // not remembering entities, so an unwise external trigger
       // doesn't leave stale data in the map.
       const set = this.entitiesPerShard.get(message.shardId);
-      if (set) { set.delete(message.entityId); if (set.size === 0) this.entitiesPerShard.delete(message.shardId); }
+      if (set) {
+        set.delete(message.entityId);
+        if (set.size === 0) this.entitiesPerShard.delete(message.shardId);
+      }
       return;
     }
     // A shard that is mid-rebalance is not losing entities, it is losing a
@@ -2519,18 +2537,18 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
    * transient store failure doesn't break the chain for subsequent
    * writes.
    */
-  private persistRememberEvent(
-    event: { kind: 'started' | 'stopped'; shardId: number; entityId: string },
-  ): void {
+  private persistRememberEvent(event: { kind: 'started' | 'stopped'; shardId: number; entityId: string }): void {
     const store = this.options.rememberEntitiesStore;
     if (!store) return;
     this.rememberWriteChain = this.rememberWriteChain
-      .catch(() => { /* prior failure already logged */ })
+      .catch(() => {
+        /* prior failure already logged */
+      })
       .then(() => store.append(this.options.typeName, event))
       .catch((err) => {
         this.system.log.warn(
           `[sharding] failed to persist remembered-entity event `
-          + `${event.kind}/${event.shardId}/${sanitizeWireTextForLog(event.entityId)}`,
+            + `${event.kind}/${event.shardId}/${sanitizeWireTextForLog(event.entityId)}`,
           err,
         );
       });
@@ -2559,7 +2577,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       residents: new Set(),
       timer: null,
     };
-    if (query.awaiting.size === 0) { this.answerStatsQuery(query); return; }
+    if (query.awaiting.size === 0) {
+      this.answerStatsQuery(query);
+      return;
+    }
 
     const queryId = ++this.nextStatsQuery;
     this.statsQueries.set(queryId, query);
@@ -2584,10 +2605,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     const key = regionKey(NodeAddress.fromJSON(message.node), message.region);
     if (!query.awaiting.delete(key)) return;
     for (const entry of message.shards) {
-      query.entityCounts.set(
-        entry.shardId,
-        (query.entityCounts.get(entry.shardId) ?? 0) + entry.entityCount,
-      );
+      query.entityCounts.set(entry.shardId, (query.entityCounts.get(entry.shardId) ?? 0) + entry.entityCount);
       if (entry.resident) query.residents.add(entry.shardId);
     }
     if (query.awaiting.size > 0) return;
@@ -2633,7 +2651,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     for (const shardId of info.shards) {
       this.shardHome.delete(shardId);
       const inProg = this.rebalanceInProgress.get(shardId);
-      if (inProg) { inProg.timer.cancel(); this.rebalanceInProgress.delete(shardId); }
+      if (inProg) {
+        inProg.timer.cancel();
+        this.rebalanceInProgress.delete(shardId);
+      }
       this.tryAllocate(shardId);
     }
     // Losing the region is itself a change to the map even when it hosted
@@ -2743,7 +2764,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (event.term !== this.leaderTerm || !this.isLeader()) {
       this.log.debug(
         `[sharding] dropping a coordinator-state load of '${this.options.typeName}' from leader term ${event.term}; `
-        + `this coordinator is ${this.isLeader() ? `in term ${this.leaderTerm}` : 'no longer leader'}`,
+          + `this coordinator is ${this.isLeader() ? `in term ${this.leaderTerm}` : 'no longer leader'}`,
       );
       return;
     }
@@ -2760,7 +2781,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (event.term !== this.leaderTerm || this.registrationBarrier?.loading !== true) return;
     this.log.warn(
       `[sharding] coordinator '${this.options.typeName}' gave up waiting for its coordinator state after `
-      + `${this.coordinatorStateLoadTimeoutMs()} ms; placing shards from region registrations alone`,
+        + `${this.coordinatorStateLoadTimeoutMs()} ms; placing shards from region registrations alone`,
     );
     this.finishCoordinatorStateLoad();
   }
@@ -2807,9 +2828,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     if (data.numShards !== this.options.numShards) {
       this.log.warn(
         `[sharding] ignoring the coordinator-state snapshot for '${this.options.typeName}' written by `
-        + `${data.leader}: it was taken with numShards=${data.numShards ?? 'unstated'} and this `
-        + `coordinator governs the type with numShards=${this.options.numShards}, so every shard id `
-        + `in it was hashed under a different modulus. Rebuilding from region registrations instead.`,
+          + `${data.leader}: it was taken with numShards=${data.numShards ?? 'unstated'} and this `
+          + `coordinator governs the type with numShards=${this.options.numShards}, so every shard id `
+          + `in it was hashed under a different modulus. Rebuilding from region registrations instead.`,
       );
       return;
     }
@@ -2818,9 +2839,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     // some Register messages), merge — keep what we know AND what
     // the snapshot says.  The snapshot's `regions` may be stale (a
     // node may have died), so we filter by current cluster membership.
-    const livingNodes = new Set(
-      this.options.cluster.upMembers().map((m) => m.address.toString()),
-    );
+    const livingNodes = new Set(this.options.cluster.upMembers().map((m) => m.address.toString()));
 
     const seeded: RegionAddress[] = [];
     for (const region of data.regions) {
@@ -2882,12 +2901,10 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     }
     this.coordinatorStateInFlight = true;
     const snapshot = this.snapshotCoordinatorState();
-    void store.save(this.options.typeName, snapshot)
+    void store
+      .save(this.options.typeName, snapshot)
       .catch((err) => {
-        this.system.log.warn(
-          `[sharding] coordinator-state save failed for '${this.options.typeName}'`,
-          err,
-        );
+        this.system.log.warn(`[sharding] coordinator-state save failed for '${this.options.typeName}'`, err);
       })
       .finally(() => {
         this.coordinatorStateInFlight = false;
@@ -2911,7 +2928,9 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     this.shardMapPublishTimer = this.system.scheduler.scheduleOnceFunction(
       SHARD_MAP_PUBLISH_DELAY_MS,
       // Only ever *sends* — see `ShardMapPublishTick` (#1750).
-      () => { this.self.tell(SHARD_MAP_PUBLISH_TICK); },
+      () => {
+        this.self.tell(SHARD_MAP_PUBLISH_TICK);
+      },
     );
   }
 
@@ -3133,13 +3152,12 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
       if (silentForMs < staleAfterMs) continue;
       // Past the skip above a node is either `up` or not a member at all, and
       // the two ask different things of whoever reads this line.
-      const nodeState = this.memberRecord(info.node) === undefined
-        ? 'and its node is no longer a member'
-        : 'while its node is up';
+      const nodeState =
+        this.memberRecord(info.node) === undefined ? 'and its node is no longer a member' : 'while its node is up';
       this.log.warn(
         `[sharding] region ${info.path} on ${info.node} has not been heard from for `
-        + `${silentForMs} ms (stale-after ${staleAfterMs} ms) ${nodeState}; `
-        + `re-homing the ${info.shards.size} shard(s) of type "${this.options.typeName}" it held`,
+          + `${silentForMs} ms (stale-after ${staleAfterMs} ms) ${nodeState}; `
+          + `re-homing the ${info.shards.size} shard(s) of type "${this.options.typeName}" it held`,
       );
       this.onRegionTerminated({
         kind: 'sharding.RegionTerminated',
@@ -3210,10 +3228,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     try {
       this.replyTo(info.path, info.node.toJSON(), evicted);
     } catch (error) {
-      this.log.debug(
-        `[sharding] could not tell region ${info.path} on ${info.node} that it was evicted`,
-        error,
-      );
+      this.log.debug(`[sharding] could not tell region ${info.path} on ${info.node} that it was evicted`, error);
     }
   }
 
@@ -3229,9 +3244,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
     const absolute = this.options.rebalanceAbsoluteLimit ?? DEFAULT_REBALANCE_ABSOLUTE_LIMIT;
     const relative = this.options.rebalanceRelativeLimit ?? DEFAULT_REBALANCE_RELATIVE_LIMIT;
     const fromAbsolute = absolute > 0 ? absolute : Number.POSITIVE_INFINITY;
-    const fromRelative = relative > 0
-      ? Math.floor(relative * this.options.numShards)
-      : Number.POSITIVE_INFINITY;
+    const fromRelative = relative > 0 ? Math.floor(relative * this.options.numShards) : Number.POSITIVE_INFINITY;
     const ceiling = Math.min(fromAbsolute, fromRelative);
     return Number.isFinite(ceiling) ? Math.max(1, ceiling) : Number.POSITIVE_INFINITY;
   }
@@ -3430,8 +3443,7 @@ export class ShardCoordinator extends Actor<CoordinatorInbox> {
   private replyTo(path: string, nodeData: NodeAddressData, message: ShardingMessage): void {
     const node = NodeAddress.fromJSON(nodeData);
     if (node.equals(this.options.cluster.selfAddress)) {
-      const ref = this.options.localResolver(path) as
-        ActorRef<ShardingMessage | AuthenticatedShardingMessage> | null;
+      const ref = this.options.localResolver(path) as ActorRef<ShardingMessage | AuthenticatedShardingMessage> | null;
       if (ref) ref.tell(new AuthenticatedShardingMessage(this.options.cluster.selfAddress, message));
       return;
     }

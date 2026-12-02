@@ -35,9 +35,7 @@ import { MongoJournalOptions } from '../../../../src/persistence/journals/MongoJ
 import { MongoSnapshotStore } from '../../../../src/persistence/snapshot-stores/MongoSnapshotStore.js';
 import { MongoSnapshotStoreOptions } from '../../../../src/persistence/snapshot-stores/MongoSnapshotStoreOptions.js';
 import { MongoDurableStateStore } from '../../../../src/persistence/durable-state-stores/MongoDurableStateStore.js';
-import {
-  MongoDurableStateStoreOptions,
-} from '../../../../src/persistence/durable-state-stores/MongoDurableStateStoreOptions.js';
+import { MongoDurableStateStoreOptions } from '../../../../src/persistence/durable-state-stores/MongoDurableStateStoreOptions.js';
 import { MongoQuery } from '../../../../src/persistence/query/MongoQuery.js';
 import { DEFAULT_DURABLE_STATE_TABLE, DEFAULT_SNAPSHOTS_TABLE } from '../../../../src/persistence/Constants.js';
 import { DEFAULT_MONGO_DATABASE } from '../../../../src/persistence/journals/MongoClient.js';
@@ -55,9 +53,7 @@ const asRequestData = (value: unknown): string => value as string;
 /** Matches every stored id: every string compares `>= ''`. */
 const everyStream = asRequestData({ $gte: '' });
 
-type Outcome<T> =
-  | { readonly kind: 'answered'; readonly value: T }
-  | { readonly kind: 'refused'; readonly error: Error };
+type Outcome<T> = { readonly kind: 'answered'; readonly value: T } | { readonly kind: 'refused'; readonly error: Error };
 
 /** What a call did — the answer it handed out, or the error it refused with. */
 async function outcomeOf<T>(call: Promise<T>): Promise<Outcome<T>> {
@@ -349,8 +345,9 @@ describe('MongoDurableStateStore refuses a non-string persistenceId on load, del
     expect(client.log.slice(issuedBefore)).toEqual([]);
     // Unguarded, `cart-1` came back as revision 2 carrying `{ items: -1 }`.
     const victim = (await store.load<{ items: number }>('cart-1')).toArray();
-    expect(victim.map((record) => ({ revision: record.revision, items: record.state.items })))
-      .toEqual([{ revision: 1, items: 1 }]);
+    expect(victim.map((record) => ({ revision: record.revision, items: record.state.items }))).toEqual([
+      { revision: 1, items: 1 },
+    ]);
     await store.close();
   });
 
@@ -374,7 +371,7 @@ describe('the guard checks the type and nothing else', () => {
     // the letter of "guard the read path" and break that promise.
     const client = new FakeMongoClient();
     const journal = new MongoJournal(MongoJournalOptions.create().withClient(client));
-    const legacyId = 'legacy/stream';   // a path separator — refused on append since #133
+    const legacyId = 'legacy/stream'; // a path separator — refused on append since #133
     const { events } = await journal.openForQuery();
     await events.insertOne({ persistenceId: legacyId, sequenceNr: 1, payload: encodePayload('old'), timestamp: 1 });
     await events.insertOne({ persistenceId: legacyId, sequenceNr: 2, payload: encodePayload('older'), timestamp: 2 });
@@ -399,16 +396,22 @@ describe('the guard checks the type and nothing else', () => {
     const client = new FakeMongoClient();
     const snapshots = new MongoSnapshotStore(MongoSnapshotStoreOptions.create().withClient(client));
     const states = new MongoDurableStateStore(MongoDurableStateStoreOptions.create().withClient(client));
-    const legacyId = 'legacy/stream';   // a path separator — refused on append since #133
+    const legacyId = 'legacy/stream'; // a path separator — refused on append since #133
 
     await expect(snapshots.save(legacyId, 1, { balance: 7 })).rejects.toThrow(/path separator/);
     await expect(states.upsert(legacyId, 0, { items: 3 })).rejects.toThrow(/path separator/);
     const database = client.db(DEFAULT_MONGO_DATABASE);
     await database.collection(DEFAULT_SNAPSHOTS_TABLE).insertOne({
-      persistenceId: legacyId, sequenceNr: 1, payload: encodePayload({ balance: 7 }), timestamp: 1,
+      persistenceId: legacyId,
+      sequenceNr: 1,
+      payload: encodePayload({ balance: 7 }),
+      timestamp: 1,
     });
     await database.collection(DEFAULT_DURABLE_STATE_TABLE).insertOne({
-      _id: legacyId, revision: 1, payload: encodePayload({ items: 3 }), timestamp: 1,
+      _id: legacyId,
+      revision: 1,
+      payload: encodePayload({ items: 3 }),
+      timestamp: 1,
     });
 
     expect((await snapshots.loadLatest<{ balance: number }>(legacyId)).toArray()).toHaveLength(1);

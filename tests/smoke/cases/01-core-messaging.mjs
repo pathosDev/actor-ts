@@ -14,15 +14,16 @@ export const description = '20k tells + ask round-trip';
 export async function run({ actorTs }) {
   const { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
   class Counter extends Actor {
-    constructor() { super(); this.n = 0; }
+    constructor() {
+      super();
+      this.n = 0;
+    }
     onReceive(m) {
       if (m === 'inc') this.n++;
       else this.sender.forEach((s) => s.tell(this.n));
     }
   }
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create('smoke-core', sysOptions);
   try {
     const ref = sys.spawnAnonymous(Counter);

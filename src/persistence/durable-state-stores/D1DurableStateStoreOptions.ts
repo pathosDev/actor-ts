@@ -1,8 +1,4 @@
-import {
-  D1OptionsBuilderBase,
-  D1OptionsValidatorBase,
-  type D1OptionsBaseType,
-} from '../journals/D1OptionsBase.js';
+import { D1OptionsBuilderBase, D1OptionsValidatorBase, type D1OptionsBaseType } from '../journals/D1OptionsBase.js';
 import type { SealedPayloadOptionsBase } from '../storage/SealedPayloadOptions.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 
@@ -19,8 +15,7 @@ export interface D1DurableStateStoreOptionsType extends D1OptionsBaseType, Pick<
  *     new D1DurableStateStore(D1DurableStateStoreOptions.create()
  *       .withClient(sharedTransport))
  */
-export class D1DurableStateStoreOptionsBuilder
-  extends D1OptionsBuilderBase<D1DurableStateStoreOptionsType> {
+export class D1DurableStateStoreOptionsBuilder extends D1OptionsBuilderBase<D1DurableStateStoreOptionsType> {
   /** Start a fresh builder.  Equivalent to `new D1DurableStateStoreOptionsBuilder()`. */
   static create(): D1DurableStateStoreOptionsBuilder {
     return new D1DurableStateStoreOptionsBuilder();
@@ -47,16 +42,15 @@ export class D1DurableStateStoreOptionsBuilder
  * {@link D1DurableStateStoreOptionsBuilder} OR a plain
  * {@link D1DurableStateStoreOptionsType} object.
  */
-export type D1DurableStateStoreOptions =
-  | D1DurableStateStoreOptionsBuilder
-  | Partial<D1DurableStateStoreOptionsType>;
+export type D1DurableStateStoreOptions = D1DurableStateStoreOptionsBuilder | Partial<D1DurableStateStoreOptionsType>;
 /** Value alias so `D1DurableStateStoreOptions.create()` resolves to the builder. */
 export const D1DurableStateStoreOptions = D1DurableStateStoreOptionsBuilder;
 
 /** Connection rules plus the table name. */
-export class D1DurableStateStoreOptionsValidator
-  extends D1OptionsValidatorBase<D1DurableStateStoreOptionsType> {
-  constructor() { super('D1DurableStateStoreOptions'); }
+export class D1DurableStateStoreOptionsValidator extends D1OptionsValidatorBase<D1DurableStateStoreOptionsType> {
+  constructor() {
+    super('D1DurableStateStoreOptions');
+  }
 
   protected rules(s: Partial<D1DurableStateStoreOptionsType>): void {
     this.checkConnection(s);

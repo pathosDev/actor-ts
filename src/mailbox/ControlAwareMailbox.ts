@@ -247,9 +247,13 @@ export class ControlAwareMailbox<T = unknown> extends DroppingMailbox<T> {
    * depth metrics, and a backlog of control messages is a backlog.  The bound
    * reads the ordinary class alone, through the base getter.
    */
-  override get size(): number { return this.controlQueue.length + super.size; }
+  override get size(): number {
+    return this.controlQueue.length + super.size;
+  }
 
-  override hasUserMessages(): boolean { return this.controlQueue.length > 0 || super.hasUserMessages(); }
+  override hasUserMessages(): boolean {
+    return this.controlQueue.length > 0 || super.hasUserMessages();
+  }
 
   override hasMessages(): boolean {
     return super.hasMessages() || (!this.suspended && this.controlQueue.length > 0);

@@ -1,11 +1,7 @@
 import { msSqlDialect } from '../relational/MsSqlDialect.js';
 import { RelationalJournal } from '../relational/RelationalJournal.js';
 import { adaptMsSqlPool, buildMsSqlPool } from './MsSqlClient.js';
-import {
-  MsSqlJournalOptionsValidator,
-  type MsSqlJournalOptions,
-  type MsSqlJournalOptionsType,
-} from './MsSqlJournalOptions.js';
+import { MsSqlJournalOptionsValidator, type MsSqlJournalOptions, type MsSqlJournalOptionsType } from './MsSqlJournalOptions.js';
 
 /**
  * Journal backed by Microsoft SQL Server via the `mssql` (tedious) driver.
@@ -22,7 +18,7 @@ import {
  */
 export class MsSqlJournal extends RelationalJournal {
   constructor(options: MsSqlJournalOptions = {}) {
-    const resolvedOptions = (options as MsSqlJournalOptionsType);
+    const resolvedOptions = options as MsSqlJournalOptionsType;
     new MsSqlJournalOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MsSqlJournal',

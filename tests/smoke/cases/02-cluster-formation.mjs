@@ -10,9 +10,7 @@ export async function run({ actorTs, loadEntry }) {
   const { Cluster, ClusterOptions, InMemoryTransport, NodeAddress } = await loadEntry('cluster');
 
   async function buildNode(sysName, port, seeds) {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create(sysName, sysOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -40,7 +38,9 @@ export async function run({ actorTs, loadEntry }) {
     const upB = b.cluster.upMembers().length;
     if (upA !== 2 || upB !== 2) throw new Error(`cluster failed to converge (a=${upA}, b=${upB})`);
   } finally {
-    await a.cluster.leave(); await a.sys.terminate();
-    await b.cluster.leave(); await b.sys.terminate();
+    await a.cluster.leave();
+    await a.sys.terminate();
+    await b.cluster.leave();
+    await b.sys.terminate();
   }
 }

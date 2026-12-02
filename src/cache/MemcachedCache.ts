@@ -66,8 +66,7 @@ export class MemcachedCache implements Cache {
     this.clientLazy = Lazy.of(async () => {
       if (settings.client) return settings.client;
       const memjs = await memjsLazy.get();
-      const Client = (memjs as { Client?: MemjsClientStatic }).Client
-        ?? (memjs as unknown as MemjsClientStatic);
+      const Client = (memjs as { Client?: MemjsClientStatic }).Client ?? (memjs as unknown as MemjsClientStatic);
       return Client.create(settings.servers ?? DEFAULT_MEMCACHED_SERVERS, {
         username: settings.username,
         password: settings.password,
@@ -140,8 +139,7 @@ export class MemcachedCache implements Cache {
     try {
       const client = await this.clientLazy.get();
       // memjs `add` returns true if stored, false if the key already exists.
-      return await client.add(this.k(key), JSON.stringify(value),
-        expires === undefined ? undefined : { expires });
+      return await client.add(this.k(key), JSON.stringify(value), expires === undefined ? undefined : { expires });
     } catch (e) {
       throw wrapError(e, CacheError, `MemcachedCache.setIfAbsent failed for key '${key}'`);
     }
@@ -175,8 +173,14 @@ export class MemcachedCache implements Cache {
           try {
             const { value } = await client.get(this.k(k));
             if (!value) return null;
-            try { return JSON.parse(textDecoder.decode(value)) as V; } catch { return null; }
-          } catch { return null; }
+            try {
+              return JSON.parse(textDecoder.decode(value)) as V;
+            } catch {
+              return null;
+            }
+          } catch {
+            return null;
+          }
         }),
       );
       for (let i = 0; i < keys.length; i++) {
@@ -200,11 +204,7 @@ export class MemcachedCache implements Cache {
       const client = await this.clientLazy.get();
       await Promise.all(
         Array.from(entries).map(([k, v]) =>
-          client.set(
-            this.k(k),
-            JSON.stringify(v),
-            expires === undefined ? undefined : { expires },
-          ).catch(() => false),
+          client.set(this.k(k), JSON.stringify(v), expires === undefined ? undefined : { expires }).catch(() => false),
         ),
       );
     } catch {
@@ -219,7 +219,9 @@ export class MemcachedCache implements Cache {
     try {
       const client = await this.clientLazy.get();
       await client.quit();
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }
 
   private k(key: string): string {
@@ -285,9 +287,6 @@ const memjsLazy: Lazy<Promise<unknown>> = Lazy.of(async () => {
     const name = 'memjs';
     return await import(name);
   } catch (e) {
-    throw new CacheError(
-      'MemcachedCache requires the "memjs" package.  Install it with: npm install memjs',
-      e,
-    );
+    throw new CacheError('MemcachedCache requires the "memjs" package.  Install it with: npm install memjs', e);
   }
 });

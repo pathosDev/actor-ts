@@ -288,17 +288,19 @@ describe('MongoDB: the typed client fields reach MongoClient under its own names
     // undefined, so it would pass a builder that hands the driver
     // `maxPoolSize: undefined` — which the driver reads as unset today and a
     // stricter release need not.
-    expect(mongoClientArguments).toStrictEqual([{
-      url: MONGO_URL,
-      options: {
-        maxPoolSize: 20,
-        minPoolSize: 2,
-        serverSelectionTimeoutMS: 5_000,
-        connectTimeoutMS: 3_000,
-        tls: true,
-        ca: CA_PEM,
+    expect(mongoClientArguments).toStrictEqual([
+      {
+        url: MONGO_URL,
+        options: {
+          maxPoolSize: 20,
+          minPoolSize: 2,
+          serverSelectionTimeoutMS: 5_000,
+          connectTimeoutMS: 3_000,
+          tls: true,
+          ca: CA_PEM,
+        },
       },
-    }]);
+    ]);
   });
 
   test('one field set is one option, and the rest of clientOptions stays as written', async () => {
@@ -368,17 +370,19 @@ describe('MongoDB: the typed client fields reach MongoClient under its own names
     // Five distinct values, so a setter that writes a neighbour's field shows.
     await build().start();
 
-    expect(mongoClientArguments).toStrictEqual([{
-      url: MONGO_URL,
-      options: {
-        maxPoolSize: 20,
-        minPoolSize: 2,
-        serverSelectionTimeoutMS: 5_000,
-        connectTimeoutMS: 3_000,
-        tls: true,
-        ca: CA_PEM,
+    expect(mongoClientArguments).toStrictEqual([
+      {
+        url: MONGO_URL,
+        options: {
+          maxPoolSize: 20,
+          minPoolSize: 2,
+          serverSelectionTimeoutMS: 5_000,
+          connectTimeoutMS: 3_000,
+          tls: true,
+          ca: CA_PEM,
+        },
       },
-    }]);
+    ]);
   });
 
   test('tls: true in clientOptions stays, and the CA joins it', async () => {
@@ -435,16 +439,22 @@ describe('MongoDB: a store pings through the client it built when it opens (#147
     expect(mongoCommands).toEqual([{ ping: 1 }]);
   });
 
-  test.each(mongoStores)('$name fails the open naming itself when the ping is refused, and closes the client it built', async ({ name, build }) => {
-    mongoCommandRefusal = new Error('connect ECONNREFUSED 10.0.0.7:27017');
-    const store = build({ url: MONGO_URL });
+  test.each(mongoStores)(
+    '$name fails the open naming itself when the ping is refused, and closes the client it built',
+    async ({ name, build }) => {
+      mongoCommandRefusal = new Error('connect ECONNREFUSED 10.0.0.7:27017');
+      const store = build({ url: MONGO_URL });
 
-    const error = await store.start().then(() => undefined, (failure: unknown) => failure as Error);
+      const error = await store.start().then(
+        () => undefined,
+        (failure: unknown) => failure as Error,
+      );
 
-    expect(error?.message ?? 'resolved').toBe(`${name}.open failed: connect ECONNREFUSED 10.0.0.7:27017`);
-    // The client was the store's own, and a failed open holds nothing.
-    expect(mongoClientCloses).toBe(1);
-  });
+      expect(error?.message ?? 'resolved').toBe(`${name}.open failed: connect ECONNREFUSED 10.0.0.7:27017`);
+      // The client was the store's own, and a failed open holds nothing.
+      expect(mongoClientCloses).toBe(1);
+    },
+  );
 });
 
 describe('MongoDB: the typed fields are validated when a store is built', () => {
@@ -498,18 +508,21 @@ describe('MongoDB: the typed fields are validated when a store is built', () => 
 });
 
 describe('MongoDB: a setting made twice is refused, naming both sides', () => {
-  test.each(mongoStores)('$name refuses a typed field beside the same option in clientOptions, in any letter case', ({ build }) => {
-    // The driver reads clientOptions case-insensitively, so MAXPOOLSIZE is the
-    // same option as maxPoolSize to it — and to this rule.
-    for (const { field, leaf, option, value } of MONGO_NUMERIC_FIELDS) {
-      for (const key of [option, option.toUpperCase(), option.toLowerCase()]) {
-        const error = refusal(() => build({ url: MONGO_URL, [field]: value, clientOptions: { [key]: value } }));
-        expect(error.field).toBe(field);
-        expect(error.message).toContain(`the ${leaf} leaf`);
-        expect(error.message).toContain(`clientOptions.${key}`);
+  test.each(mongoStores)(
+    '$name refuses a typed field beside the same option in clientOptions, in any letter case',
+    ({ build }) => {
+      // The driver reads clientOptions case-insensitively, so MAXPOOLSIZE is the
+      // same option as maxPoolSize to it — and to this rule.
+      for (const { field, leaf, option, value } of MONGO_NUMERIC_FIELDS) {
+        for (const key of [option, option.toUpperCase(), option.toLowerCase()]) {
+          const error = refusal(() => build({ url: MONGO_URL, [field]: value, clientOptions: { [key]: value } }));
+          expect(error.field).toBe(field);
+          expect(error.message).toContain(`the ${leaf} leaf`);
+          expect(error.message).toContain(`clientOptions.${key}`);
+        }
       }
-    }
-  });
+    },
+  );
 
   test.each(mongoStores)('$name takes a clientOptions key the driver drops — one set to null or undefined', ({ build }) => {
     expect(() => build({ url: MONGO_URL, maxPoolSize: 20, clientOptions: { maxPoolSize: undefined } })).not.toThrow();
@@ -531,8 +544,7 @@ describe('MongoDB: a setting made twice is refused, naming both sides', () => {
   test.each(mongoStores)('$name takes a typed field beside a different option in the url', ({ build }) => {
     expect(() => build({ url: `${MONGO_URL}?maxPoolSize=50&appName=ledger`, minPoolSize: 2 })).not.toThrow();
     // A seed list and a query: the url is read as the driver reads it.
-    expect(() => build({ url: 'mongodb://h1:27017,h2:27017/app?replicaSet=rs&minPoolSize=1', maxPoolSize: 9 }))
-      .not.toThrow();
+    expect(() => build({ url: 'mongodb://h1:27017,h2:27017/app?replicaSet=rs&minPoolSize=1', maxPoolSize: 9 })).not.toThrow();
   });
 
   test.each(mongoStores)('$name refuses ca-file beside a url that names another CA or switches TLS off', ({ build }) => {
@@ -579,20 +591,23 @@ describe('MongoDB: a setting made twice is refused, naming both sides', () => {
     expect(() => build({ url: MONGO_URL, caFile: caPath, clientOptions: { ssl: true, appName: 'ledger' } })).not.toThrow();
   });
 
-  test.each(mongoStores)('$name refuses ca-file beside a rejectUnauthorized of false in clientOptions, in any letter case', ({ build }) => {
-    // The driver hands rejectUnauthorized to node:tls as it stands and matches
-    // the key case-insensitively, so every spelling here is the switch
-    // tlsInsecure sets: the server's certificate is accepted unchecked.
-    for (const key of ['rejectUnauthorized', 'rejectunauthorized', 'REJECTUNAUTHORIZED']) {
-      for (const value of [false, 'false']) {
-        const named = `clientOptions.${key} = ${String(value)}`;
-        const error = refusal(() => build({ url: MONGO_URL, caFile: caPath, clientOptions: { [key]: value } }));
-        expect(error.field, named).toBe('caFile');
-        expect(error.message, named).toContain('ca-file');
-        expect(error.message, named).toContain(`clientOptions.${key}`);
+  test.each(mongoStores)(
+    '$name refuses ca-file beside a rejectUnauthorized of false in clientOptions, in any letter case',
+    ({ build }) => {
+      // The driver hands rejectUnauthorized to node:tls as it stands and matches
+      // the key case-insensitively, so every spelling here is the switch
+      // tlsInsecure sets: the server's certificate is accepted unchecked.
+      for (const key of ['rejectUnauthorized', 'rejectunauthorized', 'REJECTUNAUTHORIZED']) {
+        for (const value of [false, 'false']) {
+          const named = `clientOptions.${key} = ${String(value)}`;
+          const error = refusal(() => build({ url: MONGO_URL, caFile: caPath, clientOptions: { [key]: value } }));
+          expect(error.field, named).toBe('caFile');
+          expect(error.message, named).toContain('ca-file');
+          expect(error.message, named).toContain(`clientOptions.${key}`);
+        }
       }
-    }
-  });
+    },
+  );
 
   test.each(mongoStores)('$name refuses ca-file beside a secureContext in clientOptions', ({ build }) => {
     // A secure context brings a trust store of its own, which node:tls uses in
@@ -612,7 +627,10 @@ describe('MongoDB: a setting made twice is refused, naming both sides', () => {
     mongoClientArguments.length = 0;
 
     // With a url beside it too: the client bypasses the url as well.
-    for (const options of [{ client, caFile: caPath }, { client, url: MONGO_URL, caFile: caPath }]) {
+    for (const options of [
+      { client, caFile: caPath },
+      { client, url: MONGO_URL, caFile: caPath },
+    ]) {
       const error = refusal(() => build(options));
       expect(error.field).toBe('caFile');
       expect(error.message).toContain('ca-file');
@@ -625,8 +643,9 @@ describe('MongoDB: a setting made twice is refused, naming both sides', () => {
     const client = new StandInMongoClient('mongodb://shared', undefined) as unknown as MongoClientLike;
     expect(() => build({ url: MONGO_URL, caFile: caPath, clientOptions: { rejectUnauthorized: true } })).not.toThrow();
     // A key set to null or undefined is one the driver drops before it reads anything.
-    expect(() => build({ url: MONGO_URL, caFile: caPath, clientOptions: { rejectUnauthorized: undefined, secureContext: null } }))
-      .not.toThrow();
+    expect(() =>
+      build({ url: MONGO_URL, caFile: caPath, clientOptions: { rejectUnauthorized: undefined, secureContext: null } }),
+    ).not.toThrow();
     // Without a CA file there is nothing for these to contradict: they are the code's own decision.
     expect(() => build({ url: MONGO_URL, clientOptions: { rejectUnauthorized: false } })).not.toThrow();
     expect(() => build({ url: MONGO_URL, clientOptions: { secureContext: createSecureContext() } })).not.toThrow();
@@ -646,10 +665,14 @@ describe('MongoDB: what the url is read for', () => {
   });
 
   test('what contradicts a CA file is named as the url spells it, and nothing else is', () => {
-    expect(mongoCaFileConflicts(`${MONGO_URL}?tlsCAFile=/a.pem&TLS=false&tlsInsecure=true`))
-      .toEqual(['tlsCAFile', 'TLS=false', 'tlsInsecure=true']);
-    expect(mongoCaFileConflicts(`${MONGO_URL}?tls=true&tlsCertificateKeyFile=/client.pem&tlsAllowInvalidHostnames=true`))
-      .toEqual([]);
+    expect(mongoCaFileConflicts(`${MONGO_URL}?tlsCAFile=/a.pem&TLS=false&tlsInsecure=true`)).toEqual([
+      'tlsCAFile',
+      'TLS=false',
+      'tlsInsecure=true',
+    ]);
+    expect(mongoCaFileConflicts(`${MONGO_URL}?tls=true&tlsCertificateKeyFile=/client.pem&tlsAllowInvalidHostnames=true`)).toEqual(
+      [],
+    );
   });
 });
 
@@ -733,7 +756,7 @@ describe('MongoDB: registerMongoPlugins carries the typed fields to every store'
     }
   });
 
-  test('a store\'s own typed field wins over the shared one', async () => {
+  test("a store's own typed field wins over the shared one", async () => {
     const system = systemSelectingMongo('mongo-own-typed-field');
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -755,7 +778,7 @@ describe('MongoDB: registerMongoPlugins carries the typed fields to every store'
     }
   });
 
-  test('a leaf read from the journal\'s block reaches the client, under the option the driver reads', async () => {
+  test("a leaf read from the journal's block reaches the client, under the option the driver reads", async () => {
     const system = systemSelectingMongo('mongo-leaf-to-driver', {
       'max-pool-size': 12,
       'connect-timeout': '2s',
@@ -767,15 +790,13 @@ describe('MongoDB: registerMongoPlugins carries the typed fields to every store'
 
       await (persistence.journal as unknown as StartableStore).start();
 
-      expect(mongoClientArguments).toStrictEqual([
-        { url: MONGO_URL, options: { maxPoolSize: 12, connectTimeoutMS: 2_000 } },
-      ]);
+      expect(mongoClientArguments).toStrictEqual([{ url: MONGO_URL, options: { maxPoolSize: 12, connectTimeoutMS: 2_000 } }]);
     } finally {
       await system.terminate();
     }
   });
 
-  test('a ca-file read from the journal\'s block is refused beside a rejectUnauthorized of false set in code', async () => {
+  test("a ca-file read from the journal's block is refused beside a rejectUnauthorized of false set in code", async () => {
     const system = systemSelectingMongo('mongo-ca-file-beside-code-switch', { url: MONGO_URL, 'ca-file': caPath });
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -790,7 +811,7 @@ describe('MongoDB: registerMongoPlugins carries the typed fields to every store'
     }
   });
 
-  test('a ca-file read from the journal\'s block is refused beside the shared client handed over in code', async () => {
+  test("a ca-file read from the journal's block is refused beside the shared client handed over in code", async () => {
     const system = systemSelectingMongo('mongo-ca-file-beside-shared-client', { 'ca-file': caPath });
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -823,15 +844,12 @@ const REGION = 'eu-central-1';
 /** What `dynamodb-local` takes, and what nothing here ever sends. */
 const LOCAL_CREDENTIALS = { accessKeyId: 'local', secretAccessKey: 'local' };
 
-describe('DynamoDB: the typed client fields reach DynamoDBClient under the SDK\'s own names', () => {
+describe("DynamoDB: the typed client fields reach DynamoDBClient under the SDK's own names", () => {
   test('nothing typed is set, so the client is configured exactly as before', async () => {
     await buildDynamoDbOperations({ region: REGION });
     await buildDynamoDbOperations({ region: REGION, clientConfig: { credentials: LOCAL_CREDENTIALS } });
 
-    expect(dynamoDbClientConfigs).toStrictEqual([
-      { region: REGION },
-      { region: REGION, credentials: LOCAL_CREDENTIALS },
-    ]);
+    expect(dynamoDbClientConfigs).toStrictEqual([{ region: REGION }, { region: REGION, credentials: LOCAL_CREDENTIALS }]);
   });
 
   test('each field set reaches the client as the setting the SDK reads', async () => {
@@ -843,12 +861,14 @@ describe('DynamoDB: the typed client fields reach DynamoDBClient under the SDK\'
       connectionTimeoutMs: 3_000,
     });
 
-    expect(dynamoDbClientConfigs).toStrictEqual([{
-      region: REGION,
-      maxAttempts: 5,
-      retryMode: 'adaptive',
-      requestHandler: { requestTimeout: 9_000, throwOnRequestTimeout: true, connectionTimeout: 3_000 },
-    }]);
+    expect(dynamoDbClientConfigs).toStrictEqual([
+      {
+        region: REGION,
+        maxAttempts: 5,
+        retryMode: 'adaptive',
+        requestHandler: { requestTimeout: 9_000, throwOnRequestTimeout: true, connectionTimeout: 3_000 },
+      },
+    ]);
   });
 
   test('a request timeout fails the attempt, rather than logging that it passed', async () => {
@@ -966,14 +986,16 @@ describe('DynamoDB: a setting made twice is refused, naming both sides', () => {
   });
 
   test.each(dynamoDbStores)('$name takes a typed field beside settings it does not replace', ({ build }) => {
-    expect(() => build({
-      region: REGION,
-      maxAttempts: 5,
-      retryMode: 'adaptive',
-      requestTimeoutMs: 9_000,
-      connectionTimeoutMs: 3_000,
-      clientConfig: { credentials: LOCAL_CREDENTIALS, useDualstackEndpoint: true },
-    })).not.toThrow();
+    expect(() =>
+      build({
+        region: REGION,
+        maxAttempts: 5,
+        retryMode: 'adaptive',
+        requestTimeoutMs: 9_000,
+        connectionTimeoutMs: 3_000,
+        clientConfig: { credentials: LOCAL_CREDENTIALS, useDualstackEndpoint: true },
+      }),
+    ).not.toThrow();
   });
 });
 
@@ -1057,7 +1079,7 @@ describe('DynamoDB: registerDynamoDbPlugins carries the typed fields to every st
     }
   });
 
-  test('a store\'s own typed field wins over the shared one', async () => {
+  test("a store's own typed field wins over the shared one", async () => {
     const system = systemSelectingDynamoDb('dynamodb-own-typed-field');
     try {
       const persistence = system.extension(PersistenceExtensionId);
@@ -1079,7 +1101,7 @@ describe('DynamoDB: registerDynamoDbPlugins carries the typed fields to every st
     }
   });
 
-  test('a leaf read from the journal\'s block reaches the client, under the setting the SDK reads', async () => {
+  test("a leaf read from the journal's block reaches the client, under the setting the SDK reads", async () => {
     const system = systemSelectingDynamoDb('dynamodb-leaf-to-driver', {
       'max-attempts': 4,
       'retry-mode': 'adaptive',
@@ -1092,12 +1114,14 @@ describe('DynamoDB: registerDynamoDbPlugins carries the typed fields to every st
 
       await (persistence.journal as unknown as StartableStore).start();
 
-      expect(dynamoDbClientConfigs).toStrictEqual([{
-        region: REGION,
-        maxAttempts: 4,
-        retryMode: 'adaptive',
-        requestHandler: { requestTimeout: 8_000, throwOnRequestTimeout: true },
-      }]);
+      expect(dynamoDbClientConfigs).toStrictEqual([
+        {
+          region: REGION,
+          maxAttempts: 4,
+          retryMode: 'adaptive',
+          requestHandler: { requestTimeout: 8_000, throwOnRequestTimeout: true },
+        },
+      ]);
     } finally {
       await system.terminate();
     }

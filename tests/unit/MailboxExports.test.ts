@@ -50,7 +50,10 @@ describe('the mailbox surface is reachable from the barrel (#661)', () => {
   test('a custom mailbox reaches an actor through MailboxFactory', async () => {
     class TracingMailbox<T> extends Mailbox<T> {
       static built = 0;
-      constructor() { super(); TracingMailbox.built++; }
+      constructor() {
+        super();
+        TracingMailbox.built++;
+      }
     }
     const system = ActorSystem.create(
       'mailbox-exports',

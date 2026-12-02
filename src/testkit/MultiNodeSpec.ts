@@ -12,10 +12,7 @@ import { LogLevel, NoopLogger } from '../Logger.js';
 import { MultiNodeTransport } from './internal/MultiNodeTransport.js';
 import { describeTimeFactor, scaledMs } from './TimeFactor.js';
 import { FaultyTransport } from './FaultyTransport.js';
-import {
-  DEFAULT_TRANSPORT_FAULT_SEED,
-  type TransportFaultProfileType,
-} from './FaultyTransportOptions.js';
+import { DEFAULT_TRANSPORT_FAULT_SEED, type TransportFaultProfileType } from './FaultyTransportOptions.js';
 
 /**
  * Multi-node-spec test harness — runs multiple `ActorSystem` + `Cluster`
@@ -92,11 +89,13 @@ type BarrierEntry = {
 };
 
 export class MultiNodeSpec {
-  private readonly options: Required<Omit<
-    MultiNodeSpecOptionsType,
-    'addresses' | 'failureDetector' | 'downing' | 'failureDetectorAutoDown' | 'scheduler' | 'nodeSetup'
-  >>
-    & Pick<
+  private readonly options: Required<
+    Omit<
+      MultiNodeSpecOptionsType,
+      'addresses' | 'failureDetector' | 'downing' | 'failureDetectorAutoDown' | 'scheduler' | 'nodeSetup'
+    >
+  > &
+    Pick<
       MultiNodeSpecOptionsType,
       'addresses' | 'failureDetector' | 'downing' | 'failureDetectorAutoDown' | 'scheduler' | 'nodeSetup'
     >;
@@ -150,7 +149,7 @@ export class MultiNodeSpec {
     this.options.roles.forEach((role, index) => {
       const explicit = this.options.addresses?.[role];
       const host = explicit?.host ?? '127.0.0.1';
-      const port = explicit?.port ?? (portBase + index);
+      const port = explicit?.port ?? portBase + index;
       addressByRole.set(role, new NodeAddress(role, host, port));
     });
 
@@ -161,10 +160,7 @@ export class MultiNodeSpec {
 
     // Step 2: spin up systems + clusters.  Seed role is started first
     // so the others can hit it with their initial join gossip.
-    const orderedRoles = [
-      ...this.options.seedRoles,
-      ...this.options.roles.filter((r) => !this.options.seedRoles.includes(r)),
-    ];
+    const orderedRoles = [...this.options.seedRoles, ...this.options.roles.filter((r) => !this.options.seedRoles.includes(r))];
     for (const role of orderedRoles) {
       this.nodes.set(role, await this.startNode(role, addressByRole.get(role)!, seeds));
     }
@@ -185,9 +181,7 @@ export class MultiNodeSpec {
       seed: this.options.faultSeed,
       ...(this.options.scheduler ? { scheduler: this.options.scheduler } : {}),
     });
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(this.options.logLevel);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(this.options.logLevel);
     // One scheduler for the whole cluster, so `advance` moves every node's
     // gossip, heartbeat and detection ticks by the same amount at the same
     // instant.  Giving each node its own would put them on separate virtual
@@ -229,26 +223,43 @@ export class MultiNodeSpec {
   async stop(): Promise<void> {
     const errs: Error[] = [];
     for (const node of this.nodes.values()) {
-      try { if (!node.removed) await node.cluster.leave(); }
-      catch (e) { errs.push(e as Error); }
-      try { await node.system.terminate(); }
-      catch (e) { errs.push(e as Error); }
+      try {
+        if (!node.removed) await node.cluster.leave();
+      } catch (e) {
+        errs.push(e as Error);
+      }
+      try {
+        await node.system.terminate();
+      } catch (e) {
+        errs.push(e as Error);
+      }
     }
     this.nodes.clear();
     this.started = false;
     if (errs.length > 0) {
       // eslint-disable-next-line no-console
-      console.warn(`MultiNodeSpec.stop encountered ${errs.length} error(s):`, errs.map((e) => e.message));
+      console.warn(
+        `MultiNodeSpec.stop encountered ${errs.length} error(s):`,
+        errs.map((e) => e.message),
+      );
     }
   }
 
   /* ----------------------------- accessors ------------------------------ */
 
-  systemFor(role: string): ActorSystem { return this.requireNode(role).system; }
-  clusterFor(role: string): Cluster { return this.requireNode(role).cluster; }
-  addressFor(role: string): NodeAddress { return this.requireNode(role).address; }
+  systemFor(role: string): ActorSystem {
+    return this.requireNode(role).system;
+  }
+  clusterFor(role: string): Cluster {
+    return this.requireNode(role).cluster;
+  }
+  addressFor(role: string): NodeAddress {
+    return this.requireNode(role).address;
+  }
   /** All roles currently registered, regardless of crashed/active state. */
-  allRoles(): string[] { return Array.from(this.nodes.keys()); }
+  allRoles(): string[] {
+    return Array.from(this.nodes.keys());
+  }
 
   /* -------------------------- failure simulation ----------------------- */
 
@@ -302,9 +313,9 @@ export class MultiNodeSpec {
     const old = this.requireNode(role);
     await this.crash(role);
     await this.terminateDuringRestart(old.system);
-    const seeds = options.seeds ?? [...this.nodes.values()]
-      .filter((node) => node.role !== role && !node.removed)
-      .map((node) => node.address.toString());
+    const seeds =
+      options.seeds
+      ?? [...this.nodes.values()].filter((node) => node.role !== role && !node.removed).map((node) => node.address.toString());
     this.nodes.set(role, await this.startNode(role, old.address, seeds));
   }
 
@@ -320,7 +331,9 @@ export class MultiNodeSpec {
       return;
     }
     let terminated = false;
-    const termination = system.terminate().then(() => { terminated = true; });
+    const termination = system.terminate().then(() => {
+      terminated = true;
+    });
     const clock = scheduler as ManualScheduler;
     const deadline = clock.now() + this.options.awaitTimeoutMs;
     while (!terminated && clock.now() < deadline) {
@@ -383,7 +396,9 @@ export class MultiNodeSpec {
    * The fault layer in front of one role's transport, for the asymmetric cases
    * {@link degrade} deliberately does not cover.
    */
-  faultsFor(role: string): FaultyTransport { return this.requireNode(role).faults; }
+  faultsFor(role: string): FaultyTransport {
+    return this.requireNode(role).faults;
+  }
 
   /* --------------------------- await helpers --------------------------- */
 
@@ -391,9 +406,7 @@ export class MultiNodeSpec {
    * Wait until the named role's view of the cluster contains exactly
    * `expectedCount` members in `up`-or-better state.  Throws on timeout.
    */
-  async awaitMembers(
-    role: string, expectedCount: number, timeoutMs: number = this.options.awaitTimeoutMs,
-  ): Promise<void> {
+  async awaitMembers(role: string, expectedCount: number, timeoutMs: number = this.options.awaitTimeoutMs): Promise<void> {
     await this.awaitCondition(
       () => {
         const cluster = this.requireNode(role).cluster;
@@ -410,7 +423,9 @@ export class MultiNodeSpec {
    * in the given status (`up`, `unreachable`, `down`, `removed`).
    */
   async awaitMemberStatus(
-    role: string, targetRole: string, status: Member['status'],
+    role: string,
+    targetRole: string,
+    status: Member['status'],
     timeoutMs: number = this.options.awaitTimeoutMs,
   ): Promise<void> {
     const targetAddr = this.requireNode(targetRole).address.toString();
@@ -430,12 +445,11 @@ export class MultiNodeSpec {
    * or `null` to wait for "no leader".
    */
   async awaitLeader(
-    role: string, expectedLeaderRole: string | null,
+    role: string,
+    expectedLeaderRole: string | null,
     timeoutMs: number = this.options.awaitTimeoutMs,
   ): Promise<void> {
-    const expectedAddr = expectedLeaderRole
-      ? this.requireNode(expectedLeaderRole).address.toString()
-      : null;
+    const expectedAddr = expectedLeaderRole ? this.requireNode(expectedLeaderRole).address.toString() : null;
     await this.awaitCondition(
       () => {
         const leader = this.requireNode(role).cluster.leader().toNullable();
@@ -466,7 +480,7 @@ export class MultiNodeSpec {
     if (scheduler === undefined || !scheduler.isVirtual) {
       throw new Error(
         `MultiNodeSpec.${caller}: this spec has no virtual clock to advance. `
-        + 'Build it with `MultiNodeSpecOptions.create().withScheduler(new ManualScheduler())`.',
+          + 'Build it with `MultiNodeSpecOptions.create().withScheduler(new ManualScheduler())`.',
       );
     }
     return scheduler as ManualScheduler;
@@ -551,21 +565,18 @@ export class MultiNodeSpec {
     }
     throw new Error(
       `MultiNodeSpec.advanceUntil: ${options.description ?? 'condition'} did not hold within `
-      + `${budgetMs} ms of virtual time (${stepMs} ms steps)${this.reproductionHint()}`,
+        + `${budgetMs} ms of virtual time (${stepMs} ms steps)${this.reproductionHint()}`,
     );
   }
 
-  private async awaitCondition(
-    cond: () => boolean, description: string, timeoutMs: number,
-  ): Promise<void> {
+  private async awaitCondition(cond: () => boolean, description: string, timeoutMs: number): Promise<void> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       if (cond()) return;
       await new Promise((r) => setTimeout(r, 25));
     }
     throw new Error(
-      `MultiNodeSpec: timeout after ${timeoutMs} ms${describeTimeFactor()} — `
-      + `${description}${this.reproductionHint()}`,
+      `MultiNodeSpec: timeout after ${timeoutMs} ms${describeTimeFactor()} — ` + `${description}${this.reproductionHint()}`,
     );
   }
 
@@ -582,9 +593,10 @@ export class MultiNodeSpec {
     const faulty = [...this.nodes.values()].filter((node) => node.faults.hasFaults);
     if (faulty.length === 0) return '';
     const seed = faulty[0]!.faults.seed;
-    return `
-  Faults were injected on: ${faulty.map((node) => node.role).join(', ')}.`
-      + ` Reproduce with withFaultSeed(${seed}).`;
+    return (
+      `
+  Faults were injected on: ${faulty.map((node) => node.role).join(', ')}.` + ` Reproduce with withFaultSeed(${seed}).`
+    );
   }
 
   /* --------------------------- enterBarrier (#198) ---------------------------- */
@@ -627,8 +639,7 @@ export class MultiNodeSpec {
     const participants = options.participants ?? this.options.roles;
     if (!participants.includes(role)) {
       throw new Error(
-        `MultiNodeSpec.enterBarrier: role '${role}' is not in the participants list ` +
-        `[${participants.join(', ')}]`,
+        `MultiNodeSpec.enterBarrier: role '${role}' is not in the participants list ` + `[${participants.join(', ')}]`,
       );
     }
     const timeoutMs = options.timeoutMs ?? this.options.awaitTimeoutMs;
@@ -643,14 +654,12 @@ export class MultiNodeSpec {
     if (!existing) this.barriers.set(key, entry);
     if (entry.expectedRoles !== expectedRoles) {
       throw new Error(
-        `MultiNodeSpec.enterBarrier('${name}'): participant-set changed mid-flight ` +
-        `(was ${entry.expectedRoles} roles, now ${expectedRoles})`,
+        `MultiNodeSpec.enterBarrier('${name}'): participant-set changed mid-flight `
+          + `(was ${entry.expectedRoles} roles, now ${expectedRoles})`,
       );
     }
     if (entry.entered.has(role)) {
-      throw new Error(
-        `MultiNodeSpec.enterBarrier: role '${role}' already entered barrier '${name}'`,
-      );
+      throw new Error(`MultiNodeSpec.enterBarrier: role '${role}' already entered barrier '${name}'`);
     }
 
     entry.entered.add(role);
@@ -673,10 +682,12 @@ export class MultiNodeSpec {
         if (i >= 0) entry.waiters.splice(i, 1);
         entry.entered.delete(role);
         if (entry.entered.size === 0) this.barriers.delete(key);
-        reject(new Error(
-          `MultiNodeSpec.enterBarrier('${name}'): role '${role}' timed out after ${timeoutMs}ms — ` +
-          `entered=[${Array.from(entry.entered).join(', ')}], expected ${expectedRoles}`,
-        ));
+        reject(
+          new Error(
+            `MultiNodeSpec.enterBarrier('${name}'): role '${role}' timed out after ${timeoutMs}ms — `
+              + `entered=[${Array.from(entry.entered).join(', ')}], expected ${expectedRoles}`,
+          ),
+        );
       }, timeoutMs);
       entry.waiters.push({ resolve, reject, timer });
     });
@@ -687,7 +698,9 @@ export class MultiNodeSpec {
    * introspection hook.  Mostly there for tests that want to verify
    * a barrier slot got cleaned up after every role entered.
    */
-  get pendingBarrierCount(): number { return this.barriers.size; }
+  get pendingBarrierCount(): number {
+    return this.barriers.size;
+  }
 
   private snapshotMemberCount(role: string): string {
     try {
@@ -697,21 +710,30 @@ export class MultiNodeSpec {
         return acc;
       }, {});
       return JSON.stringify(counts);
-    } catch (e) { return `(snapshot failed: ${(e as Error).message})`; }
+    } catch (e) {
+      return `(snapshot failed: ${(e as Error).message})`;
+    }
   }
 
   private snapshotMembers(role: string): string {
     try {
       const cluster = this.requireNode(role).cluster;
-      return cluster.getMembers()
-        .map((m) => `${m.address.systemName}=${m.status}`)
-        .join(', ') || '(empty)';
-    } catch (e) { return `(snapshot failed: ${(e as Error).message})`; }
+      return (
+        cluster
+          .getMembers()
+          .map((m) => `${m.address.systemName}=${m.status}`)
+          .join(', ') || '(empty)'
+      );
+    } catch (e) {
+      return `(snapshot failed: ${(e as Error).message})`;
+    }
   }
 
   private snapshotLeader(role: string): string {
     try {
       return this.requireNode(role).cluster.leader().toNullable()?.address.systemName ?? 'null';
-    } catch (e) { return `(snapshot failed: ${(e as Error).message})`; }
+    } catch (e) {
+      return `(snapshot failed: ${(e as Error).message})`;
+    }
   }
 }

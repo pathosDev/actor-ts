@@ -3,10 +3,7 @@
  * the live Docker suites (#390).
  */
 import type { PersistenceOptions } from '../../../../../src/persistence/PersistenceOptions.js';
-import {
-  FaultInjectingSnapshotStore,
-  FaultInjectingSnapshotStoreOptions,
-} from '../../../../../src/testkit/index.js';
+import { FaultInjectingSnapshotStore, FaultInjectingSnapshotStoreOptions } from '../../../../../src/testkit/index.js';
 import { assert, assertEqual, expectThrows } from './Assert.js';
 import { closeQuietly, type ContractScenario, type SnapshotHarness } from './Types.js';
 
@@ -148,12 +145,13 @@ export function snapshotContractScenarios(): ContractScenario<SnapshotHarness>[]
           await store.save(persistenceId, 2, { v: 2 });
           await store.delete(persistenceId, 1);
           assertEqual(
-            (await store.loadLatest<{ v: number }>(persistenceId)).toNullable()?.sequenceNr, 2,
+            (await store.loadLatest<{ v: number }>(persistenceId)).toNullable()?.sequenceNr,
+            2,
             'the newer snapshot survives',
           );
           await store.delete(persistenceId, 2);
           assert((await store.loadLatest(persistenceId)).toNullable() === null, 'the inclusive bound removes seq 2');
-          await store.delete(persistenceId, 2);   // idempotent
+          await store.delete(persistenceId, 2); // idempotent
         } finally {
           await closeQuietly(store);
         }
@@ -168,11 +166,13 @@ export function snapshotContractScenarios(): ContractScenario<SnapshotHarness>[]
         try {
           for (const seq of [1, 2, 3, 4]) await store.save(persistenceId, seq, { seq });
           assertEqual(
-            (await store.loadLatest<{ seq: number }>(persistenceId)).toNullable()?.sequenceNr, 4,
+            (await store.loadLatest<{ seq: number }>(persistenceId)).toNullable()?.sequenceNr,
+            4,
             'the newest snapshot is kept',
           );
           assertEqual(
-            (await store.loadBefore<{ seq: number }>(persistenceId, 4)).toNullable()?.sequenceNr, 3,
+            (await store.loadBefore<{ seq: number }>(persistenceId, 4)).toNullable()?.sequenceNr,
+            3,
             'keepN=2 keeps the runner-up',
           );
           assert((await store.loadBefore(persistenceId, 3)).toNullable() === null, 'older snapshots are pruned');
@@ -192,11 +192,13 @@ export function snapshotContractScenarios(): ContractScenario<SnapshotHarness>[]
           // keepN <= 0 means "keep everything" — the oldest snapshot is still
           // readable.  Guards against an off-by-one that would prune all rows.
           assertEqual(
-            (await store.loadBefore<{ seq: number }>(persistenceId, 2)).toNullable()?.sequenceNr, 1,
+            (await store.loadBefore<{ seq: number }>(persistenceId, 2)).toNullable()?.sequenceNr,
+            1,
             'the oldest snapshot survives',
           );
           assertEqual(
-            (await store.loadLatest<{ seq: number }>(persistenceId)).toNullable()?.sequenceNr, 4,
+            (await store.loadLatest<{ seq: number }>(persistenceId)).toNullable()?.sequenceNr,
+            4,
             'the newest snapshot is still the newest',
           );
         } finally {
@@ -215,9 +217,7 @@ export function snapshotContractScenarios(): ContractScenario<SnapshotHarness>[]
        */
       name: 'a failing prune does not fail the save',
       skip: (harness) =>
-        harness.capabilities?.pruneFailure === 'injectable'
-          ? null
-          : 'no prune-failure injection seam for this store',
+        harness.capabilities?.pruneFailure === 'injectable' ? null : 'no prune-failure injection seam for this store',
       async run(harness) {
         const store = await harness.makeWithFailingPrune!(1);
         const persistenceId = harness.pid('prune-failure');
@@ -284,9 +284,10 @@ export function snapshotContractScenarios(): ContractScenario<SnapshotHarness>[]
             assertEqual(keyed?.state.secret, 'probe', 'the keyed read recovers the state');
           } else {
             assertEqual(
-              plain, { secret: 'probe' },
+              plain,
+              { secret: 'probe' },
               'a store declaring no encryption support must have stored the state unchanged — '
-              + 'if this read failed, the store acts on options it declares it ignores',
+                + 'if this read failed, the store acts on options it declares it ignores',
             );
           }
         } finally {

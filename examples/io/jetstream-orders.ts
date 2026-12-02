@@ -27,23 +27,17 @@
  *   4. Long-running handlers can call `inProgress` to extend the
  *      ack window without losing the lease.
  */
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  JetStreamActor,
-  JetStreamOptions,
-  type JetStreamCommand,
-  type JetStreamMessage,
-} from '../../src/io/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { JetStreamActor, JetStreamOptions, type JetStreamCommand, type JetStreamMessage } from '../../src/io/index.js';
 import type { ActorRef } from '../../src/index.js';
 import { attachDevTools } from '../devtools.js';
 
 type Order = { orderId: string; amount: number };
 
 class OrderProcessor extends Actor<JetStreamMessage> {
-  constructor(private readonly js: ActorRef<JetStreamCommand>) { super(); }
+  constructor(private readonly js: ActorRef<JetStreamCommand>) {
+    super();
+  }
 
   override async onReceive(m: JetStreamMessage): Promise<void> {
     const text = new TextDecoder().decode(m.payload);
@@ -77,10 +71,7 @@ async function main(): Promise<void> {
   const devtools = await attachDevTools(system);
   let js!: ActorRef<JetStreamCommand>;
 
-  const processor = system.spawn(
-    () => new OrderProcessor(js),
-    'processor',
-  );
+  const processor = system.spawn(() => new OrderProcessor(js), 'processor');
 
   const jetStreamOptions = JetStreamOptions.create()
     .withServers(['nats://localhost:4222'])
@@ -97,10 +88,7 @@ async function main(): Promise<void> {
       deliverPolicy: 'all',
     })
     .withTarget(processor);
-  js = system.spawn(
-    () => new JetStreamActor(jetStreamOptions),
-    'js',
-  );
+  js = system.spawn(() => new JetStreamActor(jetStreamOptions), 'js');
 
   // Give the actor a moment to connect + create the stream/consumer.
   await Bun.sleep(500);
@@ -109,7 +97,7 @@ async function main(): Promise<void> {
   for (const o of [
     { orderId: 'A1', amount: 100 },
     { orderId: 'A2', amount: 50 },
-    { orderId: 'A3', amount: -1 },     // intentional fail → nak + backoff
+    { orderId: 'A3', amount: -1 }, // intentional fail → nak + backoff
   ]) {
     js.tell({
       kind: 'publish',

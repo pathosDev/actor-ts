@@ -57,9 +57,7 @@ export class AggregateSeedProvider implements SeedProvider {
     if (this.providers.length > 0 && errors.length === this.providers.length) {
       throw new SeedDiscoveryError(
         `seed discovery failed: all ${this.providers.length} provider(s) threw — `
-        + errors
-          .map((err, index) => `[${index}] ${(err as Error)?.message ?? String(err)}`)
-          .join('; '),
+          + errors.map((err, index) => `[${index}] ${(err as Error)?.message ?? String(err)}`).join('; '),
         errors,
       );
     }

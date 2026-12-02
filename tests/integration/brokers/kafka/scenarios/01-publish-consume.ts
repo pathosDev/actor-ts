@@ -29,15 +29,14 @@ export const scenario: BrokerScenario<KafkaContext> = {
         });
       }
 
-      await waitFor(`received ${N} records on ${topic}`,
+      await waitFor(
+        `received ${N} records on ${topic}`,
         () => inbox.received.filter((r) => r.topic === topic).length >= N,
         15_000, // first message in a fresh group needs metadata fetch
       );
 
       const seenKeys = new Set(
-        inbox.received
-          .filter((r) => r.topic === topic && r.key)
-          .map((r) => new TextDecoder().decode(r.key!)),
+        inbox.received.filter((r) => r.topic === topic && r.key).map((r) => new TextDecoder().decode(r.key!)),
       );
       for (let i = 0; i < N; i++) {
         if (!seenKeys.has(`k-${i}`)) throw new Error(`missing key k-${i}`);

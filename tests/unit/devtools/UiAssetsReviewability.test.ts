@@ -39,8 +39,8 @@ describe('UiAssets.ts stays reviewable', () => {
     expect(
       rule?.split(/\s+/),
       'Restoring "-diff" makes git and GitHub report UiAssets.ts as binary. '
-      + 'check:ui hashes the UI sources, not the embedded payload, so review '
-      + 'is the only check the payload ever gets — see AGENTS.md, DevTools UI.',
+        + 'check:ui hashes the UI sources, not the embedded payload, so review '
+        + 'is the only check the payload ever gets — see AGENTS.md, DevTools UI.',
     ).not.toContain('-diff');
   });
 

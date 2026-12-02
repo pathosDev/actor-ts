@@ -2,7 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { renderDirectoryListing, type ListingEntry } from '../../../../src/http/static/DirectoryListing.js';
 
 const entry = (name: string, isDirectory: boolean, size = 0): ListingEntry => ({
-  name, isDirectory, size, mtime: new Date(0),
+  name,
+  isDirectory,
+  size,
+  mtime: new Date(0),
 });
 
 describe('renderDirectoryListing', () => {

@@ -32,7 +32,10 @@ const KEY = '-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY--
 const CA = '-----BEGIN CERTIFICATE-----\nnot-a-real-ca\n-----END CERTIFICATE-----';
 
 const noopHandlers = {
-  onOpen: () => {}, onData: () => {}, onClose: () => {}, onError: () => {},
+  onOpen: () => {},
+  onData: () => {},
+  onClose: () => {},
+  onError: () => {},
 };
 
 describe('TLS listener client-certificate policy (#565)', () => {
@@ -40,8 +43,7 @@ describe('TLS listener client-certificate policy (#565)', () => {
     // This is the documented cluster-security recipe.  Pre-fix it resolved to
     // `requestCert: false`, i.e. no peer authentication whatsoever.
     expect(requiresClientCertificate({ cert: CERT, key: KEY, ca: CA })).toBe(true);
-    expect(requiresClientCertificate({ cert: CERT, key: KEY, ca: CA, rejectUnauthorized: true }))
-      .toBe(true);
+    expect(requiresClientCertificate({ cert: CERT, key: KEY, ca: CA, rejectUnauthorized: true })).toBe(true);
   });
 
   test('one-way TLS stays available, but only when asked for explicitly', () => {
@@ -49,24 +51,21 @@ describe('TLS listener client-certificate policy (#565)', () => {
     // would reject every peer.
     expect(requiresClientCertificate({ cert: CERT, key: KEY })).toBe(false);
     // An explicit opt-out still wins over the derived default.
-    expect(requiresClientCertificate({ cert: CERT, key: KEY, ca: CA, requestClientCert: false }))
-      .toBe(false);
+    expect(requiresClientCertificate({ cert: CERT, key: KEY, ca: CA, requestClientCert: false })).toBe(false);
   });
 
   test('requestClientCert without a CA is rejected at bind time', () => {
     // Fail closed: the combination reads as mutual authentication but has no
     // trust anchor, and a listener that is quietly less secure than its config
     // suggests behaves exactly like a correct one until it is attacked.
-    expect(() => assertListenerTlsIsCoherent(
-      { cert: CERT, key: KEY, requestClientCert: true }, 'Node.js',
-    )).toThrow(/no `ca` was supplied/);
+    expect(() => assertListenerTlsIsCoherent({ cert: CERT, key: KEY, requestClientCert: true }, 'Node.js')).toThrow(
+      /no `ca` was supplied/,
+    );
   });
 
   test('the coherent configurations do not throw', () => {
-    expect(() => assertListenerTlsIsCoherent({ cert: CERT, key: KEY, ca: CA }, 'Node.js'))
-      .not.toThrow();
-    expect(() => assertListenerTlsIsCoherent({ cert: CERT, key: KEY }, 'Bun'))
-      .not.toThrow();
+    expect(() => assertListenerTlsIsCoherent({ cert: CERT, key: KEY, ca: CA }, 'Node.js')).not.toThrow();
+    expect(() => assertListenerTlsIsCoherent({ cert: CERT, key: KEY }, 'Bun')).not.toThrow();
   });
 });
 
@@ -91,8 +90,9 @@ describe('a listener ca that holds no certificate is refused', () => {
   test.each(emptyAnchors)('%s, on every runtime and whatever requestClientCert says', (_label, ca) => {
     for (const runtime of runtimes) {
       for (const requestClientCert of demands) {
-        expect(() => assertListenerTlsIsCoherent(listenerTls(ca, requestClientCert), runtime))
-          .toThrow(/`ca` is set on this listener but holds no certificate/);
+        expect(() => assertListenerTlsIsCoherent(listenerTls(ca, requestClientCert), runtime)).toThrow(
+          /`ca` is set on this listener but holds no certificate/,
+        );
       }
     }
   });
@@ -107,18 +107,26 @@ describe('a listener ca that holds no certificate is refused', () => {
 
   test('the Node and Bun adapters refuse it before anything binds', async () => {
     for (const backend of [new NodeTcpBackend(), new BunTcpBackend()]) {
-      const outcome = await backend.listen({
-        host: '127.0.0.1', port: 0, tls: listenerTls('', undefined), handlers: noopHandlers,
-      }).then(async (listener) => {
-        await listener.close();
-        return listener;
-      }, (error: unknown) => error);
+      const outcome = await backend
+        .listen({
+          host: '127.0.0.1',
+          port: 0,
+          tls: listenerTls('', undefined),
+          handlers: noopHandlers,
+        })
+        .then(
+          async (listener) => {
+            await listener.close();
+            return listener;
+          },
+          (error: unknown) => error,
+        );
       expect(outcome).toBeInstanceOf(Error);
       expect((outcome as Error).message).toMatch(/`ca` is set on this listener but holds no certificate/);
     }
   });
 
-  test('the TCP server actor\'s options refuse it at validation, naming tls', () => {
+  test("the TCP server actor's options refuse it at validation, naming tls", () => {
     let thrown: unknown;
     try {
       new TcpServerOptionsValidator().validate({ bindHost: '127.0.0.1', bindPort: 0, tls: listenerTls(null, undefined) });
@@ -138,10 +146,13 @@ describe('the option object handed to the listener', () => {
   // precisely because #565 survived by being written out twice: two copies of
   // the same wrong default look like a convention, not a bug.
   test('the documented mTLS recipe produces requestCert: true', () => {
-    expect(listenerTlsOptions({ cert: CERT, key: KEY, ca: CA, rejectUnauthorized: true }, 'Node.js'))
-      .toEqual({
-        cert: CERT, key: KEY, ca: CA, requestCert: true, rejectUnauthorized: true,
-      });
+    expect(listenerTlsOptions({ cert: CERT, key: KEY, ca: CA, rejectUnauthorized: true }, 'Node.js')).toEqual({
+      cert: CERT,
+      key: KEY,
+      ca: CA,
+      requestCert: true,
+      rejectUnauthorized: true,
+    });
   });
 
   test('Node and Bun cannot drift apart on the policy', () => {
@@ -150,8 +161,7 @@ describe('the option object handed to the listener', () => {
   });
 
   test('an incoherent listener throws before any option object exists', () => {
-    expect(() => listenerTlsOptions({ cert: CERT, key: KEY, requestClientCert: true }, 'Bun'))
-      .toThrow(/no `ca` was supplied/);
+    expect(() => listenerTlsOptions({ cert: CERT, key: KEY, requestClientCert: true }, 'Bun')).toThrow(/no `ca` was supplied/);
   });
 });
 
@@ -160,7 +170,9 @@ describe('DenoTcpBackend — mTLS is refused rather than silently skipped', () =
   const setDeno = (value: unknown): void => {
     Object.defineProperty(globalThis, 'Deno', { value, configurable: true, writable: true });
   };
-  afterEach(() => { setDeno(realDeno); });
+  afterEach(() => {
+    setDeno(realDeno);
+  });
 
   test('a CA-configured listener fails closed on Deno', async () => {
     // `Deno.ListenTlsOptions` takes only a cert and a key — there is no way to
@@ -169,14 +181,23 @@ describe('DenoTcpBackend — mTLS is refused rather than silently skipped', () =
     // false assurance #565 is about, so the bind is refused instead.
     let bound = false;
     setDeno({
-      listenTls: () => { bound = true; throw new Error('unreachable'); },
-      listen: () => { bound = true; throw new Error('unreachable'); },
+      listenTls: () => {
+        bound = true;
+        throw new Error('unreachable');
+      },
+      listen: () => {
+        bound = true;
+        throw new Error('unreachable');
+      },
     });
-    await expect(new DenoTcpBackend().listen({
-      host: '127.0.0.1', port: 0,
-      tls: { cert: CERT, key: KEY, ca: CA },
-      handlers: noopHandlers,
-    })).rejects.toThrow(/cannot HOST an mTLS listener on Deno/);
+    await expect(
+      new DenoTcpBackend().listen({
+        host: '127.0.0.1',
+        port: 0,
+        tls: { cert: CERT, key: KEY, ca: CA },
+        handlers: noopHandlers,
+      }),
+    ).rejects.toThrow(/cannot HOST an mTLS listener on Deno/);
     expect(bound).toBe(false);
   });
 });
@@ -186,12 +207,12 @@ describe('DenoTcpBackend — the dialling half of mTLS (#576)', () => {
   const setDeno = (value: unknown): void => {
     Object.defineProperty(globalThis, 'Deno', { value, configurable: true, writable: true });
   };
-  afterEach(() => { setDeno(realDeno); });
+  afterEach(() => {
+    setDeno(realDeno);
+  });
 
   /** Capture what the adapter hands `Deno.connectTls`, then abort the dial. */
-  async function captureConnectTlsOptions(
-    tls: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
+  async function captureConnectTlsOptions(tls: Record<string, unknown>): Promise<Record<string, unknown>> {
     let seen: Record<string, unknown> = {};
     setDeno({
       connectTls: (options: Record<string, unknown>) => {
@@ -199,9 +220,16 @@ describe('DenoTcpBackend — the dialling half of mTLS (#576)', () => {
         throw new Error('stop here — the options are what this test is about');
       },
     });
-    await new DenoTcpBackend().connect({
-      host: '10.0.0.1', port: 2552, tls: tls as never, handlers: noopHandlers,
-    }).catch(() => { /* expected */ });
+    await new DenoTcpBackend()
+      .connect({
+        host: '10.0.0.1',
+        port: 2552,
+        tls: tls as never,
+        handlers: noopHandlers,
+      })
+      .catch(() => {
+        /* expected */
+      });
     return seen;
   }
 

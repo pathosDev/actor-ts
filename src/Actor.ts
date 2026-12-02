@@ -51,12 +51,22 @@ export abstract class Actor<TMessage = unknown> {
   }
 
   /** Runtime context. Only valid after the actor has been started. */
-  protected get context(): ActorContext<TMessage> { return this._context; }
+  protected get context(): ActorContext<TMessage> {
+    return this._context;
+  }
 
-  protected get self(): ActorRef<TMessage> { return this._context.self; }
-  protected get sender(): Option<ActorRef> { return this._context.sender; }
-  protected get system(): ActorSystem { return this._context.system; }
-  protected get log(): Logger { return this._context.log; }
+  protected get self(): ActorRef<TMessage> {
+    return this._context.self;
+  }
+  protected get sender(): Option<ActorRef> {
+    return this._context.sender;
+  }
+  protected get system(): ActorSystem {
+    return this._context.system;
+  }
+  protected get log(): Logger {
+    return this._context.log;
+  }
 
   /**
    * The `Cluster` this actor runs in — membership, `selfAddress`,
@@ -97,7 +107,9 @@ export abstract class Actor<TMessage = unknown> {
    *
    * @throws if this actor is not a sharded entity — see {@link entity}.
    */
-  protected get entityId(): string { return this.entity.entityId; }
+  protected get entityId(): string {
+    return this.entity.entityId;
+  }
 
   /**
    * Full sharding identity: {@link entityId} plus the type and shard it was
@@ -184,9 +196,7 @@ export abstract class Actor<TMessage = unknown> {
    * other side.  Two things named `unhandled`, one method and one factory.
    */
   protected unhandled(message: unknown): void {
-    recordUnhandled(
-      this.system, this.self, this.constructor.name, this.sender.toNullable(), message,
-    );
+    recordUnhandled(this.system, this.self, this.constructor.name, this.sender.toNullable(), message);
   }
 
   /** Called after construction and before the first message is processed. */
@@ -239,7 +249,9 @@ export abstract class Actor<TMessage = unknown> {
    * old children are actually gone, and `preRestart` has no way to tell the
    * cell that it started something worth waiting for.
    */
-  stopChildrenOnRestart(): boolean { return true; }
+  stopChildrenOnRestart(): boolean {
+    return true;
+  }
 
   /** Called on the fresh instance after a restart.  Default: call preStart(). */
   postRestart(_reason: Error): void | Promise<void> {
@@ -259,7 +271,9 @@ export abstract class Actor<TMessage = unknown> {
    * strategy on every call is fine: the tally is kept across calls as long
    * as `maxRetries` and `withinTimeRangeMs` stay the same.
    */
-  supervisorStrategy(): SupervisorStrategy { return defaultStrategy; }
+  supervisorStrategy(): SupervisorStrategy {
+    return defaultStrategy;
+  }
 
   /**
    * Human-readable name for this actor in log lines and in the DevTools
@@ -291,7 +305,9 @@ export abstract class Actor<TMessage = unknown> {
    * becomes known at runtime, `this.context.setDisplayName(...)` outranks
    * both.
    */
-  displayName(): string { return this._context?.path.toString() ?? this.constructor.name; }
+  displayName(): string {
+    return this._context?.path.toString() ?? this.constructor.name;
+  }
 }
 
 /**
@@ -310,9 +326,7 @@ export type ActorFactory<TMessage> = () => Actor<TMessage>;
  * get in (`() => new Worker(database)`), and it is also the escape hatch for
  * anything the class form cannot express.
  */
-export type ActorClassOrFactory<TMessage> =
-  | (new () => Actor<TMessage>)
-  | ActorFactory<TMessage>;
+export type ActorClassOrFactory<TMessage> = (new () => Actor<TMessage>) | ActorFactory<TMessage>;
 
 /**
  * Module-level so the getters stay one-liners.  Names both plausible causes
@@ -323,12 +337,12 @@ function notAShardedEntity(className: string, path: string | null): Error {
   const where = path === null ? ' (before it was started)' : ` at ${path}`;
   return new Error(
     `${className}${where} is not a sharded entity — `
-    + '`entityId` / `entity` are only set on actors ClusterSharding started, '
-    + 'and not on an entity\'s own children.  Start it with `sharding.start(...)`, '
-    + 'or give it an identity directly with '
-    + '`system.spawn(TheEntity, name, { entity: { entityId, typeName, shardId } })`. '
-    + 'Note the context is attached after construction: derive from `entityId` in a '
-    + 'getter or in `preStart`, never in a field initializer.',
+      + '`entityId` / `entity` are only set on actors ClusterSharding started, '
+      + "and not on an entity's own children.  Start it with `sharding.start(...)`, "
+      + 'or give it an identity directly with '
+      + '`system.spawn(TheEntity, name, { entity: { entityId, typeName, shardId } })`. '
+      + 'Note the context is attached after construction: derive from `entityId` in a '
+      + 'getter or in `preStart`, never in a field initializer.',
   );
 }
 
@@ -342,11 +356,11 @@ function notClustered(className: string, path: string | null): Error {
   const where = path === null ? ' (before it was started)' : ` at ${path}`;
   return new Error(
     `${className}${where} has no Cluster — `
-    + '`this.cluster` needs the enclosing ActorSystem to have joined one. '
-    + 'Join it with `await Cluster.join(system, clusterOptions)` (or '
-    + '`Cluster.bootstrap(...)`) before spawning, or ask '
-    + '`this.context.cluster`, which answers `None` instead of throwing. '
-    + 'Note the context is attached after construction: read it in '
-    + '`preStart` or later, never in a field initializer.',
+      + '`this.cluster` needs the enclosing ActorSystem to have joined one. '
+      + 'Join it with `await Cluster.join(system, clusterOptions)` (or '
+      + '`Cluster.bootstrap(...)`) before spawning, or ask '
+      + '`this.context.cluster`, which answers `None` instead of throwing. '
+      + 'Note the context is attached after construction: read it in '
+      + '`preStart` or later, never in a field initializer.',
   );
 }

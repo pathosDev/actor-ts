@@ -88,8 +88,7 @@ const OPTIONS: StressOptions = {
   filters: [],
 };
 
-const testCase = (file: string, suite: string, name: string): ReportedTestCase =>
-  ({ file, suite, name });
+const testCase = (file: string, suite: string, name: string): ReportedTestCase => ({ file, suite, name });
 
 /** A run that reported, with `status` following from whether anything failed. */
 const reportedRun = (
@@ -114,15 +113,17 @@ const reportedRun = (
  * not ceremony, it is what drops every `undefined` and is therefore the only
  * form the reader ever sees.
  */
-const documentFor = (
-  results: readonly CollectedRun[],
-  runs = results.length,
-): SummaryDocument => JSON.parse(JSON.stringify(summaryDocument({
-  aggregated: aggregate(results, runs),
-  options: OPTIONS,
-  results,
-  bunVersion: '1.4.0',
-})));
+const documentFor = (results: readonly CollectedRun[], runs = results.length): SummaryDocument =>
+  JSON.parse(
+    JSON.stringify(
+      summaryDocument({
+        aggregated: aggregate(results, runs),
+        options: OPTIONS,
+        results,
+        bunVersion: '1.4.0',
+      }),
+    ),
+  );
 
 /** Five green runs — the shape of a night nobody needs to read. */
 const green = documentFor([1, 2, 3, 4, 5].map((index) => reportedRun(index, [])));
@@ -185,16 +186,18 @@ describe('the report says which job and why', () => {
   test('offenders are listed with how often they failed, worst first', () => {
     const sometimes = testCase('tests/A.test.ts', 'a suite', 'sometimes');
     const always = testCase('tests/B.test.ts', 'a suite', 'always');
-    const report = buildReport([{
-      label: 'whole suite',
-      summary: documentFor([
-        reportedRun(1, [sometimes, always]),
-        reportedRun(2, [sometimes, always]),
-        reportedRun(3, [always]),
-        reportedRun(4, [always]),
-        reportedRun(5, [always]),
-      ]),
-    }]);
+    const report = buildReport([
+      {
+        label: 'whole suite',
+        summary: documentFor([
+          reportedRun(1, [sometimes, always]),
+          reportedRun(2, [sometimes, always]),
+          reportedRun(3, [always]),
+          reportedRun(4, [always]),
+          reportedRun(5, [always]),
+        ]),
+      },
+    ]);
     expect(report.body).toContain('**Failed in every run — broken rather than flaky:**');
     expect(report.body).toContain('`tests/B.test.ts :: a suite :: always` — failed 5 of 5');
     expect(report.body).toContain('**Failed in some runs — flaky:**');
@@ -202,43 +205,40 @@ describe('the report says which job and why', () => {
   });
 
   test('a long offender list is capped rather than pasted whole', () => {
-    const many = Array.from(
-      { length: 30 },
-      (_unused, index) => testCase(`tests/T${index}.test.ts`, '', 'fails once'),
-    );
-    const report = buildReport([{
-      label: 'whole suite',
-      summary: documentFor([
-        reportedRun(1, many),
-        ...[2, 3, 4, 5].map((index) => reportedRun(index, [])),
-      ]),
-    }]);
+    const many = Array.from({ length: 30 }, (_unused, index) => testCase(`tests/T${index}.test.ts`, '', 'fails once'));
+    const report = buildReport([
+      {
+        label: 'whole suite',
+        summary: documentFor([reportedRun(1, many), ...[2, 3, 4, 5].map((index) => reportedRun(index, []))]),
+      },
+    ]);
     expect(report.body).toContain('…and 10 more, in the uploaded report.');
   });
 
   test('a hang is reported as its own thing, not as a failing test', () => {
     // "The suite stopped making progress" and "a test failed" are different
     // facts, and only one of them names something to go and look at.
-    const report = buildReport([{
-      label: 'worker suites', summary: { ...green, greenRuns: 2, runsTimedOut: [3] },
-    }]);
+    const report = buildReport([
+      {
+        label: 'worker suites',
+        summary: { ...green, greenRuns: 2, runsTimedOut: [3] },
+      },
+    ]);
     expect(report.body).toContain('1 run(s) never exited');
     expect(report.body).toContain('stopped making progress');
   });
 
   test('a missing summary is reported as harder than a red run, not softer', () => {
-    const report = buildReport([
-      { label: 'whole suite', summary: readSummary(join(scratch(), 'absent.json')) },
-    ]);
+    const report = buildReport([{ label: 'whole suite', summary: readSummary(join(scratch(), 'absent.json')) }]);
     expect(report.red).toBe(true);
     expect(report.body).toContain('**No summary was produced.**');
   });
 
   test('the run link and bun version are carried when given', () => {
-    const report = buildReport(
-      [{ label: 'whole suite', summary: green }],
-      { runUrl: 'https://example.invalid/run/1', bunVersion: '1.4.0' },
-    );
+    const report = buildReport([{ label: 'whole suite', summary: green }], {
+      runUrl: 'https://example.invalid/run/1',
+      bunVersion: '1.4.0',
+    });
     expect(report.body).toContain('[Run and artifacts](https://example.invalid/run/1)');
     expect(report.body).toContain('bun 1.4.0');
   });
@@ -247,13 +247,15 @@ describe('the report says which job and why', () => {
     // The first version filtered every empty string out of the assembled array,
     // which also removed Markdown's block separators — headings ran straight
     // into the paragraph below them and the list never rendered as one.
-    const report = buildReport([{
-      label: 'whole suite',
-      summary: documentFor([
-        reportedRun(1, [testCase('tests/A.test.ts', '', 'once')]),
-        ...[2, 3, 4, 5].map((index) => reportedRun(index, [])),
-      ]),
-    }]);
+    const report = buildReport([
+      {
+        label: 'whole suite',
+        summary: documentFor([
+          reportedRun(1, [testCase('tests/A.test.ts', '', 'once')]),
+          ...[2, 3, 4, 5].map((index) => reportedRun(index, [])),
+        ]),
+      },
+    ]);
     const blank = '\n\n';
     expect(report.body).toContain(`### whole suite${blank}- runs:`);
     expect(report.body).toContain(`${blank}**Failed in some runs`);
@@ -299,7 +301,8 @@ describe('the night that filed an empty issue (#1506)', () => {
   const results = [1, 2, 3, 4, 5].map((index) => {
     const parsed = parseReport(NIGHTLY_34329418185_EXCERPT);
     return reportedRun(index, parsed.failures, {
-      executed: parsed.executed, skipped: parsed.skipped,
+      executed: parsed.executed,
+      skipped: parsed.skipped,
     });
   });
   const summary = documentFor(results);
@@ -347,15 +350,11 @@ describe('the night that filed an empty issue (#1506)', () => {
 
 describe('the writer and the reader agree on one document', () => {
   const offender = testCase('tests/A.test.ts', 'a suite', 'fails');
-  const summary = documentFor([
-    reportedRun(1, [offender]),
-    ...[2, 3, 4, 5].map((index) => reportedRun(index, [])),
-  ]);
+  const summary = documentFor([reportedRun(1, [offender]), ...[2, 3, 4, 5].map((index) => reportedRun(index, []))]);
 
   test('the reader finds the offenders the writer wrote', () => {
     const split = offendersOf(summary);
-    expect(split?.flaky.map((entry) => entry.identity))
-      .toEqual(['tests/A.test.ts :: a suite :: fails']);
+    expect(split?.flaky.map((entry) => entry.identity)).toEqual(['tests/A.test.ts :: a suite :: fails']);
     expect(split?.consistent).toEqual([]);
   });
 
@@ -427,8 +426,10 @@ describe('the writer and the reader agree on one document', () => {
 
 describe('summary arguments', () => {
   test('label and path are split on the first colon only', () => {
-    expect(parseSummaryArgument('whole suite:C:/tmp/summary.json'))
-      .toEqual({ label: 'whole suite', path: 'C:/tmp/summary.json' });
+    expect(parseSummaryArgument('whole suite:C:/tmp/summary.json')).toEqual({
+      label: 'whole suite',
+      path: 'C:/tmp/summary.json',
+    });
   });
 
   test('a value with no label is refused rather than guessed at', () => {
@@ -463,7 +464,9 @@ describe('the nightly workflow wires every job into the report', () => {
 
   /** The `path` of the report job's download step for `job`'s artifact, or `null`. */
   const downloadPathFor = (job: string): string | null => {
-    const step = new RegExp(`name: ${job}-\\$\\{\\{ github\\.run_id \\}\\}-\\$\\{\\{ github\\.run_attempt \\}\\}\\s*\\n\\s*path: (\\S+)`).exec(reportJob);
+    const step = new RegExp(
+      `name: ${job}-\\$\\{\\{ github\\.run_id \\}\\}-\\$\\{\\{ github\\.run_attempt \\}\\}\\s*\\n\\s*path: (\\S+)`,
+    ).exec(reportJob);
     return step?.[1] ?? null;
   };
 
@@ -473,14 +476,21 @@ describe('the nightly workflow wires every job into the report', () => {
   });
 
   test('the report job waits for every other job', () => {
-    const needs = /\n {4}needs: \[([^\]]*)\]/.exec(reportJob)?.[1]?.split(',').map((job) => job.trim()) ?? [];
+    const needs =
+      /\n {4}needs: \[([^\]]*)\]/
+        .exec(reportJob)?.[1]
+        ?.split(',')
+        .map((job) => job.trim()) ?? [];
     expect(needs.sort()).toEqual([...measuring].sort());
   });
 
   test.each(['decoder-inputs', 'scheduled-orderings', 'stress', 'time-factor', 'worker-suites'])(
     '%s uploads its report under its own name, and the report downloads and reads it',
     (job) => {
-      const jobText = lines.slice(lines.indexOf(`  ${job}:`)).join('\n').split(/\n {2}[a-z][a-z-]*:\s*\n/)[0]!;
+      const jobText = lines
+        .slice(lines.indexOf(`  ${job}:`))
+        .join('\n')
+        .split(/\n {2}[a-z][a-z-]*:\s*\n/)[0]!;
       expect(jobText).toContain('bun run test:stress --');
       expect(jobText).toContain(`name: ${job}-\${{ github.run_id }}-\${{ github.run_attempt }}`);
       const path = downloadPathFor(job);

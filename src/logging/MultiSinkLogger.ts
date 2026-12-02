@@ -46,9 +46,7 @@ class LogPipeline {
       (lowest, sink) => (sink.minLevel < lowest ? sink.minLevel : lowest),
       LogLevel.Off,
     );
-    this.level = settings.level !== undefined && settings.level > lowestSinkLevel
-      ? settings.level
-      : lowestSinkLevel;
+    this.level = settings.level !== undefined && settings.level > lowestSinkLevel ? settings.level : lowestSinkLevel;
   }
 
   get droppedCount(): number {
@@ -61,13 +59,7 @@ class LogPipeline {
    * should ever pay for a suppressed log call is the comparison on the
    * first line.
    */
-  emit(
-    level: LogLevel,
-    source: string,
-    staticFields: LogContextData,
-    message: string,
-    args: unknown[],
-  ): void {
+  emit(level: LogLevel, source: string, staticFields: LogContextData, message: string, args: unknown[]): void {
     if (level < this.level) return;
 
     // Read the MDC here, synchronously: it is bound to this async context

@@ -37,9 +37,7 @@ export class NodeHonoRunner implements HonoServerRunner {
    * The seam is the loader rather than the import, so how the default
    * resolves the peer can change without touching it.
    */
-  constructor(
-    private readonly loadServerModule: () => Promise<HonoNodeServerModule> = loadHonoNodeServer,
-  ) {}
+  constructor(private readonly loadServerModule: () => Promise<HonoNodeServerModule> = loadHonoNodeServer) {}
 
   async serve(options: HonoServeOptions): Promise<HonoServerHandle> {
     const mod = await this.loadServerModule();
@@ -58,8 +56,7 @@ export class NodeHonoRunner implements HonoServerRunner {
     });
 
     const addr = server.address?.();
-    const actualPort =
-      typeof addr === 'object' && addr !== null ? addr.port : options.port;
+    const actualPort = typeof addr === 'object' && addr !== null ? addr.port : options.port;
 
     return {
       host: options.host,
@@ -82,7 +79,9 @@ export class NodeHonoRunner implements HonoServerRunner {
             : null;
           const stopSweep = graceful
             ? closeIdleConnectionsWhileDraining(server as { closeIdleConnections?: () => void })
-            : () => { /* a forced stop closes everything at once */ };
+            : () => {
+                /* a forced stop closes everything at once */
+              };
           server.close(() => {
             if (timer) clearTimeout(timer);
             stopSweep();
@@ -269,9 +268,16 @@ const DRAIN_IDLE_SWEEP_MS = 50;
  */
 export function closeIdleConnectionsWhileDraining(server: { closeIdleConnections?: () => void }): () => void {
   const closeIdle = server.closeIdleConnections;
-  if (typeof closeIdle !== 'function') return () => { /* nothing armed */ };
+  if (typeof closeIdle !== 'function')
+    return () => {
+      /* nothing armed */
+    };
   const timer = setInterval(() => {
-    try { closeIdle.call(server); } catch { /* best-effort */ }
+    try {
+      closeIdle.call(server);
+    } catch {
+      /* best-effort */
+    }
   }, DRAIN_IDLE_SWEEP_MS);
   (timer as { unref?: () => void }).unref?.();
   return () => clearInterval(timer);
@@ -390,14 +396,41 @@ function nodeServeOptions(options: HonoServeOptions, secure: NodeServerFactory |
  */
 const LISTENER_SHAPE_SERVER_OPTIONS: ReadonlySet<string> = new Set([
   // What the listener presents.
-  'pfx', 'key', 'cert', 'passphrase', 'secureContext', 'SNICallback', 'privateKeyEngine', 'privateKeyIdentifier',
+  'pfx',
+  'key',
+  'cert',
+  'passphrase',
+  'secureContext',
+  'SNICallback',
+  'privateKeyEngine',
+  'privateKeyIdentifier',
   // Whom it admits.
-  'ca', 'crl', 'requestCert', 'rejectUnauthorized', 'clientCertEngine', 'allowPartialTrustChain',
-  'pskCallback', 'pskIdentityHint',
+  'ca',
+  'crl',
+  'requestCert',
+  'rejectUnauthorized',
+  'clientCertEngine',
+  'allowPartialTrustChain',
+  'pskCallback',
+  'pskIdentityHint',
   // Which TLS it speaks.
-  'ALPNProtocols', 'ALPNCallback', 'minVersion', 'maxVersion', 'secureProtocol', 'secureOptions', 'ciphers',
-  'sigalgs', 'ecdhCurve', 'dhparam', 'honorCipherOrder', 'sessionIdContext', 'sessionTimeout', 'ticketKeys',
-  'enableTrace', 'handshakeTimeout', 'requestOCSP',
+  'ALPNProtocols',
+  'ALPNCallback',
+  'minVersion',
+  'maxVersion',
+  'secureProtocol',
+  'secureOptions',
+  'ciphers',
+  'sigalgs',
+  'ecdhCurve',
+  'dhparam',
+  'honorCipherOrder',
+  'sessionIdContext',
+  'sessionTimeout',
+  'ticketKeys',
+  'enableTrace',
+  'handshakeTimeout',
+  'requestOCSP',
   // Whether HTTP/1.1 stays beside h2.
   'allowHTTP1',
 ]);
@@ -408,10 +441,7 @@ function withoutListenerShape(serverOptions: object | undefined): Record<string,
 }
 
 interface HonoNodeServerModule {
-  serve(
-    options: HonoNodeServeOptions,
-    onReady?: (info: { address: string; port: number }) => void,
-  ): NodeHttpServer;
+  serve(options: HonoNodeServeOptions, onReady?: (info: { address: string; port: number }) => void): NodeHttpServer;
 }
 
 // The Lazy caches the Promise itself — concurrent callers share the
@@ -425,10 +455,12 @@ const honoServerLazy: Lazy<Promise<HonoNodeServerModule>> = Lazy.of(async () => 
   } catch (e) {
     throw new Error(
       'NodeHonoRunner requires the "@hono/node-server" package.  Install it with: '
-      + 'npm install @hono/node-server\nOriginal error: '
-      + (e instanceof Error ? e.message : String(e)),
+        + 'npm install @hono/node-server\nOriginal error: '
+        + (e instanceof Error ? e.message : String(e)),
     );
   }
 });
 
-function loadHonoNodeServer(): Promise<HonoNodeServerModule> { return honoServerLazy.get(); }
+function loadHonoNodeServer(): Promise<HonoNodeServerModule> {
+  return honoServerLazy.get();
+}

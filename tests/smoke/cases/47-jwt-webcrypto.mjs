@@ -16,7 +16,8 @@
  * nothing that could hold a runtime's event loop open after the case.
  */
 export const name = 'jwt webcrypto';
-export const description = 'JwtAuth accepts RS256, ES256 and HS256 tokens signed by this runtime\'s WebCrypto and refuses none, HS256-with-the-public-key, a DER ES256 signature, a tampered payload and an expired token';
+export const description =
+  "JwtAuth accepts RS256, ES256 and HS256 tokens signed by this runtime's WebCrypto and refuses none, HS256-with-the-public-key, a DER ES256 signature, a tampered payload and an expired token";
 
 const subtle = globalThis.crypto.subtle;
 const encoder = new TextEncoder();
@@ -35,10 +36,13 @@ const pemOf = async (publicKey) => {
   const der = new Uint8Array(await subtle.exportKey('spki', publicKey));
   let binary = '';
   for (const byte of der) binary += String.fromCharCode(byte);
-  return `-----BEGIN PUBLIC KEY-----\n${btoa(binary).match(/.{1,64}/g).join('\n')}\n-----END PUBLIC KEY-----\n`;
+  return `-----BEGIN PUBLIC KEY-----\n${btoa(binary)
+    .match(/.{1,64}/g)
+    .join('\n')}\n-----END PUBLIC KEY-----\n`;
 };
 
-const sign = async (algorithm, key, signingInput) => new Uint8Array(await subtle.sign(algorithm, key, encoder.encode(signingInput)));
+const sign = async (algorithm, key, signingInput) =>
+  new Uint8Array(await subtle.sign(algorithm, key, encoder.encode(signingInput)));
 
 const token = async (header, claims, algorithm, key) => {
   const signingInput = `${jsonSegment(header)}.${jsonSegment(claims)}`;
@@ -60,13 +64,13 @@ const derOf = (raw) => {
 };
 
 export async function run({ loadEntry }) {
-  const {
-    JwtAuth, JwtAuthOptions, jwtClaimsOf, compile, completeText, defaultErrorResponse, get, withMiddleware,
-  } = await loadEntry('http');
+  const { JwtAuth, JwtAuthOptions, jwtClaimsOf, compile, completeText, defaultErrorResponse, get, withMiddleware } =
+    await loadEntry('http');
 
   const rsa = await subtle.generateKey(
     { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
-    true, ['sign', 'verify'],
+    true,
+    ['sign', 'verify'],
   );
   const ec = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const hmac = await subtle.importKey('raw', encoder.encode(SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -83,15 +87,25 @@ export async function run({ loadEntry }) {
     .withClock({ now: () => NOW_MS });
 
   let reachedWith;
-  const [endpoint] = compile(withMiddleware(JwtAuth(jwtOptions), get((request) => {
-    reachedWith = jwtClaimsOf(request);
-    return completeText(200, 'ok');
-  })));
+  const [endpoint] = compile(
+    withMiddleware(
+      JwtAuth(jwtOptions),
+      get((request) => {
+        reachedWith = jwtClaimsOf(request);
+        return completeText(200, 'ok');
+      }),
+    ),
+  );
 
   const call = async (bearer) => {
     reachedWith = undefined;
     const request = {
-      method: 'GET', path: '/', headers: { authorization: `Bearer ${bearer}` }, query: {}, params: {}, body: null,
+      method: 'GET',
+      path: '/',
+      headers: { authorization: `Bearer ${bearer}` },
+      query: {},
+      params: {},
+      body: null,
     };
     try {
       return { response: await endpoint.handler(request), claims: reachedWith };
@@ -126,18 +140,25 @@ export async function run({ loadEntry }) {
   const forgeries = [
     ['alg none', `${jsonSegment({ alg: 'none' })}.${jsonSegment(claims)}.`],
     ['alg None with a signature', `${jsonSegment({ alg: 'None' })}.${jsonSegment(claims)}.c2lnbmF0dXJl`],
-    ['HS256 keyed with the RSA public key, naming the RSA key', await token({ alg: 'HS256', kid: 'rsa-1' }, claims, 'HMAC', confusionKey)],
+    [
+      'HS256 keyed with the RSA public key, naming the RSA key',
+      await token({ alg: 'HS256', kid: 'rsa-1' }, claims, 'HMAC', confusionKey),
+    ],
     ['HS256 keyed with the RSA public key, naming no key', await token({ alg: 'HS256' }, claims, 'HMAC', confusionKey)],
     ['a DER-encoded ES256 signature', `${esInput}.${base64url(derOf(esRaw))}`],
     ['a tampered payload', `${validRs[0]}.${jsonSegment({ ...claims, sub: 'admin' })}.${validRs[2]}`],
     ['an expired token', await token({ alg: 'RS256', kid: 'rsa-1' }, { ...claims, exp: NOW - 3600 }, rsaSigning, rsa.privateKey)],
-    ['a token for another audience', await token({ alg: 'RS256', kid: 'rsa-1' }, { ...claims, aud: 'elsewhere' }, rsaSigning, rsa.privateKey)],
+    [
+      'a token for another audience',
+      await token({ alg: 'RS256', kid: 'rsa-1' }, { ...claims, aud: 'elsewhere' }, rsaSigning, rsa.privateKey),
+    ],
   ];
   for (const [what, bearer] of forgeries) {
     const { response, claims: seen } = await call(bearer);
     if (response.status !== 401) throw new Error(`${what} was not refused: ${response.status}`);
     if (seen !== undefined) throw new Error(`${what} reached the handler`);
     const challenge = response.headers?.['www-authenticate'] ?? '';
-    if (!challenge.includes('error="invalid_token"')) throw new Error(`${what} was refused without error="invalid_token": ${challenge}`);
+    if (!challenge.includes('error="invalid_token"'))
+      throw new Error(`${what} was refused without error="invalid_token": ${challenge}`);
   }
 }

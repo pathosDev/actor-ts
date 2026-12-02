@@ -145,29 +145,31 @@ describe('DiagnosticsOptions — the builder and its validator', () => {
       debugLifecycle: true,
       debugEventStream: true,
     });
-    expect({ ...DiagnosticsOptions.create().withDebugLifecycle(false) })
-      .toEqual({ debugLifecycle: false });
+    expect({ ...DiagnosticsOptions.create().withDebugLifecycle(false) }).toEqual({ debugLifecycle: false });
   });
 
   test('0 passes on both numeric fields — a documented posture, not a mistake', () => {
     // `logDeadLetters = 0` is "never log" and `…SuspendDurationMs = 0` is
     // "never suspend"; `positiveInt` would have removed the only way to say
     // either.
-    expect(() => new DiagnosticsOptionsValidator().validate({
-      logDeadLetters: 0,
-      logDeadLettersSuspendDurationMs: 0,
-    })).not.toThrow();
+    expect(() =>
+      new DiagnosticsOptionsValidator().validate({
+        logDeadLetters: 0,
+        logDeadLettersSuspendDurationMs: 0,
+      }),
+    ).not.toThrow();
   });
 
   test('a negative count is rejected', () => {
-    expect(() => new DiagnosticsOptionsValidator().validate({ logDeadLetters: -1 }))
-      .toThrow(OptionsError);
+    expect(() => new DiagnosticsOptionsValidator().validate({ logDeadLetters: -1 })).toThrow(OptionsError);
   });
 
   test('a fractional suspend duration is rejected', () => {
-    expect(() => new DiagnosticsOptionsValidator().validate({
-      logDeadLettersSuspendDurationMs: 1.5,
-    })).toThrow(OptionsError);
+    expect(() =>
+      new DiagnosticsOptionsValidator().validate({
+        logDeadLettersSuspendDurationMs: 1.5,
+      }),
+    ).toThrow(OptionsError);
   });
 
   test('an empty settings object passes — required-ness lives elsewhere', () => {

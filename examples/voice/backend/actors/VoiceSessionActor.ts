@@ -37,31 +37,13 @@
  * room).
  */
 import { match, P } from 'ts-pattern';
-import {
-  Actor,
-  type ActorRef,
-} from '../../../../src/index.js';
+import { Actor, type ActorRef } from '../../../../src/index.js';
 import { Publish, Subscribe, Unsubscribe } from '../../../../src/cluster/pubsub/Messages.js';
-import {
-  Deregister,
-  Find,
-  Listing,
-  Register,
-} from '../../../../src/discovery/ReceptionistMessages.js';
+import { Deregister, Find, Listing, Register } from '../../../../src/discovery/ReceptionistMessages.js';
 import { ServiceKey } from '../../../../src/discovery/ServiceKey.js';
 import { TEST_USERS } from '../../shared/users.js';
-import {
-  GROUP_NAMES,
-  GROUPS,
-  groupsForUser,
-  isGroupName,
-  type GroupName,
-} from '../../shared/groups.js';
-import {
-  VOICE_ROOMS,
-  isVoiceRoomName,
-  type VoiceRoomName,
-} from '../../shared/rooms.js';
+import { GROUP_NAMES, GROUPS, groupsForUser, isGroupName, type GroupName } from '../../shared/groups.js';
+import { VOICE_ROOMS, isVoiceRoomName, type VoiceRoomName } from '../../shared/rooms.js';
 import {
   decodeClient,
   encodeServer,
@@ -77,12 +59,7 @@ import {
 import { encodeIncoming } from '../../shared/frameCodec.js';
 import { validateCredentials } from '../auth/credentials.js';
 import type { SessionStore } from '../auth/sessionStore.js';
-import {
-  ONLINE_USERS_KEY,
-  roomUsersKey,
-  type PresenceChanged,
-  type VoicePresenceCommand,
-} from './VoicePresenceActor.js';
+import { ONLINE_USERS_KEY, roomUsersKey, type PresenceChanged, type VoicePresenceCommand } from './VoicePresenceActor.js';
 
 /* ------------------------ pubsub topic helpers ------------------------ */
 
@@ -222,18 +199,24 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
       }
       // Remove from global online + every room ORSet.
       this.deps.voicePresence.tell({
-        kind: 'Remove', key: ONLINE_USERS_KEY, username: this.username,
+        kind: 'Remove',
+        key: ONLINE_USERS_KEY,
+        username: this.username,
       });
       this.deps.voicePresence.tell({
-        kind: 'Unsubscribe', key: ONLINE_USERS_KEY,
+        kind: 'Unsubscribe',
+        key: ONLINE_USERS_KEY,
         ref: this.self as ActorRef<PresenceChanged>,
       });
       for (const room of this.joinedRooms) {
         this.deps.voicePresence.tell({
-          kind: 'Remove', key: roomUsersKey(room), username: this.username,
+          kind: 'Remove',
+          key: roomUsersKey(room),
+          username: this.username,
         });
         this.deps.voicePresence.tell({
-          kind: 'Unsubscribe', key: roomUsersKey(room),
+          kind: 'Unsubscribe',
+          key: roomUsersKey(room),
           ref: this.self as ActorRef<PresenceChanged>,
         });
       }
@@ -241,7 +224,11 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
     this.subscribedTopics.clear();
     this.joinedRooms.clear();
     this.activeIncoming.clear();
-    try { this.deps.connection.close(); } catch { /* already closed */ }
+    try {
+      this.deps.connection.close();
+    } catch {
+      /* already closed */
+    }
   }
 
   /* ------------------------------- mailbox -------------------------------- */
@@ -252,13 +239,13 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
       return;
     }
     match(message)
-      .with({ kind: 'text' },             (m) => this.onText(m))
-      .with({ kind: 'binary' },           (m) => this.onBinary(m))
-      .with({ kind: 'socket-closed' },    () => this.onSocketClosed())
-      .with({ kind: 'BinaryFrame' },      (m) => this.onBinaryFrame(m))
-      .with({ kind: 'BinaryStreamEnd' },  (m) => this.onBinaryStreamEnd(m))
-      .with({ kind: 'PresenceChanged' },  (m) => this.onPresenceChanged(m))
-      .with(P.instanceOf(Listing),        () => this.onListing())
+      .with({ kind: 'text' }, (m) => this.onText(m))
+      .with({ kind: 'binary' }, (m) => this.onBinary(m))
+      .with({ kind: 'socket-closed' }, () => this.onSocketClosed())
+      .with({ kind: 'BinaryFrame' }, (m) => this.onBinaryFrame(m))
+      .with({ kind: 'BinaryStreamEnd' }, (m) => this.onBinaryStreamEnd(m))
+      .with({ kind: 'PresenceChanged' }, (m) => this.onPresenceChanged(m))
+      .with(P.instanceOf(Listing), () => this.onListing())
       .exhaustive();
   }
 
@@ -327,7 +314,8 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
 
     // Directory snapshot.
     const groups = GROUP_NAMES.map((name) => ({
-      name, members: [...GROUPS[name]],
+      name,
+      members: [...GROUPS[name]],
     }));
     this.sendServer({
       kind: 'directory',
@@ -354,24 +342,27 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
 
     // Global online-users presence + subscription.
     this.deps.voicePresence.tell({
-      kind: 'Add', key: ONLINE_USERS_KEY, username,
+      kind: 'Add',
+      key: ONLINE_USERS_KEY,
+      username,
     });
     this.deps.voicePresence.tell({
-      kind: 'Subscribe', key: ONLINE_USERS_KEY,
+      kind: 'Subscribe',
+      key: ONLINE_USERS_KEY,
       ref: this.self as ActorRef<PresenceChanged>,
     });
   }
 
   private handleAuthenticated(command: ClientMessage): void {
     match(command)
-      .with({ kind: 'login' },  () => this.onLogin())
+      .with({ kind: 'login' }, () => this.onLogin())
       .with({ kind: 'resume' }, () => this.onResume())
       .with({ kind: 'logout' }, () => this.onLogout())
       .with({ kind: 'ping' }, () => this.onPing())
-      .with({ kind: 'voice-target', mode: 'peer'  }, (m) => this.onVoiceTargetPeer(m))
+      .with({ kind: 'voice-target', mode: 'peer' }, (m) => this.onVoiceTargetPeer(m))
       .with({ kind: 'voice-target', mode: 'group' }, (m) => this.onVoiceTargetGroup(m))
-      .with({ kind: 'voice-target', mode: 'room'  }, (m) => this.onVoiceTargetRoom(m))
-      .with({ kind: 'voice-stop' },                  ()  => this.onVoiceStop())
+      .with({ kind: 'voice-target', mode: 'room' }, (m) => this.onVoiceTargetRoom(m))
+      .with({ kind: 'voice-stop' }, () => this.onVoiceStop())
       .with({ kind: 'room-enter' }, (m) => this.onRoomEnter(m))
       .with({ kind: 'room-leave' }, (m) => this.onRoomLeave(m))
       .exhaustive();
@@ -403,14 +394,19 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
     if (this.currentTarget.kind !== 'idle') this.stopCurrentTarget();
     if (target === this.username) {
       this.sendServer({
-        kind: 'voice-target-failed', mode: 'peer', key: target,
+        kind: 'voice-target-failed',
+        mode: 'peer',
+        key: target,
         reason: 'cannot voice-target self',
       });
       return;
     }
     // Set up peer state with empty refs; populate via Listing reply.
     this.currentTarget = {
-      kind: 'peer', targetUsername: target, cachedRefs: [], pendingFind: true,
+      kind: 'peer',
+      targetUsername: target,
+      cachedRefs: [],
+      pendingFind: true,
     };
     this.deps.receptionist.tell(
       new Find(userServiceKey(target), this.self as ActorRef<Listing<BinaryFrame | BinaryStreamEnd>>) as never,
@@ -422,7 +418,9 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
     if (this.currentTarget.kind !== 'idle') this.stopCurrentTarget();
     if (!isGroupName(group)) {
       this.sendServer({
-        kind: 'voice-target-failed', mode: 'group', key: group,
+        kind: 'voice-target-failed',
+        mode: 'group',
+        key: group,
         reason: 'unknown group',
       });
       return;
@@ -436,7 +434,9 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
     if (this.currentTarget.kind !== 'idle') this.stopCurrentTarget();
     if (!isVoiceRoomName(room) || !this.joinedRooms.has(room)) {
       this.sendServer({
-        kind: 'voice-target-failed', mode: 'room', key: room,
+        kind: 'voice-target-failed',
+        mode: 'room',
+        key: room,
         reason: 'enter the room first',
       });
       return;
@@ -460,9 +460,9 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
     if (this.currentTarget.kind === 'idle') return;
     const marker: BinaryStreamEnd = { kind: 'BinaryStreamEnd', senderUsername: this.username! };
     match(this.currentTarget)
-      .with({ kind: 'peer' },  (t) => this.sendEndMarkerToPeer(t, marker))
+      .with({ kind: 'peer' }, (t) => this.sendEndMarkerToPeer(t, marker))
       .with({ kind: 'group' }, (t) => this.sendEndMarkerToGroup(t, marker))
-      .with({ kind: 'room' },  (t) => this.sendEndMarkerToRoom(t, marker))
+      .with({ kind: 'room' }, (t) => this.sendEndMarkerToRoom(t, marker))
       .exhaustive();
     this.currentTarget = { kind: 'idle' };
   }
@@ -488,12 +488,14 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
     const opusChunk = m.data;
     if (this.currentTarget.kind === 'idle' || !this.username) return;
     const frame: BinaryFrame = {
-      kind: 'BinaryFrame', senderUsername: this.username, opusChunk,
+      kind: 'BinaryFrame',
+      senderUsername: this.username,
+      opusChunk,
     };
     match(this.currentTarget)
-      .with({ kind: 'peer' },  (t) => this.streamFrameToPeer(t, frame))
+      .with({ kind: 'peer' }, (t) => this.streamFrameToPeer(t, frame))
       .with({ kind: 'group' }, (t) => this.streamFrameToGroup(t, frame))
-      .with({ kind: 'room' },  (t) => this.streamFrameToRoom(t, frame))
+      .with({ kind: 'room' }, (t) => this.streamFrameToRoom(t, frame))
       .exhaustive();
   }
 
@@ -540,7 +542,9 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
       });
     }
     const wire = encodeIncoming(frame.senderUsername, frame.opusChunk);
-    try { this.deps.connection.sendBinary(wire); } catch (e) {
+    try {
+      this.deps.connection.sendBinary(wire);
+    } catch (e) {
       this.log.warn(`VoiceSession: send failed: ${(e as Error).message}`);
     }
   }
@@ -591,10 +595,13 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
       this.deps.mediator.tell(new Subscribe(topic, this.self as ActorRef));
     }
     this.deps.voicePresence.tell({
-      kind: 'Add', key: roomUsersKey(room), username: this.username!,
+      kind: 'Add',
+      key: roomUsersKey(room),
+      username: this.username!,
     });
     this.deps.voicePresence.tell({
-      kind: 'Subscribe', key: roomUsersKey(room),
+      kind: 'Subscribe',
+      key: roomUsersKey(room),
       ref: this.self as ActorRef<PresenceChanged>,
     });
   }
@@ -611,10 +618,13 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
       this.deps.mediator.tell(new Unsubscribe(topic, this.self as ActorRef));
     }
     this.deps.voicePresence.tell({
-      kind: 'Remove', key: roomUsersKey(room), username: this.username!,
+      kind: 'Remove',
+      key: roomUsersKey(room),
+      username: this.username!,
     });
     this.deps.voicePresence.tell({
-      kind: 'Unsubscribe', key: roomUsersKey(room),
+      kind: 'Unsubscribe',
+      key: roomUsersKey(room),
       ref: this.self as ActorRef<PresenceChanged>,
     });
   }
@@ -631,7 +641,8 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
     if (listing.key.id !== expected) return;
     if (listing.refs.length === 0) {
       this.sendServer({
-        kind: 'voice-target-failed', mode: 'peer',
+        kind: 'voice-target-failed',
+        mode: 'peer',
         key: this.currentTarget.targetUsername,
         reason: 'target not online',
       });
@@ -645,7 +656,8 @@ export class VoiceSessionActor extends Actor<SessionMessage> {
       pendingFind: false,
     };
     this.sendServer({
-      kind: 'voice-target-ok', mode: 'peer',
+      kind: 'voice-target-ok',
+      mode: 'peer',
       key: this.currentTarget.targetUsername,
     });
   }

@@ -13,10 +13,7 @@ import {
 import { readStoreUrl } from './ConnectionStringInspection.js';
 import type { MsSqlConnection, MsSqlPoolLike } from './MsSqlClient.js';
 import type { MsSqlJournalOptions, MsSqlJournalOptionsType } from './MsSqlJournalOptions.js';
-import type {
-  MsSqlSnapshotStoreOptions,
-  MsSqlSnapshotStoreOptionsType,
-} from '../snapshot-stores/MsSqlSnapshotStoreOptions.js';
+import type { MsSqlSnapshotStoreOptions, MsSqlSnapshotStoreOptionsType } from '../snapshot-stores/MsSqlSnapshotStoreOptions.js';
 import type {
   MsSqlDurableStateStoreOptions,
   MsSqlDurableStateStoreOptionsType,
@@ -138,9 +135,7 @@ export class RegisterMsSqlPluginsOptionsBuilder extends OptionsBuilder<RegisterM
  * {@link RegisterMsSqlPluginsOptionsBuilder} OR a plain
  * {@link RegisterMsSqlPluginsOptionsType} object.
  */
-export type RegisterMsSqlPluginsOptions =
-  | RegisterMsSqlPluginsOptionsBuilder
-  | Partial<RegisterMsSqlPluginsOptionsType>;
+export type RegisterMsSqlPluginsOptions = RegisterMsSqlPluginsOptionsBuilder | Partial<RegisterMsSqlPluginsOptionsType>;
 /** Value alias so `RegisterMsSqlPluginsOptions.create()` resolves to the builder. */
 export const RegisterMsSqlPluginsOptions = RegisterMsSqlPluginsOptionsBuilder;
 
@@ -171,8 +166,11 @@ export function readMsSqlJournalOptionsFromConfig(
   if (!config.hasPath(blockRoot)) return {};
   const keys = ConfigKeys.persistence.journal.mssql;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
-  const out: { -readonly [K in keyof MsSqlJournalOptionsType]?: MsSqlJournalOptionsType[K] } =
-    readMsSqlConnection(config, at, keys);
+  const out: { -readonly [K in keyof MsSqlJournalOptionsType]?: MsSqlJournalOptionsType[K] } = readMsSqlConnection(
+    config,
+    at,
+    keys,
+  );
   const eventsTable = readStoreIdentifier(config, at(keys.eventsTable));
   if (eventsTable !== undefined) out.eventsTable = eventsTable;
   const tagsTable = readStoreIdentifier(config, at(keys.tagsTable));
@@ -191,7 +189,7 @@ export function readMsSqlSnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.mssql;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof MsSqlSnapshotStoreOptionsType]?: MsSqlSnapshotStoreOptionsType[K]
+    -readonly [K in keyof MsSqlSnapshotStoreOptionsType]?: MsSqlSnapshotStoreOptionsType[K];
   } = readMsSqlConnection(config, at, keys);
   const snapshotsTable = readStoreIdentifier(config, at(keys.snapshotsTable));
   if (snapshotsTable !== undefined) out.snapshotsTable = snapshotsTable;
@@ -211,7 +209,7 @@ export function readMsSqlDurableStateStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.durableState.mssql;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof MsSqlDurableStateStoreOptionsType]?: MsSqlDurableStateStoreOptionsType[K]
+    -readonly [K in keyof MsSqlDurableStateStoreOptionsType]?: MsSqlDurableStateStoreOptionsType[K];
   } = readMsSqlConnection(config, at, keys);
   const table = readStoreIdentifier(config, at(keys.table));
   if (table !== undefined) out.table = table;

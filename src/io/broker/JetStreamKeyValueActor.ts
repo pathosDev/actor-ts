@@ -7,10 +7,7 @@ import { Lazy } from '../../util/Lazy.js';
 import { lazyImportModule } from '../../util/LazyImport.js';
 import { BrokerActor, type OutboundEnvelope } from './BrokerActor.js';
 import { JetStreamKeyValueOptionsValidator } from './JetStreamKeyValueOptions.js';
-import type {
-  JetStreamKeyValueOptions,
-  JetStreamKeyValueOptionsType,
-} from './JetStreamKeyValueOptions.js';
+import type { JetStreamKeyValueOptions, JetStreamKeyValueOptionsType } from './JetStreamKeyValueOptions.js';
 
 /**
  * JetStream **Key-Value** actor (#74).  The third member of the NATS
@@ -193,12 +190,7 @@ export type JetStreamKeyValueCommand =
  * The commands that go over the outbound buffer.  `watch` / `unwatch` do
  * not: they are desired state, not one-shot traffic.
  */
-type KeyValueOperationCommand =
-  | PutCommand
-  | GetCommand
-  | DeleteCommand
-  | PurgeCommand
-  | KeysCommand;
+type KeyValueOperationCommand = PutCommand | GetCommand | DeleteCommand | PurgeCommand | KeysCommand;
 
 /** Subject filter matching every key in the bucket — the nats.js default. */
 const WATCH_ALL_KEYS = '>';
@@ -218,14 +210,22 @@ export class JetStreamKeyValueActor extends BrokerActor<
    */
   private readonly liveWatches = new Map<string, KeyValueWatchLike>();
 
-  constructor(options: JetStreamKeyValueOptions = {}) { super(options); }
+  constructor(options: JetStreamKeyValueOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.jetstreamKeyValue.root; }
-  protected builtInDefaultOptions(): Partial<JetStreamKeyValueOptionsType> { return {}; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.jetstreamKeyValue.root;
+  }
+  protected builtInDefaultOptions(): Partial<JetStreamKeyValueOptionsType> {
+    return {};
+  }
   protected readOptionsFromConfig(config: Config): Partial<JetStreamKeyValueOptionsType> {
     return readJetStreamKeyValueOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_JETSTREAM_KEY_VALUE_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_JETSTREAM_KEY_VALUE_LEAVES;
+  }
   protected requiredOptions(): ReadonlyArray<keyof JetStreamKeyValueOptionsType> {
     return ['servers', 'bucket'];
   }
@@ -234,7 +234,7 @@ export class JetStreamKeyValueActor extends BrokerActor<
   }
   protected endpointLabel(): string {
     const servers = this.options.servers;
-    const joined = Array.isArray(servers) ? servers.join(',') : (typeof servers === 'string' ? servers : '');
+    const joined = Array.isArray(servers) ? servers.join(',') : typeof servers === 'string' ? servers : '';
     return `${joined}/kv/${this.options.bucket ?? ''}`;
   }
 
@@ -245,9 +245,7 @@ export class JetStreamKeyValueActor extends BrokerActor<
    */
   protected async createNatsConnection(): Promise<KeyValueNatsConnectionLike> {
     const nats = await natsLazy.get();
-    const servers = Array.isArray(this.options.servers)
-      ? [...this.options.servers]
-      : [this.options.servers as string];
+    const servers = Array.isArray(this.options.servers) ? [...this.options.servers] : [this.options.servers as string];
     return nats.connect({
       servers,
       token: this.options.token,
@@ -265,7 +263,9 @@ export class JetStreamKeyValueActor extends BrokerActor<
    * through the JetStream client rather than through the connection, so a fake
    * connection alone no longer stands the actor up.
    */
-  protected jetStreamModule(): Promise<JetStreamModuleLike> { return jetStreamLazy.get(); }
+  protected jetStreamModule(): Promise<JetStreamModuleLike> {
+    return jetStreamLazy.get();
+  }
 
   /**
    * @internal Test seam — override to inject a fake key-value module.
@@ -275,7 +275,9 @@ export class JetStreamKeyValueActor extends BrokerActor<
    * through the JetStream client rather than through the connection, so a fake
    * connection alone no longer stands the actor up.
    */
-  protected keyValueModule(): Promise<KeyValueModuleLike> { return keyValueLazy.get(); }
+  protected keyValueModule(): Promise<KeyValueModuleLike> {
+    return keyValueLazy.get();
+  }
 
   protected async connectImplementation(): Promise<void> {
     this.natsConnection = await this.createNatsConnection();
@@ -285,9 +287,10 @@ export class JetStreamKeyValueActor extends BrokerActor<
     // `create` is create-or-open; `open` refuses a bucket that is not there.
     // That distinction is what `create: false` asks for, and in v3 it is the
     // method rather than a `bindOnly` flag on the options.
-    this.store = this.options.create === false
-      ? await manager.open(this.options.bucket as string)
-      : await manager.create(this.options.bucket as string, this.bucketOptions());
+    this.store =
+      this.options.create === false
+        ? await manager.open(this.options.bucket as string)
+        : await manager.create(this.options.bucket as string, this.bucketOptions());
 
     // The previous connection's watch handles are gone with it; the
     // desired set is what re-establishes them here.
@@ -300,20 +303,26 @@ export class JetStreamKeyValueActor extends BrokerActor<
 
   protected async disconnectImplementation(): Promise<void> {
     for (const watch of this.liveWatches.values()) {
-      try { watch.stop(); } catch { /* the connection may already be dead */ }
+      try {
+        watch.stop();
+      } catch {
+        /* the connection may already be dead */
+      }
     }
     // Only the live handles go; the desired set is the base class's.
     this.liveWatches.clear();
     this.store = null;
     if (this.natsConnection) {
-      try { await this.natsConnection.drain(); } catch { /* best-effort */ }
+      try {
+        await this.natsConnection.drain();
+      } catch {
+        /* best-effort */
+      }
       this.natsConnection = null;
     }
   }
 
-  protected override async applySubscription(
-    key: string, target: ActorRef<JetStreamKeyValueMessage>,
-  ): Promise<void> {
+  protected override async applySubscription(key: string, target: ActorRef<JetStreamKeyValueMessage>): Promise<void> {
     const store = this.store;
     if (!store) throw new Error('JetStreamKeyValueActor: not connected');
     if (this.liveWatches.has(key)) return;
@@ -337,17 +346,17 @@ export class JetStreamKeyValueActor extends BrokerActor<
     // The real command dispatcher: `onCommand` only buffers, so every
     // KeyValueOperationCommand variant is handled here.
     await match(env.payload)
-      .with({ kind: 'put' },    (c) => this.onPut(c, store))
-      .with({ kind: 'get' },    (c) => this.onGet(c, store))
+      .with({ kind: 'put' }, (c) => this.onPut(c, store))
+      .with({ kind: 'get' }, (c) => this.onGet(c, store))
       .with({ kind: 'delete' }, (c) => this.onDelete(c, store))
-      .with({ kind: 'purge' },  (c) => this.onPurge(c, store))
-      .with({ kind: 'keys' },   (c) => this.onKeys(c, store))
+      .with({ kind: 'purge' }, (c) => this.onPurge(c, store))
+      .with({ kind: 'keys' }, (c) => this.onKeys(c, store))
       .exhaustive();
   }
 
   protected override onCommand(command: JetStreamKeyValueCommand): void {
     match(command)
-      .with({ kind: 'watch' },   (m) => this.onWatch(m))
+      .with({ kind: 'watch' }, (m) => this.onWatch(m))
       .with({ kind: 'unwatch' }, (m) => this.onUnwatch(m))
       .otherwise((m) => this.onOperation(m));
   }
@@ -376,9 +385,10 @@ export class JetStreamKeyValueActor extends BrokerActor<
   private async onPut(command: PutCommand, store: KeyValueStoreLike): Promise<void> {
     const value = toBytes(command.value);
     try {
-      const revision = command.expectedRevision !== undefined
-        ? await store.update(command.key, value, command.expectedRevision)
-        : await store.put(command.key, value);
+      const revision =
+        command.expectedRevision !== undefined
+          ? await store.update(command.key, value, command.expectedRevision)
+          : await store.put(command.key, value);
       command.target?.tell({ kind: 'keyValueRevision', key: command.key, revision });
     } catch (e) {
       this.reportFailure('put', command.key, e, command.target);
@@ -433,9 +443,7 @@ export class JetStreamKeyValueActor extends BrokerActor<
    * was stopped is the normal exit; one that ends because the connection
    * died is picked up by the reconnect, which re-applies the desired set.
    */
-  private async pumpWatch(
-    key: string, watch: KeyValueWatchLike, target: ActorRef<JetStreamKeyValueMessage>,
-  ): Promise<void> {
+  private async pumpWatch(key: string, watch: KeyValueWatchLike, target: ActorRef<JetStreamKeyValueMessage>): Promise<void> {
     try {
       for await (const entry of watch) {
         // `operation` is the nats.js spelling of the change kind; a plain
@@ -505,7 +513,7 @@ export function readJetStreamKeyValueOptionsFromConfig(
   keys: typeof ConfigKeys.io.broker.jetstreamKeyValue = ConfigKeys.io.broker.jetstreamKeyValue,
 ): Partial<JetStreamKeyValueOptionsType> {
   const out: {
-    -readonly [K in keyof JetStreamKeyValueOptionsType]?: JetStreamKeyValueOptionsType[K]
+    -readonly [K in keyof JetStreamKeyValueOptionsType]?: JetStreamKeyValueOptionsType[K];
   } = {};
   if (config.hasPath(keys.servers)) out.servers = config.getStringList(keys.servers);
   if (config.hasPath(keys.token)) out.token = config.getString(keys.token);
@@ -609,7 +617,11 @@ export type KeyValueEntryLike = {
 
 interface NatsModuleLike {
   connect(options: {
-    servers: string[]; token?: string; user?: string; pass?: string; name?: string;
+    servers: string[];
+    token?: string;
+    user?: string;
+    pass?: string;
+    name?: string;
   }): Promise<KeyValueNatsConnectionLike>;
 }
 
@@ -624,20 +636,22 @@ export interface JetStreamModuleLike {
  * refuses a bucket that does not exist.
  */
 export interface KeyValueModuleLike {
-  readonly Kvm: new (client: KeyValueJetStreamClientLike) => {
+  readonly Kvm: new (
+    client: KeyValueJetStreamClientLike,
+  ) => {
     create(bucket: string, options?: KeyValueBucketOptionsLike): Promise<KeyValueStoreLike>;
     open(bucket: string): Promise<KeyValueStoreLike>;
   };
 }
 
-const natsLazy: Lazy<Promise<NatsModuleLike>> = Lazy.of(
-  () => lazyImportModule<NatsModuleLike>('@nats-io/transport-node', { context: 'JetStreamKeyValueActor' }),
+const natsLazy: Lazy<Promise<NatsModuleLike>> = Lazy.of(() =>
+  lazyImportModule<NatsModuleLike>('@nats-io/transport-node', { context: 'JetStreamKeyValueActor' }),
 );
 
-const jetStreamLazy: Lazy<Promise<JetStreamModuleLike>> = Lazy.of(
-  () => lazyImportModule<JetStreamModuleLike>('@nats-io/jetstream', { context: 'JetStreamKeyValueActor' }),
+const jetStreamLazy: Lazy<Promise<JetStreamModuleLike>> = Lazy.of(() =>
+  lazyImportModule<JetStreamModuleLike>('@nats-io/jetstream', { context: 'JetStreamKeyValueActor' }),
 );
 
-const keyValueLazy: Lazy<Promise<KeyValueModuleLike>> = Lazy.of(
-  () => lazyImportModule<KeyValueModuleLike>('@nats-io/kv', { context: 'JetStreamKeyValueActor' }),
+const keyValueLazy: Lazy<Promise<KeyValueModuleLike>> = Lazy.of(() =>
+  lazyImportModule<KeyValueModuleLike>('@nats-io/kv', { context: 'JetStreamKeyValueActor' }),
 );

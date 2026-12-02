@@ -221,10 +221,7 @@ export type MqttUnsubscribeCommand<T = unknown> = {
   readonly target?: ActorRef<MqttMessage<T>>;
 };
 
-export type MqttCommand<T = unknown> =
-  | MqttPublishCommand<T>
-  | MqttSubscribeCommand<T>
-  | MqttUnsubscribeCommand<T>;
+export type MqttCommand<T = unknown> = MqttPublishCommand<T> | MqttSubscribeCommand<T> | MqttUnsubscribeCommand<T>;
 
 /* --------------------- internal mailbox signals --------------------- */
 /*
@@ -301,10 +298,7 @@ export type MqttDisconnectedSignal = {
   readonly cause?: Error;
 };
 
-export type MqttSignal<T = unknown> =
-  | MqttInboundSignal<T>
-  | MqttConnectedSignal
-  | MqttDisconnectedSignal;
+export type MqttSignal<T = unknown> = MqttInboundSignal<T> | MqttConnectedSignal | MqttDisconnectedSignal;
 
 /**
  * @internal Construct the inbound signal (delivered to the actor's own
@@ -315,7 +309,9 @@ export function mqttInboundSignal<T = unknown>(
   acknowledgment?: MqttInboundAcknowledgment,
 ): MqttInboundSignal<T> {
   const signal: MqttInboundSignal<T> & MarkedSignal & { [MQTT_INBOUND_ACKNOWLEDGMENT]?: MqttInboundAcknowledgment } = {
-    kind: 'mqtt-inbound', message, [MQTT_SIGNAL]: true,
+    kind: 'mqtt-inbound',
+    message,
+    [MQTT_SIGNAL]: true,
   };
   if (acknowledgment !== undefined) signal[MQTT_INBOUND_ACKNOWLEDGMENT] = acknowledgment;
   return signal;
@@ -354,10 +350,7 @@ export function isMqttSignal(signal: object): boolean {
  * application messages (`TSelf`) other actors `tell` it, and the
  * internal signals.  `TSelf` defaults to `never`.
  */
-export type MqttActorMessage<T = unknown, TSelf = never> =
-  | MqttCommand<T>
-  | TSelf
-  | MqttSignal<T>;
+export type MqttActorMessage<T = unknown, TSelf = never> = MqttCommand<T> | TSelf | MqttSignal<T>;
 
 /** Convenience alias for a reference to an MQTT actor. */
 export type MqttRef<T = unknown, TSelf = never> = ActorRef<MqttActorMessage<T, TSelf>>;

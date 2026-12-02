@@ -28,8 +28,8 @@ const KEY = '-----BEGIN PRIVATE KEY-----\nnot-a-real-key\n-----END PRIVATE KEY--
 export async function run() {
   // The TCP backend is runtime plumbing, not public API, so it is not on the
   // harness's root barrel — reach it the way the peer-certificate case does.
-  const fromBuild = globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1'
-    || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
+  const fromBuild =
+    globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1' || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
   const tcpPath = fromBuild ? '../../../dist/runtime/tcp/index.js' : '../../../src/runtime/tcp/index.ts';
   const { getTcpBackend } = await import(new URL(tcpPath, import.meta.url).href);
 
@@ -41,7 +41,10 @@ export async function run() {
 
   // Port 0 lets the OS pick, so a regression really does open a listening
   // socket — which is the point of binding rather than stubbing.
-  for (const [label, tls] of [['cert without key', { cert: CERT }], ['key without cert', { key: KEY }]]) {
+  for (const [label, tls] of [
+    ['cert without key', { cert: CERT }],
+    ['key without cert', { key: KEY }],
+  ]) {
     let listener;
     try {
       listener = await backend.listen({ host: '127.0.0.1', port: 0, tls, handlers });
@@ -54,9 +57,7 @@ export async function run() {
     }
     const port = listener.port;
     await listener.close();
-    throw new Error(
-      `${label}: the listener bound anyway, in plaintext, on port ${port} — a TLS downgrade`,
-    );
+    throw new Error(`${label}: the listener bound anyway, in plaintext, on port ${port} — a TLS downgrade`);
   }
 
   // …and a listener with no TLS at all is still ordinary plain TCP.

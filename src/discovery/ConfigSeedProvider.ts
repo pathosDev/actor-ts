@@ -26,8 +26,9 @@ export class ConfigSeedProvider implements SeedProvider {
 /** Read seeds from an environment variable (comma-separated). */
 export function seedsFromEnv(varName: string, systemName: string): ConfigSeedProvider {
   const raw = process.env[varName] ?? '';
-  const seeds = raw.split(',').map(s => s.trim()).filter(Boolean);
-  return new ConfigSeedProvider(
-    ConfigSeedProviderOptions.create().withSeeds(seeds).withSystemName(systemName),
-  );
+  const seeds = raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new ConfigSeedProvider(ConfigSeedProviderOptions.create().withSeeds(seeds).withSystemName(systemName));
 }

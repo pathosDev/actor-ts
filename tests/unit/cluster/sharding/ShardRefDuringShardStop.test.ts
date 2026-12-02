@@ -75,15 +75,15 @@ let letters: DeadLetter[] = [];
 let subscribed = false;
 
 class Entity extends Actor<WorkCommand> {
-  override onReceive(message: WorkCommand): void { delivered.push(`${message.id}#${message.sequence}`); }
+  override onReceive(message: WorkCommand): void {
+    delivered.push(`${message.id}#${message.sequence}`);
+  }
 }
 
 /** Stands at the coordinator's path: records every frame the region sends there and answers none. */
 class CoordinatorProbe extends Actor<unknown> {
   override onReceive(message: unknown): void {
-    coordinatorFrames.push(
-      message instanceof AuthenticatedShardingMessage ? message.message : message as ShardingMessage,
-    );
+    coordinatorFrames.push(message instanceof AuthenticatedShardingMessage ? message.message : (message as ShardingMessage));
   }
 }
 
@@ -93,7 +93,9 @@ class DeadLetterListener extends Actor<DeadLetter> {
     subscribed = true;
   }
 
-  override onReceive(letter: DeadLetter): void { letters.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    letters.push(letter);
+  }
 }
 
 /** Holds back the passivation sweep timer and schedules everything else for real. */
@@ -103,7 +105,12 @@ class SweepScheduler extends Scheduler {
   override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     if (intervalMs !== CAPTURED_SWEEP_MS) return super.scheduleAtFixedRateFunction(initialDelayMs, intervalMs, task);
     this.sweeps.push(task);
-    return { cancel: (): boolean => false, get isCancelled(): boolean { return false; } };
+    return {
+      cancel: (): boolean => false,
+      get isCancelled(): boolean {
+        return false;
+      },
+    };
   }
 
   /** Fire the region's passivation sweep, exactly as its timer would have. */
@@ -128,8 +135,12 @@ let running: { cluster: Cluster; system: ActorSystem } | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   delivered = [];
@@ -140,9 +151,7 @@ afterEach(async () => {
 
 async function startRegion(systemName: string, port: number): Promise<Harness> {
   const scheduler = new SweepScheduler();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new RecordingLogger())
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(new RecordingLogger()).withScheduler(scheduler);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -175,20 +184,25 @@ async function startRegion(systemName: string, port: number): Promise<Harness> {
     shardPassivationIdleMs: CAPTURED_SWEEP_MS,
   };
   const resolver = (path: string): ActorRef | null =>
-    path === coordinatorLocation || path === probe.path.toString() ? probe as ActorRef : null;
+    path === coordinatorLocation || path === probe.path.toString() ? (probe as ActorRef) : null;
   const config = ShardRegion.settingsToConfig<WorkCommand>(options, cluster, resolver);
-  const region = system.spawn<WorkCommand>(
-    () => new ShardRegion<WorkCommand>(config) as unknown as Actor<WorkCommand>,
-    'region',
-  );
+  const region = system.spawn<WorkCommand>(() => new ShardRegion<WorkCommand>(config) as unknown as Actor<WorkCommand>, 'region');
 
   const directive = (message: ShardingMessage): void => {
     (region as ActorRef<unknown>).tell(new AuthenticatedShardingMessage(cluster.selfAddress, message));
   };
   const place = (shardId: number): void => {
-    directive({ kind: 'sharding.ShardHome', token: nextShardToken(), shardId, region: region.path.toString(), node: cluster.selfAddress.toJSON() });
+    directive({
+      kind: 'sharding.ShardHome',
+      token: nextShardToken(),
+      shardId,
+      region: region.path.toString(),
+      node: cluster.selfAddress.toJSON(),
+    });
   };
-  const handOff = (shardId: number): void => { directive({ kind: 'sharding.HandOff', shardId, token: nextShardToken() }); };
+  const handOff = (shardId: number): void => {
+    directive({ kind: 'sharding.HandOff', shardId, token: nextShardToken() });
+  };
   const toShard = (shardId: number, message: unknown): void => {
     (region as ActorRef<unknown>).tell({ kind: 'sharding.ToShard', shardId, message });
   };
@@ -196,12 +210,12 @@ async function startRegion(systemName: string, port: number): Promise<Harness> {
     (region as ActorRef<unknown>).ask<ActorRef<unknown>>({ kind: 'sharding.GetShardLocation', shardId }, WAIT_MS);
 
   // `_resolvePath` walks from the root, so strip `actor-ts://<system>/`.
-  const regionSegments = region.path.toString()
+  const regionSegments = region.path
+    .toString()
     .replace(/^actor-ts:\/\/[^/]+\//, '')
     .split('/')
     .filter((segment) => segment.length > 0);
-  const shardIsUp = (shardId: number): boolean =>
-    system._resolvePath([...regionSegments, shardName(shardId)]).isSome();
+  const shardIsUp = (shardId: number): boolean => system._resolvePath([...regionSegments, shardName(shardId)]).isSome();
 
   return { scheduler, place, handOff, toShard, locate, shardIsUp, regionPath: region.path.toString() };
 }
@@ -252,7 +266,7 @@ function deadEnvelopes(): DeadLetter[] {
 }
 
 describe('a shard on its way out is no door: ToShard and shard refs wait like routed messages (found while #1437)', () => {
-  test('a ToShard frame for a shard handing off waits for the shard\'s next home instead of going down with it', async () => {
+  test("a ToShard frame for a shard handing off waits for the shard's next home instead of going down with it", async () => {
     const harness = await startRegion('shard-ref-stop-handoff', 47_470);
     await placed(harness);
 

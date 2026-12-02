@@ -41,14 +41,10 @@ describe('configuration facts on the member record', () => {
     const bare = new Member(ADDRESS, 'up', 3);
     expect('configurationFacts' in bare.toData()).toBe(false);
 
-    const claiming = new Member(
-      ADDRESS, 'up', 3, [], undefined, undefined,
-      { 'actor-ts.remote.max-frame-bytes': '16777216' },
-    );
+    const claiming = new Member(ADDRESS, 'up', 3, [], undefined, undefined, { 'actor-ts.remote.max-frame-bytes': '16777216' });
     const data = claiming.toData();
     expect(data.configurationFacts).toEqual({ 'actor-ts.remote.max-frame-bytes': '16777216' });
-    expect(Member.fromData(data).configurationFacts)
-      .toEqual({ 'actor-ts.remote.max-frame-bytes': '16777216' });
+    expect(Member.fromData(data).configurationFacts).toEqual({ 'actor-ts.remote.max-frame-bytes': '16777216' });
   });
 
   test('the two overlays travel together, neither erasing the other', () => {
@@ -56,7 +52,11 @@ describe('configuration facts on the member record', () => {
     // that dropped an earlier one would be invisible until a cluster ran both
     // #1358 and #844 at once — which is every cluster.
     const claiming = new Member(
-      ADDRESS, 'up', 3, [], undefined,
+      ADDRESS,
+      'up',
+      3,
+      [],
+      undefined,
       { journal: 'database-a' },
       { 'actor-ts.remote.max-frame-bytes': '16777216' },
     );
@@ -102,14 +102,16 @@ describe('configuration facts on the member record', () => {
   });
 
   test('wire claims are capped and type-checked; a bad entry drops, never the record', () => {
-    const member = Member.fromData(gossipedWith({
-      'actor-ts.remote.max-frame-bytes': '1048576',
-      'actor-ts.cluster.tombstone.time-to-live': 'x'.repeat(MAX_CONFIGURATION_FACT_VALUE_LENGTH + 1),
-      'actor-ts.cluster.gossip-interval': 1_000,
-      ['n'.repeat(MAX_CONFIGURATION_FACT_NAME_LENGTH + 1)]: '1',
-      'Actor-TS.Remote.Max-Frame-Bytes': '1',
-      '': '1',
-    }));
+    const member = Member.fromData(
+      gossipedWith({
+        'actor-ts.remote.max-frame-bytes': '1048576',
+        'actor-ts.cluster.tombstone.time-to-live': 'x'.repeat(MAX_CONFIGURATION_FACT_VALUE_LENGTH + 1),
+        'actor-ts.cluster.gossip-interval': 1_000,
+        ['n'.repeat(MAX_CONFIGURATION_FACT_NAME_LENGTH + 1)]: '1',
+        'Actor-TS.Remote.Max-Frame-Bytes': '1',
+        '': '1',
+      }),
+    );
 
     expect(member.status).toBe('up');
     expect(member.configurationFacts).toEqual({ 'actor-ts.remote.max-frame-bytes': '1048576' });
@@ -128,8 +130,7 @@ describe('configuration facts on the member record', () => {
   });
 
   test('claims that are entirely garbage sanitize to absent', () => {
-    expect(Member.fromData(gossipedWith(['not', 'an', 'object'])).configurationFacts)
-      .toBeUndefined();
+    expect(Member.fromData(gossipedWith(['not', 'an', 'object'])).configurationFacts).toBeUndefined();
     expect(Member.fromData(gossipedWith(null)).configurationFacts).toBeUndefined();
     expect(Member.fromData(gossipedWith({ 'BAD NAME': 'v' })).configurationFacts).toBeUndefined();
   });
@@ -149,9 +150,7 @@ describe('configuration facts on the member record', () => {
     // `JSON.parse`, not an object literal: `__proto__:` in a literal is the
     // prototype-setting syntax, so it would never produce the own property a
     // gossip frame actually carries.
-    const member = Member.fromData(gossipedWith(
-      JSON.parse('{"__proto__": "hostile", "actor-ts.remote.max-frame-bytes": "1"}'),
-    ));
+    const member = Member.fromData(gossipedWith(JSON.parse('{"__proto__": "hostile", "actor-ts.remote.max-frame-bytes": "1"}')));
     const facts = member.configurationFacts as Record<string, unknown>;
 
     expect(facts).toEqual({ 'actor-ts.remote.max-frame-bytes': '1' });

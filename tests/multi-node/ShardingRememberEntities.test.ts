@@ -80,9 +80,7 @@ class Entity extends Actor<Command> {
   }
 }
 
-async function withSharedJournal<T>(
-  body: (journal: InMemoryJournal) => Promise<T>,
-): Promise<T> {
+async function withSharedJournal<T>(body: (journal: InMemoryJournal) => Promise<T>): Promise<T> {
   const journal = new InMemoryJournal();
   return body(journal);
 }
@@ -111,15 +109,14 @@ async function startSpec(
     .withTypeName('entity')
     .withEntityActor(Entity)
     .withExtractEntityId((m) => m.id)
-    .withNumShards(1)                         // all entities on one shard
+    .withNumShards(1) // all entities on one shard
     .withRememberEntities(true)
     // Pass an explicit store using the shared journal; this also
     // sidesteps any ordering between extension setup and
     // resolveRememberEntitiesStore.
     .withRememberEntitiesStore(new JournalRememberEntitiesStore(journal))
     .withRebalanceIntervalMs(200);
-  const start = (role: 'a' | 'b' | 'c'): ActorRef<Command> =>
-    spec.clusterFor(role).sharding.start<Command>(shardingOptions);
+  const start = (role: 'a' | 'b' | 'c'): ActorRef<Command> => spec.clusterFor(role).sharding.start<Command>(shardingOptions);
 
   const regions = { a: start('a'), b: start('b'), c: start('c') };
   return { spec, regions };
@@ -152,9 +149,7 @@ describe('Sharding remember-entities — persistent registry', () => {
       await awaitCondition(
         async () => {
           const started = new Set(
-            (await rememberStore.load('entity'))
-              .filter((event) => event.kind === 'started')
-              .map((event) => event.entityId),
+            (await rememberStore.load('entity')).filter((event) => event.kind === 'started').map((event) => event.entityId),
           );
           return ids.every((id) => started.has(id));
         },
@@ -176,14 +171,11 @@ describe('Sharding remember-entities — persistent registry', () => {
       expect(reply).toBe('pong');
 
       // Allow the region to drain RememberedEntities + spawn the rest.
-      await awaitCondition(
-        () => preStartedRound2.size === 5,
-        {
-          timeoutMs: 10_000,
-          intervalMs: 25,
-          label: 'the cold-restarted region pre-spawned all five remembered entities',
-        },
-      );
+      await awaitCondition(() => preStartedRound2.size === 5, {
+        timeoutMs: 10_000,
+        intervalMs: 25,
+        label: 'the cold-restarted region pre-spawned all five remembered entities',
+      });
       expect(preStartedRound2.size).toBe(5);
       expect(new Set(preStartedRound2)).toEqual(new Set(ids));
 

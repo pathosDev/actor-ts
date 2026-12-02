@@ -35,9 +35,7 @@ afterEach(async () => {
 });
 
 function quietSystem(name: string, logger: Logger = new NoopLogger()): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(logger.level);
+  const options = ActorSystemOptions.create().withLogger(logger).withLogLevel(logger.level);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   return system;
@@ -45,7 +43,9 @@ function quietSystem(name: string, logger: Logger = new NoopLogger()): ActorSyst
 
 function collectDeadLetters(system: ActorSystem): unknown[] {
   const letters: unknown[] = [];
-  system.eventStream.subscribeFunction(DeadLetter, (letter) => { letters.push(letter.message); });
+  system.eventStream.subscribeFunction(DeadLetter, (letter) => {
+    letters.push(letter.message);
+  });
   return letters;
 }
 
@@ -133,16 +133,24 @@ describe('a supervisor strategy whose decider throws escalates instead of strand
     let kidStarts = 0;
     let kidHandled = 0;
     class Kid extends Actor<string> {
-      override preStart(): void { kidStarts++; }
+      override preStart(): void {
+        kidStarts++;
+      }
       override onReceive(message: string): void {
         if (message === 'fail') throw new Error('kid failed');
         kidHandled++;
       }
     }
-    const throwingDecider = new OneForOneStrategy(() => { throw new RangeError('decider boom'); });
+    const throwingDecider = new OneForOneStrategy(() => {
+      throw new RangeError('decider boom');
+    });
     class Parent extends Actor<string> {
-      override supervisorStrategy(): SupervisorStrategy { return throwingDecider; }
-      override preStart(): void { this.context.spawn(Kid, 'kid'); }
+      override supervisorStrategy(): SupervisorStrategy {
+        return throwingDecider;
+      }
+      override preStart(): void {
+        this.context.spawn(Kid, 'kid');
+      }
       override onReceive(message: string): void {
         this.context.child('kid').forEach((kid) => kid.tell(message as never));
       }
@@ -160,13 +168,19 @@ describe('a supervisor strategy whose decider throws escalates instead of strand
     // Two lines carry the decider's error: the parent's own, which says it was
     // the strategy that threw and on whose failure, and the guardian's
     // supervision line for the escalated failure of the parent.
-    const carriesDeciderError = (record: CapturedLog): boolean => record.level === 'error'
-      && record.args.some((arg) => arg instanceof RangeError && arg.message === 'decider boom');
-    expect(logger.records.some((record) => carriesDeciderError(record)
-      && record.message.includes('supervisor strategy threw')
-      && record.message.includes('/user/parent/kid'))).toBe(true);
-    expect(logger.records.some((record) => carriesDeciderError(record)
-      && record.message.includes('/user/parent failed'))).toBe(true);
+    const carriesDeciderError = (record: CapturedLog): boolean =>
+      record.level === 'error' && record.args.some((arg) => arg instanceof RangeError && arg.message === 'decider boom');
+    expect(
+      logger.records.some(
+        (record) =>
+          carriesDeciderError(record)
+          && record.message.includes('supervisor strategy threw')
+          && record.message.includes('/user/parent/kid'),
+      ),
+    ).toBe(true);
+    expect(logger.records.some((record) => carriesDeciderError(record) && record.message.includes('/user/parent failed'))).toBe(
+      true,
+    );
   });
 });
 
@@ -181,14 +195,18 @@ describe('a terminating actor with a queued message does not spin the dispatcher
       id: 'counting',
       execute(task) {
         executions++;
-        setImmediate(() => { void task(); });
+        setImmediate(() => {
+          void task();
+        });
       },
     };
 
     let childStarted = false;
     let childStopped = false;
     class SlowChild extends Actor<string> {
-      override preStart(): void { childStarted = true; }
+      override preStart(): void {
+        childStarted = true;
+      }
       override onReceive(): void {}
       override async postStop(): Promise<void> {
         // The fixture for the whole case: a child that takes this long to stop
@@ -199,9 +217,13 @@ describe('a terminating actor with a queued message does not spin the dispatcher
     }
     let parentStopped = false;
     class Parent extends Actor<unknown> {
-      override preStart(): void { this.context.spawn(SlowChild, 'slow'); }
+      override preStart(): void {
+        this.context.spawn(SlowChild, 'slow');
+      }
       override onReceive(): void {}
-      override postStop(): void { parentStopped = true; }
+      override postStop(): void {
+        parentStopped = true;
+      }
     }
 
     const parent = system.spawn(Parent, 'parent', { dispatcher: counting });
@@ -229,24 +251,43 @@ type CapturedLog = { readonly level: string; readonly message: string; readonly 
 /** Records level, message *and* arguments — the cause travels as an argument. */
 class CapturingLogger implements Logger {
   readonly records: CapturedLog[] = [];
-  constructor(readonly level: LogLevel = LogLevel.Info, private readonly root: CapturingLogger | null = null) {}
-  private get sink(): CapturingLogger { return this.root ?? this; }
+  constructor(
+    readonly level: LogLevel = LogLevel.Info,
+    private readonly root: CapturingLogger | null = null,
+  ) {}
+  private get sink(): CapturingLogger {
+    return this.root ?? this;
+  }
   private record(level: string, at: LogLevel, message: string, args: unknown[]): void {
     if (at >= this.level) this.sink.records.push({ level, message, args });
   }
-  debug(message: string, ...args: unknown[]): void { this.record('debug', LogLevel.Debug, message, args); }
-  info(message: string, ...args: unknown[]): void { this.record('info', LogLevel.Info, message, args); }
-  warn(message: string, ...args: unknown[]): void { this.record('warn', LogLevel.Warn, message, args); }
-  error(message: string, ...args: unknown[]): void { this.record('error', LogLevel.Error, message, args); }
-  withSource(_source: string): Logger { return new CapturingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new CapturingLogger(this.level, this.sink); }
+  debug(message: string, ...args: unknown[]): void {
+    this.record('debug', LogLevel.Debug, message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.record('info', LogLevel.Info, message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.record('warn', LogLevel.Warn, message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.record('error', LogLevel.Error, message, args);
+  }
+  withSource(_source: string): Logger {
+    return new CapturingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new CapturingLogger(this.level, this.sink);
+  }
 }
 
 describe('a failure in onReceive is logged (#916)', () => {
   type WorkMessage = { kind: 'work' };
 
   class Crashing extends Actor<WorkMessage> {
-    override onReceive(): void { throw new TypeError('handler boom'); }
+    override onReceive(): void {
+      throw new TypeError('handler boom');
+    }
   }
 
   test('an ERROR line names the actor, the cause, the message type and the directive', async () => {
@@ -254,7 +295,9 @@ describe('a failure in onReceive is logged (#916)', () => {
     const system = quietSystem('failure-logged', logger);
     let starts = 0;
     class Counted extends Crashing {
-      override preStart(): void { starts++; }
+      override preStart(): void {
+        starts++;
+      }
     }
     const ref = system.spawn(Counted, 'crasher');
     ref.tell({ kind: 'work' });
@@ -277,14 +320,16 @@ describe('a failure in onReceive is logged (#916)', () => {
     const resume = new OneForOneStrategy(() => Directive.Resume);
     let handled = 0;
     class ResumedCrash extends Actor<WorkMessage> {
-      override onReceive(): void { handled++; throw new TypeError('handler boom'); }
+      override onReceive(): void {
+        handled++;
+        throw new TypeError('handler boom');
+      }
     }
     const ref = system.spawn(ResumedCrash, 'resumed', { supervisorStrategy: resume });
     ref.tell({ kind: 'work' });
-    await awaitCondition(
-      () => logger.records.some((record) => record.message.includes('/user/resumed')),
-      { label: 'the resumed failure was logged' },
-    );
+    await awaitCondition(() => logger.records.some((record) => record.message.includes('/user/resumed')), {
+      label: 'the resumed failure was logged',
+    });
     const lines = logger.records.filter((record) => record.message.includes('/user/resumed'));
     expect(handled).toBe(1);
     expect(lines.map((record) => record.level)).toEqual(['warn']);
@@ -300,7 +345,10 @@ describe('a failure in onReceive is logged (#916)', () => {
       const resume = new OneForOneStrategy(() => Directive.Resume);
       let handled = 0;
       class Looping extends Actor<WorkMessage> {
-        override onReceive(): void { handled++; throw new TypeError('handler boom'); }
+        override onReceive(): void {
+          handled++;
+          throw new TypeError('handler boom');
+        }
       }
       const ref = kit.system.spawn(Looping, 'looping', { supervisorStrategy: resume });
       for (let i = 0; i < 50; i++) ref.tell({ kind: 'work' });
@@ -326,14 +374,27 @@ describe('a failure in onReceive is logged (#916)', () => {
 describe('a logger that cannot render the failure never skips its supervision step (#1749)', () => {
   function unrenderable(): Error {
     const error = new Error('x');
-    Object.defineProperty(error, 'message', { get() { throw new Error('message getter boom'); } });
+    Object.defineProperty(error, 'message', {
+      get() {
+        throw new Error('message getter boom');
+      },
+    });
     return error;
   }
 
   /** Records JsonLogger output so the lifecycle line can be inspected. */
   function jsonSystem(name: string): { system: ActorSystem; lines: string[] } {
     const lines: string[] = [];
-    const logger = new JsonLogger(LogLevel.Info, '', {}, { write: (line) => { lines.push(line); } });
+    const logger = new JsonLogger(
+      LogLevel.Info,
+      '',
+      {},
+      {
+        write: (line) => {
+          lines.push(line);
+        },
+      },
+    );
     return { system: quietSystem(name, logger), lines };
   }
 
@@ -342,8 +403,13 @@ describe('a logger that cannot render the failure never skips its supervision st
     let starts = 0;
     let received = 0;
     class Subject extends Actor<string> {
-      override preStart(): void { starts++; if (starts === 1) throw unrenderable(); }
-      override onReceive(): void { received++; }
+      override preStart(): void {
+        starts++;
+        if (starts === 1) throw unrenderable();
+      }
+      override onReceive(): void {
+        received++;
+      }
     }
     const subject = system.spawn(Subject, 'subject');
     await awaitCondition(() => starts === 2, { label: 'the failed start was supervised and restarted' });
@@ -356,15 +422,25 @@ describe('a logger that cannot render the failure never skips its supervision st
     const { system, lines } = jsonSystem('unrenderable-poststop');
     class Subject extends Actor<string> {
       override onReceive(): void {}
-      override postStop(): void { throw unrenderable(); }
+      override postStop(): void {
+        throw unrenderable();
+      }
     }
     const seen: string[] = [];
     class Watcher extends Actor<never> {
-      constructor(private readonly target: ActorRef) { super(); }
-      override preStart(): void { this.context.watch(this.target); }
-      override onReceive(): void { /* nothing is sent to it */ }
+      constructor(private readonly target: ActorRef) {
+        super();
+      }
+      override preStart(): void {
+        this.context.watch(this.target);
+      }
+      override onReceive(): void {
+        /* nothing is sent to it */
+      }
       // A watch's `Terminated` reaches this hook, not `onReceive` (#662).
-      override onTerminated(terminated: Terminated): void { seen.push(terminated.actor.path.name); }
+      override onTerminated(terminated: Terminated): void {
+        seen.push(terminated.actor.path.name);
+      }
     }
     const subject = system.spawn(Subject, 'subject');
     system.spawn(() => new Watcher(subject), 'watcher');
@@ -379,12 +455,16 @@ describe('a logger that cannot render the failure never skips its supervision st
     let starts = 0;
     let received = 0;
     class Subject extends Actor<string> {
-      override preStart(): void { starts++; }
+      override preStart(): void {
+        starts++;
+      }
       override onReceive(message: string): void {
         if (message === 'crash') throw new Error('crash');
         received++;
       }
-      override preRestart(): void { throw unrenderable(); }
+      override preRestart(): void {
+        throw unrenderable();
+      }
     }
     const subject = system.spawn(Subject, 'subject');
     subject.tell('crash');
@@ -405,21 +485,36 @@ describe('a logger that cannot render the failure never skips its supervision st
     let starts = 0;
     let received = 0;
     class Subject extends Actor<string> {
-      override preStart(): void { starts++; if (starts === 1) throw new Error('first start'); }
+      override preStart(): void {
+        starts++;
+        if (starts === 1) throw new Error('first start');
+      }
       override onReceive(message: string): void {
         if (message === 'crash') throw new Error('handler');
         received++;
       }
-      override preRestart(): void { throw new Error('preRestart'); }
-      override postStop(): void { throw new Error('postStop'); }
+      override preRestart(): void {
+        throw new Error('preRestart');
+      }
+      override postStop(): void {
+        throw new Error('postStop');
+      }
     }
     const seen: string[] = [];
     class Watcher extends Actor<never> {
-      constructor(private readonly target: ActorRef) { super(); }
-      override preStart(): void { this.context.watch(this.target); }
-      override onReceive(): void { /* nothing is sent to it */ }
+      constructor(private readonly target: ActorRef) {
+        super();
+      }
+      override preStart(): void {
+        this.context.watch(this.target);
+      }
+      override onReceive(): void {
+        /* nothing is sent to it */
+      }
       // A watch's `Terminated` reaches this hook, not `onReceive` (#662).
-      override onTerminated(terminated: Terminated): void { seen.push(terminated.actor.path.name); }
+      override onTerminated(terminated: Terminated): void {
+        seen.push(terminated.actor.path.name);
+      }
     }
     const subject = system.spawn(Subject, 'subject');
     await awaitCondition(() => starts === 2, { label: 'the failed start was restarted despite the logger' });
@@ -463,11 +558,19 @@ describe('the failure path stops where there is nothing left to act on', () => {
     const seen: string[] = [];
     let handled = 0;
     class Parent extends Actor<string> {
-      override supervisorStrategy(): SupervisorStrategy { return restartEverything; }
-      override preStart(): void { this.context.watch(this.context.spawn(Unbuildable, 'unbuildable')); }
-      override onReceive(): void { handled++; }
+      override supervisorStrategy(): SupervisorStrategy {
+        return restartEverything;
+      }
+      override preStart(): void {
+        this.context.watch(this.context.spawn(Unbuildable, 'unbuildable'));
+      }
+      override onReceive(): void {
+        handled++;
+      }
       // A watch's `Terminated` reaches this hook, not `onReceive` (#662).
-      override onTerminated(terminated: Terminated): void { seen.push(terminated.actor.path.name); }
+      override onTerminated(terminated: Terminated): void {
+        seen.push(terminated.actor.path.name);
+      }
     }
     const parent = system.spawn(Parent, 'parent');
     await awaitCondition(() => seen.includes('unbuildable'), { label: 'the unbuildable child was stopped' });
@@ -492,13 +595,23 @@ describe('the failure path stops where there is nothing left to act on', () => {
     const system = quietSystem('throwing-decider-once', logger);
     let kidStarts = 0;
     class Kid extends Actor<string> {
-      override preStart(): void { kidStarts++; }
-      override onReceive(): void { throw new Error('kid failed'); }
+      override preStart(): void {
+        kidStarts++;
+      }
+      override onReceive(): void {
+        throw new Error('kid failed');
+      }
     }
-    const throwingDecider = new OneForOneStrategy(() => { throw new RangeError('decider boom'); });
+    const throwingDecider = new OneForOneStrategy(() => {
+      throw new RangeError('decider boom');
+    });
     class Parent extends Actor<string> {
-      override supervisorStrategy(): SupervisorStrategy { return throwingDecider; }
-      override preStart(): void { this.context.spawn(Kid, 'kid'); }
+      override supervisorStrategy(): SupervisorStrategy {
+        return throwingDecider;
+      }
+      override preStart(): void {
+        this.context.spawn(Kid, 'kid');
+      }
       override onReceive(message: string): void {
         this.context.child('kid').forEach((kid) => kid.tell(message));
       }
@@ -521,12 +634,21 @@ describe('the failure path stops where there is nothing left to act on', () => {
     let kidStarts = 0;
     let parentStarts = 0;
     class Kid extends Actor<string> {
-      override preStart(): void { kidStarts++; }
-      override onReceive(): void { throw new Error('kid failed'); }
+      override preStart(): void {
+        kidStarts++;
+      }
+      override onReceive(): void {
+        throw new Error('kid failed');
+      }
     }
     class Parent extends Actor<string> {
-      override supervisorStrategy(): SupervisorStrategy { throw new RangeError('strategy boom'); }
-      override preStart(): void { parentStarts++; this.context.spawn(Kid, 'kid'); }
+      override supervisorStrategy(): SupervisorStrategy {
+        throw new RangeError('strategy boom');
+      }
+      override preStart(): void {
+        parentStarts++;
+        this.context.spawn(Kid, 'kid');
+      }
       override onReceive(message: string): void {
         this.context.child('kid').forEach((kid) => kid.tell(message));
       }
@@ -554,8 +676,12 @@ describe('the #916 failure line says whether the restart budget was spent', () =
     try {
       let starts = 0;
       class Crasher extends Actor<string> {
-        override preStart(): void { starts++; }
-        override onReceive(): void { throw new TypeError('handler boom'); }
+        override preStart(): void {
+          starts++;
+        }
+        override onReceive(): void {
+          throw new TypeError('handler boom');
+        }
       }
       const once = new OneForOneStrategy(() => Directive.Restart, { maxRetries: 1, withinTimeRangeMs: 60_000 });
       const ref = kit.system.spawn(Crasher, 'crasher', { supervisorStrategy: once });
@@ -586,7 +712,10 @@ describe('the #916 failure line says whether the restart budget was spent', () =
     const resume = new OneForOneStrategy(() => Directive.Resume);
     let handled = 0;
     class ResumedCrash extends Actor<string> {
-      override onReceive(): void { handled++; throw new TypeError('handler boom'); }
+      override onReceive(): void {
+        handled++;
+        throw new TypeError('handler boom');
+      }
     }
     const ref = system.spawn(ResumedCrash, 'resumed', { supervisorStrategy: resume });
     ref.tell('work');

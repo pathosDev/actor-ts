@@ -66,9 +66,13 @@ class RequestRecordingTransport extends InMemoryTransport {
 class SettableSnapshotStore implements CoordinatorStateStore {
   snapshot: CoordinatorStateData | null = null;
 
-  async load(): Promise<CoordinatorStateData | null> { return this.snapshot; }
+  async load(): Promise<CoordinatorStateData | null> {
+    return this.snapshot;
+  }
 
-  async save(): Promise<void> { /* the cases are about the seeding, not the persistence */ }
+  async save(): Promise<void> {
+    /* the cases are about the seeding, not the persistence */
+  }
 }
 
 type RegionInfo = {
@@ -108,17 +112,19 @@ let nextPort = 62_170;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
 });
 
 async function startCoordinator(systemName: string): Promise<Harness> {
   const port = nextPort++;
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const transport = new RequestRecordingTransport(new NodeAddress(systemName, 'h', port));
   const clusterOptions = ClusterOptions.create()
@@ -180,7 +186,7 @@ function requestsTo(harness: Harness, address: NodeAddress): string[] {
     .map((request) => request.path.replace(/^actor-ts:\/\/[^/]+/, ''));
 }
 
-describe('a plain object cannot pose as one of the coordinator\'s own commands (#1267)', () => {
+describe("a plain object cannot pose as one of the coordinator's own commands (#1267)", () => {
   // The coordinator's internal commands — `request-registrations`,
   // `coordinator-state-loaded`, `leader-changed`, … — were plain `{ kind }`
   // objects matched by their string, so anything that reached the mailbox
@@ -212,11 +218,13 @@ describe('a plain object cannot pose as one of the coordinator\'s own commands (
     } as never);
     // The fence: a genuine beat from a key the coordinator does not hold is
     // answered with a request, behind both forged commands.
-    resolved.value.tell(new AuthenticatedShardingMessage(fencePeer, {
-      kind: 'sharding.RegionHeartbeat',
-      region: PEER_REGION_PATH,
-      node: fencePeer.toJSON(),
-    }) as never);
+    resolved.value.tell(
+      new AuthenticatedShardingMessage(fencePeer, {
+        kind: 'sharding.RegionHeartbeat',
+        region: PEER_REGION_PATH,
+        node: fencePeer.toJSON(),
+      }) as never,
+    );
     await awaitCondition(() => requestsTo(harness, fencePeer).length > 0, {
       timeoutMs: 4_000,
       label: 'the coordinator handled everything told to it',
@@ -239,7 +247,11 @@ describe('a coordinator asks for the registrations it lacks (#853, #849)', () =>
       takenAt: 0,
       numShards: NUM_SHARDS,
       regions: [seededPeer, departedPeer].map((address) => ({
-        key: keyOf(address), node: address.toJSON(), path: PEER_REGION_PATH, proxy: false, shards: [5],
+        key: keyOf(address),
+        node: address.toJSON(),
+        path: PEER_REGION_PATH,
+        proxy: false,
+        shards: [5],
       })),
       shardHome: [[5, keyOf(seededPeer)]],
     };
@@ -268,8 +280,13 @@ describe('a coordinator asks for the registrations it lacks (#853, #849)', () =>
     const known = stagePeer(harness, 'peer-known');
     const refused = stagePeer(harness, 'peer-refused');
     harness.coordinator.regions.set(keyOf(known), {
-      node: known, path: PEER_REGION_PATH, proxy: false, shards: new Set(),
-      lastSeenAtMs: 0, lastHeartbeatAtMs: null, seededFromSnapshot: false,
+      node: known,
+      path: PEER_REGION_PATH,
+      proxy: false,
+      shards: new Set(),
+      lastSeenAtMs: 0,
+      lastHeartbeatAtMs: null,
+      seededFromSnapshot: false,
     });
     harness.coordinator.refusedRegions.add(keyOf(refused));
 
@@ -286,10 +303,18 @@ describe('a coordinator asks for the registrations it lacks (#853, #849)', () =>
     const registered = stagePeer(harness, 'peer-registered');
     const seeded = stagePeer(harness, 'peer-seeded');
     const unknown = stagePeer(harness, 'peer-unknown');
-    for (const [address, seededFromSnapshot] of [[registered, false], [seeded, true]] as const) {
+    for (const [address, seededFromSnapshot] of [
+      [registered, false],
+      [seeded, true],
+    ] as const) {
       harness.coordinator.regions.set(keyOf(address), {
-        node: address, path: PEER_REGION_PATH, proxy: false, shards: new Set(),
-        lastSeenAtMs: 0, lastHeartbeatAtMs: null, seededFromSnapshot,
+        node: address,
+        path: PEER_REGION_PATH,
+        proxy: false,
+        shards: new Set(),
+        lastSeenAtMs: 0,
+        lastHeartbeatAtMs: null,
+        seededFromSnapshot,
       });
     }
 

@@ -1,10 +1,5 @@
 import { Lazy } from '../../util/Lazy.js';
-import {
-  assertDialCredentialIsWhole,
-  listenerTlsOptions,
-  listenerUsesTls,
-  toPeerCertificate,
-} from './TcpBackend.js';
+import { assertDialCredentialIsWhole, listenerTlsOptions, listenerUsesTls, toPeerCertificate } from './TcpBackend.js';
 import type {
   PeerCertificate,
   TcpBackend,
@@ -34,7 +29,10 @@ export class NodeTcpBackend implements TcpBackend {
   constructor(private readonly modules: NodeSocketModules = runtimeSocketModules) {}
 
   async listen(options: {
-    host: string; port: number; tls?: TlsTransportOptionsType; handlers: TcpSocketHandlers;
+    host: string;
+    port: number;
+    tls?: TlsTransportOptionsType;
+    handlers: TcpSocketHandlers;
   }): Promise<TcpListener> {
     const attach = (raw: NodeSocketLike): void => {
       const sock = wrapSocket(raw);
@@ -60,7 +58,7 @@ export class NodeTcpBackend implements TcpBackend {
           // reload that would change them.
           const material = listenerTlsOptions(next, 'Node.js');
           if (server.setSecureContext === undefined) {
-            throw new Error('NodeTcpBackend: this runtime\'s tls.Server has no setSecureContext');
+            throw new Error("NodeTcpBackend: this runtime's tls.Server has no setSecureContext");
           }
           server.setSecureContext({ cert: material.cert, key: material.key, ca: material.ca });
         },
@@ -271,10 +269,18 @@ function wrapSocket(raw: NodeSocketLike): TcpSocketLike {
   return {
     // Node queues what the kernel will not take and answers `false` past its
     // high-water mark, which is exactly the contract; `drain` follows (#931).
-    write(data: Uint8Array): boolean { return raw.write(data); },
-    end(): void { raw.end(); },
-    destroy(): void { raw.destroy(); },
-    get remoteAddress(): string | undefined { return raw.remoteAddress; },
+    write(data: Uint8Array): boolean {
+      return raw.write(data);
+    },
+    end(): void {
+      raw.end();
+    },
+    destroy(): void {
+      raw.destroy();
+    },
+    get remoteAddress(): string | undefined {
+      return raw.remoteAddress;
+    },
     // Read on demand, not captured at wrap time: a plain `net.Socket` has no
     // such method at all, and the value is only meaningful once the handshake
     // has run.  `getPeerCertificate()` returns `{}` when the peer presented

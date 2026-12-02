@@ -39,12 +39,7 @@ import {
   type DevToolsHubCommand,
   type DevToolsHubContext,
 } from './internal/DevToolsHubActor.js';
-import {
-  DEVTOOLS_DEFAULTS,
-  isLoopbackHost,
-  type DevToolsOptionsType,
-  type DevToolsPanelOptionsType,
-} from './DevToolsOptions.js';
+import { DEVTOOLS_DEFAULTS, isLoopbackHost, type DevToolsOptionsType, type DevToolsPanelOptionsType } from './DevToolsOptions.js';
 import { MAXIMUM_HUB_CONNECTIONS } from './Constants.js';
 import { uiAssetRoutes } from './UiAssetRoutes.js';
 import { ActorTreeTap } from './taps/ActorTreeTap.js';
@@ -157,9 +152,12 @@ export class DevToolsServer implements DevToolsHubContext {
     this.sampler = new NodeSampler(system);
     this.panels.set('dashboard', { id: 'dashboard', status: 'active' });
     for (const panel of OPTIONAL_PANELS) {
-      this.panels.set(panel.id, settings.panels?.[panel.option] === false
-        ? { id: panel.id, status: 'disabled', reason: 'switched off in DevToolsOptions' }
-        : { id: panel.id, status: 'unavailable', reason: 'not implemented in this build' });
+      this.panels.set(
+        panel.id,
+        settings.panels?.[panel.option] === false
+          ? { id: panel.id, status: 'disabled', reason: 'switched off in DevToolsOptions' }
+          : { id: panel.id, status: 'unavailable', reason: 'not implemented in this build' },
+      );
     }
   }
 
@@ -246,17 +244,10 @@ export class DevToolsServer implements DevToolsHubContext {
 
     if (this.isPanelEnabled('actors')) {
       const sampleIntervalMs = settings.mailboxSampleIntervalMs ?? DEVTOOLS_DEFAULTS.mailboxSampleIntervalMs;
-      this.registerTap(new ActorTreeTap(
-        this.system,
-        sampleIntervalMs,
-        cluster?.selfAddress.toString(),
-        this.federation,
-      ));
-      this.registerTap(new MailboxSamplerTap(
-        this.system,
-        sampleIntervalMs,
-        settings.mailboxSampleLimit ?? DEVTOOLS_DEFAULTS.mailboxSampleLimit,
-      ));
+      this.registerTap(new ActorTreeTap(this.system, sampleIntervalMs, cluster?.selfAddress.toString(), this.federation));
+      this.registerTap(
+        new MailboxSamplerTap(this.system, sampleIntervalMs, settings.mailboxSampleLimit ?? DEVTOOLS_DEFAULTS.mailboxSampleLimit),
+      );
       this.registerPanel({ id: 'actors', status: 'active' });
     }
 
@@ -318,14 +309,15 @@ export class DevToolsServer implements DevToolsHubContext {
       // answer rather than `unknown method`.  The status is what
       // carries the reason, and a queue left `off` cannot be turned
       // on from here — `store` is fixed when the system is built.
-      this.registerPanel(deadLetters.recording
-        ? { id: 'dead-letters', status: 'active' }
-        : {
-            id: 'dead-letters',
-            status: 'unavailable',
-            reason: "dead-letter queue is off — set `deadLetters.store` to "
-              + "'memory' or 'persistent' on the ActorSystem",
-          });
+      this.registerPanel(
+        deadLetters.recording
+          ? { id: 'dead-letters', status: 'active' }
+          : {
+              id: 'dead-letters',
+              status: 'unavailable',
+              reason: 'dead-letter queue is off — set `deadLetters.store` to ' + "'memory' or 'persistent' on the ActorSystem",
+            },
+      );
     }
 
     if (this.isPanelEnabled('profiler')) {
@@ -336,11 +328,7 @@ export class DevToolsServer implements DevToolsHubContext {
     }
 
     if (this.isPanelEnabled('time-travel')) {
-      const registry = new ReplayRegistry(
-        this.system,
-        settings.replayFolds ?? [],
-        settings.replayAutoCapture !== false,
-      );
+      const registry = new ReplayRegistry(this.system, settings.replayFolds ?? [], settings.replayAutoCapture !== false);
       new TimeTravelMethods(this.system.extension(PersistenceExtensionId), registry).install(this);
       this.registerPanel({ id: 'time-travel', status: 'active' });
     }
@@ -378,16 +366,22 @@ export class DevToolsServer implements DevToolsHubContext {
       this.settings.allowedOrigins === undefined
         ? { requireSameOrigin: true, maxConnections: MAXIMUM_HUB_CONNECTIONS }
         : {
-          requireSameOrigin: true,
-          allowedOrigins: this.settings.allowedOrigins,
-          maxConnections: MAXIMUM_HUB_CONNECTIONS,
-        },
+            requireSameOrigin: true,
+            allowedOrigins: this.settings.allowedOrigins,
+            maxConnections: MAXIMUM_HUB_CONNECTIONS,
+          },
     );
 
-    const api = path('api', concat(
-      path('info', get(async () => completeJson(Status.OK, this.info()))),
-      path('ws', socket),
-    ));
+    const api = path(
+      'api',
+      concat(
+        path(
+          'info',
+          get(async () => completeJson(Status.OK, this.info())),
+        ),
+        path('ws', socket),
+      ),
+    );
 
     let tree: Route = this.settings.serveUi === false ? api : concat(api, this.uiRoutes());
     // Auth and the IP allowlist wrap EVERYTHING — the UI bundle and the
@@ -418,9 +412,10 @@ export class DevToolsServer implements DevToolsHubContext {
     this.start();
     const host = this.settings.host ?? DEVTOOLS_DEFAULTS.host;
     const port = this.settings.port ?? DEVTOOLS_DEFAULTS.port;
-    const builder = this.settings.backend === undefined
-      ? this.system.http(port, { host })
-      : this.system.http(port, { host, backend: this.settings.backend });
+    const builder =
+      this.settings.backend === undefined
+        ? this.system.http(port, { host })
+        : this.system.http(port, { host, backend: this.settings.backend });
     this.binding = await builder.bind(this.routes());
 
     const url = `http://${host}:${this.binding.port}`;
@@ -548,7 +543,7 @@ export class DevToolsServer implements DevToolsHubContext {
     if (this.settings.auth || this.settings.ipAllowlist) return;
     this.system.log.warn(
       `DevTools is bound to ${host} WITHOUT auth or an IP allowlist. It exposes actor `
-      + 'state and, where enabled, persisted events to anyone who can reach the port.',
+        + 'state and, where enabled, persisted events to anyone who can reach the port.',
     );
   }
 
@@ -567,8 +562,8 @@ export class DevToolsServer implements DevToolsHubContext {
     if (this.settings.auth || this.settings.ipAllowlist) return;
     this.system.log.warn(
       'DevTools was mounted with `allowUngatedMount` and WITHOUT auth or an IP '
-      + 'allowlist of its own. It exposes actor state and, where enabled, persisted '
-      + 'events to anyone who can reach the server these routes are bound to.',
+        + 'allowlist of its own. It exposes actor state and, where enabled, persisted '
+        + 'events to anyone who can reach the server these routes are bound to.',
     );
   }
 }

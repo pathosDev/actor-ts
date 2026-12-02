@@ -29,11 +29,7 @@ import { DurableStateOffsetStore } from '../../../../../src/persistence/projecti
 import { ProjectionActor } from '../../../../../src/persistence/projection/ProjectionActor.js';
 import { ByTagProjectionOptions } from '../../../../../src/persistence/projection/ProjectionOptions.js';
 import { InMemoryQuery } from '../../../../../src/persistence/query/InMemoryQuery.js';
-import {
-  offsetStart,
-  type PersistenceQuery,
-  type TaggedEvent,
-} from '../../../../../src/persistence/query/PersistenceQuery.js';
+import { offsetStart, type PersistenceQuery, type TaggedEvent } from '../../../../../src/persistence/query/PersistenceQuery.js';
 import { awaitCondition } from '../../../../util/AwaitCondition.js';
 import { assertEqual } from './Assert.js';
 import { closeQuietly, type ContractScenario, type JournalHarness } from './Types.js';
@@ -70,14 +66,11 @@ async function stampOf(journal: Journal, persistenceId: string): Promise<number>
 }
 
 function newSystem(name: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 }
 
-const keyOf = (event: { persistenceId: string; sequenceNr: number }): string =>
-  `${event.persistenceId}#${event.sequenceNr}`;
+const keyOf = (event: { persistenceId: string; sequenceNr: number }): string => `${event.persistenceId}#${event.sequenceNr}`;
 
 export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[] {
   return [
@@ -100,7 +93,9 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
             .withQuery(query)
             .withOffsetStore(new DurableStateOffsetStore(durableState))
             .withTag(tag)
-            .withHandle((event) => { firstRun.push(keyOf(event)); })
+            .withHandle((event) => {
+              firstRun.push(keyOf(event));
+            })
             .withLiveOptions({ pollIntervalMs: CONSUMER_POLL_INTERVAL_MS });
 
           await journal.append(writerB, [{ event: 'b1', tags: [tag] }], 0);
@@ -112,8 +107,7 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
 
           // A called Date.now() a second before B did and committed only now.
           const stampB = await stampOf(journal, writerB);
-          await appendStampedAt(stampB - LATE_STAMP_LEAD_MS, () =>
-            journal.append(writerA, [{ event: 'a1', tags: [tag] }], 0));
+          await appendStampedAt(stampB - LATE_STAMP_LEAD_MS, () => journal.append(writerA, [{ event: 'a1', tags: [tag] }], 0));
           await awaitCondition(() => firstRun.includes(`${writerA}#1`), {
             timeoutMs: 2_000,
             label: "writer A's late-committed event, stamped behind the cursor, reached the projection",
@@ -124,8 +118,11 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
             timeoutMs: 2_000,
             label: "writer B's next event reached the projection",
           });
-          assertEqual(firstRun, [`${writerB}#1`, `${writerA}#1`, `${writerB}#2`],
-            'each event reaches the handler exactly once, the late one included');
+          assertEqual(
+            firstRun,
+            [`${writerB}#1`, `${writerA}#1`, `${writerB}#2`],
+            'each event reaches the handler exactly once, the late one included',
+          );
 
           first.stop();
           await firstSystem.terminate();
@@ -134,8 +131,7 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
           // behind the saved cursor.  Only a cursor that saved its window can
           // tell this one from the three it already handled.
           const stampB2 = await stampOf(journal, writerB);
-          await appendStampedAt(stampB2 - LATE_STAMP_LEAD_MS, () =>
-            journal.append(writerA, [{ event: 'a2', tags: [tag] }], 1));
+          await appendStampedAt(stampB2 - LATE_STAMP_LEAD_MS, () => journal.append(writerA, [{ event: 'a2', tags: [tag] }], 1));
 
           // A restart reloads the cursor from durable state.  The lookback
           // window re-reads every event above; what it delivered before must
@@ -146,7 +142,9 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
             .withQuery(query)
             .withOffsetStore(new DurableStateOffsetStore(durableState))
             .withTag(tag)
-            .withHandle((event) => { secondRun.push(keyOf(event)); })
+            .withHandle((event) => {
+              secondRun.push(keyOf(event));
+            })
             .withLiveOptions({ pollIntervalMs: CONSUMER_POLL_INTERVAL_MS });
           await journal.append(writerB, [{ event: 'b3', tags: [tag] }], 2);
           ProjectionActor.byTag<string>(secondSystem, secondOptions);
@@ -154,9 +152,12 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
             timeoutMs: 2_000,
             label: 'the restarted projection delivered the event appended while it was down',
           });
-          assertEqual(secondRun, [`${writerA}#2`, `${writerB}#3`],
+          assertEqual(
+            secondRun,
+            [`${writerA}#2`, `${writerB}#3`],
             'the restarted projection delivers the late event committed while it was down, '
-            + 'and re-delivers nothing its window already delivered');
+              + 'and re-delivers nothing its window already delivered',
+          );
         } finally {
           await firstSystem.terminate();
           await secondSystem.terminate();
@@ -173,7 +174,8 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
         const writerA = harness.pid('late-commit-stream-a');
         const writerB = harness.pid('late-commit-stream-b');
         const iterator = queryOf(harness, journal)
-          .eventsByTag<string>(tag, offsetStart, { pollIntervalMs: CONSUMER_POLL_INTERVAL_MS })[Symbol.asyncIterator]();
+          .eventsByTag<string>(tag, offsetStart, { pollIntervalMs: CONSUMER_POLL_INTERVAL_MS })
+          [Symbol.asyncIterator]();
         const delivered: string[] = [];
         let failure: unknown = null;
         const pump = (async (): Promise<void> => {
@@ -182,7 +184,9 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
             if (next.done) return;
             delivered.push(keyOf(next.value.event));
           }
-        })().catch((error: unknown) => { failure = error; });
+        })().catch((error: unknown) => {
+          failure = error;
+        });
         try {
           await journal.append(writerB, [{ event: 'b1', tags: [tag] }], 0);
           await awaitCondition(() => failure !== null || delivered.includes(`${writerB}#1`), {
@@ -191,8 +195,7 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
           });
 
           const stampB = await stampOf(journal, writerB);
-          await appendStampedAt(stampB - LATE_STAMP_LEAD_MS, () =>
-            journal.append(writerA, [{ event: 'a1', tags: [tag] }], 0));
+          await appendStampedAt(stampB - LATE_STAMP_LEAD_MS, () => journal.append(writerA, [{ event: 'a1', tags: [tag] }], 0));
           await awaitCondition(() => failure !== null || delivered.includes(`${writerA}#1`), {
             timeoutMs: 2_000,
             label: "writer A's late-committed event, stamped behind the stream's position, reached the stream",
@@ -204,8 +207,11 @@ export function lateCommitContractScenarios(): ContractScenario<JournalHarness>[
             label: "writer B's next event reached the stream",
           });
           assertEqual(failure, null, 'the stream did not fail');
-          assertEqual(delivered, [`${writerB}#1`, `${writerA}#1`, `${writerB}#2`],
-            'each event reaches the stream exactly once, the late one included');
+          assertEqual(
+            delivered,
+            [`${writerB}#1`, `${writerA}#1`, `${writerB}#2`],
+            'each event reaches the stream exactly once, the late one included',
+          );
         } finally {
           await iterator.return?.();
           await pump;

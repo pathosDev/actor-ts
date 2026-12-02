@@ -18,7 +18,7 @@ import {
  */
 export class MariaDbDurableStateStore extends RelationalDurableStateStore {
   constructor(options: MariaDbDurableStateStoreOptions = {}) {
-    const resolvedOptions = (options as MariaDbDurableStateStoreOptionsType);
+    const resolvedOptions = options as MariaDbDurableStateStoreOptionsType;
     new MariaDbDurableStateStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MariaDbDurableStateStore',

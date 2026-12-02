@@ -287,13 +287,14 @@ export class KubernetesLeaseOptionsValidator extends LeaseOptionsValidator<Kuber
     // error rather than a silently ignored half.
     if (s.apiServerUrl !== undefined) {
       const defaults = KubernetesLeaseOptionsValidator.defaultMountPaths;
-      const redirected = (Object.keys(defaults) as (keyof typeof defaults)[])
-        .filter((field) => s[field] !== undefined && s[field] !== defaults[field]);
+      const redirected = (Object.keys(defaults) as (keyof typeof defaults)[]).filter(
+        (field) => s[field] !== undefined && s[field] !== defaults[field],
+      );
       if (redirected.length > 0) {
         this.fail(
           redirected.join(' + '),
           'must not be redirected while apiServerUrl is supplied — the mount paths name the '
-          + 'in-cluster credential, which an explicit apiServerUrl replaces whole',
+            + 'in-cluster credential, which an explicit apiServerUrl replaces whole',
         );
       }
     }
@@ -316,11 +317,12 @@ export class KubernetesLeaseOptionsValidator extends LeaseOptionsValidator<Kuber
  * `credentialLoader` are absent for the ordinary reason: they are live objects,
  * which HOCON cannot express.
  */
-export type KubernetesLeaseConfigDefaults = Partial<Pick<
-  KubernetesLeaseOptionsType,
-  'namespace' | 'namespacePath' | 'tokenPath' | 'caPath'
-  | 'tokenReloadIntervalMs' | 'operationTimeoutMs' | 'leaseNameMaxLength'
->>;
+export type KubernetesLeaseConfigDefaults = Partial<
+  Pick<
+    KubernetesLeaseOptionsType,
+    'namespace' | 'namespacePath' | 'tokenPath' | 'caPath' | 'tokenReloadIntervalMs' | 'operationTimeoutMs' | 'leaseNameMaxLength'
+  >
+>;
 
 /**
  * Read `actor-ts.coordination.lease.kubernetes.*`.  Loads its own {@link Config}
@@ -330,12 +332,10 @@ export type KubernetesLeaseConfigDefaults = Partial<Pick<
  * until an operator sets one, and unset keeps meaning "read it from
  * `namespace-path` in the Pod's mount".
  */
-export function readKubernetesLeaseOptionsFromConfig(
-  config: Config = Config.load(),
-): KubernetesLeaseConfigDefaults {
+export function readKubernetesLeaseOptionsFromConfig(config: Config = Config.load()): KubernetesLeaseConfigDefaults {
   const keys = ConfigKeys.coordination.lease.kubernetes;
   const out: {
-    -readonly [K in keyof KubernetesLeaseConfigDefaults]: KubernetesLeaseConfigDefaults[K]
+    -readonly [K in keyof KubernetesLeaseConfigDefaults]: KubernetesLeaseConfigDefaults[K];
   } = {};
   if (config.hasPath(keys.namespace)) {
     out.namespace = config.getString(keys.namespace);

@@ -52,9 +52,7 @@ export class CassandraSnapshotStore implements SnapshotStore {
     await this.ensureStarted();
     const table = this.qualifiedStorageIdentityTable();
     if (this.options.autoCreateTables ?? DEFAULT_AUTO_CREATE_TABLES) {
-      await this.client.execute(
-        `CREATE TABLE IF NOT EXISTS ${table} ( singleton int PRIMARY KEY, identity text )`,
-      );
+      await this.client.execute(`CREATE TABLE IF NOT EXISTS ${table} ( singleton int PRIMARY KEY, identity text )`);
     }
     // The LWT claim — losing to the journal on the same keyspace is the expected path.
     await this.client.execute(
@@ -62,11 +60,7 @@ export class CassandraSnapshotStore implements SnapshotStore {
       [1, crypto.randomUUID()],
       this.readOptions(),
     );
-    const response = await this.client.execute(
-      `SELECT identity FROM ${table} WHERE singleton = ?`,
-      [1],
-      this.readOptions(),
-    );
+    const response = await this.client.execute(`SELECT identity FROM ${table} WHERE singleton = ?`, [1], this.readOptions());
     const identity = (response.rows[0] as { identity?: unknown } | undefined)?.identity;
     if (typeof identity !== 'string' || identity.length === 0) {
       throw new JournalError('CassandraSnapshotStore.storageIdentity: identity row missing after insert');
@@ -94,7 +88,7 @@ export class CassandraSnapshotStore implements SnapshotStore {
   private readonly keepN: number;
 
   constructor(options: CassandraSnapshotStoreOptions) {
-    this.options = (options as CassandraSnapshotStoreOptionsType);
+    this.options = options as CassandraSnapshotStoreOptionsType;
     this.client = this.options.client ?? (undefined as unknown as CassandraClientLike);
     this.ownsClient = !this.options.client;
     this.keepN = this.options.keepN ?? DEFAULT_SNAPSHOT_KEEP_N;
@@ -156,7 +150,11 @@ export class CassandraSnapshotStore implements SnapshotStore {
     if (!this.ownsClient || !(this.client as unknown)) return;
     const client = this.client;
     this.client = undefined as unknown as CassandraClientLike;
-    try { await client.shutdown(); } catch { /* the start's own failure is the one to report */ }
+    try {
+      await client.shutdown();
+    } catch {
+      /* the start's own failure is the one to report */
+    }
   }
 
   private throwIfClosed(): void {
@@ -165,9 +163,7 @@ export class CassandraSnapshotStore implements SnapshotStore {
 
   /** CQL query options for data-path reads/writes, honouring the configured consistency level. */
   private readOptions(): { prepare: boolean; consistency?: number } {
-    return this.options.consistency === undefined
-      ? { prepare: true }
-      : { prepare: true, consistency: this.options.consistency };
+    return this.options.consistency === undefined ? { prepare: true } : { prepare: true, consistency: this.options.consistency };
   }
 
   async save<S>(persistenceId: string, seq: number, state: S, _options?: PersistenceOptions): Promise<Snapshot<S>> {
@@ -188,7 +184,11 @@ export class CassandraSnapshotStore implements SnapshotStore {
     // Best-effort prune — outside the write's catch on purpose.  See the
     // retention note on `SnapshotStore.save`.
     if (this.keepN > 0) {
-      try { await this.pruneKeepN(persistenceId); } catch { /* swallow */ }
+      try {
+        await this.pruneKeepN(persistenceId);
+      } catch {
+        /* swallow */
+      }
     }
     return { persistenceId: persistenceId, sequenceNr: seq, state, timestamp: now };
   }
@@ -234,16 +234,26 @@ export class CassandraSnapshotStore implements SnapshotStore {
     // that failed shut its own client down (#1473).
     const pending = this.startPromise;
     if (pending !== null) {
-      try { await pending; } catch { /* the caller that started it reports the failure */ }
+      try {
+        await pending;
+      } catch {
+        /* the caller that started it reports the failure */
+      }
     }
     if (this.ownsClient && (this.client as unknown)) {
-      try { await this.client.shutdown(); } catch { /* ignore */ }
+      try {
+        await this.client.shutdown();
+      } catch {
+        /* ignore */
+      }
     }
   }
 
   /* ========================== internal ========================== */
 
-  private get table(): string { return this.options.snapshotsTable ?? DEFAULT_SNAPSHOTS_TABLE; }
+  private get table(): string {
+    return this.options.snapshotsTable ?? DEFAULT_SNAPSHOTS_TABLE;
+  }
   private qualified(): string {
     // keyspace + table are interpolated into CQL (identifiers can't be bound),
     // so validate them against a safe charset (security audit #6 / #136).
@@ -290,12 +300,12 @@ export class CassandraSnapshotStore implements SnapshotStore {
   private async ensureTables(): Promise<void> {
     await this.client.execute(
       `CREATE TABLE IF NOT EXISTS ${this.qualified()} (`
-      + ` persistence_id text,`
-      + ` sequence_nr bigint,`
-      + ` timestamp bigint,`
-      + ` payload text,`
-      + ` PRIMARY KEY (persistence_id, sequence_nr)`
-      + ` ) WITH CLUSTERING ORDER BY (sequence_nr DESC)`,
+        + ` persistence_id text,`
+        + ` sequence_nr bigint,`
+        + ` timestamp bigint,`
+        + ` payload text,`
+        + ` PRIMARY KEY (persistence_id, sequence_nr)`
+        + ` ) WITH CLUSTERING ORDER BY (sequence_nr DESC)`,
     );
   }
 }

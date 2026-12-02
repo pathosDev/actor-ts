@@ -52,29 +52,61 @@ class RecordingDeployment {
 }
 
 class RecordingCursor implements MongoCursorLike<MongoDocument> {
-  constructor(private readonly deployment: RecordingDeployment, private readonly collection: string) {}
+  constructor(
+    private readonly deployment: RecordingDeployment,
+    private readonly collection: string,
+  ) {}
 
-  sort(): MongoCursorLike<MongoDocument> { return this; }
-  limit(): MongoCursorLike<MongoDocument> { return this; }
-  skip(): MongoCursorLike<MongoDocument> { return this; }
-  toArray(): Promise<MongoDocument[]> { return this.deployment.attempt(`find ${this.collection}`, []); }
+  sort(): MongoCursorLike<MongoDocument> {
+    return this;
+  }
+  limit(): MongoCursorLike<MongoDocument> {
+    return this;
+  }
+  skip(): MongoCursorLike<MongoDocument> {
+    return this;
+  }
+  toArray(): Promise<MongoDocument[]> {
+    return this.deployment.attempt(`find ${this.collection}`, []);
+  }
 }
 
 const NOTHING_UPDATED: MongoUpdateResult = { matchedCount: 0, modifiedCount: 0, upsertedCount: 0 };
 const NOTHING_DELETED: MongoDeleteResult = { deletedCount: 0 };
 
 class RecordingCollection implements MongoCollectionLike {
-  constructor(private readonly deployment: RecordingDeployment, private readonly name: string) {}
+  constructor(
+    private readonly deployment: RecordingDeployment,
+    private readonly name: string,
+  ) {}
 
-  insertMany(): Promise<unknown> { return this.deployment.attempt(`insertMany ${this.name}`, {}); }
-  insertOne(): Promise<unknown> { return this.deployment.attempt(`insertOne ${this.name}`, {}); }
-  find(): MongoCursorLike<MongoDocument> { return new RecordingCursor(this.deployment, this.name); }
-  findOne(): Promise<MongoDocument | null> { return this.deployment.attempt(`findOne ${this.name}`, null); }
-  updateOne(): Promise<MongoUpdateResult> { return this.deployment.attempt(`updateOne ${this.name}`, NOTHING_UPDATED); }
-  deleteMany(): Promise<MongoDeleteResult> { return this.deployment.attempt(`deleteMany ${this.name}`, NOTHING_DELETED); }
-  deleteOne(): Promise<MongoDeleteResult> { return this.deployment.attempt(`deleteOne ${this.name}`, NOTHING_DELETED); }
-  distinct(): Promise<unknown[]> { return this.deployment.attempt(`distinct ${this.name}`, []); }
-  createIndex(): Promise<string> { return this.deployment.attempt(`createIndex ${this.name}`, 'index'); }
+  insertMany(): Promise<unknown> {
+    return this.deployment.attempt(`insertMany ${this.name}`, {});
+  }
+  insertOne(): Promise<unknown> {
+    return this.deployment.attempt(`insertOne ${this.name}`, {});
+  }
+  find(): MongoCursorLike<MongoDocument> {
+    return new RecordingCursor(this.deployment, this.name);
+  }
+  findOne(): Promise<MongoDocument | null> {
+    return this.deployment.attempt(`findOne ${this.name}`, null);
+  }
+  updateOne(): Promise<MongoUpdateResult> {
+    return this.deployment.attempt(`updateOne ${this.name}`, NOTHING_UPDATED);
+  }
+  deleteMany(): Promise<MongoDeleteResult> {
+    return this.deployment.attempt(`deleteMany ${this.name}`, NOTHING_DELETED);
+  }
+  deleteOne(): Promise<MongoDeleteResult> {
+    return this.deployment.attempt(`deleteOne ${this.name}`, NOTHING_DELETED);
+  }
+  distinct(): Promise<unknown[]> {
+    return this.deployment.attempt(`distinct ${this.name}`, []);
+  }
+  createIndex(): Promise<string> {
+    return this.deployment.attempt(`createIndex ${this.name}`, 'index');
+  }
 }
 
 class RecordingDatabase implements MongoDatabaseLike {
@@ -93,8 +125,12 @@ class RecordingDatabase implements MongoDatabaseLike {
 class RecordingClient implements MongoClientLike {
   constructor(private readonly deployment: RecordingDeployment) {}
 
-  connect(): Promise<unknown> { return this.deployment.attempt('connect', this); }
-  db(): MongoDatabaseLike { return new RecordingDatabase(this.deployment); }
+  connect(): Promise<unknown> {
+    return this.deployment.attempt('connect', this);
+  }
+  db(): MongoDatabaseLike {
+    return new RecordingDatabase(this.deployment);
+  }
   async close(): Promise<void> {}
 }
 
@@ -114,9 +150,7 @@ const storeCases: StoreCase[] = [
   {
     label: 'MongoJournal',
     open: (client) => {
-      const journalOptions = MongoJournalOptions.create()
-        .withClient(client)
-        .withAutoCreateIndexes(false);
+      const journalOptions = MongoJournalOptions.create().withClient(client).withAutoCreateIndexes(false);
       const store = new MongoJournal(journalOptions);
       return { store, operate: () => store.highestSeq('p-1') };
     },
@@ -124,9 +158,7 @@ const storeCases: StoreCase[] = [
   {
     label: 'MongoSnapshotStore',
     open: (client) => {
-      const snapshotStoreOptions = MongoSnapshotStoreOptions.create()
-        .withClient(client)
-        .withAutoCreateIndexes(false);
+      const snapshotStoreOptions = MongoSnapshotStoreOptions.create().withClient(client).withAutoCreateIndexes(false);
       const store = new MongoSnapshotStore(snapshotStoreOptions);
       return { store, operate: () => store.loadLatest('p-1') };
     },

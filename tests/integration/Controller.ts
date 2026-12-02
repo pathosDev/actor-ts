@@ -43,7 +43,10 @@ import { scenario as readinessGates } from './scenarios/16-readiness-gates.js';
 import { scenario as clusterShutdown } from './scenarios/17-cluster-shutdown.js';
 import type { ControllerContext, Scenario } from './scenarios/Types.js';
 
-const NODES = (process.env.NODES ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const NODES = (process.env.NODES ?? '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 const MGMT_TOKEN = process.env.MGMT_TOKEN ?? 'integration-test-token';
 const CONTROL_PORT = Number(process.env.CONTROL_PORT ?? 8090);
 const MGMT_PORT = Number(process.env.MGMT_PORT ?? 8080);
@@ -72,19 +75,19 @@ const scenarios: Scenario[] = [
   splitBrain,
   receptionistConvergence,
   ddataLatencyStorm,
-  gcounterConcurrent,   // non-destructive
-  receptionistSubscribe,// non-destructive
-  clusterClient,        // non-destructive
-  managementAuth,       // non-destructive (uses fictional address for /down)
-  persistenceRecovery,  // non-destructive
-  pubsubFanout,         // non-destructive
-  backpressure,         // non-destructive
-  dnsSeedDiscovery,     // non-destructive
-  readinessGates,       // non-destructive (partitions one node, then heals)
-  shardingRebalance,    // — removes one node via cluster.leave()
-  singletonFailover,    // — removes ANOTHER node via cluster.leave()
-  coordinatedShutdown,  // — removes a THIRD node via CoordinatedShutdown.run()
-  clusterShutdown,      // — shuts down every node still answering; nothing runs after it
+  gcounterConcurrent, // non-destructive
+  receptionistSubscribe, // non-destructive
+  clusterClient, // non-destructive
+  managementAuth, // non-destructive (uses fictional address for /down)
+  persistenceRecovery, // non-destructive
+  pubsubFanout, // non-destructive
+  backpressure, // non-destructive
+  dnsSeedDiscovery, // non-destructive
+  readinessGates, // non-destructive (partitions one node, then heals)
+  shardingRebalance, // — removes one node via cluster.leave()
+  singletonFailover, // — removes ANOTHER node via cluster.leave()
+  coordinatedShutdown, // — removes a THIRD node via CoordinatedShutdown.run()
+  clusterShutdown, // — shuts down every node still answering; nothing runs after it
 ];
 
 async function main(): Promise<void> {
@@ -98,10 +101,13 @@ async function main(): Promise<void> {
       // Always reset every node's network state before a scenario.
       // A previous scenario's partition / delay rules would otherwise
       // bleed into the next test's setup and confuse failure modes.
-      await Promise.all(NODES.map((n) =>
-        fetch(`http://${n}:${CONTROL_PORT}/test/clear`, { method: 'POST' })
-          .catch((e) => console.warn(`[controller] pre-clear of ${n} failed: ${e.message}`)),
-      ));
+      await Promise.all(
+        NODES.map((n) =>
+          fetch(`http://${n}:${CONTROL_PORT}/test/clear`, { method: 'POST' }).catch((e) =>
+            console.warn(`[controller] pre-clear of ${n} failed: ${e.message}`),
+          ),
+        ),
+      );
       await s.run(context);
       console.log(`[controller] PASS ${s.name} (${Date.now() - startedAt}ms)\n`);
     } catch (e) {

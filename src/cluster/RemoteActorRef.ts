@@ -80,7 +80,9 @@ export class RemoteActorRef<TMessage = unknown> extends ActorRef<TMessage> {
     return this.cluster.system._defaultAskTimeoutMs;
   }
 
-  override _virtualScheduler(): Scheduler | null { return this.cluster.system._virtualScheduler; }
+  override _virtualScheduler(): Scheduler | null {
+    return this.cluster.system._virtualScheduler;
+  }
 
   override toString(): string {
     return `${this.targetNode}${this.targetPath}`;
@@ -120,6 +122,8 @@ export class RemoteActorRef<TMessage = unknown> extends ActorRef<TMessage> {
  */
 export function remoteActorPath(targetPath: string, systemName: string): ActorPath {
   const root = new ActorPath('', null, systemName);
-  return parsePathSegments(canonicalActorPathString(systemName, targetPath))
-    .reduce<ActorPath>((path, segment) => path.child(segment), root);
+  return parsePathSegments(canonicalActorPathString(systemName, targetPath)).reduce<ActorPath>(
+    (path, segment) => path.child(segment),
+    root,
+  );
 }

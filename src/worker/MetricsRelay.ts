@@ -5,10 +5,7 @@ import { MemberDown, MemberRemoved, type ClusterEvent } from '../cluster/Cluster
 import type { NodeAddress } from '../cluster/NodeAddress.js';
 import type { WireMessage } from '../cluster/Protocol.js';
 import type { Logger } from '../Logger.js';
-import {
-  PROMETHEUS_LABEL_NAME_PATTERN,
-  PROMETHEUS_METRIC_NAME_PATTERN,
-} from '../metrics/Constants.js';
+import { PROMETHEUS_LABEL_NAME_PATTERN, PROMETHEUS_METRIC_NAME_PATTERN } from '../metrics/Constants.js';
 import { describeReservedLabelKey, isCollectable, type MetricSample } from '../metrics/Metrics.js';
 import { MetricsExtensionId, withThreadLabel } from '../metrics/MetricsExtension.js';
 import type { Cancellable } from '../Scheduler.js';
@@ -59,9 +56,7 @@ export type WorkerMeshMetricsMessage = {
   readonly collectable: boolean;
 };
 
-export type WorkerMeshWireMessage =
-  | WorkerMeshMetricsRequestMessage
-  | WorkerMeshMetricsMessage;
+export type WorkerMeshWireMessage = WorkerMeshMetricsRequestMessage | WorkerMeshMetricsMessage;
 
 /**
  * Every kind above, in one place: what a custom bootstrap registers handlers
@@ -151,7 +146,8 @@ type Snapshot = {
   readonly receivedAt: number;
 };
 
-const SNAPSHOT_AGE_HELP = 'Seconds since the main thread last received a metrics snapshot from this worker. '
+const SNAPSHOT_AGE_HELP =
+  'Seconds since the main thread last received a metrics snapshot from this worker. '
   + 'Rises while a worker is silent; its series is removed when the worker leaves the mesh.';
 
 /** The `thread` label value of a worker's samples — the thread's own name, `worker-<slot>`. */
@@ -238,7 +234,8 @@ export class MetricsRelay {
       // The family name is a literal here and in `retire`, as `actor_mailbox_size`
       // is in `MailboxDepthSampler`: the stock-metrics inventory reads label
       // sets off the call site and cannot see through a constant.
-      registry.gauge('worker_mesh_snapshot_age_seconds', { worker: thread }, { help: SNAPSHOT_AGE_HELP })
+      registry
+        .gauge('worker_mesh_snapshot_age_seconds', { worker: thread }, { help: SNAPSHOT_AGE_HELP })
         .set(Math.max(0, now - snapshot.receivedAt) / 1000);
       for (const sample of snapshot.samples) out.push(withThreadLabel(sample, thread));
     }
@@ -316,10 +313,7 @@ export class MetricsRelay {
     // same `{ member }` shape, so two `P.instanceOf` arms in a row would
     // narrow the second to the rest of the union.
     match(event)
-      .with(
-        P.union(P.instanceOf(MemberRemoved), P.instanceOf(MemberDown)),
-        (e) => this.onMemberDownOrRemoved(e),
-      )
+      .with(P.union(P.instanceOf(MemberRemoved), P.instanceOf(MemberDown)), (e) => this.onMemberDownOrRemoved(e))
       .otherwise(() => this.onUnrelatedEvent());
   }
 
@@ -359,7 +353,8 @@ export class MetricsRelay {
    */
   private downMembers(): ReadonlySet<string> {
     return new Set(
-      this.context.cluster.getMembers()
+      this.context.cluster
+        .getMembers()
         .filter((member) => member.status === 'down')
         .map((member) => member.address.toString()),
     );
@@ -375,7 +370,9 @@ export class MetricsRelay {
     if (snapshot === undefined) return;
     this.snapshots.delete(key);
     this.reportedProblems.delete(key);
-    this.context.system.extension(MetricsExtensionId).get()
+    this.context.system
+      .extension(MetricsExtensionId)
+      .get()
       .remove('worker_mesh_snapshot_age_seconds', { worker: workerThreadLabelValue(snapshot.slot) });
   }
 
@@ -472,8 +469,6 @@ function describeSampleProblem(sample: unknown): string | null {
  */
 function quote(value: unknown): string {
   const text = typeof value === 'string' ? value : String(value);
-  const clipped = text.length > MAX_QUOTED_PROBLEM_CHARACTERS
-    ? `${text.slice(0, MAX_QUOTED_PROBLEM_CHARACTERS)}…`
-    : text;
+  const clipped = text.length > MAX_QUOTED_PROBLEM_CHARACTERS ? `${text.slice(0, MAX_QUOTED_PROBLEM_CHARACTERS)}…` : text;
   return JSON.stringify(clipped);
 }

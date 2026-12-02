@@ -114,10 +114,7 @@ export type AttachDevToolsOptions = {
  * Attach DevTools to `system` when the `DEVTOOLS` environment variable
  * is set.  Returns a handle that does nothing when it is not.
  */
-export async function attachDevTools(
-  system: ActorSystem,
-  options: AttachDevToolsOptions = {},
-): Promise<ExampleDevTools> {
+export async function attachDevTools(system: ActorSystem, options: AttachDevToolsOptions = {}): Promise<ExampleDevTools> {
   if (!isEnabled()) return DISABLED;
 
   if (nextPort === 0) nextPort = readPort();
@@ -162,9 +159,7 @@ async function attachScanning(
   for (let offset = 0; offset < slots; offset++) {
     const port = first + offset;
     if (slots > 1 && !(await isPortFree(system, host, port))) continue;
-    const devtoolsOptions = DevToolsOptions.create()
-      .withHost(host)
-      .withPort(port);
+    const devtoolsOptions = DevToolsOptions.create().withHost(host).withPort(port);
     // Asking for a non-loopback host on the command line is the opt-in
     // the validator wants; DevTools still logs what it exposes.
     if (!isLoopbackHost(host)) devtoolsOptions.withAllowRemote();
@@ -183,8 +178,7 @@ async function attachScanning(
     }
   }
   system.log.warn(
-    `DevTools not attached — continuing without it: ports ${first}-${first + slots - 1} `
-    + `on ${host} are all in use`,
+    `DevTools not attached — continuing without it: ports ${first}-${first + slots - 1} ` + `on ${host} are all in use`,
   );
   return null;
 }

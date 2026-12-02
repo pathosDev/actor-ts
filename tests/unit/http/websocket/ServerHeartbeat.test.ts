@@ -58,7 +58,10 @@ class HeartbeatSocket implements WebsocketSocketAdapter {
   /** Assigned in the constructor when the transport can ping, so `'ping' in socket` tells the two apart. */
   ping?: () => void;
 
-  constructor(public behaviour: PeerBehaviour, canPing = true) {
+  constructor(
+    public behaviour: PeerBehaviour,
+    canPing = true,
+  ) {
     if (canPing) {
       this.ping = (): void => {
         this.pings += 1;
@@ -134,10 +137,7 @@ type Harness = {
 function newHarness(name: string): Harness {
   const scheduler = new ManualScheduler();
   const logger = new RecordingLogger(LogLevel.Debug);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug)
-    .withScheduler(scheduler);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug).withScheduler(scheduler);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   const record: HubRecord = { connected: [], disconnected: new Map(), messages: [] };
@@ -205,7 +205,9 @@ describe('server heartbeat (#651)', () => {
     expect(socket.closeCalls).toEqual([]);
     expect(socket.pings).toBe(1);
     expect(h.record.disconnected.get(connection.id)).toEqual({
-      code: 1001, reason: 'heartbeat timeout', initiatedBy: 'server',
+      code: 1001,
+      reason: 'heartbeat timeout',
+      initiatedBy: 'server',
     });
 
     // The route admits one connection; the reaped one gave its slot back.
@@ -321,7 +323,9 @@ describe('server idle timeout (#651)', () => {
     await tick(h, 1, () => h.record.disconnected.has(connection.id), 'the quiet connection was closed');
     expect(socket.closeCalls).toEqual([{ code: 1001, reason: 'idle timeout' }]);
     expect(h.record.disconnected.get(connection.id)).toEqual({
-      code: 1001, reason: 'idle timeout', initiatedBy: 'server',
+      code: 1001,
+      reason: 'idle timeout',
+      initiatedBy: 'server',
     });
   });
 

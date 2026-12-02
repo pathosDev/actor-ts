@@ -126,12 +126,10 @@ export const DEFAULT_CASSANDRA_TAG_INDEX_TABLE = 'events_by_tag';
  * are validated first (security audit #616) — the guard the journal's own
  * `qualified()` has always applied, now also on the exported helper.
  */
-export function tagIndexDdl(args: {
-  readonly keyspace: string;
-  readonly tagIndexTable?: string;
-}): string {
+export function tagIndexDdl(args: { readonly keyspace: string; readonly tagIndexTable?: string }): string {
   const table = args.tagIndexTable ?? DEFAULT_CASSANDRA_TAG_INDEX_TABLE;
-  return `CREATE TABLE IF NOT EXISTS ${assertSafeIdentifier(args.keyspace, 'keyspace')}`
+  return (
+    `CREATE TABLE IF NOT EXISTS ${assertSafeIdentifier(args.keyspace, 'keyspace')}`
     + `.${assertSafeIdentifier(table, 'tag index table')} (`
     + ` tag text,`
     + ` timestamp bigint,`
@@ -140,7 +138,8 @@ export function tagIndexDdl(args: {
     + ` payload text,`
     + ` tags set<text>,`
     + ` PRIMARY KEY ((tag), timestamp, persistence_id, sequence_nr)`
-    + ` ) WITH CLUSTERING ORDER BY (timestamp ASC, persistence_id ASC, sequence_nr ASC)`;
+    + ` ) WITH CLUSTERING ORDER BY (timestamp ASC, persistence_id ASC, sequence_nr ASC)`
+  );
 }
 
 /**
@@ -200,20 +199,24 @@ export function keyspaceDdl(connection: CassandraConnection): string {
     if (Object.keys(dataCenters).length === 0) {
       throw new Error(
         `keyspace ${keyspace}: NetworkTopologyStrategy needs at least one data center — set `
-        + 'replication.dataCenters (replication.data-centers in HOCON); with none the CREATE KEYSPACE '
-        + 'statement is not valid CQL',
+          + 'replication.dataCenters (replication.data-centers in HOCON); with none the CREATE KEYSPACE '
+          + 'statement is not valid CQL',
       );
     }
-    const pairs = Object.entries(dataCenters).map(([dataCenter, replicationFactor]) => {
-      const replicas = assertReplicationFactor(
-        replicationFactor, `replication factor for data center ${JSON.stringify(dataCenter)}`,
-      );
-      return `'${escapeCqlStringLiteral(dataCenter)}': ${replicas}`;
-    }).join(', ');
+    const pairs = Object.entries(dataCenters)
+      .map(([dataCenter, replicationFactor]) => {
+        const replicas = assertReplicationFactor(
+          replicationFactor,
+          `replication factor for data center ${JSON.stringify(dataCenter)}`,
+        );
+        return `'${escapeCqlStringLiteral(dataCenter)}': ${replicas}`;
+      })
+      .join(', ');
     return `CREATE KEYSPACE IF NOT EXISTS ${keyspace} WITH replication = { 'class': 'NetworkTopologyStrategy', ${pairs} }`;
   }
   const replicationFactor = assertReplicationFactor(
-    connection.replication?.replicationFactor ?? DEFAULT_CASSANDRA_REPLICATION_FACTOR, 'replicationFactor',
+    connection.replication?.replicationFactor ?? DEFAULT_CASSANDRA_REPLICATION_FACTOR,
+    'replicationFactor',
   );
   return `CREATE KEYSPACE IF NOT EXISTS ${keyspace} WITH replication = { 'class': 'SimpleStrategy', 'replication_factor': ${replicationFactor} }`;
 }
@@ -267,7 +270,9 @@ export async function createCassandraClient(connection: CassandraConnection): Pr
    * takes an `interface`.
    */
   type CassandraDriver = {
-    Client: new (options: unknown) => CassandraClientLike & {
+    Client: new (
+      options: unknown,
+    ) => CassandraClientLike & {
       connect(): Promise<void>;
     };
   };

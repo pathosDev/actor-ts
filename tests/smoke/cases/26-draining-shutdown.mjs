@@ -17,14 +17,10 @@ export const name = 'draining shutdown';
 export const description = 'terminate() drains a backlog, a rally and a graceful stop';
 
 export async function run({ actorTs }) {
-  const {
-    Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, gracefulStop,
-  } = actorTs;
+  const { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, gracefulStop } = actorTs;
 
-  const newSystem = (systemName) => ActorSystem.create(
-    systemName,
-    ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
-  );
+  const newSystem = (systemName) =>
+    ActorSystem.create(systemName, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
 
   // 1. A backlog queued on a started, idle actor.  Deeper than two on purpose:
   //    before the drain existed, the terminate cascade let exactly two through
@@ -32,7 +28,9 @@ export async function run({ actorTs }) {
   //    queued, so a shallower check passes against the old behaviour.
   const seen = [];
   class Recorder extends Actor {
-    onReceive(message) { seen.push(message); }
+    onReceive(message) {
+      seen.push(message);
+    }
   }
   const backlogSystem = newSystem('smoke-drain-backlog');
   try {
@@ -75,7 +73,9 @@ export async function run({ actorTs }) {
   try {
     const handled = [];
     class Worker extends Actor {
-      onReceive(message) { handled.push(message); }
+      onReceive(message) {
+        handled.push(message);
+      }
     }
     const worker = stopSystem.spawnAnonymous(Worker);
     for (let index = 0; index < 25; index++) worker.tell(index);
@@ -107,7 +107,9 @@ export async function run({ actorTs }) {
   );
   try {
     class Perpetual extends Actor {
-      onReceive(message) { this.self.tell(message); }
+      onReceive(message) {
+        this.self.tell(message);
+      }
     }
     boundedSystem.spawnAnonymous(Perpetual).tell('go');
 

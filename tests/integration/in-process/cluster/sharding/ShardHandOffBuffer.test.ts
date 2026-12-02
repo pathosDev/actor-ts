@@ -52,7 +52,9 @@ let delivered = 0;
 let created = 0;
 
 class Entity extends Actor<Command> {
-  override preStart(): void { created++; }
+  override preStart(): void {
+    created++;
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -60,7 +62,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 /**
@@ -84,9 +88,7 @@ type Node = {
 let running: Node | null = null;
 
 async function startNode(systemName: string, port: number): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -127,11 +129,9 @@ function tellAsCoordinator(node: Node, message: ShardingMessage): void {
 
 /** Whether the entity actor is currently materialised under its shard. */
 function entityIsUp(node: Node, shardId: number): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${shardId}`,
-    `entity-${ENTITY_ID}`,
-  ]).isSome();
+  return node.system
+    ._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${shardId}`, `entity-${ENTITY_ID}`])
+    .isSome();
 }
 
 afterEach(async () => {

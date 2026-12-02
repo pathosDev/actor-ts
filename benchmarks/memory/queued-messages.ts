@@ -22,9 +22,7 @@ import { memoryGroup } from '../lib/harness.js';
 type Message = { payload: string };
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-queued', systemOptions);
   const payload: Message = { payload: 'x'.repeat(64) };
 
@@ -32,7 +30,9 @@ async function main(): Promise<void> {
 
   for (const n of [1_000, 10_000, 100_000] as const) {
     let release: () => void = () => {};
-    const latch = new Promise<void>((r) => { release = r; });
+    const latch = new Promise<void>((r) => {
+      release = r;
+    });
 
     class Sleeper extends Actor<Message> {
       private first = true;

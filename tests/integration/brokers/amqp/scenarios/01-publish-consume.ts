@@ -38,14 +38,16 @@ export const scenario: BrokerScenario<AmqpContext> = {
 
     const { ref: inboxRef, inbox } = spawnInbox(context);
     const amqp = spawnAmqp(context, {
-      bindings: [{
-        queue,
-        target: inboxRef as never,
-        // Match the pre-declared queue's properties — without this
-        // the actor's assertQueue would conflict (PRECONDITION_FAILED)
-        // and silently close the channel.
-        queueOptions: { durable: false, autoDelete: true },
-      }],
+      bindings: [
+        {
+          queue,
+          target: inboxRef as never,
+          // Match the pre-declared queue's properties — without this
+          // the actor's assertQueue would conflict (PRECONDITION_FAILED)
+          // and silently close the channel.
+          queueOptions: { durable: false, autoDelete: true },
+        },
+      ],
     });
     try {
       // Give the actor time to connect + subscribe.
@@ -63,10 +65,7 @@ export const scenario: BrokerScenario<AmqpContext> = {
         },
       });
 
-      await waitFor(`delivery on ${queue}`,
-        () => inbox.received.length >= 1,
-        10_000,
-      );
+      await waitFor(`delivery on ${queue}`, () => inbox.received.length >= 1, 10_000);
       const delivery = inbox.received[0]!;
       if (new TextDecoder().decode(delivery.content) !== 'hello-amqp') {
         throw new Error(`payload mismatch: got ${new TextDecoder().decode(delivery.content)}`);

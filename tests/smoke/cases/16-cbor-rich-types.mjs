@@ -27,7 +27,9 @@ export async function run({ actorTs, loadEntry }) {
   const json = new JsonSerializer();
 
   const roundTrip = (value) => cbor.fromBinary(cbor.toBinary(value), cbor.manifest(value));
-  const fail = (message) => { throw new Error(message); };
+  const fail = (message) => {
+    throw new Error(message);
+  };
 
   // The three collections that used to encode as `{}`.
   const map = roundTrip(new Map([['ada', 1]]));
@@ -42,7 +44,12 @@ export async function run({ actorTs, loadEntry }) {
   if (!(bidirectional instanceof BidirectionalMap)) fail('BidirectionalMap lost its class');
   if (bidirectional.getKey(2) !== 'grace') fail('BidirectionalMap inverse not rebuilt');
 
-  const multi = roundTrip(new BidirectionalMultiMap([['news', 'ada'], ['news', 'grace']]));
+  const multi = roundTrip(
+    new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['news', 'grace'],
+    ]),
+  );
   if (!(multi instanceof BidirectionalMultiMap)) fail('BidirectionalMultiMap lost its class');
   if (multi.size !== 2) fail(`BidirectionalMultiMap lost pairs: size ${multi.size}`);
   if ([...multi.getKeys('grace')].join(',') !== 'news') fail('BidirectionalMultiMap inverse not rebuilt');
@@ -98,11 +105,22 @@ export async function run({ actorTs, loadEntry }) {
   if (!Number.isNaN(roundTrip(NaN))) fail('NaN lost');
 
   // Both codecs must still refuse the same things on the built bundle.
-  for (const [what, value] of [['a Promise', Promise.resolve(1)], ['a WeakMap', new WeakMap()]]) {
+  for (const [what, value] of [
+    ['a Promise', Promise.resolve(1)],
+    ['a WeakMap', new WeakMap()],
+  ]) {
     let cborThrew = false;
     let jsonThrew = false;
-    try { cbor.toBinary(value); } catch { cborThrew = true; }
-    try { json.toBinary(value); } catch { jsonThrew = true; }
+    try {
+      cbor.toBinary(value);
+    } catch {
+      cborThrew = true;
+    }
+    try {
+      json.toBinary(value);
+    } catch {
+      jsonThrew = true;
+    }
     if (!cborThrew) fail(`CBOR silently encoded ${what}`);
     if (!jsonThrew) fail(`JSON silently encoded ${what}`);
   }

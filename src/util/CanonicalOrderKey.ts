@@ -36,14 +36,22 @@ export function canonicalOrderKey(value: unknown): string {
 
 function encode(value: unknown, ancestors: object[]): string {
   switch (typeof value) {
-    case 'undefined': return 'u';
-    case 'boolean': return value ? 'b1' : 'b0';
-    case 'number': return `n${Object.is(value, -0) ? '-0' : String(value)}`;
-    case 'bigint': return `i${value.toString()}`;
-    case 'string': return `s${JSON.stringify(value)}`;
-    case 'symbol': return `y${JSON.stringify(value.description ?? '')}`;
-    case 'function': return `f${JSON.stringify(functionText(value as (...parameters: unknown[]) => unknown))}`;
-    default: return value === null ? 'z' : encodeObject(value as object, ancestors);
+    case 'undefined':
+      return 'u';
+    case 'boolean':
+      return value ? 'b1' : 'b0';
+    case 'number':
+      return `n${Object.is(value, -0) ? '-0' : String(value)}`;
+    case 'bigint':
+      return `i${value.toString()}`;
+    case 'string':
+      return `s${JSON.stringify(value)}`;
+    case 'symbol':
+      return `y${JSON.stringify(value.description ?? '')}`;
+    case 'function':
+      return `f${JSON.stringify(functionText(value as (...parameters: unknown[]) => unknown))}`;
+    default:
+      return value === null ? 'z' : encodeObject(value as object, ancestors);
   }
 }
 

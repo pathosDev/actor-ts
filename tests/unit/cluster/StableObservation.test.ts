@@ -1,10 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { Config } from '../../../src/config/Config.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
-import {
-  StableObservation,
-  StableObservationError,
-} from '../../../src/cluster/bootstrap/StableObservation.js';
+import { StableObservation, StableObservationError } from '../../../src/cluster/bootstrap/StableObservation.js';
 import {
   DEFAULT_SELF_ELECTION_GRACE_MS,
   readStableObservationOptionsFromConfig,
@@ -48,11 +45,7 @@ const nodeA = address('10.0.0.1');
 const nodeB = address('10.0.0.2');
 const nodeC = address('10.0.0.3');
 
-function observationOf(
-  self: NodeAddress,
-  provider: SeedProvider,
-  overrides: Record<string, unknown> = {},
-): StableObservation {
+function observationOf(self: NodeAddress, provider: SeedProvider, overrides: Record<string, unknown> = {}): StableObservation {
   return new StableObservation({
     seedProvider: provider,
     selfAddress: self,
@@ -75,12 +68,12 @@ describe('StableObservation — election', () => {
     expect(targets.selfElection).toBe(DEFAULT_SELF_ELECTION_GRACE_MS);
     expect(targets.selfElectionGraceMs).toBe(DEFAULT_SELF_ELECTION_GRACE_MS);
     expect(targets.contactPoints.map((a) => a.toString())).toEqual([
-      'app@10.0.0.1:2552', 'app@10.0.0.2:2552', 'app@10.0.0.3:2552',
+      'app@10.0.0.1:2552',
+      'app@10.0.0.2:2552',
+      'app@10.0.0.3:2552',
     ]);
     // Seeds exclude self and include the peers — the winner joins like everyone else.
-    expect(targets.seeds.map((a) => a.toString())).toEqual([
-      'app@10.0.0.2:2552', 'app@10.0.0.3:2552',
-    ]);
+    expect(targets.seeds.map((a) => a.toString())).toEqual(['app@10.0.0.2:2552', 'app@10.0.0.3:2552']);
   });
 
   test('every other node is forbidden from self-electing', async () => {
@@ -93,35 +86,31 @@ describe('StableObservation — election', () => {
     // The grace still rides along: a 'never' node's readiness budget hangs on
     // the winner's deadline, so it must know the number too (#1086).
     expect(targets.selfElectionGraceMs).toBe(DEFAULT_SELF_ELECTION_GRACE_MS);
-    expect(targets.seeds.map((a) => a.toString())).toEqual([
-      'app@10.0.0.1:2552', 'app@10.0.0.2:2552',
-    ]);
+    expect(targets.seeds.map((a) => a.toString())).toEqual(['app@10.0.0.1:2552', 'app@10.0.0.2:2552']);
   });
 
   test('a configured grace reaches winner and non-winner alike', async () => {
-    const winner = await observationOf(
-      nodeA,
-      new ScriptedSeedProvider([[nodeA, nodeB]]),
-      { selfElectionGraceMs: 123 },
-    ).resolveJoinTargets();
+    const winner = await observationOf(nodeA, new ScriptedSeedProvider([[nodeA, nodeB]]), {
+      selfElectionGraceMs: 123,
+    }).resolveJoinTargets();
     expect(winner.selfElection).toBe(123);
     expect(winner.selfElectionGraceMs).toBe(123);
 
-    const follower = await observationOf(
-      nodeB,
-      new ScriptedSeedProvider([[nodeA, nodeB]]),
-      { selfElectionGraceMs: 123 },
-    ).resolveJoinTargets();
+    const follower = await observationOf(nodeB, new ScriptedSeedProvider([[nodeA, nodeB]]), {
+      selfElectionGraceMs: 123,
+    }).resolveJoinTargets();
     expect(follower.selfElection).toBe('never');
     expect(follower.selfElectionGraceMs).toBe(123);
   });
 
   test('all three observers elect the same node from the same stable set', async () => {
-    const elected = await Promise.all([nodeA, nodeB, nodeC].map(async (self) => {
-      const provider = new ScriptedSeedProvider([[nodeA, nodeB, nodeC]]);
-      const targets = await observationOf(self, provider).resolveJoinTargets();
-      return targets.isInitialSeed ? self.toString() : targets.contactPoints[0]!.toString();
-    }));
+    const elected = await Promise.all(
+      [nodeA, nodeB, nodeC].map(async (self) => {
+        const provider = new ScriptedSeedProvider([[nodeA, nodeB, nodeC]]);
+        const targets = await observationOf(self, provider).resolveJoinTargets();
+        return targets.isInitialSeed ? self.toString() : targets.contactPoints[0]!.toString();
+      }),
+    );
 
     expect(new Set(elected)).toEqual(new Set(['app@10.0.0.1:2552']));
   });
@@ -131,8 +120,7 @@ describe('StableObservation — election', () => {
 
     const targets = await observationOf(nodeA, provider).resolveJoinTargets();
 
-    expect(targets.contactPoints.map((a) => a.toString()))
-      .toEqual(['app@10.0.0.1:2552', 'app@10.0.0.2:2552']);
+    expect(targets.contactPoints.map((a) => a.toString())).toEqual(['app@10.0.0.1:2552', 'app@10.0.0.2:2552']);
     expect(targets.isInitialSeed).toBe(true);
   });
 
@@ -149,14 +137,14 @@ describe('StableObservation — election', () => {
 describe('StableObservation — stability', () => {
   test('a growing view restarts the margin and settles on the full set', async () => {
     // The issue's DNS race: A sees only itself, then [A,B], then [A,B,C].
-    const provider = new ScriptedSeedProvider([
-      [], [nodeB], [nodeB, nodeC],
-    ]);
+    const provider = new ScriptedSeedProvider([[], [nodeB], [nodeB, nodeC]]);
 
     const targets = await observationOf(nodeA, provider).resolveJoinTargets();
 
     expect(targets.contactPoints.map((a) => a.toString())).toEqual([
-      'app@10.0.0.1:2552', 'app@10.0.0.2:2552', 'app@10.0.0.3:2552',
+      'app@10.0.0.1:2552',
+      'app@10.0.0.2:2552',
+      'app@10.0.0.3:2552',
     ]);
     // Three distinct views were seen, so the margin cannot have been satisfied
     // by the first two — settling took more polls than the script has steps.
@@ -165,11 +153,12 @@ describe('StableObservation — stability', () => {
 
   test('the order discovery returns addresses in does not count as a change', async () => {
     const provider = new ScriptedSeedProvider([
-      [nodeB, nodeC], [nodeC, nodeB], [nodeB, nodeC],
+      [nodeB, nodeC],
+      [nodeC, nodeB],
+      [nodeB, nodeC],
     ]);
 
-    const targets = await observationOf(nodeA, provider, { stableMarginMs: 0 })
-      .resolveJoinTargets();
+    const targets = await observationOf(nodeA, provider, { stableMarginMs: 0 }).resolveJoinTargets();
 
     // stableMarginMs: 0 settles on the first repeat, which only happens if
     // both orderings normalised to the same key.
@@ -188,9 +177,7 @@ describe('StableObservation — stability', () => {
   });
 
   test('a transient lookup failure neither settles nor resets a healthy margin', async () => {
-    const provider = new ScriptedSeedProvider([
-      [nodeB, nodeC], new Error('transient'), [nodeB, nodeC],
-    ]);
+    const provider = new ScriptedSeedProvider([[nodeB, nodeC], new Error('transient'), [nodeB, nodeC]]);
 
     const targets = await observationOf(nodeA, provider).resolveJoinTargets();
 
@@ -205,7 +192,7 @@ describe('StableObservation — refusals', () => {
 
     const promise = observationOf(nodeA, provider, { maxWaitMs: 150 }).resolveJoinTargets();
 
-    const error = await promise.catch((e: unknown) => e) as StableObservationError;
+    const error = (await promise.catch((e: unknown) => e)) as StableObservationError;
     expect(error).toBeInstanceOf(StableObservationError);
     // The message has to be actionable on its own — it is what an operator
     // reads out of a crash-looping pod.
@@ -219,10 +206,11 @@ describe('StableObservation — refusals', () => {
     const provider = new ScriptedSeedProvider([[nodeB]]);
 
     const promise = observationOf(nodeA, provider, {
-      requiredContactPoints: 3, maxWaitMs: 120,
+      requiredContactPoints: 3,
+      maxWaitMs: 120,
     }).resolveJoinTargets();
 
-    const error = await promise.catch((e: unknown) => e) as StableObservationError;
+    const error = (await promise.catch((e: unknown) => e)) as StableObservationError;
     expect(error).toBeInstanceOf(StableObservationError);
     expect(error.message).toContain('requiredContactPoints=3');
   });
@@ -230,8 +218,7 @@ describe('StableObservation — refusals', () => {
   test('settles once requiredContactPoints is finally met', async () => {
     const provider = new ScriptedSeedProvider([[nodeB], [nodeB, nodeC]]);
 
-    const targets = await observationOf(nodeA, provider, { requiredContactPoints: 3 })
-      .resolveJoinTargets();
+    const targets = await observationOf(nodeA, provider, { requiredContactPoints: 3 }).resolveJoinTargets();
 
     expect(targets.contactPoints).toHaveLength(3);
   });
@@ -247,7 +234,8 @@ describe('StableObservation — refusals', () => {
     const provider = new ScriptedSeedProvider([[address('0.0.0.0'), nodeB]]);
 
     const promise = observationOf(nodeA, provider, {
-      requiredContactPoints: 3, maxWaitMs: 120,
+      requiredContactPoints: 3,
+      maxWaitMs: 120,
     }).resolveJoinTargets();
 
     await expect(promise).rejects.toBeInstanceOf(StableObservationError);
@@ -255,8 +243,7 @@ describe('StableObservation — refusals', () => {
 
   test('seedProvider and selfAddress are required', () => {
     expect(() => new StableObservation({ selfAddress: nodeA })).toThrow(TypeError);
-    expect(() => new StableObservation({ seedProvider: new ScriptedSeedProvider([[]]) }))
-      .toThrow(TypeError);
+    expect(() => new StableObservation({ seedProvider: new ScriptedSeedProvider([[]]) })).toThrow(TypeError);
   });
 });
 
@@ -264,27 +251,53 @@ describe('StableObservationOptionsValidator', () => {
   const provider = new ScriptedSeedProvider([[]]);
 
   test('rejects a budget that cannot outlast the margin', () => {
-    expect(() => new StableObservation({
-      seedProvider: provider, selfAddress: nodeA, stableMarginMs: 5_000, maxWaitMs: 5_000,
-    })).toThrow(/must exceed stableMarginMs/);
+    expect(
+      () =>
+        new StableObservation({
+          seedProvider: provider,
+          selfAddress: nodeA,
+          stableMarginMs: 5_000,
+          maxWaitMs: 5_000,
+        }),
+    ).toThrow(/must exceed stableMarginMs/);
   });
 
   test('rejects non-positive intervals and counts', () => {
-    expect(() => new StableObservation({
-      seedProvider: provider, selfAddress: nodeA, pollIntervalMs: 0,
-    })).toThrow(OptionsError);
-    expect(() => new StableObservation({
-      seedProvider: provider, selfAddress: nodeA, requiredContactPoints: 0,
-    })).toThrow(OptionsError);
-    expect(() => new StableObservation({
-      seedProvider: provider, selfAddress: nodeA, selfElectionGraceMs: -1,
-    })).toThrow(OptionsError);
+    expect(
+      () =>
+        new StableObservation({
+          seedProvider: provider,
+          selfAddress: nodeA,
+          pollIntervalMs: 0,
+        }),
+    ).toThrow(OptionsError);
+    expect(
+      () =>
+        new StableObservation({
+          seedProvider: provider,
+          selfAddress: nodeA,
+          requiredContactPoints: 0,
+        }),
+    ).toThrow(OptionsError);
+    expect(
+      () =>
+        new StableObservation({
+          seedProvider: provider,
+          selfAddress: nodeA,
+          selfElectionGraceMs: -1,
+        }),
+    ).toThrow(OptionsError);
   });
 
   test('accepts a zero stable margin — the first repeat is enough', () => {
-    expect(() => new StableObservation({
-      seedProvider: provider, selfAddress: nodeA, stableMarginMs: 0,
-    })).not.toThrow();
+    expect(
+      () =>
+        new StableObservation({
+          seedProvider: provider,
+          selfAddress: nodeA,
+          stableMarginMs: 0,
+        }),
+    ).not.toThrow();
   });
 
   test('the builder and a plain object are interchangeable', async () => {

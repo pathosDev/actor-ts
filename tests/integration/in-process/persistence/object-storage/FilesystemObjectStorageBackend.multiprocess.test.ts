@@ -25,7 +25,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  try { rmSync(tmpRoot, { recursive: true, force: true }); } catch { /* ignore */ }
+  try {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
 });
 
 const fixturePath = join(import.meta.dir, '_writer-process.ts');
@@ -85,9 +89,7 @@ describe('FilesystemObjectStorageBackend — multi-process', () => {
     // half-written byte ranges, no garbage trailing data.  The temp +
     // rename pattern is what guarantees that under concurrent writers.
     const N = 3;
-    const writers = Array.from({ length: N }, (_, i) =>
-      runWriter([tmpRoot, 'last-write-wins', `payload-${i}`, 'unconditional']),
-    );
+    const writers = Array.from({ length: N }, (_, i) => runWriter([tmpRoot, 'last-write-wins', `payload-${i}`, 'unconditional']));
     const results = await Promise.all(writers);
 
     expect(results.filter((r) => r.exitCode === 0)).toHaveLength(N);

@@ -73,9 +73,7 @@ export class ConsoleLogger implements Logger {
     const ts = new Date().toISOString();
     const displayName = displayNameOf(this.staticFields);
     const prefix = [this.source, displayName].filter((part) => part !== '').join(' - ');
-    const head = prefix
-      ? `[${ts}] ${tag} ${prefix} - ${message}`
-      : `[${ts}] ${tag} ${message}`;
+    const head = prefix ? `[${ts}] ${tag} ${prefix} - ${message}` : `[${ts}] ${tag} ${message}`;
     const dynamic = LogContext.get();
     const merged: Record<string, string | number | boolean> = { ...this.staticFields, ...dynamic };
     if (displayName !== '' && !(DISPLAY_NAME_FIELD in dynamic)) delete merged[DISPLAY_NAME_FIELD];
@@ -123,8 +121,12 @@ export class NoopLogger implements Logger {
   info(_message: string, ..._args: unknown[]): void {}
   warn(_message: string, ..._args: unknown[]): void {}
   error(_message: string, ..._args: unknown[]): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 }
 
 /* ----------------------------- JsonLogger (#311) ----------------------------- */
@@ -244,10 +246,18 @@ export class JsonLogger implements Logger {
     }
   }
 
-  debug(message: string, ...args: unknown[]): void { this.emit(LogLevel.Debug, message, args); }
-  info(message: string, ...args: unknown[]): void { this.emit(LogLevel.Info, message, args); }
-  warn(message: string, ...args: unknown[]): void { this.emit(LogLevel.Warn, message, args); }
-  error(message: string, ...args: unknown[]): void { this.emit(LogLevel.Error, message, args); }
+  debug(message: string, ...args: unknown[]): void {
+    this.emit(LogLevel.Debug, message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.emit(LogLevel.Info, message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.emit(LogLevel.Warn, message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.emit(LogLevel.Error, message, args);
+  }
 
   withSource(source: string): Logger {
     return new JsonLogger(this.level, source, this.staticFields, this.sink);

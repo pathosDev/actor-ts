@@ -13,16 +13,8 @@
  *
  * Point Prometheus (or `curl`) at `/metrics` and scrape away.
  */
-import {
-  Actor,
-  ActorSystem,
-  CoordinatedShutdownId,
-  Phases,
-} from '../../src/index.js';
-import {
-  MetricsExtensionId,
-  prometheusHandler,
-} from '../../src/metrics/index.js';
+import { Actor, ActorSystem, CoordinatedShutdownId, Phases } from '../../src/index.js';
+import { MetricsExtensionId, prometheusHandler } from '../../src/metrics/index.js';
 import { attachDevTools } from '../devtools.js';
 
 class Worker extends Actor<{ id: number }> {
@@ -61,7 +53,11 @@ console.log('press Ctrl+C to exit');
 // it in the phase where every other listener goes and it is torn down in the
 // same order as one the framework owns.
 const coordinatedShutdown = system.extension(CoordinatedShutdownId);
-coordinatedShutdown.addTask(Phases.ServiceUnbind, 'stop-metrics-server', () => { server.stop(); });
-coordinatedShutdown.addTask(Phases.BeforeServiceUnbind, 'stop-load', () => { clearInterval(interval); });
+coordinatedShutdown.addTask(Phases.ServiceUnbind, 'stop-metrics-server', () => {
+  server.stop();
+});
+coordinatedShutdown.addTask(Phases.BeforeServiceUnbind, 'stop-load', () => {
+  clearInterval(interval);
+});
 
 await system.runUntilTerminated();

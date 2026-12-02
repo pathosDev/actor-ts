@@ -28,10 +28,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { ThroughputDispatcher } from '../../../src/Dispatcher.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { DISPATCHER_QUEUE_DELAY_BUCKETS_SECONDS } from '../../../src/metrics/Constants.js';
-import {
-  DEFAULT_HISTOGRAM_BUCKETS,
-  METRICS_OVERFLOW_LABEL_VALUE,
-} from '../../../src/metrics/Metrics.js';
+import { DEFAULT_HISTOGRAM_BUCKETS, METRICS_OVERFLOW_LABEL_VALUE } from '../../../src/metrics/Metrics.js';
 import type { MetricsRegistry, MetricSample } from '../../../src/metrics/Metrics.js';
 import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
 import { MetricsRegistryOptions } from '../../../src/metrics/MetricsRegistryOptions.js';
@@ -48,8 +45,9 @@ const BURST = 16;
 const SERIES_CAP = 3;
 
 function samplesOf(registry: MetricsRegistry, dispatcherId?: string): ReadonlyArray<MetricSample> {
-  return registry.collect().filter((s) => s.name === DELAY
-    && (dispatcherId === undefined || s.labels.dispatcher === dispatcherId));
+  return registry
+    .collect()
+    .filter((s) => s.name === DELAY && (dispatcherId === undefined || s.labels.dispatcher === dispatcherId));
 }
 
 /** The `_sum` / `_count` entry of one dispatcher's series. */
@@ -76,15 +74,15 @@ function dispatcherLabels(registry: MetricsRegistry): ReadonlyArray<string> {
 }
 
 function newSystem(name: string): ActorSystem {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, options);
 }
 
 /** Returns immediately — the dispatcher's queue is the only thing measured. */
 class Prompt extends Actor<number> {
-  override onReceive(_message: number): void { /* nothing to do */ }
+  override onReceive(_message: number): void {
+    /* nothing to do */
+  }
 }
 
 /**
@@ -100,7 +98,9 @@ class Prompt extends Actor<number> {
 class Occupying extends Actor<number> {
   override onReceive(_message: number): void {
     const until = performance.now() + SPIN_MS;
-    while (performance.now() < until) { /* hold the loop */ }
+    while (performance.now() < until) {
+      /* hold the loop */
+    }
   }
 }
 
@@ -185,9 +185,8 @@ describe('actor_dispatcher_queue_delay_seconds', () => {
       // stretch, and the dispatcher retires one per tick with SPIN_MS of
       // loop-blocking work in each. The last turn waits out every one before
       // it.
-      const saturatedRefs = Array.from(
-        { length: BURST },
-        (_unused, i) => system.spawn(Occupying, `saturated-${i}`, saturatedOptions),
+      const saturatedRefs = Array.from({ length: BURST }, (_unused, i) =>
+        system.spawn(Occupying, `saturated-${i}`, saturatedOptions),
       );
       for (const ref of saturatedRefs) ref.tell(1);
       await awaitCondition(() => totals(registry, 'saturated-dispatcher').count >= BURST, {
@@ -213,8 +212,7 @@ describe('actor_dispatcher_queue_delay_seconds', () => {
       // stalls once during the calm phase must not fail this.
       const calmCount = totals(registry, 'calm-dispatcher').count;
       const saturatedCount = totals(registry, 'saturated-dispatcher').count;
-      expect(cumulativeAt(registry, 'calm-dispatcher', 0.01))
-        .toBeGreaterThanOrEqual(Math.ceil(calmCount * 0.75));
+      expect(cumulativeAt(registry, 'calm-dispatcher', 0.01)).toBeGreaterThanOrEqual(Math.ceil(calmCount * 0.75));
       const pastTenMs = saturatedCount - cumulativeAt(registry, 'saturated-dispatcher', 0.01);
       expect(pastTenMs).toBeGreaterThanOrEqual(Math.floor(saturatedCount / 2));
     } finally {
@@ -293,10 +291,10 @@ describe('actor_dispatcher_queue_delay_seconds', () => {
     try {
       system.spawn(Prompt, 'a', firstOptions).tell(1);
       system.spawn(Prompt, 'b', secondOptions).tell(1);
-      await awaitCondition(
-        () => totals(registry, 'wire-one').count >= 1 && totals(registry, 'wire-two').count >= 1,
-        { timeoutMs: 4_000, label: 'both dispatchers reported a turn' },
-      );
+      await awaitCondition(() => totals(registry, 'wire-one').count >= 1 && totals(registry, 'wire-two').count >= 1, {
+        timeoutMs: 4_000,
+        label: 'both dispatchers reported a turn',
+      });
 
       const text = exportPrometheus(registry);
       expect(text).toContain(`# TYPE ${DELAY} histogram`);
@@ -335,17 +333,19 @@ describe('actor_dispatcher_queue_delay_seconds', () => {
     // a turn actually starts, which is a tick after the tells. The warning is
     // a bare `console.warn` — the registry has no `ActorSystem` behind it — so
     // this is the only seam, and it keeps the noise out of the test output.
-    console.warn = (...args: unknown[]): void => { warnings.push(args.map(String).join(' ')); };
+    console.warn = (...args: unknown[]): void => {
+      warnings.push(args.map(String).join(' '));
+    };
     try {
       for (let i = 0; i < offered; i++) {
         const dispatcher = new ThroughputDispatcher(1, `minted-dispatcher-${i}`);
         const actorOptions = ActorOptions.create().withDispatcher(dispatcher);
         system.spawn(Prompt, `a-${i}`, actorOptions).tell(i);
       }
-      await awaitCondition(
-        () => dispatcherLabels(registry).includes(METRICS_OVERFLOW_LABEL_VALUE),
-        { timeoutMs: 4_000, label: 'the cap folded a tuple into the overflow series' },
-      );
+      await awaitCondition(() => dispatcherLabels(registry).includes(METRICS_OVERFLOW_LABEL_VALUE), {
+        timeoutMs: 4_000,
+        label: 'the cap folded a tuple into the overflow series',
+      });
 
       // At most the cap in real series plus the single overflow one, however
       // many distinct ids arrived.

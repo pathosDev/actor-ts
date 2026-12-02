@@ -71,8 +71,7 @@ describe('FrameDecoder — nesting', () => {
   test('a configured-lower depth refuses what the default admits', () => {
     const frame = frameOf(nestedArrayJson(40));
     expect(new FrameDecoder().push(frame)).toHaveLength(1);
-    expect(() => new FrameDecoder(undefined, { maxNestingDepth: 8 }).push(frame))
-      .toThrow(/nesting deeper than 8/);
+    expect(() => new FrameDecoder(undefined, { maxNestingDepth: 8 }).push(frame)).toThrow(/nesting deeper than 8/);
   });
 
   test('the frame cap and the nesting cap are separate bounds', () => {

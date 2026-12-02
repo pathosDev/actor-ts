@@ -30,29 +30,34 @@ export function reportingSourceFailure(
   first?: Uint8Array,
 ): ReadableStream<Uint8Array> {
   let pending = first;
-  return new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      if (pending !== undefined) {
-        const chunk = pending;
-        pending = undefined;
-        controller.enqueue(chunk);
-        return;
-      }
-      let next: ChunkReadResult;
-      try {
-        next = await reader.read();
-      } catch (err) {
-        onSourceFailure(err);
-        controller.error(err);
-        return;
-      }
-      if (next.done) controller.close();
-      else controller.enqueue(next.value);
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        if (pending !== undefined) {
+          const chunk = pending;
+          pending = undefined;
+          controller.enqueue(chunk);
+          return;
+        }
+        let next: ChunkReadResult;
+        try {
+          next = await reader.read();
+        } catch (err) {
+          onSourceFailure(err);
+          controller.error(err);
+          return;
+        }
+        if (next.done) controller.close();
+        else controller.enqueue(next.value);
+      },
+      cancel(reason) {
+        return reader.cancel(reason).catch(() => {
+          /* the source failed while cancelling */
+        });
+      },
     },
-    cancel(reason) {
-      return reader.cancel(reason).catch(() => { /* the source failed while cancelling */ });
-    },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
 }
 
 /**
@@ -68,7 +73,11 @@ export async function readFirstChunk(
   reader: ReadableStreamDefaultReader<Uint8Array>,
   signal: AbortSignal | undefined,
 ): Promise<ChunkReadResult> {
-  const cancelOnAbort = (): void => { reader.cancel().catch(() => { /* already settled */ }); };
+  const cancelOnAbort = (): void => {
+    reader.cancel().catch(() => {
+      /* already settled */
+    });
+  };
   if (signal?.aborted === true) cancelOnAbort();
   else signal?.addEventListener('abort', cancelOnAbort, { once: true });
   try {

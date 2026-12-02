@@ -29,7 +29,7 @@ describe('HTTP middleware option validators', () => {
     expect(() => validator.validate({ deadlineMs: -1 })).toThrow(/deadlineMs/);
     expect(() => validator.validate({ deadlineMs: Number.NaN })).toThrow(/deadlineMs/);
     expect(() => validator.validate({ deadlineMs: 30_000 })).not.toThrow();
-    expect(() => validator.validate({})).not.toThrow();   // unset → default later
+    expect(() => validator.validate({})).not.toThrow(); // unset → default later
   });
 
   test('HstsOptions: maxAge non-negative + preload cross-field', () => {
@@ -85,7 +85,7 @@ describe('HTTP middleware option validators', () => {
     expect(() => validator.validate({ secret: new Uint8Array(32) })).not.toThrow();
     expect(() => validator.validate({ secret: 'x'.repeat(16), cookie: { sameSite: 'bogus' as never } })).toThrow(/sameSite/);
     expect(() => validator.validate({ secret: 'x'.repeat(16), cookie: { maxAgeSeconds: -1 } })).toThrow(/maxAgeSeconds/);
-    expect(() => validator.validate({})).not.toThrow();   // missing secret is a required-field concern, not this validator's
+    expect(() => validator.validate({})).not.toThrow(); // missing secret is a required-field concern, not this validator's
   });
 
   // #604 — allowedOrigins are compared as whole origins, so an entry that is
@@ -134,10 +134,12 @@ describe('HTTP middleware option validators', () => {
     expect(() => validator.validate({ trustedProxies: [] })).toThrow(/trustedProxies/);
     expect(() => validator.validate({ forwardedHeader: 'cf-connecting-ip' })).toThrow(/forwardedHeader/);
     expect(() => validator.validate({ trustedProxies: ['10.9.9.0/24'], forwardedHeader: '' })).toThrow(OptionsError);
-    expect(() => validator.validate({
-      trustedProxies: ['10.9.9.0/24'],
-      getClientIp: (request) => request.remoteAddress,
-    })).toThrow(/getClientIp/);
+    expect(() =>
+      validator.validate({
+        trustedProxies: ['10.9.9.0/24'],
+        getClientIp: (request) => request.remoteAddress,
+      }),
+    ).toThrow(/getClientIp/);
     // The two supported shapes, and the unset case.
     expect(() => validator.validate({ allow: ['10.0.0.0/8'], trustedProxies: ['10.9.9.0/24'] })).not.toThrow();
     expect(() => validator.validate({ allow: ['10.0.0.0/8'], getClientIp: (r) => r.remoteAddress })).not.toThrow();
@@ -158,12 +160,7 @@ describe('rateLimit / idempotent option builders + validators', () => {
   test('RateLimitOptions builder feeds the same fields as a plain object', () => {
     const cache = new InMemoryCache();
     const key = () => 'k';
-    const built = RateLimitOptions.create()
-      .withCache(cache)
-      .withKey(key)
-      .withWindowMs(60_000)
-      .withMax(100)
-      .withKeyPrefix('rl:');
+    const built = RateLimitOptions.create().withCache(cache).withKey(key).withWindowMs(60_000).withMax(100).withKeyPrefix('rl:');
     expect({ ...built }).toMatchObject({ cache, key, windowMs: 60_000, max: 100, keyPrefix: 'rl:' });
     const validator = new RateLimitOptionsValidator();
     expect(() => validator.validate({ ...built })).not.toThrow();
@@ -177,10 +174,7 @@ describe('rateLimit / idempotent option builders + validators', () => {
 
   test('IdempotencyOptions builder + validator', () => {
     const cache = new InMemoryCache();
-    const built = IdempotencyOptions.create()
-      .withCache(cache)
-      .withTtlMs(3_600_000)
-      .withMissingHeader('pass-through');
+    const built = IdempotencyOptions.create().withCache(cache).withTtlMs(3_600_000).withMissingHeader('pass-through');
     expect({ ...built }).toMatchObject({ cache, ttlMs: 3_600_000, missingHeader: 'pass-through' });
     const validator = new IdempotencyOptionsValidator();
     expect(() => validator.validate({ ...built })).not.toThrow();
@@ -192,11 +186,7 @@ describe('rateLimit / idempotent option builders + validators', () => {
     const onBackendError = () => {};
     const logger = new RecordingLogger();
     const metrics = new DefaultMetricsRegistry();
-    const built = RateLimitOptions.create()
-      .withOnBackendError(onBackendError)
-      .withLogger(logger)
-      .withMetrics(metrics)
-      .build();
+    const built = RateLimitOptions.create().withOnBackendError(onBackendError).withLogger(logger).withMetrics(metrics).build();
     expect(built.onBackendError).toBe(onBackendError);
     expect(built.logger).toBe(logger);
     expect(built.metrics).toBe(metrics);
@@ -227,10 +217,17 @@ describe('JwtAuthOptions validator', () => {
   const SECRET = 's'.repeat(32);
   const PEM = '-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE\n-----END PUBLIC KEY-----\n';
   const RSA_JWK = { kty: 'RSA', n: 'sXchDaQebHnPiGvyDOAT4saGEUetSyo9MKLOoWFsueri', e: 'AQAB' };
-  const EC_JWK = { kty: 'EC', crv: 'P-256', x: 'f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU', y: 'x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0' };
+  const EC_JWK = {
+    kty: 'EC',
+    crv: 'P-256',
+    x: 'f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU',
+    y: 'x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0',
+  };
   const validator = new JwtAuthOptionsValidator();
   const hs256 = (extra: Partial<JwtAuthOptionsType> = {}): Partial<JwtAuthOptionsType> => ({
-    algorithms: ['HS256'], secrets: [{ secret: SECRET }], ...extra,
+    algorithms: ['HS256'],
+    secrets: [{ secret: SECRET }],
+    ...extra,
   });
 
   test('algorithms is a non-empty list of RS256, ES256 and HS256 — none is not one in any spelling', () => {
@@ -246,18 +243,34 @@ describe('JwtAuthOptions validator', () => {
     // HS256 with no secret: a JWK set never supplies an HMAC key.
     expect(() => validator.validate({ algorithms: ['HS256'], jwksUrl: 'https://issuer.example/jwks' })).toThrow(/HS256/);
     // A secret HS256 is not allowed for.
-    expect(() => validator.validate({ algorithms: ['RS256'], jwksUrl: 'https://issuer.example/jwks', secrets: [{ secret: SECRET }] })).toThrow(/secrets/);
+    expect(() =>
+      validator.validate({ algorithms: ['RS256'], jwksUrl: 'https://issuer.example/jwks', secrets: [{ secret: SECRET }] }),
+    ).toThrow(/secrets/);
     // RS256 / ES256 with neither a public key of that algorithm nor a JWK set.
     expect(() => validator.validate({ algorithms: ['RS256'] })).toThrow(/RS256/);
-    expect(() => validator.validate({ algorithms: ['RS256', 'ES256'], publicKeys: [{ algorithm: 'RS256', key: RSA_JWK }] })).toThrow(/allows ES256/);
+    expect(() =>
+      validator.validate({ algorithms: ['RS256', 'ES256'], publicKeys: [{ algorithm: 'RS256', key: RSA_JWK }] }),
+    ).toThrow(/allows ES256/);
     // A public key whose algorithm is not allowed.
-    expect(() => validator.validate({ algorithms: ['RS256'], publicKeys: [{ algorithm: 'RS256', key: RSA_JWK }, { algorithm: 'ES256', key: EC_JWK }] }))
-      .toThrow(/publicKeys\[1\]\.algorithm/);
+    expect(() =>
+      validator.validate({
+        algorithms: ['RS256'],
+        publicKeys: [
+          { algorithm: 'RS256', key: RSA_JWK },
+          { algorithm: 'ES256', key: EC_JWK },
+        ],
+      }),
+    ).toThrow(/publicKeys\[1\]\.algorithm/);
     // The shapes that work.
     expect(() => validator.validate({ algorithms: ['RS256'], publicKeys: [{ algorithm: 'RS256', key: PEM }] })).not.toThrow();
     expect(() => validator.validate({ algorithms: ['RS256', 'ES256'], jwksUrl: 'https://issuer.example/jwks' })).not.toThrow();
-    expect(() => validator.validate({ algorithms: ['ES256', 'HS256'], publicKeys: [{ algorithm: 'ES256', key: EC_JWK }], secrets: [{ secret: SECRET }] }))
-      .not.toThrow();
+    expect(() =>
+      validator.validate({
+        algorithms: ['ES256', 'HS256'],
+        publicKeys: [{ algorithm: 'ES256', key: EC_JWK }],
+        secrets: [{ secret: SECRET }],
+      }),
+    ).not.toThrow();
   });
 
   test('an HS256 secret is at least 32 bytes and never a PEM block', () => {
@@ -276,8 +289,14 @@ describe('JwtAuthOptions validator', () => {
   });
 
   test('a public key is a JWK of the bound type or a PUBLIC KEY block, and never private material', () => {
-    const rs256 = (key: unknown): Partial<JwtAuthOptionsType> => ({ algorithms: ['RS256'], publicKeys: [{ algorithm: 'RS256', key: key as never }] });
-    const es256 = (key: unknown): Partial<JwtAuthOptionsType> => ({ algorithms: ['ES256'], publicKeys: [{ algorithm: 'ES256', key: key as never }] });
+    const rs256 = (key: unknown): Partial<JwtAuthOptionsType> => ({
+      algorithms: ['RS256'],
+      publicKeys: [{ algorithm: 'RS256', key: key as never }],
+    });
+    const es256 = (key: unknown): Partial<JwtAuthOptionsType> => ({
+      algorithms: ['ES256'],
+      publicKeys: [{ algorithm: 'ES256', key: key as never }],
+    });
     expect(() => validator.validate(rs256(RSA_JWK))).not.toThrow();
     expect(() => validator.validate(es256(EC_JWK))).not.toThrow();
     expect(() => validator.validate(rs256(EC_JWK))).toThrow(/kty/);
@@ -293,29 +312,42 @@ describe('JwtAuthOptions validator', () => {
     expect(() => validator.validate(rs256(PEM.replace(/PUBLIC KEY/g, 'CERTIFICATE')))).toThrow(/certificate/);
     expect(() => validator.validate(rs256(PEM.replace(/PUBLIC KEY/g, 'PRIVATE KEY')))).toThrow(/private key/);
     expect(() => validator.validate(rs256('not a key'))).toThrow(/PUBLIC KEY/);
-    expect(() => validator.validate({ algorithms: ['RS256'], publicKeys: [{ algorithm: 'HS256' as never, key: RSA_JWK }] })).toThrow(/secrets/);
+    expect(() =>
+      validator.validate({ algorithms: ['RS256'], publicKeys: [{ algorithm: 'HS256' as never, key: RSA_JWK }] }),
+    ).toThrow(/secrets/);
   });
 
   test('key ids name one key each, across publicKeys and secrets, the JWK kid included', () => {
-    expect(() => validator.validate({
-      algorithms: ['RS256', 'HS256'],
-      publicKeys: [{ keyId: 'a', algorithm: 'RS256', key: RSA_JWK }],
-      secrets: [{ keyId: 'a', secret: SECRET }],
-    })).toThrow(/keyId/);
-    expect(() => validator.validate({
-      algorithms: ['RS256'],
-      publicKeys: [{ algorithm: 'RS256', key: { ...RSA_JWK, kid: 'a' } }, { keyId: 'a', algorithm: 'RS256', key: PEM }],
-    })).toThrow(/keyId/);
-    expect(() => validator.validate({
-      algorithms: ['RS256'],
-      publicKeys: [{ keyId: 'b', algorithm: 'RS256', key: { ...RSA_JWK, kid: 'a' } }],
-    })).toThrow(/differs/);
+    expect(() =>
+      validator.validate({
+        algorithms: ['RS256', 'HS256'],
+        publicKeys: [{ keyId: 'a', algorithm: 'RS256', key: RSA_JWK }],
+        secrets: [{ keyId: 'a', secret: SECRET }],
+      }),
+    ).toThrow(/keyId/);
+    expect(() =>
+      validator.validate({
+        algorithms: ['RS256'],
+        publicKeys: [
+          { algorithm: 'RS256', key: { ...RSA_JWK, kid: 'a' } },
+          { keyId: 'a', algorithm: 'RS256', key: PEM },
+        ],
+      }),
+    ).toThrow(/keyId/);
+    expect(() =>
+      validator.validate({
+        algorithms: ['RS256'],
+        publicKeys: [{ keyId: 'b', algorithm: 'RS256', key: { ...RSA_JWK, kid: 'a' } }],
+      }),
+    ).toThrow(/differs/);
     expect(() => validator.validate(hs256({ secrets: [{ keyId: '', secret: SECRET }] }))).toThrow(/keyId/);
-    expect(() => validator.validate({
-      algorithms: ['RS256', 'HS256'],
-      publicKeys: [{ keyId: 'a', algorithm: 'RS256', key: RSA_JWK }],
-      secrets: [{ keyId: 'b', secret: SECRET }, { secret: SECRET }],
-    })).not.toThrow();
+    expect(() =>
+      validator.validate({
+        algorithms: ['RS256', 'HS256'],
+        publicKeys: [{ keyId: 'a', algorithm: 'RS256', key: RSA_JWK }],
+        secrets: [{ keyId: 'b', secret: SECRET }, { secret: SECRET }],
+      }),
+    ).not.toThrow();
   });
 
   test('jwksUrl is https:, or plain http: to a loopback host only', () => {
@@ -323,7 +355,12 @@ describe('JwtAuthOptions validator', () => {
     expect(() => validator.validate(jwks('https://issuer.example/.well-known/jwks.json'))).not.toThrow();
     expect(() => validator.validate(jwks('http://issuer.example/.well-known/jwks.json'))).toThrow(/https/);
     expect(() => validator.validate(jwks('http://10.0.0.5/jwks'))).toThrow(/jwksUrl/);
-    for (const loopback of ['http://localhost:8080/jwks', 'http://127.0.0.1:9000/jwks', 'http://127.1.2.3/jwks', 'http://[::1]:8443/jwks']) {
+    for (const loopback of [
+      'http://localhost:8080/jwks',
+      'http://127.0.0.1:9000/jwks',
+      'http://127.1.2.3/jwks',
+      'http://[::1]:8443/jwks',
+    ]) {
       expect(() => validator.validate(jwks(loopback))).not.toThrow();
     }
     expect(() => validator.validate(jwks('ftp://issuer.example/jwks'))).toThrow(/jwksUrl/);
@@ -333,7 +370,11 @@ describe('JwtAuthOptions validator', () => {
   });
 
   test('the key-set bounds: a deadline in (0, 60 s], a positive integer cap, a refresh floor within the cache lifetime', () => {
-    const jwks = (extra: Partial<JwtAuthOptionsType>): Partial<JwtAuthOptionsType> => ({ algorithms: ['RS256'], jwksUrl: 'https://issuer.example/jwks', ...extra });
+    const jwks = (extra: Partial<JwtAuthOptionsType>): Partial<JwtAuthOptionsType> => ({
+      algorithms: ['RS256'],
+      jwksUrl: 'https://issuer.example/jwks',
+      ...extra,
+    });
     // 0 is what HttpClient reads as "no deadline", so it must not get through.
     expect(() => validator.validate(jwks({ jwksTimeoutMs: 0 }))).toThrow(/jwksTimeoutMs/);
     expect(() => validator.validate(jwks({ jwksTimeoutMs: Number.NaN }))).toThrow(/jwksTimeoutMs/);
@@ -343,7 +384,9 @@ describe('JwtAuthOptions validator', () => {
     expect(() => validator.validate(jwks({ jwksMaxResponseBytes: 1.5 }))).toThrow(/jwksMaxResponseBytes/);
     expect(() => validator.validate(jwks({ jwksCacheTtlMs: 0 }))).toThrow(/jwksCacheTtlMs/);
     expect(() => validator.validate(jwks({ jwksMinRefreshIntervalMs: 0 }))).toThrow(/jwksMinRefreshIntervalMs/);
-    expect(() => validator.validate(jwks({ jwksCacheTtlMs: 10_000, jwksMinRefreshIntervalMs: 10_001 }))).toThrow(/jwksMinRefreshIntervalMs/);
+    expect(() => validator.validate(jwks({ jwksCacheTtlMs: 10_000, jwksMinRefreshIntervalMs: 10_001 }))).toThrow(
+      /jwksMinRefreshIntervalMs/,
+    );
     expect(() => validator.validate(jwks({ jwksCacheTtlMs: 10_000, jwksMinRefreshIntervalMs: 10_000 }))).not.toThrow();
   });
 

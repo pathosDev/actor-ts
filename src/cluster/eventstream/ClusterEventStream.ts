@@ -158,29 +158,20 @@ export class ClusterEventStream implements Extension {
    * silent re-point would leave every already-subscribed node decoding into a
    * different type than the publisher meant.
    */
-  register<TEvent extends object>(
-    name: string,
-    channel: EventClass<TEvent>,
-    decode?: ClusterEventDecoder<TEvent>,
-  ): void {
+  register<TEvent extends object>(name: string, channel: EventClass<TEvent>, decode?: ClusterEventDecoder<TEvent>): void {
     if (name.length === 0) {
-      throw new TypeError(
-        'ClusterEventStream.register: name must not be empty — it is the topic',
-      );
+      throw new TypeError('ClusterEventStream.register: name must not be empty — it is the topic');
     }
-    const resolved = decode
-      ?? (channel as { fromJSON?: ClusterEventDecoder<TEvent> }).fromJSON;
+    const resolved = decode ?? (channel as { fromJSON?: ClusterEventDecoder<TEvent> }).fromJSON;
     if (typeof resolved !== 'function') {
       throw new TypeError(
         `ClusterEventStream.register: ${name} needs a decoder — pass one as the third`
-        + ' argument, or give the class a static fromJSON(body)',
+          + ' argument, or give the class a static fromJSON(body)',
       );
     }
     const existing = this.registrationsByName.get(name);
     if (existing && existing.channel !== channel) {
-      throw new TypeError(
-        `ClusterEventStream.register: ${name} is already registered for a different class`,
-      );
+      throw new TypeError(`ClusterEventStream.register: ${name} is already registered for a different class`);
     }
     const registration: Registration = {
       name,
@@ -223,11 +214,7 @@ export class ClusterEventStream implements Extension {
    * subscribing to a topic nobody publishes to, and those two are hours apart
    * to tell from the outside.
    */
-  subscribe<TEvent>(
-    subscriber: ActorRef,
-    channel: EventChannel<TEvent>,
-    predicate?: (event: TEvent) => boolean,
-  ): boolean {
+  subscribe<TEvent>(subscriber: ActorRef, channel: EventChannel<TEvent>, predicate?: (event: TEvent) => boolean): boolean {
     this.assertStarted('subscribe');
     // Resolved before the local subscription is taken, so an unusable channel
     // leaves nothing half-registered behind it.
@@ -276,11 +263,15 @@ export class ClusterEventStream implements Extension {
     this.topicsForChannel(channel, 'bridge');
     const ref = this.bridgeSubscriber();
     this.system.eventStream.subscribe(ref, channel);
-    return () => { this.system.eventStream.unsubscribe(ref, channel); };
+    return () => {
+      this.system.eventStream.unsubscribe(ref, channel);
+    };
   }
 
   /** Whether anything on this node is listening — coarse, any channel. */
-  get hasSubscribers(): boolean { return this.local.hasSubscribers; }
+  get hasSubscribers(): boolean {
+    return this.local.hasSubscribers;
+  }
 
   /* ---------------------------- Topic naming ---------------------------- */
 
@@ -291,9 +282,7 @@ export class ClusterEventStream implements Extension {
    * carries a `kind` travels as the class it was registered as.
    */
   private topicForEvent(event: object): string {
-    const registration = this.registrationsByClass.get(
-      event.constructor as EventClass<object>,
-    );
+    const registration = this.registrationsByClass.get(event.constructor as EventClass<object>);
     if (registration) return TOPIC_PREFIX + registration.name;
     const kind = (event as { kind?: unknown }).kind;
     if (typeof kind === 'string' && kind.length > 0) {
@@ -301,7 +290,7 @@ export class ClusterEventStream implements Extension {
     }
     throw new TypeError(
       `ClusterEventStream.publish: ${describe(event)} is neither registered nor kind-tagged`
-      + ' — call register(name, class) for it, or give the event a kind',
+        + ' — call register(name, class) for it, or give the event a kind',
     );
   }
 
@@ -310,9 +299,7 @@ export class ClusterEventStream implements Extension {
     if (channel instanceof EventKey) return [TOPIC_PREFIX + KIND_MARKER + channel.kind];
     if (typeof channel === 'string') {
       if (channel.length === 0) {
-        throw new TypeError(
-          `ClusterEventStream.${operation}: the empty string is not a kind — it names no event`,
-        );
+        throw new TypeError(`ClusterEventStream.${operation}: the empty string is not a kind — it names no event`);
       }
       return [TOPIC_PREFIX + KIND_MARKER + channel];
     }
@@ -326,14 +313,12 @@ export class ClusterEventStream implements Extension {
       if (matched.length === 0) {
         throw new TypeError(
           `ClusterEventStream.${operation}: ${describeClass(channel)} has nothing registered`
-          + ' under it — call register(name, class) before subscribing to it',
+            + ' under it — call register(name, class) before subscribing to it',
         );
       }
       return matched;
     }
-    throw new TypeError(
-      `ClusterEventStream.${operation}: channel must be a class, an EventKey or a kind string`,
-    );
+    throw new TypeError(`ClusterEventStream.${operation}: channel must be a class, an EventKey or a kind string`);
   }
 
   /* --------------------------- Wire plumbing --------------------------- */
@@ -379,8 +364,7 @@ export class ClusterEventStream implements Extension {
       return registration.decode(body as Record<string, unknown>);
     } catch (e) {
       this.system.log.warn(
-        `ClusterEventStream: decoding ${registration.name} from ${String(envelope.origin)}`
-        + ' failed — dropping this delivery',
+        `ClusterEventStream: decoding ${registration.name} from ${String(envelope.origin)}` + ' failed — dropping this delivery',
         e,
       );
       return null;
@@ -424,7 +408,7 @@ export class ClusterEventStream implements Extension {
     } catch (e) {
       this.system.log.warn(
         'ClusterEventStream: a bridged event could not be published cluster-wide'
-        + ' — register its concrete class, or give it a kind',
+          + ' — register its concrete class, or give it a kind',
         e,
       );
     }
@@ -450,7 +434,9 @@ export class ClusterEventStream implements Extension {
  * in every topic forever.
  */
 class ClusterEventStreamReceiver extends Actor<PubSubEnvelope> {
-  constructor(private readonly deliver: (envelope: PubSubEnvelope) => void) { super(); }
+  constructor(private readonly deliver: (envelope: PubSubEnvelope) => void) {
+    super();
+  }
 
   override onReceive(message: PubSubEnvelope): void {
     this.deliver(message);
@@ -459,7 +445,9 @@ class ClusterEventStreamReceiver extends Actor<PubSubEnvelope> {
 
 /** Mirrors the node-local bus onto the cluster bus, for bridged channels. */
 class ClusterEventStreamBridge extends Actor<object> {
-  constructor(private readonly forward: (event: object) => void) { super(); }
+  constructor(private readonly forward: (event: object) => void) {
+    super();
+  }
 
   override onReceive(message: object): void {
     this.forward(message);

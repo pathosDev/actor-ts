@@ -20,15 +20,31 @@ function fakeServer(http2: boolean) {
       handlers.set(event, [...(handlers.get(event) ?? []), handler]);
       return server;
     }) as NodeHttpServerLike['on'],
-    ...(http2 ? { updateSettings: () => { /* an HTTP/2 listener's marker */ } } : {}),
+    ...(http2
+      ? {
+          updateSettings: () => {
+            /* an HTTP/2 listener's marker */
+          },
+        }
+      : {}),
   } as NodeHttpServerLike;
   const pending = new Map<number, () => void>();
   let nextHandle = 0;
   const hostTimers: HostTimers = {
-    setTimeout: (callback) => { nextHandle++; pending.set(nextHandle, callback); return nextHandle; },
-    clearTimeout: (handle) => { pending.delete(handle as number); },
-    setInterval: () => { throw new Error('no bound here arms an interval'); },
-    clearInterval: () => { /* nothing to clear */ },
+    setTimeout: (callback) => {
+      nextHandle++;
+      pending.set(nextHandle, callback);
+      return nextHandle;
+    },
+    clearTimeout: (handle) => {
+      pending.delete(handle as number);
+    },
+    setInterval: () => {
+      throw new Error('no bound here arms an interval');
+    },
+    clearInterval: () => {
+      /* nothing to clear */
+    },
   };
   return {
     server,
@@ -52,11 +68,21 @@ function streamStillReceiving() {
   let closes = 0;
   const stream = {
     state: { remoteClose: 0 },
-    respond: (headers: Record<string, unknown>) => { responses.push(headers); },
-    close: () => { closes++; },
+    respond: (headers: Record<string, unknown>) => {
+      responses.push(headers);
+    },
+    close: () => {
+      closes++;
+    },
     once: () => stream,
   };
-  return { stream, responses, get closes() { return closes; } };
+  return {
+    stream,
+    responses,
+    get closes() {
+      return closes;
+    },
+  };
 }
 
 describe('request-timeout on HTTP/2 streams', () => {
@@ -81,7 +107,7 @@ describe('request-timeout on HTTP/2 streams', () => {
 });
 
 describe('the HTTP/1.1 bounds of an HTTP/2 listener', () => {
-  test('are installed on Bun\'s HTTP/2 listener', () => {
+  test("are installed on Bun's HTTP/2 listener", () => {
     const fake = fakeServer(true);
     applyServerOptions(fake.server, { idleTimeoutMs: 800, requestTimeoutMs: 1_000 }, fake.hostTimers);
     expect(fake.subscribed('secureConnection')).toBe(1);

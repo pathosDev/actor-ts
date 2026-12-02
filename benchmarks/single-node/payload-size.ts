@@ -21,17 +21,15 @@ class Echo extends Actor<Uint8Array> {
 }
 
 const SIZES = [
-  { name: '64 B',   bytes: 64 },
-  { name: '1 KB',   bytes: 1_024 },
-  { name: '16 KB',  bytes: 16 * 1_024 },
-  { name: '64 KB',  bytes: 64 * 1_024 },
+  { name: '64 B', bytes: 64 },
+  { name: '1 KB', bytes: 1_024 },
+  { name: '16 KB', bytes: 16 * 1_024 },
+  { name: '64 KB', bytes: 64 * 1_024 },
   { name: '256 KB', bytes: 256 * 1_024 },
 ] as const;
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-payload', systemOptions);
   const ref = system.spawnAnonymous(Echo);
 
@@ -49,7 +47,9 @@ async function main(): Promise<void> {
         name: `ask round-trip (${name})`,
         unit: 'ask',
         iterations,
-        run: async () => { await ref.ask<number>(payload, 5_000); },
+        run: async () => {
+          await ref.ask<number>(payload, 5_000);
+        },
       },
     ]);
   }

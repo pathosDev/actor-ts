@@ -30,7 +30,9 @@ function scriptedSource(chunks: ReadonlyArray<Uint8Array | Error>): RequestBodyS
       if (next instanceof Error) throw next;
       return next;
     },
-    stop: (): void => { source.stopped = true; },
+    stop: (): void => {
+      source.stopped = true;
+    },
   };
   return source;
 }
@@ -70,7 +72,12 @@ describe('limitedRequestBody', () => {
 
   test('calls onFirstPull once, at the first read', async () => {
     let pulls = 0;
-    const { body } = limitedRequestBody(scriptedSource([bytes(1), bytes(1)]), { maxBytes: 10, onFirstPull: () => { pulls += 1; } });
+    const { body } = limitedRequestBody(scriptedSource([bytes(1), bytes(1)]), {
+      maxBytes: 10,
+      onFirstPull: () => {
+        pulls += 1;
+      },
+    });
     expect(pulls).toBe(0);
     await readAll(body);
     expect(pulls).toBe(1);
@@ -81,7 +88,10 @@ describe('limitedRequestBody', () => {
     const { body, progress } = limitedRequestBody(source, { maxBytes: 10 });
     const reader = body.getReader();
     expect((await reader.read()).value?.byteLength).toBe(6);
-    const failure = await reader.read().then(() => null, (err: unknown) => err);
+    const failure = await reader.read().then(
+      () => null,
+      (err: unknown) => err,
+    );
     expect(failure).toBeInstanceOf(RequestBodyTooLargeError);
     expect(failure).toBeInstanceOf(HttpError);
     expect((failure as HttpError).status).toBe(Status.PayloadTooLarge);
@@ -99,7 +109,10 @@ describe('limitedRequestBody', () => {
   test('a failing source errors the stream with RequestBodyAbortedError', async () => {
     const cause = new Error('socket hang up');
     const { body, progress } = limitedRequestBody(scriptedSource([bytes(2), cause]), { maxBytes: 10 });
-    const failure = await readAll(body).then(() => null, (err: unknown) => err);
+    const failure = await readAll(body).then(
+      () => null,
+      (err: unknown) => err,
+    );
     expect(failure).toBeInstanceOf(RequestBodyAbortedError);
     expect((failure as { cause?: unknown }).cause).toBe(cause);
     expect(progress.state).toBe('aborted');
@@ -107,7 +120,10 @@ describe('limitedRequestBody', () => {
 
   test('a body that ends short of its declared length was cut off — aborted', async () => {
     const { body, progress } = limitedRequestBody(scriptedSource([bytes(4)]), { maxBytes: 100, declaredLength: 10 });
-    const failure = await readAll(body).then(() => null, (err: unknown) => err);
+    const failure = await readAll(body).then(
+      () => null,
+      (err: unknown) => err,
+    );
     expect(failure).toBeInstanceOf(RequestBodyAbortedError);
     expect(progress.state).toBe('aborted');
   });
@@ -184,7 +200,10 @@ describe('nodeRequestBodySource', () => {
   test('a request closed before its end rejects with RequestBodyAbortedError', async () => {
     const request = new PassThrough();
     const source = nodeRequestBodySource(request);
-    const pending = source.read().then(() => null, (err: unknown) => err);
+    const pending = source.read().then(
+      () => null,
+      (err: unknown) => err,
+    );
     request.destroy();
     expect(await pending).toBeInstanceOf(RequestBodyAbortedError);
   });
@@ -192,7 +211,10 @@ describe('nodeRequestBodySource', () => {
   test('an erroring request rejects with RequestBodyAbortedError carrying the cause', async () => {
     const request = new PassThrough();
     const source = nodeRequestBodySource(request);
-    const pending = source.read().then(() => null, (err: unknown) => err);
+    const pending = source.read().then(
+      () => null,
+      (err: unknown) => err,
+    );
     const cause = new Error('ECONNRESET');
     request.destroy(cause);
     const failure = await pending;
@@ -213,7 +235,10 @@ describe('nodeRequestBodySource', () => {
 describe('webRequestBodySource', () => {
   test('reads chunks and ends', async () => {
     const stream = new ReadableStream<Uint8Array>({
-      start(controller) { controller.enqueue(bytes(3)); controller.close(); },
+      start(controller) {
+        controller.enqueue(bytes(3));
+        controller.close();
+      },
     });
     const source = webRequestBodySource(stream);
     expect((await source.read())?.byteLength).toBe(3);
@@ -221,14 +246,30 @@ describe('webRequestBodySource', () => {
   });
 
   test('a failing stream rejects with RequestBodyAbortedError', async () => {
-    const stream = new ReadableStream<Uint8Array>({ pull(controller) { controller.error(new Error('reset')); } });
-    const failure = await webRequestBodySource(stream).read().then(() => null, (err: unknown) => err);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('reset'));
+      },
+    });
+    const failure = await webRequestBodySource(stream)
+      .read()
+      .then(
+        () => null,
+        (err: unknown) => err,
+      );
     expect(failure).toBeInstanceOf(RequestBodyAbortedError);
   });
 
   test('stop cancels the stream and further reads end', async () => {
     let cancelled = false;
-    const stream = new ReadableStream<Uint8Array>({ pull() { /* never */ }, cancel() { cancelled = true; } });
+    const stream = new ReadableStream<Uint8Array>({
+      pull() {
+        /* never */
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
     const source = webRequestBodySource(stream);
     source.stop();
     // reader.cancel() settles the source's cancel on a later turn.
@@ -247,22 +288,30 @@ describe('webRequestBodySource', () => {
   function servedStream(chunks: ReadonlyArray<Uint8Array>, ends = true): { stream: ReadableStream<Uint8Array>; cancels: number } {
     const queue = [...chunks];
     const record = { stream: undefined as unknown as ReadableStream<Uint8Array>, cancels: 0 };
-    record.stream = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        const next = queue.shift();
-        if (next !== undefined) controller.enqueue(next);
-        else if (ends) controller.close();
-        // otherwise: never ends, like a client that stopped sending
+    record.stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          const next = queue.shift();
+          if (next !== undefined) controller.enqueue(next);
+          else if (ends) controller.close();
+          // otherwise: never ends, like a client that stopped sending
+        },
+        cancel() {
+          record.cancels += 1;
+        },
       },
-      cancel() { record.cancels += 1; },
-    }, { highWaterMark: 0 });
+      { highWaterMark: 0 },
+    );
     return record;
   }
 
   test('a getter is asked for the stream on the first read, not before, and only once', async () => {
     let asked = 0;
     const { stream } = servedStream([bytes(2), bytes(3)]);
-    const source = webRequestBodySource(() => { asked += 1; return stream; });
+    const source = webRequestBodySource(() => {
+      asked += 1;
+      return stream;
+    });
     expect(asked).toBe(0);
     expect(source.taken).toBe(false);
     expect((await source.read())?.byteLength).toBe(2);
@@ -298,7 +347,10 @@ describe('webRequestBodySource', () => {
 
   test('stop never asks a getter for a stream nobody read', () => {
     let asked = 0;
-    webRequestBodySource(() => { asked += 1; return servedStream([]).stream; }).stop();
+    webRequestBodySource(() => {
+      asked += 1;
+      return servedStream([]).stream;
+    }).stop();
     expect(asked).toBe(0);
   });
 
@@ -339,22 +391,37 @@ describe('webRequestBodySource', () => {
 
 describe('closeNodeConnectionAfterResponse', () => {
   /** A socket double recording what the lingering close does to it. */
-  function fakeSocket(): EventEmitter & { ended: number; destroyed: boolean; bytesRead: number; destroySoon?: () => void; end(): void; destroy(): void } {
+  function fakeSocket(): EventEmitter & {
+    ended: number;
+    destroyed: boolean;
+    bytesRead: number;
+    destroySoon?: () => void;
+    end(): void;
+    destroy(): void;
+  } {
     const socket = Object.assign(new EventEmitter(), {
       ended: 0,
       destroyed: false,
       bytesRead: 100,
-      end(): void { socket.ended += 1; },
-      destroy(): void { socket.destroyed = true; },
+      end(): void {
+        socket.ended += 1;
+      },
+      destroy(): void {
+        socket.destroyed = true;
+      },
     });
     return socket;
   }
 
-  function fakeResponse(headersSent = false): EventEmitter & { headersSent: boolean; headers: Record<string, string>; setHeader(name: string, value: string): void } {
+  function fakeResponse(
+    headersSent = false,
+  ): EventEmitter & { headersSent: boolean; headers: Record<string, string>; setHeader(name: string, value: string): void } {
     const response = Object.assign(new EventEmitter(), {
       headersSent,
       headers: {} as Record<string, string>,
-      setHeader(name: string, value: string): void { response.headers[name] = value; },
+      setHeader(name: string, value: string): void {
+        response.headers[name] = value;
+      },
     });
     return response;
   }
@@ -362,7 +429,9 @@ describe('closeNodeConnectionAfterResponse', () => {
   test('HTTP/1.1: says close, and takes over destroySoon with a lingering close', async () => {
     const socket = fakeSocket();
     const request = Object.assign(new PassThrough(), { httpVersionMajor: 1, socket });
-    request.on('readable', () => { /* the paused-mode reader a streamed route leaves behind */ });
+    request.on('readable', () => {
+      /* the paused-mode reader a streamed route leaves behind */
+    });
     const response = fakeResponse();
     closeNodeConnectionAfterResponse(request, response);
     expect(response.headers).toEqual({ connection: 'close' });
@@ -407,7 +476,13 @@ describe('closeNodeConnectionAfterResponse', () => {
     const closes: Array<number | undefined> = [];
     const request = Object.assign(new PassThrough(), {
       httpVersionMajor: 2,
-      stream: { close: (code?: number) => { closes.push(code); }, closed: false, destroyed: false },
+      stream: {
+        close: (code?: number) => {
+          closes.push(code);
+        },
+        closed: false,
+        destroyed: false,
+      },
     });
     const response = fakeResponse();
     closeNodeConnectionAfterResponse(request, response);
@@ -426,11 +501,17 @@ describe('deferContinueUntilBodyRead', () => {
   test('holds the 100 back and hands the request on; the first read sends it, once', () => {
     const server = fakeServer();
     const handled: object[] = [];
-    server.on('request', (request: object) => { handled.push(request); });
+    server.on('request', (request: object) => {
+      handled.push(request);
+    });
     deferContinueUntilBodyRead(server as unknown as ContinueServer);
     let continues = 0;
     const request = {};
-    server.emit('checkContinue', request, { writeContinue: () => { continues += 1; } });
+    server.emit('checkContinue', request, {
+      writeContinue: () => {
+        continues += 1;
+      },
+    });
     expect(handled).toEqual([request]);
     expect(continues).toBe(0);
     sendDeferredContinue(request);
@@ -438,9 +519,11 @@ describe('deferContinueUntilBodyRead', () => {
     expect(continues).toBe(1);
   });
 
-  test('leaves an application\'s own checkContinue listener alone', () => {
+  test("leaves an application's own checkContinue listener alone", () => {
     const server = fakeServer();
-    const own = (): void => { /* the application decides */ };
+    const own = (): void => {
+      /* the application decides */
+    };
     server.on('checkContinue', own);
     deferContinueUntilBodyRead(server as unknown as ContinueServer);
     expect(server.listeners('checkContinue')).toEqual([own]);

@@ -249,7 +249,7 @@ export type SingletonConfigDefaults = Pick<
  */
 const ABSENT_SINGLETON_LEASE_KEYS: AbsentLeaseKeys = {
   'actor-ts.cluster.singleton.lease-name':
-    'a singleton\'s lease is named <system>-singleton-<type>, one per singleton, and one name for the block would '
+    "a singleton's lease is named <system>-singleton-<type>, one per singleton, and one name for the block would "
     + 'put every singleton on one record; pass a lease built in code with withLease(...) to choose its name',
 };
 
@@ -304,8 +304,6 @@ export function readSingletonOptionsFromConfig(config: Config): SingletonConfigD
  * {@link StartSingletonOptionsBuilder} OR a plain (partial)
  * {@link StartSingletonOptionsType} object.
  */
-export type StartSingletonOptions<T> =
-  | StartSingletonOptionsBuilder<T>
-  | Partial<StartSingletonOptionsType<T>>;
+export type StartSingletonOptions<T> = StartSingletonOptionsBuilder<T> | Partial<StartSingletonOptionsType<T>>;
 /** Value alias so `StartSingletonOptions.create()` / `new StartSingletonOptions()` resolve to the builder. */
 export const StartSingletonOptions = StartSingletonOptionsBuilder;

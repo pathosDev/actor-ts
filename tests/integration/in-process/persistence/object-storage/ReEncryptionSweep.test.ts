@@ -49,7 +49,11 @@ import {
   OBJECT_STORAGE_SNAPSHOT_NAMESPACE,
 } from '../../../../../src/persistence/Constants.js';
 import type { EncryptionConfig, IntegrityConfig } from '../../../../../src/persistence/PersistenceOptions.js';
-import type { ObjectStorageBackend, ObjectFetched, ObjectInfo } from '../../../../../src/persistence/object-storage/ObjectStorageBackend.js';
+import type {
+  ObjectStorageBackend,
+  ObjectFetched,
+  ObjectInfo,
+} from '../../../../../src/persistence/object-storage/ObjectStorageBackend.js';
 import { some, type Option } from '../../../../../src/util/Option.js';
 
 let dir: string;
@@ -75,14 +79,16 @@ let dir: string;
  */
 const TEMP_TREE_BUDGET_MS = 30_000;
 
-beforeEach(
-  () => { dir = mkdtempSync(join(tmpdir(), 'actor-ts-reencrypt-')); },
-  TEMP_TREE_BUDGET_MS,
-);
-afterEach(
-  () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } },
-  TEMP_TREE_BUDGET_MS,
-);
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'actor-ts-reencrypt-'));
+}, TEMP_TREE_BUDGET_MS);
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+}, TEMP_TREE_BUDGET_MS);
 
 const v0 = new Uint8Array(32).fill(0xa0);
 const v1 = new Uint8Array(32).fill(0xa1);
@@ -110,14 +116,11 @@ const ringV1Only: EncryptionConfig = {
 
 describe('reEncryptObjectStorage', () => {
   test('rewrites v0-stamped bodies to v1, then post-sweep config can drop v0 entirely', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
 
     // Stage 1: write three snapshots under v0.
-    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const v0Store = new ObjectStorageSnapshotStore(v0StoreOptions);
     await v0Store.save('user-1', 1, { balance: 100 });
     await v0Store.save('user-1', 2, { balance: 110 });
@@ -126,8 +129,8 @@ describe('reEncryptObjectStorage', () => {
     // Stage 2: sweep with v1 as active, v0 retired.
     const result = await reEncryptObjectStorage(backend, {
       keyPrefix: '',
-      keyring: ringV1ActiveV0Retired.mode === 'client-aes256-gcm'
-        && 'masterKeys' in ringV1ActiveV0Retired
+      keyring:
+        ringV1ActiveV0Retired.mode === 'client-aes256-gcm' && 'masterKeys' in ringV1ActiveV0Retired
           ? ringV1ActiveV0Retired.masterKeys
           : (null as never),
       info,
@@ -138,9 +141,7 @@ describe('reEncryptObjectStorage', () => {
 
     // Stage 3: drop the retired entry — the corpus is now decryptable
     // with v1 alone.
-    const v1StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV1Only);
+    const v1StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV1Only);
     const v1Store = new ObjectStorageSnapshotStore(v1StoreOptions);
     const u1 = await v1Store.loadLatest<{ balance: number }>('user-1');
     const u2 = await v1Store.loadLatest<{ balance: number }>('user-2');
@@ -149,27 +150,28 @@ describe('reEncryptObjectStorage', () => {
   });
 
   test('second sweep is a pure skip-pass (idempotent)', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const v0Store = new ObjectStorageSnapshotStore(v0StoreOptions);
     await v0Store.save('pid-1', 1, { x: 1 });
     await v0Store.save('pid-2', 1, { x: 2 });
 
-    const ringV1V0Retired = (ringV1ActiveV0Retired as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ringV1V0Retired = (
+      ringV1ActiveV0Retired as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>
+    ).masterKeys;
 
     const first = await reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring: ringV1V0Retired, info,
+      keyPrefix: '',
+      keyring: ringV1V0Retired,
+      info,
     });
     expect(first.rewrote).toBe(2);
 
     const second = await reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring: ringV1V0Retired, info,
+      keyPrefix: '',
+      keyring: ringV1V0Retired,
+      info,
     });
     expect(second.scanned).toBe(2);
     expect(second.rewrote).toBe(0);
@@ -177,56 +179,50 @@ describe('reEncryptObjectStorage', () => {
   });
 
   test('legacy unversioned bodies are rewritten to versioned active bodies', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
 
     // Write under the legacy single-masterKey shape (no version byte
     // in the manifest — pre-#8 wire format).
     const legacyConfig: EncryptionConfig = {
-      mode: 'client-aes256-gcm', masterKey: v0, info,
+      mode: 'client-aes256-gcm',
+      masterKey: v0,
+      info,
     };
-    const legacyStoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(legacyConfig);
+    const legacyStoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(legacyConfig);
     const legacyStore = new ObjectStorageSnapshotStore(legacyStoreOptions);
     await legacyStore.save('legacy-1', 1, { v: 'old' });
 
     // Sweep — keyring's v0 retired matches the legacy implicit-v0 path,
     // active becomes v1.
-    const ring = (ringV1ActiveV0Retired as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ring = (ringV1ActiveV0Retired as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>)
+      .masterKeys;
     const result = await reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring: ring, info,
+      keyPrefix: '',
+      keyring: ring,
+      info,
     });
     expect(result.rewrote).toBe(1);
 
     // Now the body should decrypt cleanly under v1-only.
-    const v1StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV1Only);
+    const v1StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV1Only);
     const v1Store = new ObjectStorageSnapshotStore(v1StoreOptions);
     const loaded = await v1Store.loadLatest<{ v: string }>('legacy-1');
     expect(loaded.toNullable()?.state).toEqual({ v: 'old' });
   });
 
   test('progress callback fires for every scanned object', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('a', 1, { x: 1 });
     await store.save('b', 1, { x: 2 });
     await store.save('c', 1, { x: 3 });
 
     const events: string[] = [];
-    const ring = (ringV1ActiveV0Retired as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ring = (ringV1ActiveV0Retired as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>)
+      .masterKeys;
     await reEncryptObjectStorage(backend, {
       keyPrefix: '',
       keyring: ring,
@@ -240,19 +236,15 @@ describe('reEncryptObjectStorage', () => {
   });
 
   test('skip predicate excludes matched keys from the sweep', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('keep', 1, { x: 1 });
     await store.save('skip', 1, { x: 2 });
 
-    const ring = (ringV1ActiveV0Retired as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ring = (ringV1ActiveV0Retired as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>)
+      .masterKeys;
     const result = await reEncryptObjectStorage(backend, {
       keyPrefix: '',
       keyring: ring,
@@ -264,14 +256,15 @@ describe('reEncryptObjectStorage', () => {
   });
 
   test('rejects invalid activeVersion in the keyring', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: '',
-      keyring: { active: { version: 999, key: v0 } },
-      info,
-    })).rejects.toThrow(/version must be an integer in/);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: '',
+        keyring: { active: { version: 999, key: v0 } },
+        info,
+      }),
+    ).rejects.toThrow(/version must be an integer in/);
   });
 });
 
@@ -292,16 +285,12 @@ describe('reEncryptObjectStorage — #108 info rotation', () => {
   /** Ring whose active version equals the one the corpus was written under. */
   const sameVersionRing = { active: { version: 1, key: v1 } };
 
-  async function writeCorpus(
-    backend: FilesystemObjectStorageBackend, hkdfInfo: string,
-  ): Promise<void> {
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption({
-        mode: 'client-aes256-gcm',
-        masterKeys: sameVersionRing,
-        info: hkdfInfo,
-      });
+  async function writeCorpus(backend: FilesystemObjectStorageBackend, hkdfInfo: string): Promise<void> {
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption({
+      mode: 'client-aes256-gcm',
+      masterKeys: sameVersionRing,
+      info: hkdfInfo,
+    });
     const store = new ObjectStorageSnapshotStore(storeOptions);
     await store.save('user-1', 1, { balance: 100 });
     await store.save('user-2', 1, { balance: 200 });
@@ -364,12 +353,14 @@ describe('reEncryptObjectStorage — #108 info rotation', () => {
     const backend = new FilesystemObjectStorageBackend(backendOptions);
     await writeCorpus(backend, 'some/third/context/v1');
 
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: '',
-      keyring: sameVersionRing,
-      info: oldInfo,
-      newInfo,
-    })).rejects.toThrow();
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: '',
+        keyring: sameVersionRing,
+        info: oldInfo,
+        newInfo,
+      }),
+    ).rejects.toThrow();
   });
 
   test('newInfo equal to info leaves the fast-path intact', async () => {
@@ -441,16 +432,18 @@ describe('reEncryptObjectStorage — #1048 info is refused before the corpus is 
   test('an empty info is refused the same way', async () => {
     const calls: string[] = [];
     const backend = countingBackend(await corpusAtNewInfo(), calls);
-    await expect(reEncryptObjectStorage(backend, { keyPrefix: '', keyring: sameVersionRing, info: '', newInfo }))
-      .rejects.toThrow(/info must be a non-empty string/);
+    await expect(reEncryptObjectStorage(backend, { keyPrefix: '', keyring: sameVersionRing, info: '', newInfo })).rejects.toThrow(
+      /info must be a non-empty string/,
+    );
     expect(calls).toEqual([]);
   });
 
   test('an explicitly empty newInfo is refused rather than becoming the write context', async () => {
     const calls: string[] = [];
     const backend = countingBackend(await corpusAtNewInfo(), calls);
-    await expect(reEncryptObjectStorage(backend, { keyPrefix: '', keyring: sameVersionRing, info: newInfo, newInfo: '' }))
-      .rejects.toThrow(/newInfo must be a non-empty string/);
+    await expect(
+      reEncryptObjectStorage(backend, { keyPrefix: '', keyring: sameVersionRing, info: newInfo, newInfo: '' }),
+    ).rejects.toThrow(/newInfo must be a non-empty string/);
     expect(calls).toEqual([]);
   });
 });
@@ -459,22 +452,17 @@ describe('reEncryptObjectStorage — #1048 info is refused before the corpus is 
 
 describe('reEncryptObjectStorage — #109 resume + completeness', () => {
   test('persists progress every saveProgressEveryN rewrites and clears on success', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const v0Store = new ObjectStorageSnapshotStore(v0StoreOptions);
     for (let i = 0; i < 6; i++) await v0Store.save(`pid-${i}`, 1, { x: i });
 
-    const { InMemoryReEncryptProgressStore } = await import(
-      '../../../../../src/persistence/object-storage/ReEncryptionSweep.js'
-    );
+    const { InMemoryReEncryptProgressStore } = await import('../../../../../src/persistence/object-storage/ReEncryptionSweep.js');
     const progress = new InMemoryReEncryptProgressStore();
-    const ringV1V0Retired = (ringV1ActiveV0Retired as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ringV1V0Retired = (
+      ringV1ActiveV0Retired as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>
+    ).masterKeys;
 
     await reEncryptObjectStorage(backend, {
       keyPrefix: '',
@@ -490,22 +478,17 @@ describe('reEncryptObjectStorage — #109 resume + completeness', () => {
   });
 
   test('resumes from saved lastKey, skipping already-processed items', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const v0Store = new ObjectStorageSnapshotStore(v0StoreOptions);
     for (let i = 0; i < 5; i++) await v0Store.save(`pid-${i}`, 1, { x: i });
 
-    const { InMemoryReEncryptProgressStore } = await import(
-      '../../../../../src/persistence/object-storage/ReEncryptionSweep.js'
-    );
+    const { InMemoryReEncryptProgressStore } = await import('../../../../../src/persistence/object-storage/ReEncryptionSweep.js');
     const progress = new InMemoryReEncryptProgressStore();
-    const ringV1V0Retired = (ringV1ActiveV0Retired as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ringV1V0Retired = (
+      ringV1ActiveV0Retired as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>
+    ).masterKeys;
 
     // Pre-seed progress as if the first run crashed after processing
     // pid-0 + pid-1 (so lastKey points to pid-1's key).
@@ -525,53 +508,49 @@ describe('reEncryptObjectStorage — #109 resume + completeness', () => {
   });
 
   test('keyring-completeness pre-check refuses to start when a version is missing', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
     // Write bodies under v0.
-    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const v0Store = new ObjectStorageSnapshotStore(v0StoreOptions);
     await v0Store.save('pid-A', 1, { x: 1 });
 
     // Try sweeping with a keyring that has only v1 (no retired v0).
     // The bodies are stamped v0, decoder couldn't decrypt them — but
     // we want to fail BEFORE touching the corpus.
-    const ringV1NoRetired = (ringV1Only as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ringV1NoRetired = (ringV1Only as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>)
+      .masterKeys;
 
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: '',
-      keyring: ringV1NoRetired,
-      info,
-    })).rejects.toThrow(/keyring is incomplete/);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: '',
+        keyring: ringV1NoRetired,
+        info,
+      }),
+    ).rejects.toThrow(/keyring is incomplete/);
   });
 
   test('completeness check can be disabled for operators with independent assurance', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const v0Store = new ObjectStorageSnapshotStore(v0StoreOptions);
     await v0Store.save('pid-A', 1, { x: 1 });
 
-    const ringV1NoRetired = (ringV1Only as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ringV1NoRetired = (ringV1Only as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>)
+      .masterKeys;
 
     // With verifyKeyringCompleteness: false, the sweep proceeds and
     // eventually fails at the decode step (not the pre-check) — but
     // not at the boundary.  Confirms the toggle works.
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: '',
-      keyring: ringV1NoRetired,
-      info,
-      verifyKeyringCompleteness: false,
-    })).rejects.toThrow(/no master key registered for version 0/);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: '',
+        keyring: ringV1NoRetired,
+        info,
+        verifyKeyringCompleteness: false,
+      }),
+    ).rejects.toThrow(/no master key registered for version 0/);
   });
 
   // #1353.  The `??` default is clamped to the corpus, the explicit
@@ -580,19 +559,16 @@ describe('reEncryptObjectStorage — #109 resume + completeness', () => {
   // The rolling-migration runbook suggests `sampleSize: 200` verbatim,
   // which made every bucket holding fewer than 200 objects a TypeError.
   test('a sampleSize larger than the corpus samples every object instead of walking off the end', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const v0Store = new ObjectStorageSnapshotStore(v0StoreOptions);
     await v0Store.save('pid-A', 1, { x: 1 });
     await v0Store.save('pid-B', 1, { x: 2 });
 
-    const ringV1V0Retired = (ringV1ActiveV0Retired as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ringV1V0Retired = (
+      ringV1ActiveV0Retired as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>
+    ).masterKeys;
 
     // Two objects, the runbook's suggested override.
     const result = await reEncryptObjectStorage(backend, {
@@ -606,24 +582,23 @@ describe('reEncryptObjectStorage — #109 resume + completeness', () => {
 
     // The oversized sample still did its job: a ring missing the
     // retired v0 is refused, not waved through.
-    const ringV1NoRetired = (ringV1Only as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ringV1NoRetired = (ringV1Only as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>)
+      .masterKeys;
     const otherDirBackend = new FilesystemObjectStorageBackend(
       FilesystemObjectStorageOptions.create().withDir(mkdtempSync(join(tmpdir(), 'actor-ts-reencrypt-'))),
     );
     const staleStore = new ObjectStorageSnapshotStore(
-      ObjectStorageSnapshotStoreOptions.create()
-        .withBackend(otherDirBackend)
-        .withEncryption(ringV0Only),
+      ObjectStorageSnapshotStoreOptions.create().withBackend(otherDirBackend).withEncryption(ringV0Only),
     );
     await staleStore.save('pid-C', 1, { x: 3 });
-    await expect(reEncryptObjectStorage(otherDirBackend, {
-      keyPrefix: '',
-      keyring: ringV1NoRetired,
-      info,
-      sampleSize: 200,
-    })).rejects.toThrow(/keyring is incomplete/);
+    await expect(
+      reEncryptObjectStorage(otherDirBackend, {
+        keyPrefix: '',
+        keyring: ringV1NoRetired,
+        info,
+        sampleSize: 200,
+      }),
+    ).rejects.toThrow(/keyring is incomplete/);
   });
 
   // The two dereference sites in the sampler are `options.skip?.(item.key)`
@@ -631,19 +606,16 @@ describe('reEncryptObjectStorage — #109 resume + completeness', () => {
   // first when no predicate is passed, so a skip predicate is what
   // reaches it.  Pins both.
   test('a sampleSize larger than the corpus is safe with a skip predicate too', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
-    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(ringV0Only);
+    const v0StoreOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(backend).withEncryption(ringV0Only);
     const v0Store = new ObjectStorageSnapshotStore(v0StoreOptions);
     await v0Store.save('pid-A', 1, { x: 1 });
     await v0Store.save('pid-B', 1, { x: 2 });
 
-    const ringV1V0Retired = (ringV1ActiveV0Retired as Extract<
-      EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }
-    >).masterKeys;
+    const ringV1V0Retired = (
+      ringV1ActiveV0Retired as Extract<EncryptionConfig, { mode: 'client-aes256-gcm' } & { masterKeys: unknown }>
+    ).masterKeys;
 
     const result = await reEncryptObjectStorage(backend, {
       keyPrefix: '',
@@ -679,7 +651,7 @@ class MalformedKeyBackend implements ObjectStorageBackend {
   constructor(private readonly keys: string[]) {}
 
   async list(): Promise<ObjectInfo[]> {
-    return this.keys.map(key => ({ key, size: 1, lastModified: new Date(0) }));
+    return this.keys.map((key) => ({ key, size: 1, lastModified: new Date(0) }));
   }
   async get(key: string): Promise<Option<ObjectFetched>> {
     this.fetched.push(key);
@@ -700,13 +672,13 @@ describe('reEncryptObjectStorage — malformed keys from list() (#123)', () => {
   const keyring = { active: { version: 1, key: v1 }, retired: [{ version: 0, key: v0 }] };
 
   /** Runs the sweep and returns the `ReEncryptIncompleteError` it must throw. */
-  const expectIncomplete = async (
-    backend: ObjectStorageBackend,
-    keyPrefix: string,
-  ): Promise<ReEncryptIncompleteError> => {
+  const expectIncomplete = async (backend: ObjectStorageBackend, keyPrefix: string): Promise<ReEncryptIncompleteError> => {
     try {
       await reEncryptObjectStorage(backend, {
-        keyPrefix, keyring, info, verifyKeyringCompleteness: false,
+        keyPrefix,
+        keyring,
+        info,
+        verifyKeyringCompleteness: false,
       });
     } catch (thrown) {
       if (thrown instanceof ReEncryptIncompleteError) return thrown;
@@ -784,7 +756,10 @@ describe('reEncryptObjectStorage — malformed keys from list() (#123)', () => {
     // is what it stopped doing.
     const backend = new MalformedKeyBackend(['vendor/export/dump.csv', 'user-1/snap']);
     const result = await reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring, info, verifyKeyringCompleteness: false,
+      keyPrefix: '',
+      keyring,
+      info,
+      verifyKeyringCompleteness: false,
       skip: (key) => key.startsWith('vendor/'),
     });
 
@@ -796,7 +771,10 @@ describe('reEncryptObjectStorage — malformed keys from list() (#123)', () => {
     // The guard must not turn into a blanket refusal.
     const backend = new MalformedKeyBackend(['user-1/snap-1', 'user-2/snap-1']);
     const result = await reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring, info, verifyKeyringCompleteness: false,
+      keyPrefix: '',
+      keyring,
+      info,
+      verifyKeyringCompleteness: false,
     });
 
     expect(result.skippedMalformedKey).toBe(0);
@@ -827,19 +805,18 @@ describe('reEncryptObjectStorage — write path and sweep agree on every key (#7
    */
   const candidateKeys = [
     'user-1/snap.json',
-    'user 1/snap.json',                                   // space
-    'a..b/snap.json',                                     // dots that are not a segment
-    'ünïcodé/snap.json',                   // 2-byte UTF-8
-    'ユーザー/snap.json',                 // 3-byte UTF-8
-    'dm-channel-alice|bob/snap.json',                     // a documented legitimate pid shape
-    `pid${String.fromCharCode(1)}x/snap.json`,            // SOH — POSIX-legal, sweep-hostile
-    `pid${String.fromCharCode(10)}y/snap.json`,           // newline
-    `pid${String.fromCharCode(127)}z/snap.json`,          // DEL — the one NTFS also permits
+    'user 1/snap.json', // space
+    'a..b/snap.json', // dots that are not a segment
+    'ünïcodé/snap.json', // 2-byte UTF-8
+    'ユーザー/snap.json', // 3-byte UTF-8
+    'dm-channel-alice|bob/snap.json', // a documented legitimate pid shape
+    `pid${String.fromCharCode(1)}x/snap.json`, // SOH — POSIX-legal, sweep-hostile
+    `pid${String.fromCharCode(10)}y/snap.json`, // newline
+    `pid${String.fromCharCode(127)}z/snap.json`, // DEL — the one NTFS also permits
   ];
 
   test('every key the filesystem backend accepts is one the sweep processes', async () => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const backend = new FilesystemObjectStorageBackend(backendOptions);
 
     const accepted: string[] = [];
@@ -850,7 +827,9 @@ describe('reEncryptObjectStorage — write path and sweep agree on every key (#7
       try {
         await backend.put(key, new Uint8Array([1, 2, 3, 4, 5]));
         accepted.push(key);
-      } catch { /* not writable here — nothing to agree about */ }
+      } catch {
+        /* not writable here — nothing to agree about */
+      }
     }
     // The corpus has to contain something, or the assertion below is vacuous.
     expect(accepted).toContain('user-1/snap.json');
@@ -858,7 +837,10 @@ describe('reEncryptObjectStorage — write path and sweep agree on every key (#7
 
     // No throw is the assertion: a single malformed key fails the sweep now.
     const result = await reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring, info, verifyKeyringCompleteness: false,
+      keyPrefix: '',
+      keyring,
+      info,
+      verifyKeyringCompleteness: false,
     });
     expect(result.skippedMalformedKey).toBe(0);
     expect(result.scanned).toBe(accepted.length);
@@ -880,7 +862,10 @@ describe('reEncryptObjectStorage — the default pid extractor refuses ambiguous
 
   const sweep = async (backend: ObjectStorageBackend, keyPrefix: string): Promise<void> => {
     await reEncryptObjectStorage(backend, {
-      keyPrefix, keyring, info, verifyKeyringCompleteness: false,
+      keyPrefix,
+      keyring,
+      info,
+      verifyKeyringCompleteness: false,
     });
   };
 
@@ -909,8 +894,7 @@ describe('reEncryptObjectStorage — the default pid extractor refuses ambiguous
   });
 
   test('a key not under the sweep prefix at all is refused', async () => {
-    await expect(sweep(new MalformedKeyBackend(['elsewhere/user-1/snap']), 'snap/'))
-      .rejects.toThrow(ReEncryptIncompleteError);
+    await expect(sweep(new MalformedKeyBackend(['elsewhere/user-1/snap']), 'snap/')).rejects.toThrow(ReEncryptIncompleteError);
   });
 
   test('both built-in store layouts are accepted, aimed at their own namespace', async () => {
@@ -933,15 +917,9 @@ describe('reEncryptObjectStorage — the default pid extractor refuses ambiguous
     // the namespace segment, because a salt that depended on how the corpus
     // was addressed would rewrite bodies under a key the owning store never
     // derives again.
-    const backend = new MalformedKeyBackend([
-      'snap/snapshots/user-1/00000000000000000007.json',
-      'snap/state/user-2/state.json',
-    ]);
+    const backend = new MalformedKeyBackend(['snap/snapshots/user-1/00000000000000000007.json', 'snap/state/user-2/state.json']);
     await sweep(backend, 'snap/');
-    expect(backend.fetched).toEqual([
-      'snap/snapshots/user-1/00000000000000000007.json',
-      'snap/state/user-2/state.json',
-    ]);
+    expect(backend.fetched).toEqual(['snap/snapshots/user-1/00000000000000000007.json', 'snap/state/user-2/state.json']);
   });
 
   test('a persistenceId that is itself a namespace segment still reads as itself', async () => {
@@ -957,9 +935,7 @@ describe('reEncryptObjectStorage — the default pid extractor refuses ambiguous
   test('a namespace segment does not excuse a deeper level below it', async () => {
     // Reading past the namespace widens what resolves; it does not relax the
     // one-segment rule underneath.  Pre-#747 this yielded 'tenant'.
-    const backend = new MalformedKeyBackend([
-      'snap/snapshots/tenant/user-1/00000000000000000001.json',
-    ]);
+    const backend = new MalformedKeyBackend(['snap/snapshots/tenant/user-1/00000000000000000001.json']);
     await expect(sweep(backend, 'snap/')).rejects.toThrow(ReEncryptIncompleteError);
     expect(backend.fetched).toEqual([]);
   });
@@ -969,7 +945,10 @@ describe('reEncryptObjectStorage — the default pid extractor refuses ambiguous
     // not a cap on what the sweep can handle.
     const backend = new MalformedKeyBackend(['snap/tenant/user-1/00000000000000000001.json']);
     const result = await reEncryptObjectStorage(backend, {
-      keyPrefix: 'snap/', keyring, info, verifyKeyringCompleteness: false,
+      keyPrefix: 'snap/',
+      keyring,
+      info,
+      verifyKeyringCompleteness: false,
       pidFromKey: (key) => key.split('/').slice(1, 3).join('/'),
     });
 
@@ -979,10 +958,17 @@ describe('reEncryptObjectStorage — the default pid extractor refuses ambiguous
 
   test('a custom pidFromKey that throws is counted rather than crashing the sweep', async () => {
     const backend = new MalformedKeyBackend(['user-1/snap']);
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring, info, verifyKeyringCompleteness: false,
-      pidFromKey: () => { throw new Error('unrecognised layout'); },
-    })).rejects.toThrow(ReEncryptIncompleteError);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: '',
+        keyring,
+        info,
+        verifyKeyringCompleteness: false,
+        pidFromKey: () => {
+          throw new Error('unrecognised layout');
+        },
+      }),
+    ).rejects.toThrow(ReEncryptIncompleteError);
   });
 });
 
@@ -1001,17 +987,29 @@ describe('reEncryptObjectStorage — a refused pass leaves no resume state (#747
     await progress.save({ lastKey: 'AAA-earlier-run', processedCount: 10 });
     const backend = new MalformedKeyBackend(['aaa/nested/snap']);
 
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring, info, verifyKeyringCompleteness: false, progress,
-    })).rejects.toThrow(ReEncryptIncompleteError);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: '',
+        keyring,
+        info,
+        verifyKeyringCompleteness: false,
+        progress,
+      }),
+    ).rejects.toThrow(ReEncryptIncompleteError);
 
     // Had the resume state survived, the re-run would start past the bad key
     // and return a result reading `skippedMalformedKey: 0` — a clean verdict
     // on the corpus that just failed.
     expect(await progress.load()).toEqual({ lastKey: null, processedCount: 0 });
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring, info, verifyKeyringCompleteness: false, progress,
-    })).rejects.toThrow(ReEncryptIncompleteError);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: '',
+        keyring,
+        info,
+        verifyKeyringCompleteness: false,
+        progress,
+      }),
+    ).rejects.toThrow(ReEncryptIncompleteError);
   });
 });
 
@@ -1044,10 +1042,14 @@ describe('reEncryptObjectStorage — #739 integrity-tagged bodies', () => {
   const keyringV1 = { active: { version: 1, key: v1 } };
   const hmac: IntegrityConfig = { mode: 'hmac-sha256', integrityKey };
   const encryptionV0 = {
-    mode: 'client-aes256-gcm', masterKeys: keyringV0, info: stateInfo,
+    mode: 'client-aes256-gcm',
+    masterKeys: keyringV0,
+    info: stateInfo,
   } as const;
   const rotatedEncryption = {
-    mode: 'client-aes256-gcm', masterKeys: keyringV1, info: stateInfo,
+    mode: 'client-aes256-gcm',
+    masterKeys: keyringV1,
+    info: stateInfo,
   } as const;
   const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
 
@@ -1059,16 +1061,13 @@ describe('reEncryptObjectStorage — #739 integrity-tagged bodies', () => {
     // No `prefix`: the `state/` the keys below carry is the namespace the
     // store owns (#716), so setting a prefix of the same name would nest one
     // inside the other.
-    const storeOptions = ObjectStorageDurableStateStoreOptions.create()
-      .withBackend(backend)
-      .withEncryption(encryption);
+    const storeOptions = ObjectStorageDurableStateStoreOptions.create().withBackend(backend).withEncryption(encryption);
     if (integrity) storeOptions.withIntegrity(integrity);
     return new ObjectStorageDurableStateStore(storeOptions);
   }
 
   function freshBackend(): FilesystemObjectStorageBackend {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     return new FilesystemObjectStorageBackend(backendOptions);
   }
 
@@ -1094,10 +1093,8 @@ describe('reEncryptObjectStorage — #739 integrity-tagged bodies', () => {
 
     // …and v0 can now be dropped, which is the entire point of the sweep.
     const afterRotation = durableStateStore(backend, rotatedEncryption, hmac);
-    expect((await afterRotation.load<{ balance: number }>('user-1')).toNullable()?.state)
-      .toEqual({ balance: 100 });
-    expect((await afterRotation.load<{ balance: number }>('user-2')).toNullable()?.state)
-      .toEqual({ balance: 500 });
+    expect((await afterRotation.load<{ balance: number }>('user-1')).toNullable()?.state).toEqual({ balance: 100 });
+    expect((await afterRotation.load<{ balance: number }>('user-2')).toNullable()?.state).toEqual({ balance: 500 });
   });
 
   test('a tagged corpus without the integrity option is refused before the loop starts', async () => {
@@ -1112,12 +1109,14 @@ describe('reEncryptObjectStorage — #739 integrity-tagged bodies', () => {
     await backend.put('state/plain/raw.json', plain);
 
     const events: string[] = [];
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: 'state/',
-      keyring: keyringV1RetiringV0,
-      info: stateInfo,
-      onProgress: (e) => events.push(e.action),
-    })).rejects.toThrow(/carry an integrity HMAC \(#116\) but no integrity key was resolved/);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: 'state/',
+        keyring: keyringV1RetiringV0,
+        info: stateInfo,
+        onProgress: (e) => events.push(e.action),
+      }),
+    ).rejects.toThrow(/carry an integrity HMAC \(#116\) but no integrity key was resolved/);
     expect(events).toEqual([]);
   });
 
@@ -1130,12 +1129,14 @@ describe('reEncryptObjectStorage — #739 integrity-tagged bodies', () => {
 
     // Fail-closed: from here a body written before integrity and a body
     // whose tag was stripped look exactly alike (#579).
-    await expect(reEncryptObjectStorage(backend, {
-      keyPrefix: 'state/',
-      keyring: keyringV1RetiringV0,
-      info: stateInfo,
-      integrity: hmac,
-    })).rejects.toThrow(/no integrity tag but an integrityKey was supplied/);
+    await expect(
+      reEncryptObjectStorage(backend, {
+        keyPrefix: 'state/',
+        keyring: keyringV1RetiringV0,
+        info: stateInfo,
+        integrity: hmac,
+      }),
+    ).rejects.toThrow(/no integrity tag but an integrityKey was supplied/);
   });
 
   test('allowUntaggedBodies sweeps a half-migrated corpus without promoting anything', async () => {
@@ -1165,10 +1166,8 @@ describe('reEncryptObjectStorage — #739 integrity-tagged bodies', () => {
     // Both halves still read back under the configuration that wrote them.
     const taggedAfter = durableStateStore(backend, rotatedEncryption, hmac);
     const untaggedAfter = durableStateStore(backend, rotatedEncryption);
-    expect((await taggedAfter.load<{ v: number }>('tagged-1')).toNullable()?.state)
-      .toEqual({ v: 1 });
-    expect((await untaggedAfter.load<{ v: number }>('untagged-1')).toNullable()?.state)
-      .toEqual({ v: 2 });
+    expect((await taggedAfter.load<{ v: number }>('tagged-1')).toNullable()?.state).toEqual({ v: 1 });
+    expect((await untaggedAfter.load<{ v: number }>('untagged-1')).toNullable()?.state).toEqual({ v: 2 });
   });
 
   test('an unencrypted tagged body is bound to its storage key, then left alone', async () => {

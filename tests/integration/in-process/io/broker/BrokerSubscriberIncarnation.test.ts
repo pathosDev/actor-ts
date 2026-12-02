@@ -40,16 +40,34 @@ type IncarnationCommand = SubscribeCommand | FanOutCommand | GateCommand | Flush
 type IncarnationOptions = BrokerCommonOptionsType & { readonly endpoint?: string };
 
 class IncarnationBroker extends BrokerActor<IncarnationOptions, IncarnationCommand, string, string> {
-  constructor(options: Partial<IncarnationOptions> = {}) { super(options); }
+  constructor(options: Partial<IncarnationOptions> = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return 'actor-ts.io.broker.incarnation'; }
-  protected builtInDefaultOptions(): Partial<IncarnationOptions> { return { endpoint: 'incarnation:1' }; }
-  protected readOptionsFromConfig(_config: Config): Partial<IncarnationOptions> { return {}; }
-  protected requiredOptions(): ReadonlyArray<keyof IncarnationOptions> { return ['endpoint']; }
-  protected endpointLabel(): string { return this.options.endpoint ?? '<none>'; }
-  protected async connectImplementation(): Promise<void> { /* nothing to open */ }
-  protected async disconnectImplementation(): Promise<void> { /* nothing to close */ }
-  protected async dispatchOutgoing(): Promise<void> { /* never sends */ }
+  protected configKey(): string {
+    return 'actor-ts.io.broker.incarnation';
+  }
+  protected builtInDefaultOptions(): Partial<IncarnationOptions> {
+    return { endpoint: 'incarnation:1' };
+  }
+  protected readOptionsFromConfig(_config: Config): Partial<IncarnationOptions> {
+    return {};
+  }
+  protected requiredOptions(): ReadonlyArray<keyof IncarnationOptions> {
+    return ['endpoint'];
+  }
+  protected endpointLabel(): string {
+    return this.options.endpoint ?? '<none>';
+  }
+  protected async connectImplementation(): Promise<void> {
+    /* nothing to open */
+  }
+  protected async disconnectImplementation(): Promise<void> {
+    /* nothing to close */
+  }
+  protected async dispatchOutgoing(): Promise<void> {
+    /* never sends */
+  }
 
   protected override onCommand(command: IncarnationCommand): void | Promise<void> {
     return match(command)
@@ -78,8 +96,12 @@ class IncarnationBroker extends BrokerActor<IncarnationOptions, IncarnationComma
     command.done();
   }
 
-  publicSubscriberCount(topic: string): number { return this.subscriberCountForTopic(topic); }
-  publicPrune(ref: ActorRef<unknown>): boolean { return this.pruneTerminatedSubscriber(ref); }
+  publicSubscriberCount(topic: string): number {
+    return this.subscriberCountForTopic(topic);
+  }
+  publicPrune(ref: ActorRef<unknown>): boolean {
+    return this.pruneTerminatedSubscriber(ref);
+  }
 }
 
 class ProbeActor extends Actor<unknown> {
@@ -111,10 +133,13 @@ async function respawnWhileBrokerIsHeld(
   systems.push(system);
 
   let broker!: IncarnationBroker;
-  const ref = system.spawnAnonymous(() => {
-    broker = new IncarnationBroker();
-    return broker as unknown as Actor<IncarnationCommand>;
-  }, brokerOptions as ActorOptions<unknown> | undefined) as ActorRef<IncarnationCommand>;
+  const ref = system.spawnAnonymous(
+    () => {
+      broker = new IncarnationBroker();
+      return broker as unknown as Actor<IncarnationCommand>;
+    },
+    brokerOptions as ActorOptions<unknown> | undefined,
+  ) as ActorRef<IncarnationCommand>;
 
   const first = system.spawn(ProbeActor, 'subscriber');
   ref.tell({ kind: 'subscribe', topic: 'a', subscriber: first });
@@ -123,19 +148,27 @@ async function respawnWhileBrokerIsHeld(
   });
 
   let open!: () => void;
-  ref.tell({ kind: 'gate', open: new Promise<void>((resolve) => { open = resolve; }) });
+  ref.tell({
+    kind: 'gate',
+    open: new Promise<void>((resolve) => {
+      open = resolve;
+    }),
+  });
   try {
     expect(await gracefulStop(first, 5_000)).toBe(true);
     // A watcher hears of the death before the parent frees the name.
     let second: ActorRef<unknown> | undefined;
-    await awaitCondition(() => {
-      try {
-        second = system.spawn(ProbeActor, 'subscriber');
-        return true;
-      } catch {
-        return false;
-      }
-    }, { label: 'the name was free again', timeoutMs: 5_000 });
+    await awaitCondition(
+      () => {
+        try {
+          second = system.spawn(ProbeActor, 'subscriber');
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      { label: 'the name was free again', timeoutMs: 5_000 },
+    );
     expect(second!.path.toString()).toBe(first.path.toString());
     expect(second!.path.uid).not.toBe(first.path.uid);
     ref.tell({ kind: 'subscribe', topic: 'a', subscriber: second! });
@@ -151,13 +184,12 @@ async function respawnWhileBrokerIsHeld(
  * the queue there as well.
  */
 function flush(ref: ActorRef<IncarnationCommand>): Promise<void> {
-  return new Promise<void>((resolve) => { ref.tell({ kind: 'flush', done: resolve }); });
+  return new Promise<void>((resolve) => {
+    ref.tell({ kind: 'flush', done: resolve });
+  });
 }
 
-async function expectOnlyTheSuccessorHears(
-  broker: IncarnationBroker,
-  ref: ActorRef<IncarnationCommand>,
-): Promise<void> {
+async function expectOnlyTheSuccessorHears(broker: IncarnationBroker, ref: ActorRef<IncarnationCommand>): Promise<void> {
   // Both queued messages have to be through before the registry is read.
   await flush(ref);
   expect(broker.publicSubscriberCount('a')).toBe(1);
@@ -171,19 +203,20 @@ async function expectOnlyTheSuccessorHears(
 }
 
 describe('BrokerActor — a re-spawned subscriber at the same name (#1238)', () => {
-  test('FIFO mailbox: the predecessor\'s Terminated is processed first, and the successor keeps its subscription', async () => {
+  test("FIFO mailbox: the predecessor's Terminated is processed first, and the successor keeps its subscription", async () => {
     const { broker, ref } = await respawnWhileBrokerIsHeld('broker-incarnation-fifo');
     await expectOnlyTheSuccessorHears(broker, ref);
   });
 
-  test('priority mailbox: the successor subscribes before the predecessor\'s Terminated, and keeps its subscription', async () => {
+  test("priority mailbox: the successor subscribes before the predecessor's Terminated, and keeps its subscription", async () => {
     // A death ranked last: the successor's subscribe overtakes it in the queue.
-    const priorityMailbox = (): PriorityMailbox<IncarnationCommand> => new PriorityMailbox<IncarnationCommand>({
-      priorityFor: (message) => {
-        if (message instanceof Terminated) return 9;
-        return (message as IncarnationCommand).kind === 'flush' ? 10 : 0;
-      },
-    });
+    const priorityMailbox = (): PriorityMailbox<IncarnationCommand> =>
+      new PriorityMailbox<IncarnationCommand>({
+        priorityFor: (message) => {
+          if (message instanceof Terminated) return 9;
+          return (message as IncarnationCommand).kind === 'flush' ? 10 : 0;
+        },
+      });
     const options = ActorOptions.create<IncarnationCommand>().withMailbox(priorityMailbox);
     const { broker, ref } = await respawnWhileBrokerIsHeld('broker-incarnation-priority', options);
     await expectOnlyTheSuccessorHears(broker, ref);

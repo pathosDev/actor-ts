@@ -16,16 +16,22 @@ import { Actor, ActorSystem } from '../../src/index.js';
 import { Cluster, ClusterOptions, InMemoryTransport, NodeAddress } from '../../src/cluster/index.js';
 import { DistributedPubSubId, DistributedPubSubOptions, Publish, Subscribe } from '../../src/cluster/pubsub/index.js';
 
-type DomainEvent = { readonly kind: string; readonly payload: unknown; };
+type DomainEvent = { readonly kind: string; readonly payload: unknown };
 
 class TopicListener extends Actor<DomainEvent> {
-  constructor(private readonly label: string) { super(); }
+  constructor(private readonly label: string) {
+    super();
+  }
   override onReceive(evt: DomainEvent): void {
     console.log(`[${this.label}] received ${evt.kind} → ${JSON.stringify(evt.payload)}`);
   }
 }
 
-async function startNode(host: string, port: number, seeds: string[] = []): Promise<{
+async function startNode(
+  host: string,
+  port: number,
+  seeds: string[] = [],
+): Promise<{
   system: ActorSystem;
   cluster: Cluster;
   mediator: import('../../src/ActorRef.js').ActorRef<Subscribe | Publish>;
@@ -58,10 +64,9 @@ async function main(): Promise<void> {
   const nodeB = await startNode('b', 7101, ['events@a:7100']);
   const nodeC = await startNode('c', 7102, ['events@a:7100']);
 
-  await waitUntil(() =>
-    nodeA.cluster.upMembers().length === 3 &&
-    nodeB.cluster.upMembers().length === 3 &&
-    nodeC.cluster.upMembers().length === 3,
+  await waitUntil(
+    () =>
+      nodeA.cluster.upMembers().length === 3 && nodeB.cluster.upMembers().length === 3 && nodeC.cluster.upMembers().length === 3,
   );
   console.log('cluster formed with 3 nodes');
 
@@ -98,8 +103,10 @@ async function main(): Promise<void> {
   nodeA.mediator.tell(new Publish('broadcast', { kind: 'SystemAnnouncement', payload: 'all clear' }));
 
   await Bun.sleep(200);
-  await nodeA.cluster.leave(); await nodeA.system.terminate();
-  await nodeC.cluster.leave(); await nodeC.system.terminate();
+  await nodeA.cluster.leave();
+  await nodeA.system.terminate();
+  await nodeC.cluster.leave();
+  await nodeC.system.terminate();
 }
 
 void main();

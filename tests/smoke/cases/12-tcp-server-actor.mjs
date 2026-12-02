@@ -27,7 +27,10 @@ export async function run({ actorTs, loadEntry }) {
   // Echoes every inbound frame back to the connection it came from — the
   // canonical listener shape, and it exercises inbound and outbound at once.
   class EchoHandler extends Actor {
-    constructor(serverHolder) { super(); this.serverHolder = serverHolder; }
+    constructor(serverHolder) {
+      super();
+      this.serverHolder = serverHolder;
+    }
     onReceive(message) {
       if (message.kind !== 'frame') return;
       this.serverHolder.ref.tell({
@@ -38,9 +41,7 @@ export async function run({ actorTs, loadEntry }) {
     }
   }
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-tcp-server', systemOptions);
 
   const serverHolder = { ref: null, actor: null };
@@ -67,7 +68,9 @@ export async function run({ actorTs, loadEntry }) {
     });
 
     let seen = '';
-    client.on('data', (chunk) => { seen += chunk.toString('utf8'); });
+    client.on('data', (chunk) => {
+      seen += chunk.toString('utf8');
+    });
     // Split across two writes: re-assembling a frame from arbitrary chunk
     // boundaries is the part each adapter's onData could get wrong.
     client.write('ping');

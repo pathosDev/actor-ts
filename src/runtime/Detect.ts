@@ -37,13 +37,19 @@ const runtimeLazy: Lazy<RuntimeKind> = Lazy.of<RuntimeKind>(() => {
 });
 
 /** Returns the current runtime.  Cached after first call. */
-export function detectRuntime(): RuntimeKind { return runtimeLazy.get(); }
+export function detectRuntime(): RuntimeKind {
+  return runtimeLazy.get();
+}
 
 /** True iff `globalThis.Bun` is present. */
-export function hasBun(): boolean { return typeof globalScope.Bun !== 'undefined'; }
+export function hasBun(): boolean {
+  return typeof globalScope.Bun !== 'undefined';
+}
 
 /** True iff `globalThis.Deno` is present. */
-export function hasDeno(): boolean { return typeof globalScope.Deno !== 'undefined'; }
+export function hasDeno(): boolean {
+  return typeof globalScope.Deno !== 'undefined';
+}
 
 /**
  * High-resolution timestamp in nanoseconds.  Uses `Bun.nanoseconds()` when
@@ -70,11 +76,14 @@ export function highResNow(): number {
  * fall back to what the oldest release of that runtime can do.
  */
 export function runtimeVersion(runtime: RuntimeKind = detectRuntime()): string {
-  const found = runtime === 'bun'
-    ? globalScope.Bun?.version
-    : runtime === 'deno'
-      ? globalScope.Deno?.version?.deno
-      : globalScope.Bun === undefined && globalScope.Deno === undefined ? globalScope.process?.versions?.node : undefined;
+  const found =
+    runtime === 'bun'
+      ? globalScope.Bun?.version
+      : runtime === 'deno'
+        ? globalScope.Deno?.version?.deno
+        : globalScope.Bun === undefined && globalScope.Deno === undefined
+          ? globalScope.process?.versions?.node
+          : undefined;
   return found ?? '0.0.0';
 }
 
@@ -86,7 +95,11 @@ export function runtimeVersion(runtime: RuntimeKind = detectRuntime()): string {
  */
 export function versionAtLeast(version: string, since: string): boolean {
   const parse = (text: string): number[] =>
-    text.split('-')[0]!.split('.').slice(0, 3).map((field) => Number.parseInt(field, 10) || 0);
+    text
+      .split('-')[0]!
+      .split('.')
+      .slice(0, 3)
+      .map((field) => Number.parseInt(field, 10) || 0);
   const [major = 0, minor = 0, patch = 0] = parse(version);
   const [sinceMajor = 0, sinceMinor = 0, sincePatch = 0] = parse(since);
   if (major !== sinceMajor) return major > sinceMajor;

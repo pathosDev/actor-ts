@@ -29,8 +29,7 @@ if (!dir || !key || body === undefined || !mode) {
   process.exit(64);
 }
 
-const backendOptions = FilesystemObjectStorageOptions.create()
-  .withDir(dir);
+const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
 const backend = new FilesystemObjectStorageBackend(backendOptions);
 const options = mode === 'create-only' ? { ifNoneMatch: '*' as const } : {};
 

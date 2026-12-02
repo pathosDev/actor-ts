@@ -69,9 +69,7 @@ describe('encodeFrame', () => {
       // Well-formed JSON that a hostile peer could send; the decoder has to
       // answer it the way it answers any other unusable frame — by throwing,
       // which the transport turns into a closed connection.
-      const payload = new TextEncoder().encode(
-        JSON.stringify({ kind: 'envelope', to: 'x', from: null, body: { __date__: 42 } }),
-      );
+      const payload = new TextEncoder().encode(JSON.stringify({ kind: 'envelope', to: 'x', from: null, body: { __date__: 42 } }));
       const frame = new Uint8Array(4 + payload.byteLength);
       new DataView(frame.buffer).setUint32(0, payload.byteLength, false);
       frame.set(payload, 4);
@@ -95,9 +93,7 @@ describe('FrameDecoder', () => {
       seq: 7,
       ts: 1_700_000_000,
     };
-    const combined = new Uint8Array(
-      encodeFrame(sampleHello).byteLength + encodeFrame(hb).byteLength,
-    );
+    const combined = new Uint8Array(encodeFrame(sampleHello).byteLength + encodeFrame(hb).byteLength);
     combined.set(encodeFrame(sampleHello), 0);
     combined.set(encodeFrame(hb), encodeFrame(sampleHello).byteLength);
     const decoder = new FrameDecoder();
@@ -164,7 +160,7 @@ describe('FrameDecoder', () => {
       const decoder = new FrameDecoder();
       const evil = new Uint8Array(4);
       // Claim a 4-GiB frame — far above the default 16-MiB cap.
-      new DataView(evil.buffer).setUint32(0, 0xFFFFFFFF, false);
+      new DataView(evil.buffer).setUint32(0, 0xffffffff, false);
       expect(() => decoder.push(evil)).toThrow(/maxFrameBytes/);
     });
 
@@ -248,15 +244,11 @@ describe('FrameDecoder', () => {
       const realSet = Uint8Array.prototype.set;
       const realCopyWithin = Uint8Array.prototype.copyWithin;
       let copied = 0;
-      Uint8Array.prototype.set = function (
-        this: Uint8Array, source: ArrayLike<number>, offset?: number,
-      ): void {
+      Uint8Array.prototype.set = function (this: Uint8Array, source: ArrayLike<number>, offset?: number): void {
         copied += source.length;
         realSet.call(this, source, offset);
       };
-      Uint8Array.prototype.copyWithin = function (
-        this: Uint8Array, target: number, start: number, end?: number,
-      ): Uint8Array {
+      Uint8Array.prototype.copyWithin = function (this: Uint8Array, target: number, start: number, end?: number): Uint8Array {
         copied += (end ?? this.length) - start;
         return realCopyWithin.call(this, target, start, end);
       };
@@ -360,9 +352,7 @@ describe('FrameDecoder', () => {
         kind: 'gossip',
         from: new NodeAddress('s', 'h', 1).toJSON(),
         sequence: 1_700_000_000_001,
-        members: [
-          { address: new NodeAddress('s', 'h', 1).toJSON(), status: 'up', version: 3, roles: ['backend'] },
-        ],
+        members: [{ address: new NodeAddress('s', 'h', 1).toJSON(), status: 'up', version: 3, roles: ['backend'] }],
       },
       { kind: 'envelope', to: 'path', from: null, body: { hello: 'world' } },
       { kind: 'envelope', to: 'path', from: 'sender', body: 'str' },

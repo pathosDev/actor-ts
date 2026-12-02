@@ -192,9 +192,9 @@ export type DecodeOptions = {
    * encryption was enabled, and for the tools that rewrite a body
    * without deciding what it means (the re-encryption sweep).
    */
-  readonly encryption?:
-    & ({ readonly subKey: Uint8Array } | { readonly subKeyFor: SubKeyResolver })
-    & { readonly allowUnencryptedBodies?: boolean };
+  readonly encryption?: ({ readonly subKey: Uint8Array } | { readonly subKeyFor: SubKeyResolver }) & {
+    readonly allowUnencryptedBodies?: boolean;
+  };
   /**
    * Verification key for the appended HMAC tag.  Supplying it is the
    * assertion *"this corpus is integrity-protected"*, and the codec
@@ -257,7 +257,7 @@ export type DecodedBody = {
   readonly keyVersion?: number;
   /** Whether the body's storage key was authenticated with it (#612). */
   readonly contextBound: boolean;
-  readonly payload: Uint8Array;     // plaintext, decompressed
+  readonly payload: Uint8Array; // plaintext, decompressed
 };
 
 const utf8 = new TextEncoder();
@@ -274,9 +274,8 @@ export async function encodeBody(jsonBytes: Uint8Array, options: EncodeOptions =
   // A context can only be bound to something that authenticates it.  On a
   // body with neither encryption nor a tag it is dropped rather than
   // flagged — the flag would announce a property nothing can verify.
-  const context = (subKey || integrityKey) && suppliedContext(options.context) !== undefined
-    ? utf8.encode(options.context!)
-    : undefined;
+  const context =
+    (subKey || integrityKey) && suppliedContext(options.context) !== undefined ? utf8.encode(options.context!) : undefined;
 
   // Step 1: compress (if requested).  Encryption-after-compression
   // because compression-after-encryption would defeat compression
@@ -289,9 +288,7 @@ export async function encodeBody(jsonBytes: Uint8Array, options: EncodeOptions =
   if (subKey) {
     if (keyVersion !== undefined) {
       if (!Number.isInteger(keyVersion) || keyVersion < 0 || keyVersion > MAX_KEY_VERSION) {
-        throw new Error(
-          `BodyCodec: keyVersion must be an integer in [0, ${MAX_KEY_VERSION}], got ${keyVersion}`,
-        );
+        throw new Error(`BodyCodec: keyVersion must be an integer in [0, ${MAX_KEY_VERSION}], got ${keyVersion}`);
       }
     }
     // The IV is generated inside `aesGcmEncryptSafe`, not here, so this
@@ -308,7 +305,10 @@ export async function encodeBody(jsonBytes: Uint8Array, options: EncodeOptions =
     bodyBeforeIntegrity.set(ATS1_MAGIC, 0);
     bodyBeforeIntegrity[4] = flags;
     let offset = 5;
-    if (versioned) { bodyBeforeIntegrity[offset] = keyVersion!; offset += 1; }
+    if (versioned) {
+      bodyBeforeIntegrity[offset] = keyVersion!;
+      offset += 1;
+    }
     bodyBeforeIntegrity.set(iv, offset);
     offset += IV_LENGTH;
     bodyBeforeIntegrity.set(ciphertext, offset);
@@ -354,30 +354,27 @@ export async function decodeBody(framed: Uint8Array, options: DecodeOptions = {}
   if (contextBound && !encrypted && !hasIntegrity) {
     throw new Error(
       'BodyCodec: body claims FLAG_CONTEXT_BOUND but carries neither encryption nor an '
-      + 'integrity tag, so nothing binds its storage key.  The flag was set by whoever '
-      + 'wrote the body and cannot be verified.',
+        + 'integrity tag, so nothing binds its storage key.  The flag was set by whoever '
+        + 'wrote the body and cannot be verified.',
     );
   }
   const givenContext = suppliedContext(options.context);
   if (options.requireContextBinding === true && givenContext === undefined) {
     throw new Error(
       'BodyCodec: requireContextBinding was set but no context was supplied — there is '
-      + 'nothing to verify the binding against.',
+        + 'nothing to verify the binding against.',
     );
   }
   if (options.requireContextBinding === true && !contextBound) {
     throw new Error(
       'BodyCodec: body is not context-bound but requireContextBinding was set for '
-      + 'decoding.  It was either written before context binding was enabled — clear '
-      + 'requireContextBinding for the read-then-write migration window — or it is an '
-      + 'authentic body replayed onto a storage key it was never written to.',
+        + 'decoding.  It was either written before context binding was enabled — clear '
+        + 'requireContextBinding for the read-then-write migration window — or it is an '
+        + 'authentic body replayed onto a storage key it was never written to.',
     );
   }
   if (contextBound && givenContext === undefined) {
-    throw new Error(
-      'BodyCodec: body carries FLAG_CONTEXT_BOUND but no context was supplied for '
-      + 'decoding.',
-    );
+    throw new Error('BodyCodec: body carries FLAG_CONTEXT_BOUND but no context was supplied for ' + 'decoding.');
   }
   const context = contextBound ? utf8.encode(givenContext!) : undefined;
 
@@ -392,9 +389,7 @@ export async function decodeBody(framed: Uint8Array, options: DecodeOptions = {}
       throw new Error('BodyCodec: integrity-tagged body is shorter than the HMAC tag requires.');
     }
     if (!options.integrity?.integrityKey) {
-      throw new Error(
-        'BodyCodec: body carries FLAG_INTEGRITY_HMAC but no integrityKey was supplied for decoding.',
-      );
+      throw new Error('BodyCodec: body carries FLAG_INTEGRITY_HMAC but no integrityKey was supplied for decoding.');
     }
     const sigOffset = framed.length - HMAC_TAG_LENGTH;
     const expected = framed.subarray(sigOffset);
@@ -411,9 +406,9 @@ export async function decodeBody(framed: Uint8Array, options: DecodeOptions = {}
     // which is exactly why the safe reading is the default one (#579).
     throw new Error(
       'BodyCodec: body carries no integrity tag but an integrityKey was supplied for '
-      + 'decoding.  It was either written before integrity was enabled — set '
-      + 'allowUntaggedBodies: true for the read-then-write migration window — or its '
-      + 'tag was stripped as part of a downgrade attack.',
+        + 'decoding.  It was either written before integrity was enabled — set '
+        + 'allowUntaggedBodies: true for the read-then-write migration window — or its '
+        + 'tag was stripped as part of a downgrade attack.',
     );
   }
 
@@ -424,10 +419,10 @@ export async function decodeBody(framed: Uint8Array, options: DecodeOptions = {}
   if (!encrypted && options.encryption !== undefined && options.encryption.allowUnencryptedBodies !== true) {
     throw new Error(
       'BodyCodec: body is not encrypted but a decryption key was supplied for decoding.  '
-      + 'It was either written before encryption was enabled — set allowUnencryptedBodies: '
-      + 'true for the read-then-write migration window — or it is a plaintext body written '
-      + 'over an encrypted one by someone with write access to the bucket (an encryption '
-      + 'downgrade).',
+        + 'It was either written before encryption was enabled — set allowUnencryptedBodies: '
+        + 'true for the read-then-write migration window — or it is a plaintext body written '
+        + 'over an encrypted one by someone with write access to the bucket (an encryption '
+        + 'downgrade).',
     );
   }
 
@@ -456,16 +451,14 @@ export async function decodeBody(framed: Uint8Array, options: DecodeOptions = {}
     // back to the legacy single-subkey field.  An unversioned body
     // dispatched against a resolver is treated as version 0 — that's
     // the implicit version the legacy single-key shape always carried.
-    const enc = options.encryption as
-      | { readonly subKey: Uint8Array }
-      | { readonly subKeyFor: SubKeyResolver };
+    const enc = options.encryption as { readonly subKey: Uint8Array } | { readonly subKeyFor: SubKeyResolver };
     let subKey: Uint8Array | null;
     if ('subKeyFor' in enc) {
       subKey = await enc.subKeyFor(keyVersion ?? 0);
       if (!subKey) {
         throw new Error(
           `BodyCodec: no master key registered for version ${keyVersion ?? 0} — `
-          + `add it to the keyring's \`retired\` list to decrypt historical blobs.`,
+            + `add it to the keyring's \`retired\` list to decrypt historical blobs.`,
         );
       }
     } else {
@@ -515,9 +508,9 @@ async function decryptNamingTheVersion(
     const version = keyVersion === undefined ? '0 (an unversioned body)' : String(keyVersion);
     throw new Error(
       `BodyCodec: the body at key version ${version} failed to authenticate — the key configured `
-      + `for that version is probably not the key it was written with (a version number reused `
-      + `after its retired entry was removed), or the body was written under another encryption `
-      + `info or another storage key.`,
+        + `for that version is probably not the key it was written with (a version number reused `
+        + `after its retired entry was removed), or the body was written under another encryption `
+        + `info or another storage key.`,
       { cause: error },
     );
   }
@@ -539,10 +532,7 @@ function suppliedContext(context: string | undefined): string | undefined {
 }
 
 function magicMatches(buffer: Uint8Array): boolean {
-  return buffer[0] === ATS1_MAGIC[0]
-    && buffer[1] === ATS1_MAGIC[1]
-    && buffer[2] === ATS1_MAGIC[2]
-    && buffer[3] === ATS1_MAGIC[3];
+  return buffer[0] === ATS1_MAGIC[0] && buffer[1] === ATS1_MAGIC[1] && buffer[2] === ATS1_MAGIC[2] && buffer[3] === ATS1_MAGIC[3];
 }
 
 function encodeCompression(algo: CompressionAlgo): number {
@@ -561,9 +551,12 @@ function decodeCompression(flags: number): CompressionAlgo {
   // `match().exhaustive()` here because the input type is `number`,
   // not a closed union.
   switch (flags & 0b11) {
-    case COMPRESSION_NONE: return 'none';
-    case COMPRESSION_GZIP: return 'gzip';
-    case COMPRESSION_ZSTD: return 'zstd';
+    case COMPRESSION_NONE:
+      return 'none';
+    case COMPRESSION_GZIP:
+      return 'gzip';
+    case COMPRESSION_ZSTD:
+      return 'zstd';
     default:
       throw new Error(`BodyCodec: unknown compression flags ${(flags & 0b11).toString(2)}`);
   }

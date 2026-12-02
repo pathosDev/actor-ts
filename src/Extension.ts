@@ -23,10 +23,7 @@ export interface ExtensionId<T extends Extension = Extension> {
  * Helper: build an ExtensionId with a global-symbol-registered key so that
  * two distinct imports of the same module resolve to the same extension.
  */
-export function extensionId<T extends Extension>(
-  name: string,
-  factory: (system: ActorSystem) => T,
-): ExtensionId<T> {
+export function extensionId<T extends Extension>(name: string, factory: (system: ActorSystem) => T): ExtensionId<T> {
   return {
     key: Symbol.for(`actor-ts.ext.${name}`),
     name,
@@ -70,7 +67,6 @@ export class Extensions {
 
   /** Snapshot the names of currently-loaded extensions — diagnostic only. */
   loaded(): string[] {
-    return Array.from(this.cache.keys())
-      .map(k => Symbol.keyFor(k) ?? String(k));
+    return Array.from(this.cache.keys()).map((k) => Symbol.keyFor(k) ?? String(k));
   }
 }

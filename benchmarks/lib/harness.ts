@@ -121,7 +121,10 @@ function record(result: BenchmarkResult): void {
  */
 function collectGarbage(): void {
   const bunGc = (globalThis as { Bun?: { gc?: (force: boolean) => void } }).Bun?.gc;
-  if (typeof bunGc === 'function') { bunGc(true); return; }
+  if (typeof bunGc === 'function') {
+    bunGc(true);
+    return;
+  }
   (globalThis as { gc?: () => void }).gc?.();
 }
 
@@ -133,9 +136,7 @@ function collectGarbage(): void {
 export async function runBenchmark(spec: BenchmarkSpec): Promise<BenchmarkResult> {
   const iterations = smokeMode ? 1 : (spec.iterations ?? 1_000);
   const opsPerIteration = spec.opsPerIteration ?? 1;
-  const warmup = smokeMode
-    ? 0
-    : (spec.warmupIterations ?? Math.max(1, Math.min(100, Math.floor(iterations / 10))));
+  const warmup = smokeMode ? 0 : (spec.warmupIterations ?? Math.max(1, Math.min(100, Math.floor(iterations / 10))));
 
   await spec.setup?.();
 
@@ -213,20 +214,12 @@ class Table {
   start(): void {
     const prefix = '── ';
     const suffix = ' ';
-    const dashFill = Math.max(
-      2,
-      this.totalLineWidth - 2 - prefix.length - this.title.length - suffix.length,
-    );
+    const dashFill = Math.max(2, this.totalLineWidth - 2 - prefix.length - this.title.length - suffix.length);
     // Top border: ┌── Title ────────────────────┐
     //   [gray ┌── ] [bold Title] [gray  ─────┐]
     // Only the title *text* is bold — the leading "── " and trailing
     // dashes belong to the frame and stay gray.
-    console.log(
-      ansiResetLine
-      + ansi.gray('┌' + prefix)
-      + ansi.bold(this.title)
-      + ansi.gray(suffix + '─'.repeat(dashFill) + '┐'),
-    );
+    console.log(ansiResetLine + ansi.gray('┌' + prefix) + ansi.bold(this.title) + ansi.gray(suffix + '─'.repeat(dashFill) + '┐'));
 
     // Column header row.
     const headerCells = this.columns.map((c) => this.renderCell(c.header, c, true));
@@ -277,19 +270,19 @@ function tintMemory(cell: string): string {
   if (!gb && !mb) return cell;
   const value = parseFloat(s.slice(1)) * (gb ? 1024 : 1);
   if (value >= 100) return ansi.red(cell);
-  if (value >= 10)  return ansi.yellow(cell);
+  if (value >= 10) return ansi.yellow(cell);
   return cell;
 }
 
 /* ------------------------------ runGroup --------------------------------- */
 
 const BENCH_COLUMNS: ReadonlyArray<TableColumn> = [
-  { header: 'case',       width: 38,                 },
-  { header: 'throughput', width: 18, align: 'right'  },
-  { header: 'perOp',      width: 11, align: 'right'  },
-  { header: 'p50',        width: 10, align: 'right'  },
-  { header: 'p99',        width: 10, align: 'right'  },
-  { header: 'memory',     width: 12, align: 'right'  },
+  { header: 'case', width: 38 },
+  { header: 'throughput', width: 18, align: 'right' },
+  { header: 'perOp', width: 11, align: 'right' },
+  { header: 'p50', width: 10, align: 'right' },
+  { header: 'p99', width: 10, align: 'right' },
+  { header: 'memory', width: 12, align: 'right' },
 ];
 
 /**
@@ -346,7 +339,7 @@ export function printResult(r: BenchmarkResult): void {
       formatNs(r.iterationStats.p99),
       formatMemoryDelta(r.rssDeltaBytes),
     ],
-    (cell, i) => i === 1 ? ansi.green(cell) : i === 5 ? tintMemory(cell) : cell,
+    (cell, i) => (i === 1 ? ansi.green(cell) : i === 5 ? tintMemory(cell) : cell),
   );
   table.end();
 }
@@ -354,9 +347,9 @@ export function printResult(r: BenchmarkResult): void {
 /* ------------------------------ memoryGroup ------------------------------ */
 
 const MEMORY_COLUMNS: ReadonlyArray<TableColumn> = [
-  { header: 'case',   width: 42                },
+  { header: 'case', width: 42 },
   { header: 'memory', width: 14, align: 'right' },
-  { header: 'heap',   width: 14, align: 'right' },
+  { header: 'heap', width: 14, align: 'right' },
 ];
 
 export type MemoryMeasurement = {
@@ -390,13 +383,14 @@ export function memoryGroup(title: string): MemoryGroup {
       const after = process.memoryUsage();
       const deltaRss = after.rss - before.rss;
       const deltaHeap = after.heapUsed - before.heapUsed;
-      table.row(
-        [label, formatMemoryDelta(deltaRss), formatMemoryDelta(deltaHeap)],
-        (cell, i) => (i === 1 || i === 2) ? tintMemory(cell) : cell,
+      table.row([label, formatMemoryDelta(deltaRss), formatMemoryDelta(deltaHeap)], (cell, i) =>
+        i === 1 || i === 2 ? tintMemory(cell) : cell,
       );
       return { label, deltaRss, deltaHeap };
     },
-    end(): void { table.end(); },
+    end(): void {
+      table.end();
+    },
   };
 }
 

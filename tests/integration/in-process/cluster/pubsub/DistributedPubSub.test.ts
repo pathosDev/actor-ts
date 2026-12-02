@@ -41,17 +41,17 @@ const waitFor = (
  * rounds fits in a fixed number of milliseconds (#418).  The payload is
  * identical every time, so the assertion that follows is unchanged.
  */
-async function awaitPublishReaches(
-  publish: () => void,
-  probe: { hasMessage(): boolean },
-  label: string,
-): Promise<void> {
+async function awaitPublishReaches(publish: () => void, probe: { hasMessage(): boolean }, label: string): Promise<void> {
   await awaitCondition(
-    // The inner wait is the one part that cannot be a poll: `publish()` is a
-    // `tell`, so the delivery it may produce lands in a *later* turn than the
-    // call.  Checking `hasMessage()` in the same turn would read the state
-    // before this round's publish could ever have arrived (#1145).
-    async () => { publish(); await sleep(25); return probe.hasMessage(); },
+    async () => {
+      publish();
+      // The inner wait is the one part that cannot be a poll: `publish()` is a
+      // `tell`, so the delivery it may produce lands in a *later* turn than the
+      // call.  Checking `hasMessage()` in the same turn would read the state
+      // before this round's publish could ever have arrived (#1145).
+      await sleep(25);
+      return probe.hasMessage();
+    },
     { timeoutMs: 4_000, intervalMs: 25, label },
   );
 }
@@ -196,10 +196,11 @@ describe('DistributedPubSub — cluster-wide', () => {
     );
     expect(await probeB.expectMessage({ sku: 'XYZ' }, 1_000));
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   });
 
-  test('node leaving removes its subscribers from peers\' views', async () => {
+  test("node leaving removes its subscribers from peers' views", async () => {
     const nodeA = await startNode('ps-leave', 'h', 51201);
     const nodeB = await startNode('ps-leave', 'h', 51202, ['ps-leave@h:51201']);
     await waitFor(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, 2000);
@@ -218,7 +219,9 @@ describe('DistributedPubSub — cluster-wide', () => {
     // Now B leaves — publishes from A should no longer try to forward.
     await stopNode(nodeB);
     await awaitCondition(() => nodeA.cluster.upMembers().length === 1, {
-      timeoutMs: 4_000, intervalMs: 25, label: "B's leave landed in A's membership view",
+      timeoutMs: 4_000,
+      intervalMs: 25,
+      label: "B's leave landed in A's membership view",
     });
 
     // Publish shouldn't throw; the remote entry was pruned from A's view.
@@ -259,17 +262,15 @@ describe('DistributedPubSub — gossip-payload audit (#80)', () => {
 
     let captured: DistributedPubSubMediator | null = null;
     const mediatorOptions = DistributedPubSubOptions.create().withCluster(nodeA.cluster).withGossipIntervalMs(100);
-    const auditMediator = nodeA.system.spawn(
-      () => {
-        captured = new DistributedPubSubMediator(mediatorOptions);
-        return captured;
-      },
-      'audit-mediator',
-    );
+    const auditMediator = nodeA.system.spawn(() => {
+      captured = new DistributedPubSubMediator(mediatorOptions);
+      return captured;
+    }, 'audit-mediator');
     // Wait for preStart to land (the factory ran synchronously, but
     // the actor cell needs one tick to register).
     await awaitCondition(() => captured !== null, {
-      timeoutMs: 4_000, label: 'the audit mediator instance was captured',
+      timeoutMs: 4_000,
+      label: 'the audit mediator instance was captured',
     });
     const internals = captured! as unknown as MediatorInternals;
 
@@ -290,11 +291,13 @@ describe('DistributedPubSub — gossip-payload audit (#80)', () => {
     // it can only drop the map to empty if the cycles left no residue.
     auditMediator.tell(new Subscribe('drain-sentinel', probe));
     await awaitCondition(() => internals.topics.has('drain-sentinel'), {
-      timeoutMs: 4_000, label: 'the mediator drained all 100 sub/unsub cycles',
+      timeoutMs: 4_000,
+      label: 'the mediator drained all 100 sub/unsub cycles',
     });
     auditMediator.tell(new Unsubscribe('drain-sentinel', probe));
     await awaitCondition(() => internals.topics.size === 0, {
-      timeoutMs: 4_000, label: 'the topics map dropped back to empty',
+      timeoutMs: 4_000,
+      label: 'the topics map dropped back to empty',
     });
 
     // The contract: when a cycle leaves a topic with no local subscriber and
@@ -328,15 +331,13 @@ describe('DistributedPubSub — gossip-payload audit (#80)', () => {
 
     let captured: DistributedPubSubMediator | null = null;
     const mediatorOptions = DistributedPubSubOptions.create().withCluster(nodeA.cluster).withGossipIntervalMs(100);
-    const auditMediator = nodeA.system.spawn(
-      () => {
-        captured = new DistributedPubSubMediator(mediatorOptions);
-        return captured;
-      },
-      'audit-mediator-bytes',
-    );
+    const auditMediator = nodeA.system.spawn(() => {
+      captured = new DistributedPubSubMediator(mediatorOptions);
+      return captured;
+    }, 'audit-mediator-bytes');
     await awaitCondition(() => captured !== null, {
-      timeoutMs: 4_000, label: 'the byte-audit mediator instance was captured',
+      timeoutMs: 4_000,
+      label: 'the byte-audit mediator instance was captured',
     });
     const internals = captured! as unknown as MediatorInternals;
 
@@ -347,7 +348,8 @@ describe('DistributedPubSub — gossip-payload audit (#80)', () => {
     const probe1 = nodeA.kit.createTestProbe();
     auditMediator.tell(new Subscribe('busy', probe1));
     await awaitCondition(() => internals.subscriptions.get('busy').size === 1, {
-      timeoutMs: 4_000, label: 'the baseline subscriber joined the busy topic',
+      timeoutMs: 4_000,
+      label: 'the baseline subscriber joined the busy topic',
     });
     const oneSubEntries = JSON.stringify(internals.buildGossip().entries);
 
@@ -357,7 +359,8 @@ describe('DistributedPubSub — gossip-payload audit (#80)', () => {
       auditMediator.tell(new Subscribe('busy', nodeA.kit.createTestProbe()));
     }
     await awaitCondition(() => internals.subscriptions.get('busy').size === 50, {
-      timeoutMs: 4_000, label: 'all fifty subscribers joined the busy topic',
+      timeoutMs: 4_000,
+      label: 'all fifty subscribers joined the busy topic',
     });
     const fiftySubEntries = JSON.stringify(internals.buildGossip().entries);
 
@@ -376,15 +379,13 @@ describe('DistributedPubSub — gossip-payload audit (#80)', () => {
 
     let captured: DistributedPubSubMediator | null = null;
     const mediatorOptions = DistributedPubSubOptions.create().withCluster(nodeA.cluster).withGossipIntervalMs(100);
-    const auditMediator = nodeA.system.spawn(
-      () => {
-        captured = new DistributedPubSubMediator(mediatorOptions);
-        return captured;
-      },
-      'audit-mediator-schema',
-    );
+    const auditMediator = nodeA.system.spawn(() => {
+      captured = new DistributedPubSubMediator(mediatorOptions);
+      return captured;
+    }, 'audit-mediator-schema');
     await awaitCondition(() => captured !== null, {
-      timeoutMs: 4_000, label: 'the schema-audit mediator instance was captured',
+      timeoutMs: 4_000,
+      label: 'the schema-audit mediator instance was captured',
     });
     const internals = captured! as unknown as MediatorInternals;
 
@@ -392,7 +393,8 @@ describe('DistributedPubSub — gossip-payload audit (#80)', () => {
     auditMediator.tell(new Subscribe('topic-a', probe));
     auditMediator.tell(new Subscribe('topic-b', probe));
     await awaitCondition(() => internals.topics.size === 2, {
-      timeoutMs: 4_000, label: 'both subscriptions landed in the topics map',
+      timeoutMs: 4_000,
+      label: 'both subscriptions landed in the topics map',
     });
 
     const frame = internals.buildGossip();
@@ -425,16 +427,16 @@ describe('DistributedPubSub — the publishing node', () => {
       probeB,
       "gossip carried B's subscription so A's publish reaches it",
     );
-    const delivered = await probeB.receiveOne(1_000) as PubSubEnvelope<{ entry: string }>;
+    const delivered = (await probeB.receiveOne(1_000)) as PubSubEnvelope<{ entry: string }>;
     expect(delivered).toBeInstanceOf(PubSubEnvelope);
     expect(delivered.topic).toBe('audit');
     expect(delivered.message).toEqual({ entry: 'x' });
-    expect(
-      delivered.origin?.toString(),
-      'the delivery named no origin, or named the wrong node',
-    ).toBe(nodeA.cluster.selfAddress.toString());
+    expect(delivered.origin?.toString(), 'the delivery named no origin, or named the wrong node').toBe(
+      nodeA.cluster.selfAddress.toString(),
+    );
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   });
 
   test('the origin survives a cluster whose nodes do not share a system name', async () => {
@@ -454,14 +456,14 @@ describe('DistributedPubSub — the publishing node', () => {
       probeB,
       "gossip carried B's subscription so A's publish reaches it",
     );
-    const delivered = await probeB.receiveOne(1_000) as PubSubEnvelope<string>;
+    const delivered = (await probeB.receiveOne(1_000)) as PubSubEnvelope<string>;
     expect(delivered.message).toBe('across-names');
-    expect(
-      delivered.origin?.toString(),
-      'the publish was delivered without an authenticated sender',
-    ).toBe(nodeA.cluster.selfAddress.toString());
+    expect(delivered.origin?.toString(), 'the publish was delivered without an authenticated sender').toBe(
+      nodeA.cluster.selfAddress.toString(),
+    );
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
   });
 
   test('a local publish names this node, and a subscriber that did not ask still gets the bare body', async () => {
@@ -472,7 +474,7 @@ describe('DistributedPubSub — the publishing node', () => {
     nodeA.mediator.tell(new Subscribe('news', bare));
 
     nodeA.mediator.tell(new Publish('news', 'hello'));
-    const delivered = await wrapped.receiveOne(1_000) as PubSubEnvelope<string>;
+    const delivered = (await wrapped.receiveOne(1_000)) as PubSubEnvelope<string>;
     expect(delivered.message).toBe('hello');
     expect(delivered.origin?.toString()).toBe(nodeA.cluster.selfAddress.toString());
     // Opt-in, so the shape every other subscriber in this file expects is

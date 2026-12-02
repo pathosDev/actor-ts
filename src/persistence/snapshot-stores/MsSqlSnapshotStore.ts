@@ -15,7 +15,7 @@ import {
  */
 export class MsSqlSnapshotStore extends RelationalSnapshotStore {
   constructor(options: MsSqlSnapshotStoreOptions = {}) {
-    const resolvedOptions = (options as MsSqlSnapshotStoreOptionsType);
+    const resolvedOptions = options as MsSqlSnapshotStoreOptionsType;
     new MsSqlSnapshotStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MsSqlSnapshotStore',

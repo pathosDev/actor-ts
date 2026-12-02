@@ -81,19 +81,26 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onPing(): void { this.sender.forEach((sender) => sender.tell('pong')); }
+  private onPing(): void {
+    this.sender.forEach((sender) => sender.tell('pong'));
+  }
 
-  private onPingReplyTo(message: PingReplyToCommand): void { message.replyTo.tell('pong'); }
+  private onPingReplyTo(message: PingReplyToCommand): void {
+    message.replyTo.tell('pong');
+  }
 
   private onBye(): void {
     const stopCommand: StopCommand = { kind: 'stop', id: this.entityId };
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
   }
 
-  private onStop(): void { holdingStop.add(this.entityId); }
+  private onStop(): void {
+    holdingStop.add(this.entityId);
+  }
 
-  private onFinish(): void { this.context.stopSelf(); }
+  private onFinish(): void {
+    this.context.stopSelf();
+  }
 }
 
 type Node = {
@@ -106,8 +113,12 @@ let running: Node | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* teardown is best-effort */ });
-    await running.system.terminate().catch(() => { /* teardown is best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* teardown is best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* teardown is best-effort */
+    });
     running = null;
   }
   incarnations.clear();
@@ -115,9 +126,7 @@ afterEach(async () => {
 });
 
 async function startNode(systemName: string, port: number): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')

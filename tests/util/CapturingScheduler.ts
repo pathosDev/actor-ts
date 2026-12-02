@@ -15,7 +15,9 @@ export class CapturingScheduler extends Scheduler {
   private readonly captured = new Map<number, Array<() => void>>();
 
   /** Capture, rather than arm, every timer armed from here on at `delayMs` — one-shot or fixed-rate. */
-  capture(delayMs: number): void { this.capturedDelays.add(delayMs); }
+  capture(delayMs: number): void {
+    this.capturedDelays.add(delayMs);
+  }
 
   override scheduleOnceFunction(delayMs: number, task: () => void): Cancellable {
     if (!this.capturedDelays.has(delayMs)) return super.scheduleOnceFunction(delayMs, task);
@@ -30,7 +32,9 @@ export class CapturingScheduler extends Scheduler {
   }
 
   /** How many timers have been captured at `delayMs` so far, cancelled ones included. */
-  capturedAt(delayMs: number): number { return this.captured.get(delayMs)?.length ?? 0; }
+  capturedAt(delayMs: number): number {
+    return this.captured.get(delayMs)?.length ?? 0;
+  }
 
   /**
    * Fire the most recently captured timer at `delayMs`, exactly as it would
@@ -54,7 +58,9 @@ export class CapturingScheduler extends Scheduler {
         cancelled = true;
         return true;
       },
-      get isCancelled(): boolean { return cancelled; },
+      get isCancelled(): boolean {
+        return cancelled;
+      },
     };
   }
 }

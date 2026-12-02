@@ -55,21 +55,54 @@ describe('the floor a configured max-age is held to, as the pages state it', () 
   // Every place that states the rule names the floor, and none still says
   // that refusing 0 keeps switching HSTS off code-only — a 1 did it too.
   test.each([
-    ['reference.conf', prose(REFERENCE_CONF, true), `a max-age below ${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS} (one day) is refused with a ConfigError naming the key and the floor`, 'so switching HSTS off is code-only'],
-    ['reference/configuration.mdx', prose('reference/configuration.mdx'), `A \`max-age\` below \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` — one day — is refused with a \`ConfigError\` naming the key and the floor`, 'switching HSTS off stays code-only'],
-    ['de/reference/configuration.mdx', prose('de/reference/configuration.mdx'), `Ein \`max-age\` unter \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` — einem Tag — wird mit einem \`ConfigError\` abgelehnt, der den Key und die Untergrenze nennt`, 'HSTS abschalten bleibt dem Code vorbehalten'],
-    ['http/middleware/security-headers.mdx', prose('http/middleware/security-headers.mdx'), `A \`max-age\` below \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` — one day — is refused there with a \`ConfigError\``, 'switching HSTS off stays code-only'],
-    ['de/http/middleware/security-headers.mdx', prose('de/http/middleware/security-headers.mdx'), `Ein \`max-age\` unter \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` — einem Tag — wird dort mit einem \`ConfigError\` abgelehnt`, 'HSTS abschalten bleibt also dem Code vorbehalten'],
+    [
+      'reference.conf',
+      prose(REFERENCE_CONF, true),
+      `a max-age below ${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS} (one day) is refused with a ConfigError naming the key and the floor`,
+      'so switching HSTS off is code-only',
+    ],
+    [
+      'reference/configuration.mdx',
+      prose('reference/configuration.mdx'),
+      `A \`max-age\` below \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` — one day — is refused with a \`ConfigError\` naming the key and the floor`,
+      'switching HSTS off stays code-only',
+    ],
+    [
+      'de/reference/configuration.mdx',
+      prose('de/reference/configuration.mdx'),
+      `Ein \`max-age\` unter \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` — einem Tag — wird mit einem \`ConfigError\` abgelehnt, der den Key und die Untergrenze nennt`,
+      'HSTS abschalten bleibt dem Code vorbehalten',
+    ],
+    [
+      'http/middleware/security-headers.mdx',
+      prose('http/middleware/security-headers.mdx'),
+      `A \`max-age\` below \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` — one day — is refused there with a \`ConfigError\``,
+      'switching HSTS off stays code-only',
+    ],
+    [
+      'de/http/middleware/security-headers.mdx',
+      prose('de/http/middleware/security-headers.mdx'),
+      `Ein \`max-age\` unter \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` — einem Tag — wird dort mit einem \`ConfigError\` abgelehnt`,
+      'HSTS abschalten bleibt also dem Code vorbehalten',
+    ],
   ])('%s', (_where, text, floorSentence, retired) => {
     expect(text).toContain(floorSentence);
     expect(text).not.toContain(retired);
   });
 
   test.each([
-    ['reference/configuration.mdx', `\`0\` and anything below \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` (a day) are refused here; code may set any value.`],
-    ['de/reference/configuration.mdx', `\`0\` und alles unter \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` (einem Tag) werden hier abgelehnt; Code darf jeden Wert setzen.`],
+    [
+      'reference/configuration.mdx',
+      `\`0\` and anything below \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` (a day) are refused here; code may set any value.`,
+    ],
+    [
+      'de/reference/configuration.mdx',
+      `\`0\` und alles unter \`${MINIMUM_CONFIGURED_HSTS_MAX_AGE_SECONDS}\` (einem Tag) werden hier abgelehnt; Code darf jeden Wert setzen.`,
+    ],
   ])('%s: the max-age row', (path, clause) => {
-    const rows = readFileSync(join(DOCS_ROOT, path), 'utf8').split(/\r?\n/).filter((line) => line.startsWith('| `http.hsts.max-age` |'));
+    const rows = readFileSync(join(DOCS_ROOT, path), 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('| `http.hsts.max-age` |'));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toContain(clause);
     expect(rows[0]).not.toContain('`0` is refused. |');
@@ -79,8 +112,16 @@ describe('the floor a configured max-age is held to, as the pages state it', () 
 
 describe('the responses the server-wide policy reaches (#1059)', () => {
   test.each([
-    ['http/middleware/security-headers.mdx', 'a body-parse `413`, say — carry the server-wide policy. So does the framework\'s own `404` for a path no route matches, on every backend', 'carries none, on every backend'],
-    ['de/http/middleware/security-headers.mdx', 'ein `413` aus dem Body-Parsing etwa —, tragen die serverweite Policy. Ebenso der eigene `404` des Frameworks für einen Pfad, auf den keine Route passt, auf jedem Backend', 'trägt keine, auf keinem Backend'],
+    [
+      'http/middleware/security-headers.mdx',
+      "a body-parse `413`, say — carry the server-wide policy. So does the framework's own `404` for a path no route matches, on every backend",
+      'carries none, on every backend',
+    ],
+    [
+      'de/http/middleware/security-headers.mdx',
+      'ein `413` aus dem Body-Parsing etwa —, tragen die serverweite Policy. Ebenso der eigene `404` des Frameworks für einen Pfad, auf den keine Route passt, auf jedem Backend',
+      'trägt keine, auf keinem Backend',
+    ],
   ])('%s says an unrouted 404 carries the policy too, and points at #1059', (path, sentence, retired) => {
     const text = prose(path);
     expect(text).toContain(sentence);
@@ -105,12 +146,11 @@ describe('the responses the server-wide policy reaches (#1059)', () => {
 
   /** A server with the bundle's HSTS on, `max-age=100`, over `routes`; its base URL. */
   async function serverWithBundle(makeBackend: () => HttpServerBackend, routes: Route): Promise<string> {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('hsts-emission-paths', systemOptions);
     const serverWide = SecurityHeadersOptions.create().withHsts({ maxAge: 100 });
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(makeBackend())
       .withSecurityHeaders(serverWide)
@@ -119,31 +159,49 @@ describe('the responses the server-wide policy reaches (#1059)', () => {
     return `http://${binding.host}:${binding.port}`;
   }
 
-  test.each(backends)('%s: a body-parse 413 and an unrouted 404 both carry the server-wide policy', async (_name, makeBackend) => {
-    const url = await serverWithBundle(makeBackend, path('upload', post(() => complete(Status.OK, 'stored'))));
+  test.each(backends)(
+    '%s: a body-parse 413 and an unrouted 404 both carry the server-wide policy',
+    async (_name, makeBackend) => {
+      const url = await serverWithBundle(
+        makeBackend,
+        path(
+          'upload',
+          post(() => complete(Status.OK, 'stored')),
+        ),
+      );
 
-    const tooLarge = await fetch(`${url}/upload`, { method: 'POST', body: 'x'.repeat(2 * 1024 * 1024) });
-    expect(tooLarge.status).toBe(413);
-    expect(tooLarge.headers.get('strict-transport-security')).toBe('max-age=100; includeSubDomains');
+      const tooLarge = await fetch(`${url}/upload`, { method: 'POST', body: 'x'.repeat(2 * 1024 * 1024) });
+      expect(tooLarge.status).toBe(413);
+      expect(tooLarge.headers.get('strict-transport-security')).toBe('max-age=100; includeSubDomains');
 
-    // Since #1059 a tree without fallback(...) still gets the framework's
-    // own not-found handler, so the unrouted 404 goes through the backend's
-    // writer and carries the policy like every other response.
-    const unrouted = await fetch(`${url}/nowhere`);
-    await unrouted.arrayBuffer();
-    expect(unrouted.status).toBe(404);
-    expect(unrouted.headers.get('strict-transport-security')).toBe('max-age=100; includeSubDomains');
-  });
+      // Since #1059 a tree without fallback(...) still gets the framework's
+      // own not-found handler, so the unrouted 404 goes through the backend's
+      // writer and carries the policy like every other response.
+      const unrouted = await fetch(`${url}/nowhere`);
+      await unrouted.arrayBuffer();
+      expect(unrouted.status).toBe(404);
+      expect(unrouted.headers.get('strict-transport-security')).toBe('max-age=100; includeSubDomains');
+    },
+  );
 
-  test.each(backends)('%s: a tree that ends in fallback(...) answers that 404 itself, with the policy', async (_name, makeBackend) => {
-    const url = await serverWithBundle(makeBackend, concat(
-      path('upload', post(() => complete(Status.OK, 'stored'))),
-      fallback(() => complete(Status.NotFound, 'nothing here')),
-    ));
+  test.each(backends)(
+    '%s: a tree that ends in fallback(...) answers that 404 itself, with the policy',
+    async (_name, makeBackend) => {
+      const url = await serverWithBundle(
+        makeBackend,
+        concat(
+          path(
+            'upload',
+            post(() => complete(Status.OK, 'stored')),
+          ),
+          fallback(() => complete(Status.NotFound, 'nothing here')),
+        ),
+      );
 
-    const missed = await fetch(`${url}/nowhere`);
-    await missed.arrayBuffer();
-    expect(missed.status).toBe(404);
-    expect(missed.headers.get('strict-transport-security')).toBe('max-age=100; includeSubDomains');
-  });
+      const missed = await fetch(`${url}/nowhere`);
+      await missed.arrayBuffer();
+      expect(missed.status).toBe(404);
+      expect(missed.headers.get('strict-transport-security')).toBe('max-age=100; includeSubDomains');
+    },
+  );
 });

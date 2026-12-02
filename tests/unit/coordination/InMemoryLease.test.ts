@@ -10,9 +10,7 @@ beforeEach(() => {
 
 describe('InMemoryLease — required options (#596)', () => {
   test('rejects a missing owner instead of letting every holder win', async () => {
-    const withoutOwner = LeaseOptions.create()
-      .withName('required-owner')
-      .withTtlMs(200);
+    const withoutOwner = LeaseOptions.create().withName('required-owner').withTtlMs(200);
     expect(() => new InMemoryLease(withoutOwner)).toThrow(OptionsError);
     expect(() => new InMemoryLease(withoutOwner)).toThrow(/owner is required/);
 
@@ -27,16 +25,12 @@ describe('InMemoryLease — required options (#596)', () => {
   });
 
   test('rejects a missing ttlMs, which would make every expiry NaN', () => {
-    const withoutTtl = LeaseOptions.create()
-      .withName('required-ttl')
-      .withOwner('A');
+    const withoutTtl = LeaseOptions.create().withName('required-ttl').withOwner('A');
     expect(() => new InMemoryLease(withoutTtl)).toThrow(/ttlMs is required/);
   });
 
   test('rejects a missing name and an options-less construction', () => {
-    const withoutName = LeaseOptions.create()
-      .withOwner('A')
-      .withTtlMs(200);
+    const withoutName = LeaseOptions.create().withOwner('A').withTtlMs(200);
     expect(() => new InMemoryLease(withoutName)).toThrow(/name is required/);
     expect(() => new InMemoryLease()).toThrow(OptionsError);
   });
@@ -48,10 +42,7 @@ describe('InMemoryLease — required options (#596)', () => {
 
 describe('InMemoryLease', () => {
   test('acquire succeeds when nothing holds the lease', async () => {
-    const leaseOptions = LeaseOptions.create()
-      .withName('a')
-      .withOwner('me')
-      .withTtlMs(200);
+    const leaseOptions = LeaseOptions.create().withName('a').withOwner('me').withTtlMs(200);
     const lease = new InMemoryLease(leaseOptions);
     expect(await lease.acquire()).toBe(true);
     expect(lease.checkAlive()).toBe(true);
@@ -59,15 +50,9 @@ describe('InMemoryLease', () => {
   });
 
   test('second holder is denied while first still holds', async () => {
-    const leaseOptions = LeaseOptions.create()
-      .withName('b')
-      .withOwner('A')
-      .withTtlMs(500);
+    const leaseOptions = LeaseOptions.create().withName('b').withOwner('A').withTtlMs(500);
     const leaseA = new InMemoryLease(leaseOptions);
-    const leaseOptions2 = LeaseOptions.create()
-      .withName('b')
-      .withOwner('B')
-      .withTtlMs(500);
+    const leaseOptions2 = LeaseOptions.create().withName('b').withOwner('B').withTtlMs(500);
     const leaseB = new InMemoryLease(leaseOptions2);
     expect(await leaseA.acquire()).toBe(true);
     expect(await leaseB.acquire()).toBe(false);
@@ -75,15 +60,9 @@ describe('InMemoryLease', () => {
   });
 
   test('release lets a new holder acquire', async () => {
-    const leaseOptions = LeaseOptions.create()
-      .withName('c')
-      .withOwner('A')
-      .withTtlMs(500);
+    const leaseOptions = LeaseOptions.create().withName('c').withOwner('A').withTtlMs(500);
     const leaseA = new InMemoryLease(leaseOptions);
-    const leaseOptions2 = LeaseOptions.create()
-      .withName('c')
-      .withOwner('B')
-      .withTtlMs(500);
+    const leaseOptions2 = LeaseOptions.create().withName('c').withOwner('B').withTtlMs(500);
     const leaseB = new InMemoryLease(leaseOptions2);
     await leaseA.acquire();
     await leaseA.release();
@@ -112,10 +91,7 @@ describe('InMemoryLease', () => {
   });
 
   test('acquire retries respect acquireRetries setting', async () => {
-    const leaseOptions = LeaseOptions.create()
-      .withName('e')
-      .withOwner('A')
-      .withTtlMs(200);
+    const leaseOptions = LeaseOptions.create().withName('e').withOwner('A').withTtlMs(200);
     const leaseA = new InMemoryLease(leaseOptions);
     await leaseA.acquire();
 
@@ -131,9 +107,7 @@ describe('InMemoryLease', () => {
     // which made the previous `>= 20` bound flake on the 20 ms-exact
     // budget.  100 ms minimum + ≥ 80 ms assertion gives ~20 ms of
     // tolerance without slowing the suite meaningfully.
-    const leaseB = new InMemoryLease(
-      leaseOptions2,
-    );
+    const leaseB = new InMemoryLease(leaseOptions2);
     const start = Date.now();
     expect(await leaseB.acquire()).toBe(false);
     expect(Date.now() - start).toBeGreaterThanOrEqual(80); // 2 × 50 ms with timer-skew slack
@@ -144,20 +118,13 @@ describe('InMemoryLease', () => {
   });
 
   test('expired lease (after TTL with no renewal) can be re-acquired', async () => {
-    const leaseOptions = LeaseOptions.create()
-      .withName('f')
-      .withOwner('A')
-      .withTtlMs(50)
-      .withRenewalIntervalMs(100_000);
+    const leaseOptions = LeaseOptions.create().withName('f').withOwner('A').withTtlMs(50).withRenewalIntervalMs(100_000);
     // Disable the renewal loop by using TTL equal to a very short renewal.
     const leaseA = new InMemoryLease(
       leaseOptions, // never fires
     );
     await leaseA.acquire();
-    const leaseOptions2 = LeaseOptions.create()
-      .withName('f')
-      .withOwner('B')
-      .withTtlMs(200);
+    const leaseOptions2 = LeaseOptions.create().withName('f').withOwner('B').withTtlMs(200);
     await sleep(80); // let TTL expire
 
     const leaseB = new InMemoryLease(leaseOptions2);

@@ -70,8 +70,12 @@ describe('offload path patterns (#1563)', () => {
     for (const [source, path, expected] of ASSERTED_CASES) {
       const pattern = compilePathPattern(source);
       const segments = path.split('/').filter((segment) => segment.length > 0);
-      expect({ source, path, matches: pattern.matches(path), matchesSegments: pattern.matchesSegments(segments) })
-        .toEqual({ source, path, matches: expected, matchesSegments: expected });
+      expect({ source, path, matches: pattern.matches(path), matchesSegments: pattern.matchesSegments(segments) }).toEqual({
+        source,
+        path,
+        matches: expected,
+        matchesSegments: expected,
+      });
     }
   });
 

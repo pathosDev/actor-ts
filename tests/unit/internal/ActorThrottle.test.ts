@@ -21,12 +21,12 @@ import type { Dispatcher } from '../../../src/Dispatcher.js';
 
 let sys: ActorSystem;
 beforeEach(() => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   sys = ActorSystem.create('throttle-test', sysOptions);
 });
-afterEach(async () => { await sys.terminate(); });
+afterEach(async () => {
+  await sys.terminate();
+});
 
 type TickMessage = { kind: 'tick' };
 type ConfigureThrottleMessage = { kind: 'configure-throttle' };
@@ -64,11 +64,7 @@ class Counter extends Actor<CountMessage> {
 
   /** Same limiter as {@link onConfigureThrottle}, configured via the fluent builder. */
   private onConfigureThrottleBuilder(): void {
-    const throttleOptions = ThrottleOptions.create()
-      .withQps(10)
-      .withBurst(2)
-      .withOnExcess('pause')
-      .withClock(systemClock);
+    const throttleOptions = ThrottleOptions.create().withQps(10).withBurst(2).withOnExcess('pause').withClock(systemClock);
     this.context.throttle(throttleOptions);
   }
 
@@ -263,8 +259,12 @@ describe('ActorContext.throttle (#83)', () => {
       override preStart(): void {
         this.context.throttle({ qps: 1, burst: 1 });
       }
-      override onReceive(_m: CountMessage): void { /* noop */ }
-      override postStop(): void { stopped.value = true; }
+      override onReceive(_m: CountMessage): void {
+        /* noop */
+      }
+      override postStop(): void {
+        stopped.value = true;
+      }
     }
     const ref = sys.spawn(Strict, 'strict');
     // `preStart` installs the qps=1 limiter; it has no observable, so the tick
@@ -290,7 +290,6 @@ describe('ActorContext.throttle (#83)', () => {
     });
     expect(stopped.value).toBe(true);
   }, 5_000);
-
 });
 
 /**
@@ -352,8 +351,7 @@ describe('ActorContext.throttle — the pause window is a wait, not a spin (#116
     // microtask dispatcher drains its mailbox" is the property worth holding,
     // and a runtime or dispatcher change could yet make it the failing case.
     const counter = new Counter();
-    const actorOptions = ActorOptions.create<CountMessage>()
-      .withDispatcher(new MicrotaskDispatcher());
+    const actorOptions = ActorOptions.create<CountMessage>().withDispatcher(new MicrotaskDispatcher());
     const ref = sys.spawn(() => counter, 'pause-microtask', actorOptions);
 
     ref.tell({ kind: 'configure-throttle' });
@@ -392,8 +390,7 @@ describe('ActorContext.throttle — the pause window is a wait, not a spin (#116
     // the messages already queued.  The system teardown path is the one that
     // enqueues a real system command.
     const counter = new Counter();
-    const actorOptions = ActorOptions.create<CountMessage>()
-      .withDispatcher(new MicrotaskDispatcher());
+    const actorOptions = ActorOptions.create<CountMessage>().withDispatcher(new MicrotaskDispatcher());
     const ref = sys.spawn(() => counter, 'pause-system-commands', actorOptions);
 
     ref.tell({ kind: 'configure-throttle' });

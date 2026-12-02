@@ -1,10 +1,5 @@
 import { NodeTcpBackend } from './NodeTcpBackend.js';
-import {
-  assertDialCredentialIsWhole,
-  listenerTlsOptions,
-  listenerUsesTls,
-  toPeerCertificate,
-} from './TcpBackend.js';
+import { assertDialCredentialIsWhole, listenerTlsOptions, listenerUsesTls, toPeerCertificate } from './TcpBackend.js';
 import type {
   PeerCertificate,
   TcpBackend,
@@ -39,7 +34,10 @@ export class BunTcpBackend implements TcpBackend {
   constructor(private readonly cancellable: Pick<TcpBackend, 'connect'> = new NodeTcpBackend()) {}
 
   async listen(options: {
-    host: string; port: number; tls?: TlsTransportOptionsType; handlers: TcpSocketHandlers;
+    host: string;
+    port: number;
+    tls?: TlsTransportOptionsType;
+    handlers: TcpSocketHandlers;
   }): Promise<TcpListener> {
     const bun = (globalThis as { Bun?: BunGlobal }).Bun;
     if (!bun) throw new Error('BunTcpBackend: globalThis.Bun is not defined');
@@ -63,7 +61,9 @@ export class BunTcpBackend implements TcpBackend {
     }
     let server = bun.listen(listenOptions);
     const listener: TcpListener = {
-      get port(): number { return server.port ?? options.port; },
+      get port(): number {
+        return server.port ?? options.port;
+      },
       close: (): void => server.stop(),
     };
     if (usesTls) {
@@ -170,7 +170,9 @@ function dialNatively(
       reject(reason);
     };
     const socketHandlers: Record<string, unknown> = {
-      open: (s: BunSocketNative) => { if (tls === undefined) open(s); },
+      open: (s: BunSocketNative) => {
+        if (tls === undefined) open(s);
+      },
       data: (s: BunSocketNative, chunk: Uint8Array) => {
         if (state === 'open') handlers.onData(wrapSocket(s), chunk);
       },
@@ -185,7 +187,9 @@ function dialNatively(
       // Runs before `Bun.connect` rejects, with the same error — refused,
       // unresolvable — and having it keeps that rejection from also being
       // reported as an unhandled one.
-      connectError: (_s: BunSocketNative, error: Error) => { fail(undefined, error); },
+      connectError: (_s: BunSocketNative, error: Error) => {
+        fail(undefined, error);
+      },
       drain: (s: BunSocketNative) => {
         if (state === 'open') onNativeDrain(s, handlers);
       },
@@ -214,7 +218,9 @@ function dialNatively(
     // time it resolves, and over TLS the handshake is still to come.
     Promise.resolve(bun.connect(connectOptions)).then(
       () => {},
-      (error: unknown) => { fail(undefined, error); },
+      (error: unknown) => {
+        fail(undefined, error);
+      },
     );
   });
 }
@@ -369,7 +375,9 @@ export class BunSocket implements TcpSocketLike {
     this.native.terminate();
   }
 
-  get remoteAddress(): string | undefined { return this.native.remoteAddress; }
+  get remoteAddress(): string | undefined {
+    return this.native.remoteAddress;
+  }
 
   // Read on demand.  Bun runs `open` *before* the TLS handshake completes —
   // `authorized` is still false there and no certificate is available — so

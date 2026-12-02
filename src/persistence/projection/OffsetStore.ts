@@ -54,7 +54,10 @@ export class InMemoryOffsetStore implements OffsetStore {
   }
   async saveSequence(projection: string, persistenceId: string, seqNr: number): Promise<void> {
     let inner = this.seq.get(projection);
-    if (!inner) { inner = new Map(); this.seq.set(projection, inner); }
+    if (!inner) {
+      inner = new Map();
+      this.seq.set(projection, inner);
+    }
     inner.set(persistenceId, seqNr);
   }
 
@@ -63,7 +66,10 @@ export class InMemoryOffsetStore implements OffsetStore {
   }
   async saveOffset(projection: string, tag: string, offset: TagCursor): Promise<void> {
     let inner = this.off.get(projection);
-    if (!inner) { inner = new Map(); this.off.set(projection, inner); }
+    if (!inner) {
+      inner = new Map();
+      this.off.set(projection, inner);
+    }
     inner.set(tag, offset);
   }
 
@@ -138,12 +144,12 @@ function offsetKey(projection: string, scope: OffsetKeyScope, half: string): str
   if (key.length > MAX_PERSISTENCE_ID_LENGTH) {
     throw new Error(
       `Projection offset key is ${key.length} characters, over the `
-      + `${MAX_PERSISTENCE_ID_LENGTH}-character durable_state.persistence_id column: `
-      + `projection ${JSON.stringify(projection)} (${projection.length}) `
-      + `+ "|${scope.token}|" + ${scope.role} ${JSON.stringify(half)} (${half.length}). `
-      + `Shorten the projection name or the ${scope.role} — a longer key is rejected by `
-      + 'SQL Server and by strict-mode MariaDB, and silently truncated when strict mode '
-      + "is off, which merges two projections' cursors into one row.",
+        + `${MAX_PERSISTENCE_ID_LENGTH}-character durable_state.persistence_id column: `
+        + `projection ${JSON.stringify(projection)} (${projection.length}) `
+        + `+ "|${scope.token}|" + ${scope.role} ${JSON.stringify(half)} (${half.length}). `
+        + `Shorten the projection name or the ${scope.role} — a longer key is rejected by `
+        + 'SQL Server and by strict-mode MariaDB, and silently truncated when strict mode '
+        + "is off, which merges two projections' cursors into one row.",
     );
   }
   return key;

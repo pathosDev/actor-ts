@@ -48,10 +48,7 @@ const REPOSITORY_ROOT = join(import.meta.dir, '..', '..', '..');
 
 const securityPolicy = readFileSync(join(REPOSITORY_ROOT, 'SECURITY.md'), 'utf8');
 
-const securityTemplate = readFileSync(
-  join(REPOSITORY_ROOT, '.github', 'ISSUE_TEMPLATE', 'security_report.yml'),
-  'utf8',
-);
+const securityTemplate = readFileSync(join(REPOSITORY_ROOT, '.github', 'ISSUE_TEMPLATE', 'security_report.yml'), 'utf8');
 
 const DOCUMENTATION_ROOT = join(REPOSITORY_ROOT, 'docs', 'src', 'content', 'docs');
 
@@ -84,7 +81,9 @@ const collapsed = (text: string): string => text.replace(/\s+/g, ' ');
  * a bolded word does not turn a claim red, and a changed word does.
  */
 const normalisedProse = (text: string): string =>
-  collapsed(text.replace(/[`*_]+/g, '')).trim().toLowerCase();
+  collapsed(text.replace(/[`*_]+/g, ''))
+    .trim()
+    .toLowerCase();
 
 /**
  * The SECURITY.md section `heading` opens, up to the next heading of its level
@@ -162,7 +161,10 @@ function githubAnchors(markdown: string): string[] {
     .replace(/^[ \t]*```[\s\S]*?^[ \t]*```[ \t]*$/gm, '');
   return [...rendered.matchAll(/^#{1,6}[ \t]+(.+?)[ \t]*$/gm)].map(([, title = '']) => {
     const text = title.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[`*]+/g, '');
-    const base = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '').replace(/ /g, '-');
+    const base = text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{M}\p{N}\p{Pc} -]/gu, '')
+      .replace(/ /g, '-');
     const seen = occurrences.get(base) ?? 0;
     occurrences.set(base, seen + 1);
     return seen === 0 ? base : `${base}-${seen}`;
@@ -177,8 +179,10 @@ type PolicyAnchorLink = { readonly file: string; readonly anchor: string };
  * `<a href>` is not read; nothing in the tree writes one.
  */
 function policyAnchorLinksIn(file: string, text: string): PolicyAnchorLink[] {
-  return [...text.matchAll(/\]\(\s*<?[^)\s>]*SECURITY\.md#([^)\s>]+)>?\s*\)/g)]
-    .map(([, anchor = '']) => ({ file, anchor: decodeURIComponent(anchor) }));
+  return [...text.matchAll(/\]\(\s*<?[^)\s>]*SECURITY\.md#([^)\s>]+)>?\s*\)/g)].map(([, anchor = '']) => ({
+    file,
+    anchor: decodeURIComponent(anchor),
+  }));
 }
 
 /** Every link into a SECURITY.md heading, from the documentation in both languages and the root pages. */
@@ -188,19 +192,14 @@ function linksIntoPolicy(): PolicyAnchorLink[] {
     .map((path) => join('docs', 'src', 'content', 'docs', path));
   const rootPages = readdirSync(REPOSITORY_ROOT).filter((name) => /\.md$/.test(name));
   return [...documentation, ...rootPages].flatMap((file) =>
-    policyAnchorLinksIn(file.replaceAll('\\', '/'), readFileSync(join(REPOSITORY_ROOT, file), 'utf8')));
+    policyAnchorLinksIn(file.replaceAll('\\', '/'), readFileSync(join(REPOSITORY_ROOT, file), 'utf8')),
+  );
 }
 
 /** The supply-chain page and its German mirror — the two that document the gate for a reader. */
 const mirrorSources: ReadonlyArray<readonly [string, string]> = [
-  [
-    join('docs', SUPPLY_CHAIN_PATH),
-    collapsed(readFileSync(join(DOCUMENTATION_ROOT, SUPPLY_CHAIN_PATH), 'utf8')),
-  ],
-  [
-    join('docs', 'de', SUPPLY_CHAIN_PATH),
-    collapsed(readFileSync(join(DOCUMENTATION_ROOT, 'de', SUPPLY_CHAIN_PATH), 'utf8')),
-  ],
+  [join('docs', SUPPLY_CHAIN_PATH), collapsed(readFileSync(join(DOCUMENTATION_ROOT, SUPPLY_CHAIN_PATH), 'utf8'))],
+  [join('docs', 'de', SUPPLY_CHAIN_PATH), collapsed(readFileSync(join(DOCUMENTATION_ROOT, 'de', SUPPLY_CHAIN_PATH), 'utf8'))],
 ];
 
 const claimSources: ReadonlyArray<readonly [string, string]> = [
@@ -255,9 +254,7 @@ type RootManifest = {
   resolutions?: Record<string, unknown>;
 };
 
-const rootManifest = JSON.parse(
-  readFileSync(join(REPOSITORY_ROOT, 'package.json'), 'utf8'),
-) as RootManifest;
+const rootManifest = JSON.parse(readFileSync(join(REPOSITORY_ROOT, 'package.json'), 'utf8')) as RootManifest;
 
 /** One entry of a job's `steps:` list, as the keys it sets. */
 type WorkflowStep = {
@@ -331,7 +328,10 @@ function stepsOf(workflow: string): WorkflowStep[] {
  * install without this.
  */
 const shellLinesOf = (script: string): string[] =>
-  script.replace(/\\\n\s*/g, ' ').split('\n').map((line) => line.replace(/\s+/g, ' ').trim());
+  script
+    .replace(/\\\n\s*/g, ' ')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim());
 
 const unquoted = (value: string): string => value.replace(/^(['"])(.*)\1$/, '$2');
 
@@ -339,7 +339,10 @@ const GITHUB_EXPRESSION = /\$\{\{/;
 
 /** A shell line split at its operators — enough for the one-liners CI writes. */
 const segmentsOf = (text: string): string[] =>
-  text.split(/\s*(?:&&|\|\||;|\|)\s*/).map((segment) => segment.trim()).filter((segment) => segment !== '');
+  text
+    .split(/\s*(?:&&|\|\||;|\|)\s*/)
+    .map((segment) => segment.trim())
+    .filter((segment) => segment !== '');
 
 type ManifestScripts = Readonly<Record<string, string>>;
 
@@ -453,9 +456,7 @@ function installsOf(
       let directory = stepDirectory;
       const commands = segmentsOf(text).flatMap((command) => {
         const script = /^bun run (\S+)$/.exec(command)?.[1];
-        return script !== undefined && !GITHUB_EXPRESSION.test(directory)
-          ? commandsOf(directory, script, scriptsIn)
-          : [command];
+        return script !== undefined && !GITHUB_EXPRESSION.test(directory) ? commandsOf(directory, script, scriptsIn) : [command];
       });
       for (const command of commands) {
         const moved = /^(?:cd|pushd|Set-Location) (\S+)$/.exec(command)?.[1];
@@ -506,10 +507,10 @@ const UNAUDITED_INSTALLS: ReadonlyMap<string, string> = new Map([
   [
     'benchmarks/comparison',
     'nact and xstate, pinned exactly and installed by benchmarks.yml alone, under a '
-    + 'read-only token, to be measured against; the manifest keeps them out of '
-    + '`bun audit`\'s surface by its own description, and #1413 widened the gate to '
-    + 'the closures the test and publish jobs install. Clean (3 packages) when '
-    + 'this was written; auditing it is one more step in package-health.yml.',
+      + 'read-only token, to be measured against; the manifest keeps them out of '
+      + "`bun audit`'s surface by its own description, and #1413 widened the gate to "
+      + 'the closures the test and publish jobs install. Clean (3 packages) when '
+      + 'this was written; auditing it is one more step in package-health.yml.',
   ],
 ]);
 
@@ -547,15 +548,14 @@ const advisoryPattern = /GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4}/g;
 const suppressedAdvisories: readonly string[] = [
   ...new Set(
     auditSteps.flatMap(({ command }) =>
-      [...command.matchAll(/--ignore=(GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4})/g)]
-        .map((match) => match[1] ?? '')),
+      [...command.matchAll(/--ignore=(GHSA-[0-9a-z]{4}-[0-9a-z]{4}-[0-9a-z]{4})/g)].map((match) => match[1] ?? ''),
+    ),
   ),
 ].sort();
 
 /** Advisory IDs linked from the policy's "Accepted advisories" table. */
 const documentedAdvisories: readonly string[] = [
-  ...new Set(securityPolicy.slice(securityPolicy.indexOf('## Accepted advisories'))
-    .match(advisoryPattern) ?? []),
+  ...new Set(securityPolicy.slice(securityPolicy.indexOf('## Accepted advisories')).match(advisoryPattern) ?? []),
 ].sort();
 
 /**
@@ -563,10 +563,7 @@ const documentedAdvisories: readonly string[] = [
  * declares for them — both spellings, because bun honours both.
  */
 const overriddenPackages: readonly string[] = [
-  ...new Set([
-    ...Object.keys(rootManifest.overrides ?? {}),
-    ...Object.keys(rootManifest.resolutions ?? {}),
-  ]),
+  ...new Set([...Object.keys(rootManifest.overrides ?? {}), ...Object.keys(rootManifest.resolutions ?? {})]),
 ].sort();
 
 /** The heading a dependency override has to be written up under. */
@@ -594,8 +591,8 @@ describe('security policy', () => {
     expect(
       securityPolicy,
       'SECURITY.md must name the private reporting channel explicitly — a '
-      + 'policy that says "report responsibly" and stops there is what the '
-      + 'issue template already did.',
+        + 'policy that says "report responsibly" and stops there is what the '
+        + 'issue template already did.',
     ).toContain('Report a vulnerability');
     expect(securityPolicy).toContain('## Supported versions');
     expect(securityPolicy).toContain('## Scope');
@@ -615,8 +612,8 @@ describe('security policy', () => {
     expect(
       securityPolicy,
       'The out-of-scope section must name the plaintext, unauthenticated '
-      + 'cluster-transport default explicitly — it is the one boundary a '
-      + 'reporter cannot infer from the code.',
+        + 'cluster-transport default explicitly — it is the one boundary a '
+        + 'reporter cannot infer from the code.',
     ).toContain('plain TCP with no peer');
   });
 
@@ -638,26 +635,26 @@ describe('security policy', () => {
     expect(
       record.length,
       `SECURITY.md has no "${JOURNAL_AT_REST_HEADING}" section. It is where #1430's decision is `
-      + 'recorded, and the documentation links to it by that heading.',
+        + 'recorded, and the documentation links to it by that heading.',
     ).toBeGreaterThan(500);
     expect(
       scope.includes(`\n${JOURNAL_AT_REST_HEADING}\n`),
       'The journal record sits outside `## Scope`, where a reporter deciding what to file does not look.',
     ).toBe(true);
     const prose = normalisedProse(record);
-    const missing = JOURNAL_DECISION_CLAIMS
-      .filter(([, phrase]) => !prose.includes(phrase))
-      .map(([claim, phrase]) => `${claim}: "${phrase}"`);
+    const missing = JOURNAL_DECISION_CLAIMS.filter(([, phrase]) => !prose.includes(phrase)).map(
+      ([claim, phrase]) => `${claim}: "${phrase}"`,
+    );
     expect(
       missing,
       'The journal record no longer says these parts of the decision. Reword them here and in '
-      + 'JOURNAL_DECISION_CLAIMS together, or not at all.',
+        + 'JOURNAL_DECISION_CLAIMS together, or not at all.',
     ).toEqual([]);
     expect(
       JOURNAL_DECISION_OVERSTATEMENTS.filter((pattern) => pattern.test(prose)).map(String),
       'The journal record overstates the gap: replay refuses a structurally broken stream with a '
-      + 'JournalIntegrityError. What stays uncovered is an event edited in place, and the events\' '
-      + 'confidentiality.',
+        + "JournalIntegrityError. What stays uncovered is an event edited in place, and the events' "
+        + 'confidentiality.',
     ).toEqual([]);
   });
 
@@ -688,12 +685,12 @@ describe('security policy', () => {
     expect(
       links.length,
       'No page links to a SECURITY.md heading any more, or this reader stopped finding the links. '
-      + 'The operations overview and the per-actor policies page cite the journal record by its anchor.',
+        + 'The operations overview and the per-actor policies page cite the journal record by its anchor.',
     ).toBeGreaterThan(0);
     expect(
       links.filter(({ anchor }) => !anchors.has(anchor)).map(({ file, anchor }) => `${file} -> #${anchor}`),
       'These links name a SECURITY.md heading that does not exist, so they open the top of the file. '
-      + 'Rename the links with the heading, or keep the heading.',
+        + 'Rename the links with the heading, or keep the heading.',
     ).toEqual([]);
   });
 
@@ -708,8 +705,8 @@ describe('security policy', () => {
     expect(
       readme,
       'README.md must link SECURITY.md so a reporter arriving from npm or a '
-      + 'search result finds the reporting channel without knowing to look '
-      + 'for the file.',
+        + 'search result finds the reporting channel without knowing to look '
+        + 'for the file.',
     ).toContain('SECURITY.md');
   });
 
@@ -739,8 +736,8 @@ describe('security policy', () => {
     expect(
       templateProse,
       'The template still hedges with "(or, if absent, contact the maintainer '
-      + 'privately)". SECURITY.md exists now, and the hedge named no channel — '
-      + 'it is the sentence that sent reporters nowhere.',
+        + 'privately)". SECURITY.md exists now, and the hedge named no channel — '
+        + 'it is the sentence that sent reporters nowhere.',
     ).not.toMatch(/if,?\s*absent/i);
   });
 
@@ -751,23 +748,22 @@ describe('security policy', () => {
     expect(
       auditSteps.map(({ closure }) => closure),
       `${PACKAGE_HEALTH} no longer audits the root closure, or this file no `
-      + 'longer recognises the step that does: neither `run: bun run '
-      + `${AUDIT_SCRIPT}\` at the root nor a written-out \`bun audit\` was found.`,
+        + 'longer recognises the step that does: neither `run: bun run '
+        + `${AUDIT_SCRIPT}\` at the root nor a written-out \`bun audit\` was found.`,
     ).toContain('.');
     for (const { closure, command, source } of auditSteps) {
       const lockfileOf = posix.join(closure, 'bun.lock');
       expect(
         command,
-        `${source}, the audit over ${lockfileOf}, no longer runs \`bun audit\` — `
-        + 'the step is still there and gates nothing.',
+        `${source}, the audit over ${lockfileOf}, no longer runs \`bun audit\` — ` + 'the step is still there and gates nothing.',
       ).toContain('bun audit');
       expect(
         command,
         `${source}, the audit over ${lockfileOf}, must stay at --audit-level=high. `
-        + 'Lowering it to critical would make the suppression list below '
-        + 'meaningless and stop the gate catching the severity band the closure '
-        + 'actually carries; one closure at a laxer level than the others is a '
-        + 'gate with a hole in it.',
+          + 'Lowering it to critical would make the suppression list below '
+          + 'meaningless and stop the gate catching the severity band the closure '
+          + 'actually carries; one closure at a laxer level than the others is a '
+          + 'gate with a hole in it.',
       ).toContain('--audit-level=high');
     }
   });
@@ -787,8 +783,8 @@ describe('security policy', () => {
     expect(
       installed,
       'No `bun install` was found in .github/workflows/. Either CI stopped '
-      + 'installing anything or this reader stopped seeing it; both are worth '
-      + 'failing on.',
+        + 'installing anything or this reader stopped seeing it; both are worth '
+        + 'failing on.',
     ).toContain('.');
 
     const unresolvable = installs
@@ -797,49 +793,48 @@ describe('security policy', () => {
     expect(
       unresolvable,
       'An install under a matrix working directory names no closure this test '
-      + 'can match to an audit step. Write the directory out, or audit each '
-      + 'matrix value in package-health.yml.',
+        + 'can match to an audit step. Write the directory out, or audit each '
+        + 'matrix value in package-health.yml.',
     ).toEqual([]);
     expect(
       workflows.flatMap(([name, text]) => defaultWorkingDirectoriesOf(name, text)),
       'A `defaults.run.working-directory` moves every step in its scope, and '
-      + 'this test reads a step\'s own `working-directory:` alone — so an '
-      + 'install under that default would be attributed to the wrong closure '
-      + 'and could pass as the root one. Set the directory on the step, or '
-      + 'teach `stepsOf` the default first.',
+        + "this test reads a step's own `working-directory:` alone — so an "
+        + 'install under that default would be attributed to the wrong closure '
+        + 'and could pass as the root one. Set the directory on the step, or '
+        + 'teach `stepsOf` the default first.',
     ).toEqual([]);
     expect(
       workflows.flatMap(([name, text]) =>
-        stepsOf(text).filter(({ keys }) => (keys['uses'] ?? '').startsWith('./')).map(({ line }) => `${name}:${line}`)),
+        stepsOf(text)
+          .filter(({ keys }) => (keys['uses'] ?? '').startsWith('./'))
+          .map(({ line }) => `${name}:${line}`),
+      ),
       'A local composite action runs steps this test never reads, so an '
-      + 'install inside it would be invisible here (and to WorkflowHygiene). '
-      + 'Write the install out in the workflow, or teach the readers to '
-      + 'follow `uses: ./` first.',
+        + 'install inside it would be invisible here (and to WorkflowHygiene). '
+        + 'Write the install out in the workflow, or teach the readers to '
+        + 'follow `uses: ./` first.',
     ).toEqual([]);
 
-    const unaudited = installed.filter(
-      (closure) => !audited.includes(closure) && !UNAUDITED_INSTALLS.has(closure),
-    );
+    const unaudited = installed.filter((closure) => !audited.includes(closure) && !UNAUDITED_INSTALLS.has(closure));
     expect(
       unaudited,
       `CI installs these Bun closures and ${PACKAGE_HEALTH} audits none of them: `
-      + `${unaudited.map((closure) => posix.join(closure, 'bun.lock')).join(', ')}. `
-      + 'A lockfile no gate reads carries whatever advisories it carries until '
-      + 'somebody happens to look — docs/bun.lock sat on five high ones with '
-      + 'in-range fixes that way (#1413). Add a step with `working-directory` '
-      + 'set to the closure (through its manifest\'s `lint:audit` where it has '
-      + 'one), put its package.json and bun.lock in both path filters, or list '
-      + 'the closure in UNAUDITED_INSTALLS with the reason it stays unread.',
+        + `${unaudited.map((closure) => posix.join(closure, 'bun.lock')).join(', ')}. `
+        + 'A lockfile no gate reads carries whatever advisories it carries until '
+        + 'somebody happens to look — docs/bun.lock sat on five high ones with '
+        + 'in-range fixes that way (#1413). Add a step with `working-directory` '
+        + "set to the closure (through its manifest's `lint:audit` where it has "
+        + 'one), put its package.json and bun.lock in both path filters, or list '
+        + 'the closure in UNAUDITED_INSTALLS with the reason it stays unread.',
     ).toEqual([]);
 
-    const stale = [...UNAUDITED_INSTALLS.keys()].filter(
-      (closure) => !installed.includes(closure) || audited.includes(closure),
-    );
+    const stale = [...UNAUDITED_INSTALLS.keys()].filter((closure) => !installed.includes(closure) || audited.includes(closure));
     expect(
       stale,
       'Listed in UNAUDITED_INSTALLS, but no workflow installs it any more, or '
-      + 'the gate now reads it. Drop the entry: an exemption for a closure that '
-      + 'is audited or gone is a reason nobody can check.',
+        + 'the gate now reads it. Drop the entry: an exemption for a closure that '
+        + 'is audited or gone is a reason nobody can check.',
     ).toEqual([]);
   });
 
@@ -855,7 +850,7 @@ describe('security policy', () => {
     expect(
       filters.map(([trigger]) => trigger),
       `${PACKAGE_HEALTH} no longer declares a \`paths:\` filter on both push `
-      + 'and pull_request, so the assertions below have nothing to read.',
+        + 'and pull_request, so the assertions below have nothing to read.',
     ).toEqual(['push', 'pull_request']);
     for (const { closure } of auditSteps) {
       for (const file of ['package.json', 'bun.lock'] as const) {
@@ -864,8 +859,8 @@ describe('security policy', () => {
           expect(
             paths,
             `${PACKAGE_HEALTH}'s ${trigger} path filter does not list ${path}, so a `
-            + 'change to that closure does not re-run the audit that reads it. '
-            + 'The step is only a gate on the change if the change triggers it.',
+              + 'change to that closure does not re-run the audit that reads it. '
+              + 'The step is only a gate on the change if the change triggers it.',
           ).toContain(path);
         }
       }
@@ -879,18 +874,16 @@ describe('security policy', () => {
    * closure gets its mention when it gets its step, in every language.
    */
   test('SECURITY.md, AGENTS.md and both supply-chain mirrors name every nested lockfile the gate reads', () => {
-    const nested = [...new Set(auditSteps.map(({ closure }) => closure))]
-      .filter((closure) => closure !== '.')
-      .sort();
+    const nested = [...new Set(auditSteps.map(({ closure }) => closure))].filter((closure) => closure !== '.').sort();
     // Guards the guard: an empty list satisfies the loop below by asserting
     // nothing, and the gate reading only the root closure is the state #1413
     // found, not a state this test should quietly accept.
     expect(
       nested,
       `${PACKAGE_HEALTH} audits the root closure only. If the nested closures `
-      + 'are no longer installed by CI either, this test and the pages that '
-      + 'name their lockfiles go together; otherwise the gate has regressed '
-      + 'to the shape #1413 reported.',
+        + 'are no longer installed by CI either, this test and the pages that '
+        + 'name their lockfiles go together; otherwise the gate has regressed '
+        + 'to the shape #1413 reported.',
     ).not.toEqual([]);
     for (const [file, source] of claimSources) {
       for (const closure of nested) {
@@ -898,9 +891,9 @@ describe('security policy', () => {
         expect(
           source,
           `${file} does not name \`${path}\` as a lockfile the advisory gate `
-          + 'reads. The pages said the gate reads `bun.lock`, which was true '
-          + 'and incomplete while CI installed three closures; every closure '
-          + 'the workflow audits is named on every page, in every language.',
+            + 'reads. The pages said the gate reads `bun.lock`, which was true '
+            + 'and incomplete while CI installed three closures; every closure '
+            + 'the workflow audits is named on every page, in every language.',
         ).toContain(`\`${path}\``);
       }
     }
@@ -910,13 +903,13 @@ describe('security policy', () => {
     expect(
       documentedAdvisories,
       'The "Accepted advisories" table in SECURITY.md and the --ignore flags '
-      + 'of the audit steps (every closure the gate reads, taken together) have '
-      + 'drifted apart. An advisory silenced in a '
-      + 'script but missing from the table is a gate that stopped gating '
-      + 'without saying so; an advisory left in the table after its suppression '
-      + 'was dropped is a policy claiming risk the project no longer carries. '
-      + 'Both halves move together: #779 emptied both at once, and this is '
-      + 'what keeps one from coming back without the other.',
+        + 'of the audit steps (every closure the gate reads, taken together) have '
+        + 'drifted apart. An advisory silenced in a '
+        + 'script but missing from the table is a gate that stopped gating '
+        + 'without saying so; an advisory left in the table after its suppression '
+        + 'was dropped is a policy claiming risk the project no longer carries. '
+        + 'Both halves move together: #779 emptied both at once, and this is '
+        + 'what keeps one from coming back without the other.',
     ).toEqual([...suppressedAdvisories]);
   });
 
@@ -953,13 +946,13 @@ describe('security policy', () => {
         source.includes(sentence),
         expectedToClaimEmptiness
           ? `${file} no longer says ${JSON.stringify(sentence)}, but no audit `
-            + 'step suppresses anything. The sentence is what tells a reader '
-            + 'there is no accepted-risk list to go looking for; restore it, or '
-            + 'change this test on purpose.'
+              + 'step suppresses anything. The sentence is what tells a reader '
+              + 'there is no accepted-risk list to go looking for; restore it, or '
+              + 'change this test on purpose.'
           : `${file} still says ${JSON.stringify(sentence)}, and the audit now `
-            + `suppresses ${suppressedAdvisories.join(', ')}. The bijection above `
-            + 'is satisfied by adding a table row, so nothing else notices that '
-            + 'the sentence has become false. Reword it in every language.',
+              + `suppresses ${suppressedAdvisories.join(', ')}. The bijection above `
+              + 'is satisfied by adding a table row, so nothing else notices that '
+              + 'the sentence has become false. Reword it in every language.',
       ).toBe(expectedToClaimEmptiness);
     }
   });
@@ -998,8 +991,8 @@ describe('security policy', () => {
     expect(
       auditGateComment.length,
       `No ${JSON.stringify(AUDIT_COMMENT_OPENING)} comment found in `
-      + '.github/workflows/package-health.yml — the paragraph was renamed or '
-      + 'removed, so the assertions below are reading an empty string.',
+        + '.github/workflows/package-health.yml — the paragraph was renamed or '
+        + 'removed, so the assertions below are reading an empty string.',
     ).toBeGreaterThan(500);
 
     // A devDependency since #413 made it an optional peer; the graph records
@@ -1008,16 +1001,15 @@ describe('security policy', () => {
     expect(
       declaredFastifyRange,
       'package.json no longer declares `fastify` as a caret range. The comment '
-      + 'contrasts the range the dependency graph records with the version the '
-      + 'lockfile pins; a pinned manifest makes those the same string and the '
-      + 'argument has to be rewritten rather than re-numbered.',
+        + 'contrasts the range the dependency graph records with the version the '
+        + 'lockfile pins; a pinned manifest makes those the same string and the '
+        + 'argument has to be rewritten rather than re-numbered.',
     ).toMatch(/^\^/);
 
     for (const name of ['fastify', 'find-my-way'] as const) {
       expect(
         resolvedVersion(name),
-        `bun.lock no longer resolves a top-level \`${name}\`, so the comment's `
-        + 'illustration cannot be checked against it.',
+        `bun.lock no longer resolves a top-level \`${name}\`, so the comment's ` + 'illustration cannot be checked against it.',
       ).toBeDefined();
     }
 
@@ -1032,23 +1024,20 @@ describe('security policy', () => {
       expect(
         source,
         `${file} quotes a \`fastify\` range that package.json no longer `
-        + 'declares. That number is the whole evidence for preferring `bun '
-        + 'audit` over `actions/dependency-review-action` — it is what the '
-        + 'dependency graph records instead of the shipped version — so it '
-        + 'moves with the manifest, in every language.',
+          + 'declares. That number is the whole evidence for preferring `bun '
+          + 'audit` over `actions/dependency-review-action` — it is what the '
+          + 'dependency graph records instead of the shipped version — so it '
+          + 'moves with the manifest, in every language.',
       ).toContain(`\`fastify ${declaredFastifyRange}\``);
     }
 
     expect(
       auditGateComment,
       'The `bun audit` comment in package-health.yml quotes lockfile versions '
-      + 'that bun.lock no longer pins — a Dependabot bump moves the lockfile '
-      + 'and leaves the comment behind, and a worked example whose numbers do '
-      + 'not reproduce reads as a stale argument. Re-quote the current pins.',
-    ).toContain(
-      `bun.lock pins fastify@${resolvedVersion('fastify')} `
-      + `and find-my-way@${resolvedVersion('find-my-way')}`,
-    );
+        + 'that bun.lock no longer pins — a Dependabot bump moves the lockfile '
+        + 'and leaves the comment behind, and a worked example whose numbers do '
+        + 'not reproduce reads as a stale argument. Re-quote the current pins.',
+    ).toContain(`bun.lock pins fastify@${resolvedVersion('fastify')} ` + `and find-my-way@${resolvedVersion('find-my-way')}`);
   });
 
   /**
@@ -1077,19 +1066,20 @@ describe('security policy', () => {
     expect(
       packageHealthWorkflow,
       `Both supply-chain pages promise that \`${LOCAL_COMMAND}\` is exactly `
-      + 'what CI runs. The workflow no longer runs it, so the local command is '
-      + 'a different check with the same name.',
+        + 'what CI runs. The workflow no longer runs it, so the local command is '
+        + 'a different check with the same name.',
     ).toContain(`run: ${LOCAL_COMMAND}`);
 
     const cron = /cron:\s*'([^']+)'/.exec(packageHealthWorkflow)?.[1]?.split(/\s+/) ?? [];
     expect(
       cron.length,
       'package-health.yml has no `schedule:` cron. Both pages say the gate '
-      + 'also runs weekly, and that clock is the only thing that catches an '
-      + 'advisory published upstream against a lockfile that did not change — '
-      + 'a push-only gate would not notice until the next unrelated commit.',
+        + 'also runs weekly, and that clock is the only thing that catches an '
+        + 'advisory published upstream against a lockfile that did not change — '
+        + 'a push-only gate would not notice until the next unrelated commit.',
     ).toBe(5);
-    const NOT_WEEKLY = 'The `schedule:` cron in package-health.yml is no longer '
+    const NOT_WEEKLY =
+      'The `schedule:` cron in package-health.yml is no longer '
       + 'weekly — both pages say it is. Weekly is a pinned day-of-week with an '
       + 'unpinned day-of-month; anything else is a different promise and both '
       + 'mirrors have to be reworded together.';
@@ -1097,18 +1087,17 @@ describe('security policy', () => {
     expect(cron[2], NOT_WEEKLY).toBe('*');
 
     for (const [file, source] of mirrorSources) {
-      expect(source, `${file} no longer names the workflow that runs the gate.`)
-        .toContain(WORKFLOW_PATH);
+      expect(source, `${file} no longer names the workflow that runs the gate.`).toContain(WORKFLOW_PATH);
       expect(
         source,
         `${file} no longer names \`${LOCAL_COMMAND}\` as the command a reader `
-        + 'can run, which is what makes the gate reproducible off CI.',
+          + 'can run, which is what makes the gate reproducible off CI.',
       ).toContain(LOCAL_COMMAND);
       expect(
         source,
         `${file} no longer quotes the audit level the script enforces. A page `
-        + 'that names a lower one than `lint:audit` uses tells a reader the '
-        + 'gate is stricter or laxer than it is.',
+          + 'that names a lower one than `lint:audit` uses tells a reader the '
+          + 'gate is stricter or laxer than it is.',
       ).toContain('--audit-level=high');
     }
   });
@@ -1161,24 +1150,22 @@ describe('security policy', () => {
     expect(
       Object.keys(rootManifest.peerDependencies ?? {}).length,
       'The root package.json did not parse into the expected shape — the '
-      + 'override scan below read `undefined` and reported nothing, which is '
-      + 'indistinguishable from a clean manifest.',
+        + 'override scan below read `undefined` and reported nothing, which is '
+        + 'indistinguishable from a clean manifest.',
     ).toBeGreaterThan(20);
-    const undocumented = overriddenPackages.filter(
-      (name) => !documentedOverrides().includes(name),
-    );
+    const undocumented = overriddenPackages.filter((name) => !documentedOverrides().includes(name));
     expect(
       undocumented,
       'These packages are pinned by an `overrides` / `resolutions` entry in the '
-      + 'root package.json but are not written up under a '
-      + `"${OVERRIDE_SECTION_HEADING}" heading in SECURITY.md. An override `
-      + 'rewrites the closure `bun audit` reads, so it can lift a dependency '
-      + 'past the version that fixes an advisory and turn `lint:audit` green '
-      + 'with no --ignore flag and no row in the table above — a suppression '
-      + 'with no paper trail. It is also weaker than it looks for a library: '
-      + 'overrides apply only while this package is the root project, so a '
-      + 'consumer installing actor-ts resolves the original range again. Add '
-      + 'the section, name the package, and say what it pins and why (#676).',
+        + 'root package.json but are not written up under a '
+        + `"${OVERRIDE_SECTION_HEADING}" heading in SECURITY.md. An override `
+        + 'rewrites the closure `bun audit` reads, so it can lift a dependency '
+        + 'past the version that fixes an advisory and turn `lint:audit` green '
+        + 'with no --ignore flag and no row in the table above — a suppression '
+        + 'with no paper trail. It is also weaker than it looks for a library: '
+        + 'overrides apply only while this package is the root project, so a '
+        + 'consumer installing actor-ts resolves the original range again. Add '
+        + 'the section, name the package, and say what it pins and why (#676).',
     ).toEqual([]);
   });
 });
@@ -1191,8 +1178,7 @@ describe('security policy', () => {
  * and the ones a step could plausibly be rewritten into.
  */
 describe('the closure readers behind the audit invariant', () => {
-  const workflowOf = (...steps: readonly string[]): string =>
-    ['jobs:', '  build:', '    steps:', ...steps].join('\n');
+  const workflowOf = (...steps: readonly string[]): string => ['jobs:', '  build:', '    steps:', ...steps].join('\n');
 
   const noScripts = (): ManifestScripts => ({});
 
@@ -1206,13 +1192,25 @@ describe('the closure readers behind the audit invariant', () => {
       '      - run: cd benchmarks/comparison && bun install --frozen-lockfile',
       '      - run: bun ci',
     );
-    expect(installsOf('fixture.yml', workflow, noScripts).map(({ line, closure }) => `${line}:${closure}`))
-      .toEqual(['4:.', '5:docs', '8:devtools-ui', '9:benchmarks/comparison', '10:.']);
+    expect(installsOf('fixture.yml', workflow, noScripts).map(({ line, closure }) => `${line}:${closure}`)).toEqual([
+      '4:.',
+      '5:docs',
+      '8:devtools-ui',
+      '9:benchmarks/comparison',
+      '10:.',
+    ]);
   });
 
   test('an install reached through a package.json script counts, in the directory the script runs in', () => {
     const scripts = new Map<string, ManifestScripts>([
-      ['.', { 'ui:install': 'bun install --cwd devtools-ui', 'ci:prepare': 'bun run clean && bun run ui:install', clean: 'rm -rf dist' }],
+      [
+        '.',
+        {
+          'ui:install': 'bun install --cwd devtools-ui',
+          'ci:prepare': 'bun run clean && bun run ui:install',
+          clean: 'rm -rf dist',
+        },
+      ],
       ['docs', { 'tools:install': 'cd tools && bun install' }],
     ]);
     const scriptsIn = (directory: string): ManifestScripts => scripts.get(directory) ?? {};
@@ -1221,8 +1219,10 @@ describe('the closure readers behind the audit invariant', () => {
       '      - working-directory: docs',
       '        run: bun run tools:install',
     );
-    expect(installsOf('fixture.yml', workflow, scriptsIn).map(({ closure, command }) => `${closure} (${command})`))
-      .toEqual(['devtools-ui (bun install --cwd devtools-ui)', 'docs/tools (bun install)']);
+    expect(installsOf('fixture.yml', workflow, scriptsIn).map(({ closure, command }) => `${closure} (${command})`)).toEqual([
+      'devtools-ui (bun install --cwd devtools-ui)',
+      'docs/tools (bun install)',
+    ]);
   });
 
   test('a dry run, a comment and a block scalar are read for what they are', () => {
@@ -1237,14 +1237,14 @@ describe('the closure readers behind the audit invariant', () => {
       '          bun install --frozen-lockfile --cwd=tools',
       '      - run: echo done',
     );
-    expect(installsOf('fixture.yml', workflow, noScripts).map(({ line, closure }) => `${line}:${closure}`))
-      .toEqual(['7:tools']);
+    expect(installsOf('fixture.yml', workflow, noScripts).map(({ line, closure }) => `${line}:${closure}`)).toEqual(['7:tools']);
   });
 
   test('CRLF line endings read the same as LF', () => {
     const workflow = workflowOf('      - working-directory: docs', '        run: bun install --frozen-lockfile');
-    expect(installsOf('fixture.yml', workflow.replaceAll('\n', '\r\n'), noScripts).map(({ closure }) => closure))
-      .toEqual(['docs']);
+    expect(installsOf('fixture.yml', workflow.replaceAll('\n', '\r\n'), noScripts).map(({ closure }) => closure)).toEqual([
+      'docs',
+    ]);
   });
 
   test('a folded block, a continuation and doubled spaces do not move an install to the root', () => {
@@ -1259,8 +1259,11 @@ describe('the closure readers behind the audit invariant', () => {
       '            --cwd devtools-ui',
       '      - run: bun  install   --cwd   benchmarks/comparison',
     );
-    expect(installsOf('fixture.yml', workflow, noScripts).map(({ closure }) => closure))
-      .toEqual(['docs', 'devtools-ui', 'benchmarks/comparison']);
+    expect(installsOf('fixture.yml', workflow, noScripts).map(({ closure }) => closure)).toEqual([
+      'docs',
+      'devtools-ui',
+      'benchmarks/comparison',
+    ]);
   });
 
   test('a job-level default working directory is reported rather than read past', () => {
@@ -1279,18 +1282,22 @@ describe('the closure readers behind the audit invariant', () => {
     // What the step reader makes of it without the default — the wrong closure
     // for the first step — is why the default is refused above.
     expect(installsOf('fixture.yml', workflow, noScripts).map(({ closure }) => closure)).toEqual(['.', 'devtools-ui']);
-    expect(defaultWorkingDirectoriesOf('fixture.yml', workflowOf('      - working-directory: docs', '        run: bun install'))).toEqual([]);
+    expect(
+      defaultWorkingDirectoriesOf('fixture.yml', workflowOf('      - working-directory: docs', '        run: bun install')),
+    ).toEqual([]);
   });
 
   test('an audit step is read through its manifest script or as written, in its own directory', () => {
-    const steps = auditStepsOf(workflowOf(
-      '      - run: bun run lint:audit',
-      '      - working-directory: ./docs',
-      '        run: bun run lint:audit',
-      "      - working-directory: 'devtools-ui'",
-      '        run: bun audit --audit-level=high --ignore=GHSA-aaaa-bbbb-cccc',
-      '      - run: bun run lint:knip',
-    ));
+    const steps = auditStepsOf(
+      workflowOf(
+        '      - run: bun run lint:audit',
+        '      - working-directory: ./docs',
+        '        run: bun run lint:audit',
+        "      - working-directory: 'devtools-ui'",
+        '        run: bun audit --audit-level=high --ignore=GHSA-aaaa-bbbb-cccc',
+        '      - run: bun run lint:knip',
+      ),
+    );
     // A written-out step is located by the line that opens it, as the
     // installs are.
     expect(steps.map(({ closure, source }) => `${closure} <- ${source}`)).toEqual([
@@ -1374,10 +1381,23 @@ describe('the policy readers behind the scope assertions', () => {
 
   const CLAIM = 'at-rest confidentiality and integrity of the event journal are delegated to the database';
 
-  const policyWith = (body: string): string => [
-    '# Policy', '', '## Scope', '', JOURNAL_AT_REST_HEADING, '', body, '',
-    '### In scope — everything the mitigations promise', '', 'unrelated', '', '## Next', '',
-  ].join('\n');
+  const policyWith = (body: string): string =>
+    [
+      '# Policy',
+      '',
+      '## Scope',
+      '',
+      JOURNAL_AT_REST_HEADING,
+      '',
+      body,
+      '',
+      '### In scope — everything the mitigations promise',
+      '',
+      'unrelated',
+      '',
+      '## Next',
+      '',
+    ].join('\n');
 
   const recordOf = (policy: string): string => normalisedProse(policySection(JOURNAL_AT_REST_HEADING, policy));
 
@@ -1392,7 +1412,6 @@ describe('the policy readers behind the scope assertions', () => {
     expect(recordOf(policyWith(`<!--\n${CLAIM}\n-->`))).not.toContain(CLAIM);
     expect(recordOf(policyWith(`\`\`\`text\n${CLAIM}\n\`\`\``))).not.toContain(CLAIM);
     // ...and a heading inside a comment is no heading.
-    expect(policySection(JOURNAL_AT_REST_HEADING, `## Scope\n\n<!--\n${JOURNAL_AT_REST_HEADING}\n\n${CLAIM}\n-->\n`))
-      .toBe('');
+    expect(policySection(JOURNAL_AT_REST_HEADING, `## Scope\n\n<!--\n${JOURNAL_AT_REST_HEADING}\n\n${CLAIM}\n-->\n`)).toBe('');
   });
 });

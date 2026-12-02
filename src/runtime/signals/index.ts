@@ -30,9 +30,12 @@ export function getProcessSignals(): ProcessSignals {
 
 function createProcessSignals(): ProcessSignals {
   switch (detectRuntime()) {
-    case 'bun': return new BunProcessSignals();
-    case 'deno': return new DenoProcessSignals();
-    case 'node': return new NodeProcessSignals();
+    case 'bun':
+      return new BunProcessSignals();
+    case 'deno':
+      return new DenoProcessSignals();
+    case 'node':
+      return new NodeProcessSignals();
   }
 }
 

@@ -31,24 +31,35 @@ const NOW = NOW_MS / 1000;
 const fixedClock: Clock = { now: () => NOW_MS };
 
 const rsaParameters: RsaHashedKeyGenParams = {
-  name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256',
+  name: 'RSASSA-PKCS1-v1_5',
+  modulusLength: 2048,
+  publicExponent: new Uint8Array([1, 0, 1]),
+  hash: 'SHA-256',
 };
-const rsa = await subtle.generateKey(rsaParameters, true, ['sign', 'verify']) as CryptoKeyPair;
-const rsaRotated = await subtle.generateKey(rsaParameters, true, ['sign', 'verify']) as CryptoKeyPair;
-const attacker = await subtle.generateKey(rsaParameters, true, ['sign', 'verify']) as CryptoKeyPair;
-const rsaSmall = await subtle.generateKey({ ...rsaParameters, modulusLength: 1024 }, true, ['sign', 'verify']) as CryptoKeyPair;
-const ec = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
+const rsa = (await subtle.generateKey(rsaParameters, true, ['sign', 'verify'])) as CryptoKeyPair;
+const rsaRotated = (await subtle.generateKey(rsaParameters, true, ['sign', 'verify'])) as CryptoKeyPair;
+const attacker = (await subtle.generateKey(rsaParameters, true, ['sign', 'verify'])) as CryptoKeyPair;
+const rsaSmall = (await subtle.generateKey({ ...rsaParameters, modulusLength: 1024 }, true, ['sign', 'verify'])) as CryptoKeyPair;
+const ec = (await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
 /** The smallest public exponent RFC 8017 allows. */
-const rsaExponentThree = await subtle.generateKey({ ...rsaParameters, publicExponent: new Uint8Array([3]) }, true, ['sign', 'verify']) as CryptoKeyPair;
+const rsaExponentThree = (await subtle.generateKey({ ...rsaParameters, publicExponent: new Uint8Array([3]) }, true, [
+  'sign',
+  'verify',
+])) as CryptoKeyPair;
 const SECRET = 's'.repeat(32);
 
 const base64url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 const jsonSegment = (value: unknown): string => base64url(encoder.encode(JSON.stringify(value)));
 
 const pemOf = async (pair: CryptoKeyPair): Promise<string> => {
   const der = new Uint8Array(await subtle.exportKey('spki', pair.publicKey));
-  return `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...der)).match(/.{1,64}/g)!.join('\n')}\n-----END PUBLIC KEY-----\n`;
+  return `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...der))
+    .match(/.{1,64}/g)!
+    .join('\n')}\n-----END PUBLIC KEY-----\n`;
 };
 const jwkOf = async (pair: CryptoKeyPair, extra: Record<string, unknown>): Promise<Record<string, unknown>> => {
   const { key_ops: _operations, ext: _extractable, ...jwk } = await subtle.exportKey('jwk', pair.publicKey);
@@ -56,14 +67,20 @@ const jwkOf = async (pair: CryptoKeyPair, extra: Record<string, unknown>): Promi
 };
 
 type Signer = (signingInput: Uint8Array<ArrayBuffer>) => Promise<Uint8Array<ArrayBuffer>>;
-const rsaSigner = (pair: CryptoKeyPair): Signer => async (input) =>
-  new Uint8Array(await subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, input));
-const ecSigner = (pair: CryptoKeyPair): Signer => async (input) =>
-  new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, input));
-const hmacSigner = (secret: BufferSource): Signer => async (input) => {
-  const key = await subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return new Uint8Array(await subtle.sign('HMAC', key, input));
-};
+const rsaSigner =
+  (pair: CryptoKeyPair): Signer =>
+  async (input) =>
+    new Uint8Array(await subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, input));
+const ecSigner =
+  (pair: CryptoKeyPair): Signer =>
+  async (input) =>
+    new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pair.privateKey, input));
+const hmacSigner =
+  (secret: BufferSource): Signer =>
+  async (input) => {
+    const key = await subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return new Uint8Array(await subtle.sign('HMAC', key, input));
+  };
 
 const signToken = async (header: Record<string, unknown>, claims: Record<string, unknown>, signer: Signer): Promise<string> => {
   const signingInput = `${jsonSegment(header)}.${jsonSegment(claims)}`;
@@ -101,12 +118,16 @@ const exponentOneJwk = { kty: 'RSA', n: (await jwkOf(rsa, {}))['n'] as string, e
 const pemOfJwk = async (jwk: JsonWebKey): Promise<string> => {
   const key = await subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['verify']);
   const der = new Uint8Array(await subtle.exportKey('spki', key));
-  return `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...der)).match(/.{1,64}/g)!.join('\n')}\n-----END PUBLIC KEY-----\n`;
+  return `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...der))
+    .match(/.{1,64}/g)!
+    .join('\n')}\n-----END PUBLIC KEY-----\n`;
 };
 
 /** EMSA-PKCS1-v1_5 with SHA-256 (RFC 8017 §9.2) of `input`, 256 bytes long — no key involved. */
 const pkcs1Encoding: Signer = async (input) => {
-  const digestInfo = [0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20];
+  const digestInfo = [
+    0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05, 0x00, 0x04, 0x20,
+  ];
   const tail = [...digestInfo, ...new Uint8Array(await subtle.digest('SHA-256', input))];
   const encoded = new Uint8Array(256).fill(0xff);
   encoded[0] = 0x00;
@@ -145,11 +166,16 @@ type Outcome = {
 const through = async (middleware: Middleware, request: HttpRequest): Promise<Outcome> => {
   let reached = false;
   let seen: JwtClaims | undefined;
-  const [endpoint] = compile(withMiddleware(middleware, get((handled) => {
-    reached = true;
-    seen = jwtClaimsOf(handled);
-    return completeText(Status.OK, 'ok');
-  }))) as CompiledRoute[];
+  const [endpoint] = compile(
+    withMiddleware(
+      middleware,
+      get((handled) => {
+        reached = true;
+        seen = jwtClaimsOf(handled);
+        return completeText(Status.OK, 'ok');
+      }),
+    ),
+  ) as CompiledRoute[];
   try {
     const response = await endpoint!.handler(request);
     return { response, reached, claims: seen, thrown: undefined };
@@ -161,7 +187,13 @@ const through = async (middleware: Middleware, request: HttpRequest): Promise<Ou
 const bearer = (token: string): HttpRequest => requestWith(`Bearer ${token}`);
 
 /** Compile `middleware` into a one-route tree with no configuration — where its options are merged and judged. */
-const compiled = (middleware: Middleware): unknown => compile(withMiddleware(middleware, get(() => completeText(Status.OK, 'ok'))));
+const compiled = (middleware: Middleware): unknown =>
+  compile(
+    withMiddleware(
+      middleware,
+      get(() => completeText(Status.OK, 'ok')),
+    ),
+  );
 
 const errorOf = (outcome: Outcome): string => (outcome.response.body as { error: string }).error;
 
@@ -199,7 +231,9 @@ describe('JwtAuth — a valid token', () => {
       .withSecrets({ keyId: 'v1', secret: SECRET })
       .withClock(fixedClock);
     const hs256 = JwtAuth(secretOptions);
-    expectAccepted(await through(hs256, bearer(await signToken({ alg: 'HS256', kid: 'v1' }, claims(), hmacSigner(encoder.encode(SECRET))))));
+    expectAccepted(
+      await through(hs256, bearer(await signToken({ alg: 'HS256', kid: 'v1' }, claims(), hmacSigner(encoder.encode(SECRET))))),
+    );
   });
 
   test('the scheme is matched case-insensitively and surrounding spaces do not matter', async () => {
@@ -209,11 +243,16 @@ describe('JwtAuth — a valid token', () => {
 
   test('a route the middleware does not wrap sees no claims, whatever the client sends', async () => {
     let seen: JwtClaims | undefined = { exp: 0 };
-    const [endpoint] = compile(get((handled) => {
-      seen = jwtClaimsOf(handled);
-      return completeText(Status.OK, 'ok');
-    })) as CompiledRoute[];
-    await endpoint!.handler({ ...requestWith(), headers: { 'actor-ts.jwt': '{"sub":"admin"}', 'x-jwt-claims': '{"sub":"admin"}' } });
+    const [endpoint] = compile(
+      get((handled) => {
+        seen = jwtClaimsOf(handled);
+        return completeText(Status.OK, 'ok');
+      }),
+    ) as CompiledRoute[];
+    await endpoint!.handler({
+      ...requestWith(),
+      headers: { 'actor-ts.jwt': '{"sub":"admin"}', 'x-jwt-claims': '{"sub":"admin"}' },
+    });
     expect(seen).toBeUndefined();
   });
 });
@@ -290,11 +329,20 @@ describe('JwtAuth — the classic pitfalls', () => {
   test('a kid naming a key of another algorithm is refused, whichever way round', async () => {
     const mixed = JwtAuth({
       algorithms: ['RS256', 'ES256'],
-      publicKeys: [{ keyId: 'rsa-1', algorithm: 'RS256', key: rsaPem }, { keyId: 'ec-1', algorithm: 'ES256', key: ecPem }],
+      publicKeys: [
+        { keyId: 'rsa-1', algorithm: 'RS256', key: rsaPem },
+        { keyId: 'ec-1', algorithm: 'ES256', key: ecPem },
+      ],
       clock: fixedClock,
     });
-    expectRefused(await through(mixed, bearer(await signToken({ alg: 'ES256', kid: 'rsa-1' }, claims(), ecSigner(ec)))), 'no key verifies this token');
-    expectRefused(await through(mixed, bearer(await signToken({ alg: 'RS256', kid: 'ec-1' }, claims(), rsaSigner(rsa)))), 'no key verifies this token');
+    expectRefused(
+      await through(mixed, bearer(await signToken({ alg: 'ES256', kid: 'rsa-1' }, claims(), ecSigner(ec)))),
+      'no key verifies this token',
+    );
+    expectRefused(
+      await through(mixed, bearer(await signToken({ alg: 'RS256', kid: 'ec-1' }, claims(), rsaSigner(rsa)))),
+      'no key verifies this token',
+    );
     expectAccepted(await through(mixed, bearer(await signToken({ alg: 'ES256', kid: 'ec-1' }, claims(), ecSigner(ec)))));
   });
 
@@ -373,10 +421,20 @@ describe('JwtAuth — the classic pitfalls', () => {
   });
 
   test('a key id nothing configured knows is refused, and a key-less token needs exactly one candidate', async () => {
-    expectRefused(await through(JwtAuth(rs256()), bearer(await signToken({ alg: 'RS256', kid: 'other' }, claims(), rsaSigner(rsa)))), 'no key verifies this token');
+    expectRefused(
+      await through(JwtAuth(rs256()), bearer(await signToken({ alg: 'RS256', kid: 'other' }, claims(), rsaSigner(rsa)))),
+      'no key verifies this token',
+    );
     const unnamed = await signToken({ alg: 'RS256' }, claims(), rsaSigner(rsa));
     expectAccepted(await through(JwtAuth(rs256()), bearer(unnamed)));
-    const two = JwtAuth(rs256({ publicKeys: [{ keyId: 'rsa-1', algorithm: 'RS256', key: rsaPem }, { keyId: 'rsa-2', algorithm: 'RS256', key: await pemOf(rsaRotated) }] }));
+    const two = JwtAuth(
+      rs256({
+        publicKeys: [
+          { keyId: 'rsa-1', algorithm: 'RS256', key: rsaPem },
+          { keyId: 'rsa-2', algorithm: 'RS256', key: await pemOf(rsaRotated) },
+        ],
+      }),
+    );
     expectRefused(await through(two, bearer(unnamed)), 'token key is ambiguous');
   });
 });
@@ -417,7 +475,10 @@ describe('JwtAuth — the claims', () => {
     const middleware = JwtAuth(rs256({ issuer: 'https://issuer.example/' }));
     expectAccepted(await through(middleware, bearer(await token({ iss: 'https://issuer.example/' }))));
     expectRefused(await through(middleware, bearer(await token({ iss: 'https://issuer.example' }))), 'token issuer not accepted');
-    expectRefused(await through(middleware, bearer(await token({ iss: 'https://ISSUER.example/' }))), 'token issuer not accepted');
+    expectRefused(
+      await through(middleware, bearer(await token({ iss: 'https://ISSUER.example/' }))),
+      'token issuer not accepted',
+    );
     expectRefused(await through(middleware, bearer(await token({}))), 'token issuer not accepted');
     const either = JwtAuth(rs256({ issuer: ['https://a.example/', 'https://b.example/'] }));
     expectAccepted(await through(either, bearer(await token({ iss: 'https://b.example/' }))));
@@ -480,14 +541,20 @@ describe('JwtAuth — nothing in a token is judged before its signature verifies
     };
   };
   const refusedWith = (error: string): Record<string, unknown> => ({
-    reached: false, status: Status.Unauthorized, error, challenge: 'Bearer realm="actor-ts", error="invalid_token"',
+    reached: false,
+    status: Status.Unauthorized,
+    error,
+    challenge: 'Bearer realm="actor-ts", error="invalid_token"',
   });
 
   test('signed with the right key, these claims are judged — each check answers for itself', async () => {
     // The fixture is only worth something if the claims would give themselves
     // away: this is what each one says once its signature verifies.
     const judged: (string | undefined)[] = [];
-    for (const payload of payloads) judged.push((await answer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, payload, rsaSigner(rsa))))['error'] as string | undefined);
+    for (const payload of payloads)
+      judged.push(
+        (await answer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, payload, rsaSigner(rsa))))['error'] as string | undefined,
+      );
     judged.push((await answer(await notJson('rsa-1', rsaSigner(rsa))))['error'] as string | undefined);
     expect(judged).toEqual([
       undefined,
@@ -505,14 +572,18 @@ describe('JwtAuth — nothing in a token is judged before its signature verifies
 
   test('signed with another key, every one of them gets the same signature error', async () => {
     for (const payload of payloads) {
-      expect(await answer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, payload, rsaSigner(attacker)))).toEqual(refusedWith('token signature invalid'));
+      expect(await answer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, payload, rsaSigner(attacker)))).toEqual(
+        refusedWith('token signature invalid'),
+      );
     }
     expect(await answer(await notJson('rsa-1', rsaSigner(attacker)))).toEqual(refusedWith('token signature invalid'));
   });
 
   test('naming a key nobody holds, every one of them gets the same key error', async () => {
     for (const payload of payloads) {
-      expect(await answer(await signToken({ alg: 'RS256', kid: 'nobody' }, payload, rsaSigner(attacker)))).toEqual(refusedWith('no key verifies this token'));
+      expect(await answer(await signToken({ alg: 'RS256', kid: 'nobody' }, payload, rsaSigner(attacker)))).toEqual(
+        refusedWith('no key verifies this token'),
+      );
     }
     expect(await answer(await notJson('nobody', rsaSigner(attacker)))).toEqual(refusedWith('no key verifies this token'));
   });
@@ -532,7 +603,12 @@ describe('JwtAuth — construction', () => {
   test('called outside a compiled tree, invalid options fail the first request rather than passing it', () => {
     const middleware = JwtAuth({ algorithms: ['HS256'] });
     let reached = false;
-    expect(() => middleware(requestWith(), async () => { reached = true; return completeText(Status.OK, 'ok'); })).toThrow(OptionsError);
+    expect(() =>
+      middleware(requestWith(), async () => {
+        reached = true;
+        return completeText(Status.OK, 'ok');
+      }),
+    ).toThrow(OptionsError);
     expect(reached).toBe(false);
   });
 
@@ -559,8 +635,10 @@ describe('JwtAuth — construction', () => {
       } catch (error) {
         refusal = error;
       }
-      expect({ e, refused: refusal instanceof OptionsError ? refusal.field : refusal })
-        .toEqual({ e, refused: 'publicKeys[0].key.e' });
+      expect({ e, refused: refusal instanceof OptionsError ? refusal.field : refusal }).toEqual({
+        e,
+        refused: 'publicKeys[0].key.e',
+      });
     }
   });
 
@@ -570,14 +648,18 @@ describe('JwtAuth — construction', () => {
       publicKeys: [{ keyId: 'e-3', algorithm: 'RS256', key: await jwkOf(rsaExponentThree, {}) }],
       clock: fixedClock,
     });
-    expectAccepted(await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'e-3' }, claims(), rsaSigner(rsaExponentThree)))));
+    expectAccepted(
+      await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'e-3' }, claims(), rsaSigner(rsaExponentThree)))),
+    );
   });
 
   test('a configured PEM key with public exponent 1 fails every request as a server error — the encoding of the hash never passes', async () => {
     // The validator cannot see a PEM key's exponent; the import refuses it.
     // Bun's WebCrypto does that itself, Node and Deno leave it to the
     // exponent check — JwtAuthRsaExponentRuntimes.test.ts runs it there.
-    const middleware = JwtAuth(rs256({ publicKeys: [{ keyId: 'rsa-1', algorithm: 'RS256', key: await pemOfJwk(exponentOneJwk) }] }));
+    const middleware = JwtAuth(
+      rs256({ publicKeys: [{ keyId: 'rsa-1', algorithm: 'RS256', key: await pemOfJwk(exponentOneJwk) }] }),
+    );
     const forged = await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), pkcs1Encoding);
     for (let i = 0; i < 2; i += 1) {
       const outcome = await through(middleware, bearer(forged));
@@ -652,14 +734,22 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
 
   const manualClock = (): Clock & { advance(ms: number): void } => {
     let current = NOW_MS;
-    return { now: () => current, advance: (ms: number) => { current += ms; } };
+    return {
+      now: () => current,
+      advance: (ms: number) => {
+        current += ms;
+      },
+    };
   };
 
   test('a token is verified with a key from the set', async () => {
     published = [await jwkOf(rsa, { kid: 'rsa-1', alg: 'RS256', use: 'sig' })];
     const middleware = JwtAuth({ algorithms: ['RS256'], jwksUrl: `${base}/jwks-basic`, clock: fixedClock });
     expectAccepted(await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), rsaSigner(rsa)))));
-    expectRefused(await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), rsaSigner(attacker)))), 'token signature invalid');
+    expectRefused(
+      await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), rsaSigner(attacker)))),
+      'token signature invalid',
+    );
   });
 
   test('a token signed with a private key the set publishes is refused — that key is never imported', async () => {
@@ -673,7 +763,12 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
 
   test('a set entry with public exponent 1 is skipped — the encoding of the hash, sent as the signature, verifies nothing', async () => {
     published = [{ ...exponentOneJwk, kid: 'e-1', alg: 'RS256', use: 'sig' }];
-    const middleware = JwtAuth({ algorithms: ['RS256'], jwksUrl: `${base}/jwks-exponent`, clock: fixedClock, logger: new RecordingLogger() });
+    const middleware = JwtAuth({
+      algorithms: ['RS256'],
+      jwksUrl: `${base}/jwks-exponent`,
+      clock: fixedClock,
+      logger: new RecordingLogger(),
+    });
     const forged = await signToken({ alg: 'RS256', kid: 'e-1' }, claims(), pkcs1Encoding);
     expectRefused(await through(middleware, bearer(forged)), 'no key verifies this token');
   });
@@ -689,10 +784,12 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
     const middleware = JwtAuth(loggedOptions);
     const token = await signToken({ alg: 'RS256', kid: 'for-encryption' }, claims(), rsaSigner(rsaRotated));
     expectRefused(await through(middleware, bearer(token)), 'no key verifies this token');
-    expect(log.records).toEqual([{
-      level: 'debug',
-      message: `JwtAuth: the JWK set at ${base}/jwks-logged yields no key for entry 1 (kid "for-encryption"): its use is not 'sig'`,
-    }]);
+    expect(log.records).toEqual([
+      {
+        level: 'debug',
+        message: `JwtAuth: the JWK set at ${base}/jwks-logged yields no key for entry 1 (kid "for-encryption"): its use is not 'sig'`,
+      },
+    ]);
   });
 
   test('a rotated key is found by refreshing on its unknown kid', async () => {
@@ -702,7 +799,9 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
     expectAccepted(await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), rsaSigner(rsa)))));
     published = [await jwkOf(rsa, { kid: 'rsa-1' }), await jwkOf(rsaRotated, { kid: 'rsa-2' })];
     clock.advance(30_000);
-    expectAccepted(await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'rsa-2' }, claims(), rsaSigner(rsaRotated)))));
+    expectAccepted(
+      await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'rsa-2' }, claims(), rsaSigner(rsaRotated)))),
+    );
     expect(hits.get('/jwks-rotation')).toBe(2);
   });
 
@@ -711,8 +810,12 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
     published = [await jwkOf(rsa, { kid: 'rsa-1' })];
     const middleware = JwtAuth({ algorithms: ['RS256'], jwksUrl: `${base}/jwks-storm`, clock });
     expectAccepted(await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), rsaSigner(rsa)))));
-    const storm = async (prefix: string): Promise<Outcome[]> => Promise.all(Array.from({ length: 40 }, async (_, i) =>
-      through(middleware, bearer(await signToken({ alg: 'RS256', kid: `${prefix}-${i}` }, claims(), rsaSigner(attacker))))));
+    const storm = async (prefix: string): Promise<Outcome[]> =>
+      Promise.all(
+        Array.from({ length: 40 }, async (_, i) =>
+          through(middleware, bearer(await signToken({ alg: 'RS256', kid: `${prefix}-${i}` }, claims(), rsaSigner(attacker)))),
+        ),
+      );
     for (const outcome of await storm('inside')) expectRefused(outcome, 'no key verifies this token');
     expect(hits.get('/jwks-storm')).toBe(1);
     clock.advance(30_000);
@@ -721,7 +824,12 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
   });
 
   test('an unreachable key set is 503, not 401 — and a token refused before any key is needed is still 401', async () => {
-    const middleware = JwtAuth({ algorithms: ['RS256'], jwksUrl: `${base}/down`, clock: fixedClock, logger: new RecordingLogger() });
+    const middleware = JwtAuth({
+      algorithms: ['RS256'],
+      jwksUrl: `${base}/down`,
+      clock: fixedClock,
+      logger: new RecordingLogger(),
+    });
     const outcome = await through(middleware, bearer(await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), rsaSigner(rsa))));
     expect(outcome.response.status).toBe(Status.ServiceUnavailable);
     expect(outcome.reached).toBe(false);
@@ -736,10 +844,13 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
     const withCredentials = `${base.replace('http://', 'http://issuer:s3cret@')}/broken-reported`;
     const middleware = JwtAuth({ algorithms: ['RS256'], jwksUrl: withCredentials, clock: fixedClock, logger: log });
     const token = await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), rsaSigner(rsa));
-    for (let i = 0; i < 5; i += 1) expect((await through(middleware, bearer(token))).response.status).toBe(Status.ServiceUnavailable);
+    for (let i = 0; i < 5; i += 1)
+      expect((await through(middleware, bearer(token))).response.status).toBe(Status.ServiceUnavailable);
     expect(log.records.map((record) => record.level)).toEqual(['warn']);
     const [warning] = log.records;
-    expect(warning?.message).toStartWith(`JwtAuth: the JWK set at ${base.replace('http://', 'http://***@')}/broken-reported could not be fetched: `);
+    expect(warning?.message).toStartWith(
+      `JwtAuth: the JWK set at ${base.replace('http://', 'http://***@')}/broken-reported could not be fetched: `,
+    );
     expect(warning?.message).toEndWith(' — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds');
     expect(warning?.message).not.toContain('s3cret');
   });
@@ -749,9 +860,12 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
     try {
       const middleware = JwtAuth({ algorithms: ['RS256'], jwksUrl: `${base}/broken-default`, clock: fixedClock });
       const token = await signToken({ alg: 'RS256', kid: 'rsa-1' }, claims(), rsaSigner(rsa));
-      for (let i = 0; i < 3; i += 1) expect((await through(middleware, bearer(token))).response.status).toBe(Status.ServiceUnavailable);
+      for (let i = 0; i < 3; i += 1)
+        expect((await through(middleware, bearer(token))).response.status).toBe(Status.ServiceUnavailable);
       expect(warned).toHaveBeenCalledTimes(1);
-      expect(String(warned.mock.calls[0]?.[0])).toContain(`JwtAuth: the JWK set at ${base}/broken-default could not be fetched: the key set answered 500`);
+      expect(String(warned.mock.calls[0]?.[0])).toContain(
+        `JwtAuth: the JWK set at ${base}/broken-default could not be fetched: the key set answered 500`,
+      );
     } finally {
       warned.mockRestore();
     }
@@ -760,7 +874,11 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
   test('a jku in the token is never fetched — only the configured set is', async () => {
     published = [await jwkOf(rsa, { kid: 'rsa-1' })];
     const middleware = JwtAuth({ algorithms: ['RS256'], jwksUrl: `${base}/jwks-configured`, clock: fixedClock });
-    const token = await signToken({ alg: 'RS256', kid: 'attacker-1', jku: `${base}/attacker-jwks` }, claims(), rsaSigner(attacker));
+    const token = await signToken(
+      { alg: 'RS256', kid: 'attacker-1', jku: `${base}/attacker-jwks` },
+      claims(),
+      rsaSigner(attacker),
+    );
     expectRefused(await through(middleware, bearer(token)), 'no key verifies this token');
     expect(hits.get('/attacker-jwks')).toBeUndefined();
     expect(hits.get('/jwks-configured')).toBe(1);
@@ -769,13 +887,14 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
   // A JWK set never yields an HMAC key, so an HS256 token has nothing to ask
   // it: it is answered from the configured secrets alone, and the set's
   // outage must not reach it.
-  const hs256BesideBrokenSet = (path: string): Middleware => JwtAuth({
-    algorithms: ['RS256', 'HS256'],
-    secrets: [{ keyId: 'hmac-1', secret: SECRET }],
-    jwksUrl: `${base}${path}`,
-    clock: fixedClock,
-    logger: new RecordingLogger(),
-  });
+  const hs256BesideBrokenSet = (path: string): Middleware =>
+    JwtAuth({
+      algorithms: ['RS256', 'HS256'],
+      secrets: [{ keyId: 'hmac-1', secret: SECRET }],
+      jwksUrl: `${base}${path}`,
+      clock: fixedClock,
+      logger: new RecordingLogger(),
+    });
   const signedWithSecret = (header: Record<string, unknown>): Promise<string> =>
     signToken(header, claims(), hmacSigner(encoder.encode(SECRET)));
 
@@ -787,7 +906,10 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
 
   test('an HS256 token naming an unknown key is 401, without a fetch, while the set answers 500', async () => {
     const middleware = hs256BesideBrokenSet('/broken-hs256-unknown');
-    expectRefused(await through(middleware, bearer(await signedWithSecret({ alg: 'HS256', kid: 'unknown' }))), 'no key verifies this token');
+    expectRefused(
+      await through(middleware, bearer(await signedWithSecret({ alg: 'HS256', kid: 'unknown' }))),
+      'no key verifies this token',
+    );
     expectAccepted(await through(middleware, bearer(await signedWithSecret({ alg: 'HS256', kid: 'hmac-1' }))));
     expect(hits.get('/broken-hs256-unknown')).toBeUndefined();
     // An RS256 token beside it does need the set: that one is 503, and fetches.
@@ -819,7 +941,12 @@ describe('JwtAuth — keys from the issuer’s JWK set', () => {
       jwksUrl: `${base}/set-with-rs256`,
       clock: fixedClock,
     });
-    expectRefused(await through(crowded, bearer(await signToken({ alg: 'RS256' }, claims(), rsaSigner(rsa)))), 'token key is ambiguous');
-    expectAccepted(await through(crowded, bearer(await signToken({ alg: 'RS256', kid: 'rsa-set' }, claims(), rsaSigner(rsaRotated)))));
+    expectRefused(
+      await through(crowded, bearer(await signToken({ alg: 'RS256' }, claims(), rsaSigner(rsa)))),
+      'token key is ambiguous',
+    );
+    expectAccepted(
+      await through(crowded, bearer(await signToken({ alg: 'RS256', kid: 'rsa-set' }, claims(), rsaSigner(rsaRotated)))),
+    );
   });
 });

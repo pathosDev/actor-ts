@@ -4,16 +4,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { HonoBackend, readBufferedAmount } from '../../../src/http/backend/HonoBackend.js';
 import { HonoBackendOptions } from '../../../src/http/backend/HonoBackendOptions.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
-import {
-  complete,
-  completeJson,
-  concat,
-  del,
-  get,
-  path,
-  post,
-  put,
-} from '../../../src/http/Route.js';
+import { complete, completeJson, concat, del, get, path, post, put } from '../../../src/http/Route.js';
 import { entity } from '../../../src/http/Marshalling.js';
 import type { ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
 import { HttpError, Status, type HttpRequest } from '../../../src/http/Types.js';
@@ -32,9 +23,7 @@ afterEach(async () => {
 });
 
 async function startServer(routes: Route): Promise<{ url: string; system: ActorSystem; binding: ServerBinding }> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('http-hono-test', sysOptions);
   const ext = system.extension(HttpExtensionId);
   const backend = new HonoBackend();
@@ -52,7 +41,12 @@ describe('HonoBackend — plain routes', () => {
   });
 
   test('404 on unknown path', async () => {
-    const { url } = await startServer(path('known', get(() => complete(Status.OK, ''))));
+    const { url } = await startServer(
+      path(
+        'known',
+        get(() => complete(Status.OK, '')),
+      ),
+    );
     const response = await fetch(`${url}/missing`);
     expect(response.status).toBe(404);
   });
@@ -65,10 +59,15 @@ describe('HonoBackend — plain routes', () => {
   });
 
   test('entity() decodes a JSON POST body', async () => {
-    const { url } = await startServer(path('echo', post(async (request) => {
-      const body = entity<{ who: string }>(request);
-      return completeJson(Status.OK, { hi: body.who });
-    })));
+    const { url } = await startServer(
+      path(
+        'echo',
+        post(async (request) => {
+          const body = entity<{ who: string }>(request);
+          return completeJson(Status.OK, { hi: body.who });
+        }),
+      ),
+    );
     const response = await fetch(`${url}/echo`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -82,10 +81,15 @@ describe('HonoBackend — plain routes', () => {
   // a form POST must decode rather than die in JSON.parse, and a type nothing
   // decodes must be a 415 that names what it would have taken.
   test('entity() decodes a urlencoded form POST (#669)', async () => {
-    const { url } = await startServer(path('form', post(async (request) => {
-      const body = entity<{ name: string }>(request);
-      return completeJson(Status.OK, { hi: body.name });
-    })));
+    const { url } = await startServer(
+      path(
+        'form',
+        post(async (request) => {
+          const body = entity<{ name: string }>(request);
+          return completeJson(Status.OK, { hi: body.name });
+        }),
+      ),
+    );
     const response = await fetch(`${url}/form`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -96,8 +100,12 @@ describe('HonoBackend — plain routes', () => {
   });
 
   test('an unknown content-type answers 415 with the accepted types (#669)', async () => {
-    const { url } = await startServer(path('echo', post(async (request) =>
-      completeJson(Status.OK, entity(request) as object))));
+    const { url } = await startServer(
+      path(
+        'echo',
+        post(async (request) => completeJson(Status.OK, entity(request) as object)),
+      ),
+    );
     const response = await fetch(`${url}/echo`, {
       method: 'POST',
       headers: { 'content-type': 'text/xml' },
@@ -105,46 +113,71 @@ describe('HonoBackend — plain routes', () => {
     });
     expect(response.status).toBe(415);
     expect(response.headers.get('accept')).toContain('application/x-www-form-urlencoded');
-    const payload = await response.json() as { accepted: string[] };
+    const payload = (await response.json()) as { accepted: string[] };
     expect(payload.accepted).toContain('application/json');
   });
 
   test('path parameters are exposed on request.params', async () => {
-    const { url } = await startServer(path('users/:id', get(request => completeJson(Status.OK, { id: request.params.id }))));
+    const { url } = await startServer(
+      path(
+        'users/:id',
+        get((request) => completeJson(Status.OK, { id: request.params.id })),
+      ),
+    );
     const response = await fetch(`${url}/users/42`);
     expect(await response.json()).toEqual({ id: '42' });
   });
 
   test('HttpError is turned into the right status', async () => {
-    const { url } = await startServer(path('fail', get(() => {
-      throw new HttpError(Status.BadRequest, 'bad-request', { detail: 'x' });
-    })));
+    const { url } = await startServer(
+      path(
+        'fail',
+        get(() => {
+          throw new HttpError(Status.BadRequest, 'bad-request', { detail: 'x' });
+        }),
+      ),
+    );
     const response = await fetch(`${url}/fail`);
     expect(response.status).toBe(400);
-    const body = await response.json() as { error: string; detail?: string };
+    const body = (await response.json()) as { error: string; detail?: string };
     expect(body.error).toBe('bad-request');
     expect(body.detail).toBe('x');
   });
 
   test('generic thrown errors become 500', async () => {
-    const { url } = await startServer(path('boom', get(() => { throw new Error('kaboom'); })));
+    const { url } = await startServer(
+      path(
+        'boom',
+        get(() => {
+          throw new Error('kaboom');
+        }),
+      ),
+    );
     const response = await fetch(`${url}/boom`);
     expect(response.status).toBe(500);
   });
 
   test('query parameters are exposed on request.query', async () => {
-    const { url } = await startServer(path('search', get(request =>
-      completeJson(Status.OK, { q: request.query.q ?? null }),
-    )));
+    const { url } = await startServer(
+      path(
+        'search',
+        get((request) => completeJson(Status.OK, { q: request.query.q ?? null })),
+      ),
+    );
     const response = await fetch(`${url}/search?q=hello`);
     expect(await response.json()).toEqual({ q: 'hello' });
   });
 
   test('PUT round-trips raw bytes', async () => {
-    const { url } = await startServer(path('raw', put(async (request) => {
-      const len = request.body?.byteLength ?? 0;
-      return completeJson(Status.OK, { len });
-    })));
+    const { url } = await startServer(
+      path(
+        'raw',
+        put(async (request) => {
+          const len = request.body?.byteLength ?? 0;
+          return completeJson(Status.OK, { len });
+        }),
+      ),
+    );
     const payload = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
     const response = await fetch(`${url}/raw`, {
       method: 'PUT',
@@ -156,22 +189,32 @@ describe('HonoBackend — plain routes', () => {
 
   test('combined CRUD shape serves four routes under one prefix', async () => {
     const state: Record<string, string> = {};
-    const routes = path('users', concat(
-      get(() => completeJson(Status.OK, state)),
-      post(async (request) => {
-        const body = entity<{ id: string; name: string }>(request);
-        state[body.id] = body.name;
-        return completeJson(Status.Created, state);
-      }),
-      path(':id', concat(
-        get(request => {
-          const count = state[request.params.id];
-          return count ? completeJson(Status.OK, { id: request.params.id, name: count })
-                   : complete(Status.NotFound, 'not-found');
+    const routes = path(
+      'users',
+      concat(
+        get(() => completeJson(Status.OK, state)),
+        post(async (request) => {
+          const body = entity<{ id: string; name: string }>(request);
+          state[body.id] = body.name;
+          return completeJson(Status.Created, state);
         }),
-        del(request => { delete state[request.params.id]; return complete(Status.NoContent); }),
-      )),
-    ));
+        path(
+          ':id',
+          concat(
+            get((request) => {
+              const count = state[request.params.id];
+              return count
+                ? completeJson(Status.OK, { id: request.params.id, name: count })
+                : complete(Status.NotFound, 'not-found');
+            }),
+            del((request) => {
+              delete state[request.params.id];
+              return complete(Status.NoContent);
+            }),
+          ),
+        ),
+      ),
+    );
     const { url } = await startServer(routes);
 
     const created = await fetch(`${url}/users`, {
@@ -198,10 +241,12 @@ describe('HonoBackend — plain routes', () => {
 describe('HonoBackend — remoteAddress wiring (#312)', () => {
   test('populates request.remoteAddress best-effort (Bun runtime, env.requestIP)', async () => {
     let captured: string | undefined;
-    const { url } = await startServer(get((request) => {
-      captured = request.remoteAddress;
-      return complete(Status.OK, 'ok');
-    }));
+    const { url } = await startServer(
+      get((request) => {
+        captured = request.remoteAddress;
+        return complete(Status.OK, 'ok');
+      }),
+    );
     await fetch(`${url}/`);
     // Hono on Bun: `c.env.requestIP(request.raw)` may or may not be
     // populated depending on the adapter version.  When it IS,
@@ -221,16 +266,20 @@ describe('HonoBackend — remoteAddress wiring (#312)', () => {
 
 describe('HonoBackend — custom handlers', () => {
   test('setNotFound delivers a custom 404 body', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-hono-custom', sysOptions);
     const ext = system.extension(HttpExtensionId);
     const backend = new HonoBackend();
     backend.setNotFound(() => completeJson(Status.NotFound, { oops: true }));
-    const binding = await ext.newServerAt('127.0.0.1', 0)
+    const binding = await ext
+      .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
-      .bind(path('hi', get(() => complete(Status.OK, 'hi'))));
+      .bind(
+        path(
+          'hi',
+          get(() => complete(Status.OK, 'hi')),
+        ),
+      );
     bindings.push({ binding, system });
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/missing`);
@@ -239,22 +288,26 @@ describe('HonoBackend — custom handlers', () => {
   });
 
   test('setErrorHandler overrides the default 500 shape', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-hono-err', sysOptions);
     const ext = system.extension(HttpExtensionId);
     const backend = new HonoBackend();
-    backend.setErrorHandler((err) =>
-      completeJson(Status.InternalServerError, { custom: true, name: (err as Error).name }),
-    );
-    const binding = await ext.newServerAt('127.0.0.1', 0)
+    backend.setErrorHandler((err) => completeJson(Status.InternalServerError, { custom: true, name: (err as Error).name }));
+    const binding = await ext
+      .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
-      .bind(path('boom', get(() => { throw new Error('x'); })));
+      .bind(
+        path(
+          'boom',
+          get(() => {
+            throw new Error('x');
+          }),
+        ),
+      );
     bindings.push({ binding, system });
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/boom`);
-    const body = await response.json() as { custom: boolean; name: string };
+    const body = (await response.json()) as { custom: boolean; name: string };
     expect(body.custom).toBe(true);
     expect(body.name).toBe('Error');
   });
@@ -262,17 +315,20 @@ describe('HonoBackend — custom handlers', () => {
 
 describe('HonoBackend — body size limit', () => {
   test('413 when payload exceeds maxBodyBytes', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-hono-413', sysOptions);
     const ext = system.extension(HttpExtensionId);
-    const honoOptions = HonoBackendOptions.create()
-      .withMaxBodyBytes(16);
+    const honoOptions = HonoBackendOptions.create().withMaxBodyBytes(16);
     const backend = new HonoBackend(honoOptions);
-    const binding = await ext.newServerAt('127.0.0.1', 0)
+    const binding = await ext
+      .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
-      .bind(path('up', post(() => complete(Status.OK, 'ok'))));
+      .bind(
+        path(
+          'up',
+          post(() => complete(Status.OK, 'ok')),
+        ),
+      );
     bindings.push({ binding, system });
 
     const big = new Uint8Array(64);
@@ -288,15 +344,23 @@ describe('HonoBackend — body size limit', () => {
   // the handler runs (previously the whole body was buffered first).
   test('oversize request never reaches the handler', async () => {
     let called = false;
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-hono-413-guard', sysOptions);
     const ext = system.extension(HttpExtensionId);
     const honoOptions = HonoBackendOptions.create().withMaxBodyBytes(16);
     const backend = new HonoBackend(honoOptions);
-    const binding = await ext.newServerAt('127.0.0.1', 0).useBackend(backend)
-      .bind(path('up', post(() => { called = true; return complete(Status.OK, 'ok'); })));
+    const binding = await ext
+      .newServerAt('127.0.0.1', 0)
+      .useBackend(backend)
+      .bind(
+        path(
+          'up',
+          post(() => {
+            called = true;
+            return complete(Status.OK, 'ok');
+          }),
+        ),
+      );
     bindings.push({ binding, system });
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/up`, {
@@ -309,15 +373,20 @@ describe('HonoBackend — body size limit', () => {
   });
 
   test('a body at/under the cap still reaches the handler', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-hono-under-cap', sysOptions);
     const ext = system.extension(HttpExtensionId);
     const honoOptions = HonoBackendOptions.create().withMaxBodyBytes(16);
     const backend = new HonoBackend(honoOptions);
-    const binding = await ext.newServerAt('127.0.0.1', 0).useBackend(backend)
-      .bind(path('up', post((request) => completeJson(Status.OK, { len: request.body?.byteLength ?? 0 }))));
+    const binding = await ext
+      .newServerAt('127.0.0.1', 0)
+      .useBackend(backend)
+      .bind(
+        path(
+          'up',
+          post((request) => completeJson(Status.OK, { len: request.body?.byteLength ?? 0 })),
+        ),
+      );
     bindings.push({ binding, system });
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/up`, {
@@ -351,9 +420,12 @@ describe('HonoBackend — readBufferedAmount (WS-4 backpressure signal)', () => 
 
 describe('HttpExtension + HonoBackend — client round-trip', () => {
   test('HttpClient.post round-trips JSON through a Hono server', async () => {
-    const { url, system } = await startServer(path('echo', post(async (request) =>
-      completeJson(Status.OK, entity(request) as object),
-    )));
+    const { url, system } = await startServer(
+      path(
+        'echo',
+        post(async (request) => completeJson(Status.OK, entity(request) as object)),
+      ),
+    );
     const client = system.extension(HttpExtensionId).client;
     const response = await client.post(`${url}/echo`, { body: { hello: 'world' } });
     expect(response.status).toBe(200);
@@ -394,7 +466,11 @@ describe('HonoBackend — an out-of-range status is answered, not thrown (#1362)
     // Worse than the route path: this construction lives *inside* `onError`,
     // which is the last handler in the chain, so a throw there has nothing
     // left to catch it.
-    const { url } = await startServer(get(() => { throw new HttpError(0, 'guard miscomputed'); }));
+    const { url } = await startServer(
+      get(() => {
+        throw new HttpError(0, 'guard miscomputed');
+      }),
+    );
     const response = await fetch(`${url}/`);
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'guard miscomputed' });
@@ -434,7 +510,13 @@ describe('HonoBackend — a query parameter named __proto__ arrives as an own pa
       keys: Object.keys(query),
     };
   };
-  const repeated: QueryShape = { own: true, value: ['a', 'b'], prototypeUntouched: true, indexZero: null, keys: ['__proto__', 'q'] };
+  const repeated: QueryShape = {
+    own: true,
+    value: ['a', 'b'],
+    prototypeUntouched: true,
+    indexZero: null,
+    keys: ['__proto__', 'q'],
+  };
   const single: QueryShape = { own: true, value: 'a', prototypeUntouched: true, indexZero: null, keys: ['__proto__'] };
 
   test('on a route request, repeated and single', async () => {
@@ -457,7 +539,9 @@ describe('HonoBackend — a query parameter named __proto__ arrives as an own pa
         seen.push(shapeOf(request.query));
         return complete(Status.Forbidden, 'no');
       },
-      onConnection: () => { /* never reached: authorize answers first */ },
+      onConnection: () => {
+        /* never reached: authorize answers first */
+      },
     });
     const binding = await backend.listen('127.0.0.1', 0);
     try {

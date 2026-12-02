@@ -12,21 +12,10 @@
  *   curl http://127.0.0.1:8558/health
  *   curl http://127.0.0.1:8558/ready
  */
-import {
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  Cluster,
-  ClusterOptions,
-  InMemoryTransport,
-  NodeAddress,
-} from '../../src/cluster/index.js';
+import { ActorSystem } from '../../src/index.js';
+import { Cluster, ClusterOptions, InMemoryTransport, NodeAddress } from '../../src/cluster/index.js';
 import { IpAllowlist } from '../../src/http/index.js';
-import {
-  healthChecksOf,
-  managementRoutes,
-  ManagementRoutesOptions,
-} from '../../src/management/index.js';
+import { healthChecksOf, managementRoutes, ManagementRoutesOptions } from '../../src/management/index.js';
 
 async function main(): Promise<void> {
   const system = ActorSystem.create('mgmt-hello');

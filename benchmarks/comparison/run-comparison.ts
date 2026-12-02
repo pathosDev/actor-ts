@@ -198,9 +198,7 @@ function millWrapper(): string {
  */
 function isOnPath(name: string): boolean {
   const isWindows = process.platform === 'win32';
-  const extensions = isWindows
-    ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';')
-    : [''];
+  const extensions = isWindows ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT').split(';') : [''];
   for (const directory of (process.env.PATH ?? '').split(isWindows ? ';' : ':')) {
     if (directory === '') continue;
     for (const extension of extensions) {
@@ -253,8 +251,8 @@ function blockerFor(arm: ExternalArm): ArmBlocker | null {
   if (process.platform !== 'win32' && !isExecutable(launcher)) {
     return {
       kind: 'defect',
-      message: `${arm.directory}/${arm.executable} is not executable`
-        + ` — \`chmod +x benchmarks/comparison/*/${arm.executable}\``,
+      message:
+        `${arm.directory}/${arm.executable} is not executable` + ` — \`chmod +x benchmarks/comparison/*/${arm.executable}\``,
     };
   }
   return null;
@@ -292,9 +290,7 @@ function runArm(arm: ComparisonArm, environment: NodeJS.ProcessEnv): number | nu
   }
 
   const directory = join(COMPARISON_ROOT, arm.directory);
-  const command = arm.resolveFrom === 'directory'
-    ? join(directory, arm.executable)
-    : arm.executable;
+  const command = arm.resolveFrom === 'directory' ? join(directory, arm.executable) : arm.executable;
   // A `.bat` is not an executable and cannot be spawned without cmd.exe.  A
   // POSIX script can be: it carries a shebang and, since #1325, its executable
   // bit — so exec it directly and skip the shell's quoting rules entirely,
@@ -324,25 +320,19 @@ function run(): void {
     process.exit(1);
   }
 
-  const byToolchain = javascriptOnly
-    ? ARMS.filter((arm) => arm.kind === 'javascript')
-    : ARMS;
-  const selected = frameworkFlag === undefined
-    ? byToolchain
-    : byToolchain.filter((arm) => arm.name === frameworkFlag);
+  const byToolchain = javascriptOnly ? ARMS.filter((arm) => arm.kind === 'javascript') : ARMS;
+  const selected = frameworkFlag === undefined ? byToolchain : byToolchain.filter((arm) => arm.name === frameworkFlag);
 
   if (selected.length === 0) {
-    console.error(
-      `No comparison arm named "${frameworkFlag}".  Known: ${ARMS.map((a) => a.name).join(', ')}`,
-    );
+    console.error(`No comparison arm named "${frameworkFlag}".  Known: ${ARMS.map((a) => a.name).join(', ')}`);
     process.exit(1);
   }
 
   if (listOnly) {
     for (const arm of selected) {
-      console.log(arm.kind === 'javascript'
-        ? `${arm.name}  js/${arm.file}`
-        : `${arm.name}  ${arm.directory}/  (${arm.toolchain})`);
+      console.log(
+        arm.kind === 'javascript' ? `${arm.name}  js/${arm.file}` : `${arm.name}  ${arm.directory}/  (${arm.toolchain})`,
+      );
     }
     return;
   }
@@ -358,10 +348,12 @@ function run(): void {
     // Start from nothing: a leftover round from an earlier, differently-sized
     // run would silently join this one's median.
     rmSync(ROUNDS_DIRECTORY, { recursive: true, force: true });
-    console.log(ansi.gray(
-      `\n  ${rounds} rounds, arms interleaved — the published row is the per-scenario median.`
-      + '\n  Interleaving is the point: whatever else the machine is doing lands on every arm.',
-    ));
+    console.log(
+      ansi.gray(
+        `\n  ${rounds} rounds, arms interleaved — the published row is the per-scenario median.`
+          + '\n  Interleaving is the point: whatever else the machine is doing lands on every arm.',
+      ),
+    );
   }
 
   // Preflight once, not once per round: the answer cannot change mid-run, and
@@ -382,13 +374,11 @@ function run(): void {
     if (blocker.kind === 'toolchain') {
       skipped.push(name);
       console.log();
-      console.log(ansi.yellow('↷ ') + ansi.bold(name)
-        + ansi.gray(' / ') + ansi.yellow(blocker.message));
+      console.log(ansi.yellow('↷ ') + ansi.bold(name) + ansi.gray(' / ') + ansi.yellow(blocker.message));
     } else {
       failed.push(name);
       console.log();
-      console.error(ansi.red('✗ ') + ansi.bold(name)
-        + ansi.gray(' / ') + ansi.red(blocker.message));
+      console.error(ansi.red('✗ ') + ansi.bold(name) + ansi.gray(' / ') + ansi.red(blocker.message));
     }
   }
 
@@ -408,9 +398,7 @@ function run(): void {
       const where = arm.kind === 'javascript' ? `js/${arm.file}` : `${arm.directory}/`;
       console.log('\n' + ansi.cyan('▸ ') + ansi.bold(arm.name) + ansi.gray(' / ') + where + roundLabel);
 
-      const environment = rounds > 1
-        ? { ...sharedEnvironment, ACTOR_TS_COMPARISON_ROUND: String(round) }
-        : sharedEnvironment;
+      const environment = rounds > 1 ? { ...sharedEnvironment, ACTOR_TS_COMPARISON_ROUND: String(round) } : sharedEnvironment;
 
       const status = runArm(arm, environment);
       if (status !== 0) {
@@ -427,14 +415,9 @@ function run(): void {
   // announced only a green tick is the shape of a release publishing figures
   // for arms that never ran.
   if (skipped.length > 0) {
-    console.log(
-      `  ${ansi.yellow('↷')} ${skipped.length} arm(s) skipped for a missing toolchain: `
-      + `${skipped.join(', ')}`,
-    );
-    console.log(ansi.gray(
-      '    Their published figures keep whatever an earlier run measured — `RESULTS.md`'));
-    console.log(ansi.gray(
-      '    dates every arm separately, so a stale one stays visible as stale.'));
+    console.log(`  ${ansi.yellow('↷')} ${skipped.length} arm(s) skipped for a missing toolchain: ` + `${skipped.join(', ')}`);
+    console.log(ansi.gray('    Their published figures keep whatever an earlier run measured — `RESULTS.md`'));
+    console.log(ansi.gray('    dates every arm separately, so a stale one stays visible as stale.'));
   }
 
   // Merge before reporting a failure, never after. An arm that dies once at
@@ -448,9 +431,7 @@ function run(): void {
     console.log(`  ${ansi.green('✓')} merged into ${written.length} result file(s)`);
     for (const [name, count] of roundsPerArm()) {
       if (count < rounds) {
-        console.log(ansi.yellow(
-          `    ${name} carries ${count} of ${rounds} rounds — the rest did not complete`,
-        ));
+        console.log(ansi.yellow(`    ${name} carries ${count} of ${rounds} rounds — the rest did not complete`));
       }
     }
   }
@@ -458,7 +439,7 @@ function run(): void {
   if (failed.length > 0) {
     console.log(
       `  ${ansi.red('✗')} ${failed.length} of ${selected.length - skipped.length} arm(s) failed `
-      + `— total wall time ${ansi.bold(elapsed + 's')}`,
+        + `— total wall time ${ansi.bold(elapsed + 's')}`,
     );
     for (const name of failed) console.log(ansi.red(`      ${name}`));
     process.exit(1);

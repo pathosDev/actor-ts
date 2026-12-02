@@ -24,10 +24,7 @@ import {
   DEFAULT_SINGLETON_MAX_HAND_OVER_STATE_BYTES,
   DEFAULT_SINGLETON_RESTART_ON_TERMINATION,
 } from '../../../../src/cluster/Constants.js';
-import {
-  DEFAULT_BUFFER_SIZE,
-  readSingletonOptionsFromConfig,
-} from '../../../../src/cluster/singleton/StartSingletonOptions.js';
+import { DEFAULT_BUFFER_SIZE, readSingletonOptionsFromConfig } from '../../../../src/cluster/singleton/StartSingletonOptions.js';
 import type { SingletonConfigDefaults } from '../../../../src/cluster/singleton/StartSingletonOptions.js';
 import { mergeOptions } from '../../../../src/util/OptionsMerge.js';
 import { expectExactOptions } from '../../../util/ExactOptions.js';
@@ -113,11 +110,7 @@ describe('readSingletonOptionsFromConfig', () => {
     `);
     const fromConfig = readSingletonOptionsFromConfig(config);
 
-    const explicit = mergeOptions<SingletonConfigDefaults>(
-      {},
-      fromConfig,
-      { role: 'gpu', bufferSize: undefined },
-    );
+    const explicit = mergeOptions<SingletonConfigDefaults>({}, fromConfig, { role: 'gpu', bufferSize: undefined });
     expect(explicit.role).toBe('gpu');
     // `bufferSize: undefined` is "not set", not "explicitly clear" — the
     // configured 32 has to survive it, or every partially-filled options object
@@ -182,7 +175,8 @@ describe('readSingletonOptionsFromConfig', () => {
     `);
 
     expect(() => readSingletonOptionsFromConfig(config)).toThrow(ConfigError);
-    expect(() => readSingletonOptionsFromConfig(config))
-      .toThrow(/^actor-ts\.cluster\.singleton\.lease-name is read by nothing: .*<system>-singleton-<type>/);
+    expect(() => readSingletonOptionsFromConfig(config)).toThrow(
+      /^actor-ts\.cluster\.singleton\.lease-name is read by nothing: .*<system>-singleton-<type>/,
+    );
   });
 });

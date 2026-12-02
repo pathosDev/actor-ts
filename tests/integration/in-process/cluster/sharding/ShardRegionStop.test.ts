@@ -47,7 +47,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type Node = {
@@ -60,16 +62,18 @@ const running: Node[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    await node.cluster.leave().catch(() => { /* best-effort */ });
-    await node.system.terminate().catch(() => { /* best-effort */ });
+    await node.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await node.system.terminate().catch(() => {
+      /* best-effort */
+    });
   }
   delivered = 0;
 });
 
 async function startNode(systemName: string, port: number, seeds: string[] = []): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -98,14 +102,11 @@ function regionActor(node: Node): ActorRef<unknown> {
 }
 
 function hostsShard(node: Node, shardId: number): boolean {
-  return node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${shardId}`,
-  ]).isSome();
+  return node.system._resolvePath([...regionSegments(node.system.name, TYPE_NAME), `shard-${shardId}`]).isSome();
 }
 
 describe('ClusterSharding — stopping a region (#648)', () => {
-  test('the coordinator reallocates a stopped region\'s shards without a membership change', async () => {
+  test("the coordinator reallocates a stopped region's shards without a membership change", async () => {
     const systemName = 'region-stop';
     const base = 47_500;
     // The seed is the leader, so it hosts the active coordinator.
@@ -120,8 +121,9 @@ describe('ClusterSharding — stopping a region (#648)', () => {
 
     // `HashAllocationStrategy` places shard n on `sorted[n % 2]`, and the seed
     // sorts first — so an odd shard id belongs to the other node.
-    const entityId = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6']
-      .find((id) => hashShardId(id, NUM_SHARDS) % 2 === 1);
+    const entityId = ['user-1', 'user-2', 'user-3', 'user-4', 'user-5', 'user-6'].find(
+      (id) => hashShardId(id, NUM_SHARDS) % 2 === 1,
+    );
     expect(entityId).toBeDefined();
     const shardId = hashShardId(entityId!, NUM_SHARDS);
 

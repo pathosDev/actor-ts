@@ -4,12 +4,15 @@ import { readFirstChunk, reportingSourceFailure } from '../../../src/http/backen
 /** A source that counts how often it was asked for a chunk, and never runs dry. */
 function countingSource(): { readonly body: ReadableStream<Uint8Array>; readonly reads: () => number } {
   let reads = 0;
-  const body = new ReadableStream<Uint8Array>({
-    pull(controller) {
-      reads += 1;
-      controller.enqueue(new Uint8Array([reads]));
+  const body = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        reads += 1;
+        controller.enqueue(new Uint8Array([reads]));
+      },
     },
-  }, { highWaterMark: 0 });
+    { highWaterMark: 0 },
+  );
   return { body, reads: () => reads };
 }
 
@@ -46,10 +49,19 @@ describe('reportingSourceFailure', () => {
 describe('readFirstChunk', () => {
   test('a signal aborted before the read starts cancels the source', async () => {
     let cancelled = false;
-    const body = new ReadableStream<Uint8Array>({
-      pull() { return new Promise<void>(() => { /* the first chunk never arrives */ }); },
-      cancel() { cancelled = true; },
-    }, { highWaterMark: 0 });
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull() {
+          return new Promise<void>(() => {
+            /* the first chunk never arrives */
+          });
+        },
+        cancel() {
+          cancelled = true;
+        },
+      },
+      { highWaterMark: 0 },
+    );
     const controller = new AbortController();
     controller.abort();
     const first = await readFirstChunk(body.getReader(), controller.signal);

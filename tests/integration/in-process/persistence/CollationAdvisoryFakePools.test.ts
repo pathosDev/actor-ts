@@ -28,8 +28,14 @@ import { FakeMsSqlPool } from './FakeMsSqlPool.js';
 const captureWarnings = async (body: () => Promise<void>): Promise<string[]> => {
   const captured: string[] = [];
   const original = console.warn;
-  console.warn = (...args: unknown[]): void => { captured.push(String(args[0])); };
-  try { await body(); } finally { console.warn = original; }
+  console.warn = (...args: unknown[]): void => {
+    captured.push(String(args[0]));
+  };
+  try {
+    await body();
+  } finally {
+    console.warn = original;
+  }
   return captured;
 };
 
@@ -94,14 +100,17 @@ describe('SQL Server — the fake pool answers the catalogue read', () => {
 
   test('a table created before the pin is found and named', async () => {
     const pool = new FakeMsSqlPool();
-    pool.execute(`IF OBJECT_ID(N'[events]', N'U') IS NULL
+    pool.execute(
+      `IF OBJECT_ID(N'[events]', N'U') IS NULL
          CREATE TABLE [events] (
            [persistence_id] NVARCHAR(255) NOT NULL,
            [sequence_nr]    BIGINT NOT NULL,
            [payload]        NVARCHAR(MAX) NOT NULL,
            [tags]           NVARCHAR(MAX) NULL,
            [timestamp]      BIGINT NOT NULL
-         )`, new Map());
+         )`,
+      new Map(),
+    );
     const journal = new MsSqlJournal(MsSqlJournalOptions.create().withPool(pool));
 
     const warnings = await captureWarnings(async () => {

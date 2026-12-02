@@ -178,7 +178,7 @@ export class DnsSeedProviderOptionsValidator extends OptionsValidator<DnsSeedPro
       this.fail(
         'pinnedAddresses',
         'needs at least one host-suffix entry in SRV mode — SRV targets are hostnames, '
-        + 'so a CIDR-only list discards every record',
+          + 'so a CIDR-only list discards every record',
         s.pinnedAddresses,
       );
     }
@@ -186,7 +186,7 @@ export class DnsSeedProviderOptionsValidator extends OptionsValidator<DnsSeedPro
       this.fail(
         'pinnedAddresses',
         'needs at least one CIDR entry in A-record mode — A records resolve to IPs, '
-        + 'so a suffix-only list discards every record',
+          + 'so a suffix-only list discards every record',
         s.pinnedAddresses,
       );
     }
@@ -198,7 +198,7 @@ export class DnsSeedProviderOptionsValidator extends OptionsValidator<DnsSeedPro
       this.fail(
         'pinnedAddresses',
         'needs at least one IPv4 CIDR in A-record mode — the default resolver asks for A records, '
-        + 'which are IPv4, so an IPv6-only list discards every record (pass `resolve` to resolve IPv6)',
+          + 'which are IPv4, so an IPv6-only list discards every record (pass `resolve` to resolve IPv6)',
         s.pinnedAddresses,
       );
     }

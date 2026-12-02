@@ -91,14 +91,17 @@ export class MariaDbDurableStateStoreOptionsBuilder extends SealedPayloadOptions
  * Accepted input for the MariaDB durable-state-store constructor: the fluent
  * {@link MariaDbDurableStateStoreOptionsBuilder} OR a plain {@link MariaDbDurableStateStoreOptionsType} object.
  */
-export type MariaDbDurableStateStoreOptions = MariaDbDurableStateStoreOptionsBuilder | Partial<MariaDbDurableStateStoreOptionsType>;
+export type MariaDbDurableStateStoreOptions =
+  | MariaDbDurableStateStoreOptionsBuilder
+  | Partial<MariaDbDurableStateStoreOptionsType>;
 /** Value alias so `MariaDbDurableStateStoreOptions.create()` / `new MariaDbDurableStateStoreOptions()` resolve to the builder. */
 export const MariaDbDurableStateStoreOptions = MariaDbDurableStateStoreOptionsBuilder;
 
 /** The connection rules every MariaDB store shares — see `MariaDbOptionsValidatorBase`. */
-export class MariaDbDurableStateStoreOptionsValidator
-  extends MariaDbOptionsValidatorBase<MariaDbDurableStateStoreOptionsType> {
-  constructor() { super('MariaDbDurableStateStoreOptions'); }
+export class MariaDbDurableStateStoreOptionsValidator extends MariaDbOptionsValidatorBase<MariaDbDurableStateStoreOptionsType> {
+  constructor() {
+    super('MariaDbDurableStateStoreOptions');
+  }
 
   protected rules(s: Partial<MariaDbDurableStateStoreOptionsType>): void {
     this.checkConnection(s);

@@ -71,9 +71,10 @@ export class SqliteSnapshotStore implements SnapshotStore {
     database
       .prepare(`INSERT OR IGNORE INTO ${STORAGE_IDENTITY_TABLE}(singleton, identity) VALUES (1, ?)`)
       .run(crypto.randomUUID());
-    const row = database
-      .prepare(`SELECT identity FROM ${STORAGE_IDENTITY_TABLE} WHERE singleton = 1`)
-      .get() as { identity: string } | null | undefined;
+    const row = database.prepare(`SELECT identity FROM ${STORAGE_IDENTITY_TABLE} WHERE singleton = 1`).get() as
+      | { identity: string }
+      | null
+      | undefined;
     if (row == null || typeof row.identity !== 'string' || row.identity.length === 0) {
       throw new JournalError('SqliteSnapshotStore.storageIdentity: identity row missing after insert');
     }
@@ -86,7 +87,7 @@ export class SqliteSnapshotStore implements SnapshotStore {
   private initPromise: Promise<void> | null = null;
 
   constructor(options: SqliteSnapshotStoreOptions = {}) {
-    const resolvedOptions = (options as SqliteSnapshotStoreOptionsType);
+    const resolvedOptions = options as SqliteSnapshotStoreOptionsType;
     new SqliteSnapshotStoreOptionsValidator().validate(resolvedOptions);
     this.options = resolvedOptions;
     // The validator refuses an absent, empty or remote path, so what is left
@@ -102,11 +103,15 @@ export class SqliteSnapshotStore implements SnapshotStore {
     let payload: string;
     try {
       payload = await sealPayload(
-        encodePayload(state, this.options.serializer), persistenceId, snapshotPayloadContext(persistenceId, seq), options,
+        encodePayload(state, this.options.serializer),
+        persistenceId,
+        snapshotPayloadContext(persistenceId, seq),
+        options,
       );
     } catch (e) {
       throw new JournalError(
-        `SqliteSnapshotStore.save: cannot seal the snapshot of ${persistenceId}@${seq}: ${(e as Error).message}`, e,
+        `SqliteSnapshotStore.save: cannot seal the snapshot of ${persistenceId}@${seq}: ${(e as Error).message}`,
+        e,
       );
     }
     await this.ensureOpen();
@@ -120,7 +125,11 @@ export class SqliteSnapshotStore implements SnapshotStore {
     // Best-effort prune — outside the write's catch on purpose.  See the
     // retention note on `SnapshotStore.save`.
     if (this.keepN > 0) {
-      try { statements.deleteOlderThan.run(persistenceId, persistenceId, this.keepN); } catch { /* swallow */ }
+      try {
+        statements.deleteOlderThan.run(persistenceId, persistenceId, this.keepN);
+      } catch {
+        /* swallow */
+      }
     }
     return { persistenceId: persistenceId, sequenceNr: seq, state, timestamp: now };
   }
@@ -151,7 +160,8 @@ export class SqliteSnapshotStore implements SnapshotStore {
       );
     } catch (e) {
       throw new JournalError(
-        `SqliteSnapshotStore: snapshot ${row.persistence_id}@${row.sequence_nr} refused: ${(e as Error).message}`, e,
+        `SqliteSnapshotStore: snapshot ${row.persistence_id}@${row.sequence_nr} refused: ${(e as Error).message}`,
+        e,
       );
     }
     return {
@@ -178,7 +188,11 @@ export class SqliteSnapshotStore implements SnapshotStore {
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
-    try { this.db?.close(); } catch { /* ignore */ }
+    try {
+      this.db?.close();
+    } catch {
+      /* ignore */
+    }
   }
 
   /* --------------------------- internals -------------------------------- */
@@ -199,7 +213,7 @@ export class SqliteSnapshotStore implements SnapshotStore {
   }
 
   private async init(): Promise<void> {
-    const driver = this.options.driver ?? await getSqliteDriver();
+    const driver = this.options.driver ?? (await getSqliteDriver());
     // A close() while the driver resolved: opening now would leave a handle
     // nobody closes.
     if (this.closed) throw new JournalError('SqliteSnapshotStore is closed');
@@ -209,7 +223,11 @@ export class SqliteSnapshotStore implements SnapshotStore {
       statements = this.prepareDatabase(db);
     } catch (e) {
       // A failed open holds nothing: this handle is referenced by nobody else.
-      try { db.close(); } catch { /* the open's own failure is the one to report */ }
+      try {
+        db.close();
+      } catch {
+        /* the open's own failure is the one to report */
+      }
       throw e;
     }
     this.db = db;
@@ -245,9 +263,7 @@ export class SqliteSnapshotStore implements SnapshotStore {
       before: db.prepare(
         `SELECT persistence_id, sequence_nr, payload, timestamp FROM ${this.table} WHERE persistence_id = ? AND sequence_nr < ? ORDER BY sequence_nr DESC LIMIT 1`,
       ),
-      deleteUpTo: db.prepare(
-        `DELETE FROM ${this.table} WHERE persistence_id = ? AND sequence_nr <= ?`,
-      ),
+      deleteUpTo: db.prepare(`DELETE FROM ${this.table} WHERE persistence_id = ? AND sequence_nr <= ?`),
       deleteOlderThan: db.prepare(
         `DELETE FROM ${this.table} WHERE persistence_id = ? AND sequence_nr NOT IN (SELECT sequence_nr FROM ${this.table} WHERE persistence_id = ? ORDER BY sequence_nr DESC LIMIT ?)`,
       ),

@@ -12,8 +12,7 @@ describe('escapeHtml', () => {
   });
 
   test('escapes a mixed string and neutralises a script tag', () => {
-    expect(escapeHtml('<script>alert("x")</script>'))
-      .toBe('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
+    expect(escapeHtml('<script>alert("x")</script>')).toBe('&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
   });
 
   test('leaves a string with nothing to escape untouched', () => {

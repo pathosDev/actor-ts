@@ -50,10 +50,7 @@ export type ScenarioContext = {
 
 export interface ScenarioModule {
   setup?: (context: ScenarioContext) => void | Promise<void>;
-  commands?: Record<
-    string,
-    (args: unknown, context: ScenarioContext) => unknown | Promise<unknown>
-  >;
+  commands?: Record<string, (args: unknown, context: ScenarioContext) => unknown | Promise<unknown>>;
 }
 
 /* ----------------------------- wire protocol ------------------------- */
@@ -65,8 +62,8 @@ type InitData = {
   readonly failureDetectorAutoDown?: boolean;
   readonly gossipIntervalMs?: number;
   readonly logLevel?: LogLevel;
-  readonly scenarioModule?: string;       // serialised URL string
-  readonly scenarioInitData?: unknown;    // forwarded to setup()'s context
+  readonly scenarioModule?: string; // serialised URL string
+  readonly scenarioInitData?: unknown; // forwarded to setup()'s context
 };
 
 type QueryMembersRequest = { kind: 'mns-test.query-members'; reqId: number };
@@ -103,9 +100,12 @@ async function main(): Promise<void> {
   const context = await WorkerNode.join<InitData>();
   const init = context.initData;
 
-  const system = ActorSystem.create(context.systemName, ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(init.logLevel ?? LogLevel.Off));
+  const system = ActorSystem.create(
+    context.systemName,
+    ActorSystemOptions.create()
+      .withLogger(new NoopLogger())
+      .withLogLevel(init.logLevel ?? LogLevel.Off),
+  );
   const clusterOptions = ClusterOptions.create()
     .withHost(context.self.host)
     .withPort(context.self.port)
@@ -134,7 +134,7 @@ async function main(): Promise<void> {
   let scenario: ScenarioModule = {};
   if (init.scenarioModule) {
     try {
-      scenario = await import(init.scenarioModule) as ScenarioModule;
+      scenario = (await import(init.scenarioModule)) as ScenarioModule;
     } catch (err) {
       // Without the scenario, setup-dependent commands will fail —
       // surface the import error early rather than at first
@@ -144,8 +144,9 @@ async function main(): Promise<void> {
     }
   }
   if (scenario.setup) {
-    try { await scenario.setup(scenarioContext); }
-    catch (err) {
+    try {
+      await scenario.setup(scenarioContext);
+    } catch (err) {
       // eslint-disable-next-line no-console
       console.error('ParallelMultiNodeBootstrap: scenario.setup() threw', err);
     }
@@ -188,7 +189,8 @@ async function main(): Promise<void> {
       reply({ kind: 'mns-test.leave-response', reqId: request.reqId });
     } catch (err) {
       reply({
-        kind: 'mns-test.leave-response', reqId: request.reqId,
+        kind: 'mns-test.leave-response',
+        reqId: request.reqId,
         error: (err as Error).message,
       });
     }
@@ -198,7 +200,9 @@ async function main(): Promise<void> {
     const handler = scenario.commands?.[request.command];
     if (!handler) {
       reply({
-        kind: 'mns-test.run-command-response', reqId: request.reqId, result: undefined,
+        kind: 'mns-test.run-command-response',
+        reqId: request.reqId,
+        result: undefined,
         error: `no handler for command '${request.command}'`,
       });
       return;
@@ -208,7 +212,9 @@ async function main(): Promise<void> {
       reply({ kind: 'mns-test.run-command-response', reqId: request.reqId, result });
     } catch (err) {
       reply({
-        kind: 'mns-test.run-command-response', reqId: request.reqId, result: undefined,
+        kind: 'mns-test.run-command-response',
+        reqId: request.reqId,
+        result: undefined,
         error: (err as Error).message,
       });
     }
@@ -239,7 +245,9 @@ async function main(): Promise<void> {
     // No origin check: worker-thread message channel, not window.postMessage —
     // messages come only from the trusted parent, and payloads are validated by
     // `kind` in onControl (CodeQL js/missing-origin-check — false positive).
-    selfScope.addEventListener('message', (e) => { void onControl(e.data); });
+    selfScope.addEventListener('message', (e) => {
+      void onControl(e.data);
+    });
   }
 
   context.ready();

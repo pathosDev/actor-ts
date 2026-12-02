@@ -6,7 +6,12 @@ import { HttpError, Status, type HttpRequest } from '../../../../src/http/Types.
 const ok = { status: Status.OK, body: 'ok' };
 const next = async () => ok;
 const request = (headers: Record<string, string> = {}): HttpRequest => ({
-  method: 'GET', path: '/', headers, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/',
+  headers,
+  query: {},
+  params: {},
+  body: null,
 });
 const basic = (user: string, pass: string): string => `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
 

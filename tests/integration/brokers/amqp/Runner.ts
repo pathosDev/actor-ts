@@ -49,32 +49,35 @@ async function main(): Promise<void> {
   const url = requireEnv('AMQP_URL');
   const parsed = new URL(url);
   await waitForPort(parsed.hostname, Number(parsed.port || '5672'), {
-    description: 'RabbitMQ AMQP', deadlineMs: 60_000,
+    description: 'RabbitMQ AMQP',
+    deadlineMs: 60_000,
   });
 
-  const system = ActorSystem.create('amqp-runner', ActorSystemOptions.create()
-    .withLogger(new JsonLogger()).withLogLevel(LogLevel.Info));
-  process.on('SIGTERM', () => { void system.terminate(); });
+  const system = ActorSystem.create(
+    'amqp-runner',
+    ActorSystemOptions.create().withLogger(new JsonLogger()).withLogLevel(LogLevel.Info),
+  );
+  process.on('SIGTERM', () => {
+    void system.terminate();
+  });
 
   const context: AmqpContext = { env: process.env, url, system };
 
   try {
-    const scenarios: BrokerScenario<AmqpContext>[] = [
-      pubsubScenario,
-      ackScenario,
-      fanoutScenario,
-      onReplyScenario,
-    ];
+    const scenarios: BrokerScenario<AmqpContext>[] = [pubsubScenario, ackScenario, fanoutScenario, onReplyScenario];
     await runScenarios(scenarios, context);
   } finally {
     await system.terminate();
   }
 }
 
-export function spawnAmqp(context: AmqpContext, options: {
-  bindings?: ReadonlyArray<AmqpQueueBinding>;
-  autoAcknowledge?: boolean;
-} = {}): ReturnType<ActorSystem['spawnAnonymous']> {
+export function spawnAmqp(
+  context: AmqpContext,
+  options: {
+    bindings?: ReadonlyArray<AmqpQueueBinding>;
+    autoAcknowledge?: boolean;
+  } = {},
+): ReturnType<ActorSystem['spawnAnonymous']> {
   const builder = AmqpOptions.create()
     .withUrl(context.url)
     .withAutoAcknowledge(options.autoAcknowledge ?? true);
@@ -84,7 +87,8 @@ export function spawnAmqp(context: AmqpContext, options: {
 }
 
 export function spawnInbox(context: AmqpContext): {
-  ref: ReturnType<ActorSystem['spawnAnonymous']>; inbox: InboxActor;
+  ref: ReturnType<ActorSystem['spawnAnonymous']>;
+  inbox: InboxActor;
 } {
   const inbox = new InboxActor();
   const ref = context.system.spawnAnonymous(() => inbox);

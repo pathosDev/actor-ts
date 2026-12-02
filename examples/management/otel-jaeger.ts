@@ -30,17 +30,8 @@
  * across the cluster wire is automatic — the framework reads /
  * writes the W3C `traceparent` header on every envelope.
  */
-import {
-  Actor,
-  ActorSystem,
-  CoordinatedShutdownId,
-  Phases,
-} from '../../src/index.js';
-import {
-  TracingExtensionId,
-  otelTracer,
-  OtelAdapterOptions,
-} from '../../src/tracing/index.js';
+import { Actor, ActorSystem, CoordinatedShutdownId, Phases } from '../../src/index.js';
+import { TracingExtensionId, otelTracer, OtelAdapterOptions } from '../../src/tracing/index.js';
 import { attachDevTools } from '../devtools.js';
 
 // 1. Bring up the OTel SDK with the OTLP exporter.  Loaded lazily so
@@ -50,10 +41,7 @@ const { api, shutdown } = await initOtel();
 // 2. Wire the framework's tracing extension to the OTel API namespace.
 const system = ActorSystem.create('actor-ts-voice-demo');
 const devtools = await attachDevTools(system);
-const otelAdapterOptions = OtelAdapterOptions.create()
-  .withApi(api)
-  .withTracerName('actor-ts')
-  .withTracerVersion('0.2.0');
+const otelAdapterOptions = OtelAdapterOptions.create().withApi(api).withTracerName('actor-ts').withTracerVersion('0.2.0');
 system.extension(TracingExtensionId).enable(otelTracer(otelAdapterOptions));
 
 // 3. A toy actor that does some work — every `onReceive` becomes a span.
@@ -76,11 +64,9 @@ console.log('press Ctrl+C to flush + exit');
 // batch is complete.  Stated as a phase task rather than the first line of a
 // signal handler, which is the difference the pipeline buys: the ordering is
 // declared next to the resource it belongs to.
-system.extension(CoordinatedShutdownId).addTask(
-  Phases.BeforeServiceUnbind,
-  'stop-tick',
-  () => { clearInterval(tick); },
-);
+system.extension(CoordinatedShutdownId).addTask(Phases.BeforeServiceUnbind, 'stop-tick', () => {
+  clearInterval(tick);
+});
 
 await system.runUntilTerminated();
 // After, not inside: flushing the exporter before the actors have finished
@@ -110,8 +96,8 @@ async function initOtel(): Promise<{ api: typeof import('@opentelemetry/api'); s
   } catch (e) {
     process.stderr.write(
       'This example needs the OpenTelemetry peer deps (optional).\n'
-      + 'Install: npm install @opentelemetry/api @opentelemetry/sdk-trace-node @opentelemetry/exporter-trace-otlp-http\n'
-      + `Original error: ${(e as Error)?.message ?? e}\n`,
+        + 'Install: npm install @opentelemetry/api @opentelemetry/sdk-trace-node @opentelemetry/exporter-trace-otlp-http\n'
+        + `Original error: ${(e as Error)?.message ?? e}\n`,
     );
     process.exit(1);
   }

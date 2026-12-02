@@ -11,12 +11,7 @@
  * store cost).  This benchmark quantifies both sides of the tradeoff
  * on the same workload so readers can pick a policy with real numbers.
  */
-import {
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '../../src/index.js';
 import {
   InMemoryJournal,
   InMemorySnapshotStore,
@@ -40,10 +35,19 @@ type CounterConstructor = new (persistenceId: string) => PersistentActor<Command
 function makeCounterClass(policy: SnapshotPolicy<number, Event>): CounterConstructor {
   return class Counter extends PersistentActor<Command, Event, number> {
     readonly persistenceId: string;
-    constructor(persistenceId: string) { super(); this.persistenceId = persistenceId; }
-    initialState(): number { return 0; }
-    onEvent(s: number, e: Event): number { return s + e.delta; }
-    override snapshotPolicy(): SnapshotPolicy<number, Event> { return policy; }
+    constructor(persistenceId: string) {
+      super();
+      this.persistenceId = persistenceId;
+    }
+    initialState(): number {
+      return 0;
+    }
+    onEvent(s: number, e: Event): number {
+      return s + e.delta;
+    }
+    override snapshotPolicy(): SnapshotPolicy<number, Event> {
+      return policy;
+    }
     async onCommand(s: number, command: Command): Promise<void> {
       if (command.kind === 'increment') {
         await this.persist({ delta: 1 }, () => {});
@@ -54,13 +58,13 @@ function makeCounterClass(policy: SnapshotPolicy<number, Event>): CounterConstru
   };
 }
 
-type Policy = { label: string; unit: string; policy: SnapshotPolicy<number, Event>; };
+type Policy = { label: string; unit: string; policy: SnapshotPolicy<number, Event> };
 
 const POLICIES: ReadonlyArray<Policy> = [
-  { label: 'no snapshots',    unit: 'never',     policy: () => false },
+  { label: 'no snapshots', unit: 'never', policy: () => false },
   { label: 'snapshot / 1000', unit: 'every1000', policy: everyNEvents<number, Event>(1_000) },
-  { label: 'snapshot / 100',  unit: 'every100',  policy: everyNEvents<number, Event>(100) },
-  { label: 'snapshot / 10',   unit: 'every10',   policy: everyNEvents<number, Event>(10) },
+  { label: 'snapshot / 100', unit: 'every100', policy: everyNEvents<number, Event>(100) },
+  { label: 'snapshot / 10', unit: 'every10', policy: everyNEvents<number, Event>(10) },
 ];
 
 const EVENTS_PER_RUN = 2_000;
@@ -68,13 +72,11 @@ const EVENTS_PER_RUN = 2_000;
 async function main(): Promise<void> {
   console.log(
     `\n  Snapshot-frequency tradeoff — write ${EVENTS_PER_RUN.toLocaleString('en-US')} events per policy,\n`
-    + `  then spawn a fresh actor against the same journal and measure recovery.\n`,
+      + `  then spawn a fresh actor against the same journal and measure recovery.\n`,
   );
 
   for (const pol of POLICIES) {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create(`bench-snap-${pol.unit}`, systemOptions);
     const ext = system.extension(PersistenceExtensionId);
     const journal = new InMemoryJournal();

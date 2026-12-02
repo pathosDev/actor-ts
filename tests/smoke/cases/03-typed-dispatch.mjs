@@ -12,7 +12,10 @@ export async function run({ actorTs }) {
   const { match } = await import('ts-pattern');
 
   class Greeter extends Actor {
-    constructor() { super(); this.last = null; }
+    constructor() {
+      super();
+      this.last = null;
+    }
     onReceive(m) {
       match(m)
         .with({ kind: 'greet' }, (g) => this.onGreet(g))
@@ -20,14 +23,18 @@ export async function run({ actorTs }) {
         .with({ kind: 'ask' }, () => this.onAsk())
         .exhaustive();
     }
-    onGreet(m) { this.last = `Hello, ${m.name}!`; }
-    onFarewell(m) { this.last = `Goodbye, ${m.name}.`; }
-    onAsk() { this.sender.forEach((s) => s.tell(this.last)); }
+    onGreet(m) {
+      this.last = `Hello, ${m.name}!`;
+    }
+    onFarewell(m) {
+      this.last = `Goodbye, ${m.name}.`;
+    }
+    onAsk() {
+      this.sender.forEach((s) => s.tell(this.last));
+    }
   }
 
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create('smoke-typed', sysOptions);
   try {
     const ref = sys.spawnAnonymous(Greeter);

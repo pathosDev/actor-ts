@@ -29,7 +29,10 @@ const sumBuffer = defineOffloadTask<[ArrayBuffer], number>(TASKS, 'sumBuffer');
 
 describe('OffloadPool on real worker threads', () => {
   test('tasks run on threads, in parallel, with results, errors and transfers crossing; a deadline stops a busy thread', async () => {
-    const system = ActorSystem.create('real-offload', ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
+    const system = ActorSystem.create(
+      'real-offload',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     const pool = OffloadPool.start(system, OffloadPoolOptions.create().withSize(4).withMaxRestarts(2));
     try {
       // Four times the same work on four threads finishes in far less than four
@@ -46,7 +49,11 @@ describe('OffloadPool on real worker threads', () => {
       // to its cap.  Measured 5 of 8 with the matcher, 0 of 8 without;
       // the in-process suite is unaffected because nothing crosses a port.
       let thrown: unknown;
-      try { await pool.run(boom, ['thread boom']); } catch (error) { thrown = error; }
+      try {
+        await pool.run(boom, ['thread boom']);
+      } catch (error) {
+        thrown = error;
+      }
       expect(thrown).toBeInstanceOf(OffloadTaskError);
 
       const bytes = new Uint8Array([1, 2, 3, 4]);
@@ -57,7 +64,11 @@ describe('OffloadPool on real worker threads', () => {
 
       // A thread that busy-waits past its deadline is terminated, and the pool goes on.
       let overran: unknown;
-      try { await pool.run(busyWait, [10_000], { timeoutMs: 150 }); } catch (error) { overran = error; }
+      try {
+        await pool.run(busyWait, [10_000], { timeoutMs: 150 });
+      } catch (error) {
+        overran = error;
+      }
       expect(overran).toBeInstanceOf(OffloadTimeoutError);
       expect(await pool.run(fibonacciTask, [10], { timeoutMs: 60_000 })).toBe(55);
     } finally {
@@ -67,13 +78,18 @@ describe('OffloadPool on real worker threads', () => {
   }, 60_000);
 
   test('a Uint8Array view in the transfer list fails the run with OffloadArgumentsError from both dispatch paths; the thread received nothing, is not replaced, and nothing escapes uncaught', async () => {
-    const system = ActorSystem.create('real-offload-refused', ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
+    const system = ActorSystem.create(
+      'real-offload-refused',
+      ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+    );
     // One thread, no deadline, no budget: before #1571 the first path wedged
     // this slot for good and the second threw out of the worker's `message`
     // listener — the listener below is what would have caught that.
     const pool = OffloadPool.start(system, OffloadPoolOptions.create().withSize(1).withMaxRestarts(0));
     const uncaught: unknown[] = [];
-    const record = (error: unknown): void => { uncaught.push(error); };
+    const record = (error: unknown): void => {
+      uncaught.push(error);
+    };
     process.on('uncaughtException', record);
     try {
       expect(await pool.run(fibonacciTask, [10], { timeoutMs: 60_000 })).toBe(55);
@@ -81,7 +97,11 @@ describe('OffloadPool on real worker threads', () => {
 
       // Dispatched from run(): the thread is idle.  try/catch, for the reason above.
       let refused: unknown;
-      try { await pool.run(sumBuffer, [bytes.buffer], { transfer: [bytes] }); } catch (error) { refused = error; }
+      try {
+        await pool.run(sumBuffer, [bytes.buffer], { transfer: [bytes] });
+      } catch (error) {
+        refused = error;
+      }
       expect(refused).toBeInstanceOf(OffloadArgumentsError);
       expect(((refused as OffloadArgumentsError).cause as Error).name).toBe('DataCloneError');
       // Nothing moved, because nothing was posted.
@@ -93,7 +113,11 @@ describe('OffloadPool on real worker threads', () => {
       expect(pool.queueDepth).toBe(1);
       expect(await busy).toBe(6765);
       let refusedFromCallback: unknown;
-      try { await queued; } catch (error) { refusedFromCallback = error; }
+      try {
+        await queued;
+      } catch (error) {
+        refusedFromCallback = error;
+      }
       expect(refusedFromCallback).toBeInstanceOf(OffloadArgumentsError);
 
       // The same thread serves on — at once, not after a deadline, and with a

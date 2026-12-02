@@ -38,7 +38,9 @@ export const scenario: BrokerScenario<KafkaContext> = {
     const committer = new ManualCommitter();
     const inboxRef = context.system.spawnAnonymous(() => committer);
     const consumer = spawnKafka(context, {
-      groupId, topics: [topic], commitMode: 'manual',
+      groupId,
+      topics: [topic],
+      commitMode: 'manual',
       target: inboxRef,
     });
     committer.kafka = consumer as unknown as ActorRef<KafkaCommand>;
@@ -54,10 +56,7 @@ export const scenario: BrokerScenario<KafkaContext> = {
         });
       }
 
-      await waitFor(`manual-commit consumer saw ${N} records`,
-        () => committer.seen.length >= N,
-        20_000,
-      );
+      await waitFor(`manual-commit consumer saw ${N} records`, () => committer.seen.length >= N, 20_000);
 
       // Settle — verify no duplicates (each record arrives once).
       await new Promise((r) => setTimeout(r, 1_000));

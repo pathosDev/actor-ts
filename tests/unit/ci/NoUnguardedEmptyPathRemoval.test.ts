@@ -75,7 +75,9 @@ describe('a test never removes a path that can still be the empty string', () =>
       const source = readFileSync(file, 'utf8');
       if (!source.includes('rmSync(')) continue;
       for (const { name, lines } of findUnguardedEmptyPathRemovals(source)) {
-        offenders.push(`${relative(REPOSITORY_ROOT, file)}: rmSync on \`${name}\` (which starts as '') at line ${lines.join(', ')}`);
+        offenders.push(
+          `${relative(REPOSITORY_ROOT, file)}: rmSync on \`${name}\` (which starts as '') at line ${lines.join(', ')}`,
+        );
       }
     }
     expect(offenders).toEqual([]);
@@ -84,9 +86,12 @@ describe('a test never removes a path that can still be the empty string', () =>
   test('the check flags the unguarded shape and accepts the guarded ones', () => {
     const unguarded = "let directory = '';\nafterEach(() => {\n  rmSync(directory, { recursive: true, force: true });\n});";
     const joined = "let outName = '';\nafterAll(() => {\n  rmSync(join(ROOT, outName), { recursive: true, force: true });\n});";
-    const guardedCompare = "let directory = '';\nafterEach(() => {\n  if (directory !== '') rmSync(directory, { recursive: true, force: true });\n});";
-    const guardedTruthy = "let directory = '';\nafterEach(() => {\n  if (directory) rmSync(directory, { recursive: true, force: true });\n});";
-    const neverEmpty = "const directory = mkdtempSync('x');\nafterEach(() => {\n  rmSync(directory, { recursive: true, force: true });\n});";
+    const guardedCompare =
+      "let directory = '';\nafterEach(() => {\n  if (directory !== '') rmSync(directory, { recursive: true, force: true });\n});";
+    const guardedTruthy =
+      "let directory = '';\nafterEach(() => {\n  if (directory) rmSync(directory, { recursive: true, force: true });\n});";
+    const neverEmpty =
+      "const directory = mkdtempSync('x');\nafterEach(() => {\n  rmSync(directory, { recursive: true, force: true });\n});";
 
     expect(findUnguardedEmptyPathRemovals(unguarded)).toEqual([{ name: 'directory', lines: [3] }]);
     expect(findUnguardedEmptyPathRemovals(joined)).toEqual([{ name: 'outName', lines: [3] }]);

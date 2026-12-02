@@ -1,9 +1,6 @@
 import type { NodeAddress } from '../../cluster/NodeAddress.js';
 import { NodeAddress as NodeAddressConstructor } from '../../cluster/NodeAddress.js';
-import {
-  isBrokeredMessage,
-  type PortLike,
-} from '../../cluster/transports/MessageChannelTransport.js';
+import { isBrokeredMessage, type PortLike } from '../../cluster/transports/MessageChannelTransport.js';
 import { withChannelSource } from '../../worker/WorkerBroker.js';
 
 /**
@@ -47,16 +44,32 @@ export class MultiNodeBroker {
     const key = address.toString();
     const port = this.ports.get(key);
     if (!port) return;
-    try { port.onmessage = null; } catch { /* ignore */ }
-    try { port.close?.(); } catch { /* ignore */ }
+    try {
+      port.onmessage = null;
+    } catch {
+      /* ignore */
+    }
+    try {
+      port.close?.();
+    } catch {
+      /* ignore */
+    }
     this.ports.delete(key);
   }
 
   close(): void {
     this.stopped = true;
     for (const [, port] of this.ports) {
-      try { port.onmessage = null; } catch { /* ignore */ }
-      try { port.close?.(); } catch { /* ignore */ }
+      try {
+        port.onmessage = null;
+      } catch {
+        /* ignore */
+      }
+      try {
+        port.close?.();
+      } catch {
+        /* ignore */
+      }
     }
     this.ports.clear();
     this.blocked.clear();
@@ -117,15 +130,17 @@ export class MultiNodeBroker {
   private onMessage(source: NodeAddress, frame: unknown): void {
     if (this.stopped) return;
     const sourceKey = source.toString();
-    if (!this.ports.has(sourceKey)) return;     // sender was unregistered
-    if (!isBrokeredMessage(frame)) return;      // malformed → drop, never throw
+    if (!this.ports.has(sourceKey)) return; // sender was unregistered
+    if (!isBrokeredMessage(frame)) return; // malformed → drop, never throw
     try {
       const targetAddress = NodeAddressConstructor.fromJSON(frame.to);
       const targetKey = targetAddress.toString();
-      if (this.blocked.has(`${sourceKey}→${targetKey}`)) return;  // partition
+      if (this.blocked.has(`${sourceKey}→${targetKey}`)) return; // partition
       const target = this.ports.get(targetKey);
-      if (!target) return;                      // unknown destination
+      if (!target) return; // unknown destination
       target.postMessage(withChannelSource(frame, source));
-    } catch { /* malformed or unroutable → drop */ }
+    } catch {
+      /* malformed or unroutable → drop */
+    }
   }
 }

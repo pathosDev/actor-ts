@@ -18,7 +18,11 @@ function fullyDecode(input: string): string {
   let current = input;
   for (let i = 0; i < 3; i++) {
     let next: string;
-    try { next = decodeURIComponent(current); } catch { return current; } // malformed % → keep as-is
+    try {
+      next = decodeURIComponent(current);
+    } catch {
+      return current;
+    } // malformed % → keep as-is
     if (next === current) return current;
     current = next;
   }

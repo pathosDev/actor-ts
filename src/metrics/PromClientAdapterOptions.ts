@@ -2,10 +2,7 @@ import type { Config } from '../config/Config.js';
 import { ConfigKeys } from '../config/ConfigKeys.js';
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
-import type {
-  PromClientLike,
-  PromClientRegistryLike,
-} from './PromClientAdapter.js';
+import type { PromClientLike, PromClientRegistryLike } from './PromClientAdapter.js';
 
 /**
  * Built-in name prefix of the prom-client bridge: none.  The bridge publishes
@@ -124,7 +121,10 @@ export const PromClientAdapterOptions = PromClientAdapterOptionsBuilder;
  * namespace the application imports and the `Registry` it publishes into —
  * which a config file cannot hold, so they stay code-only.
  */
-export type PromClientAdapterConfigDefaults = Pick<PromClientAdapterOptionsType, 'namePrefix' | 'maxSeriesPerFamily' | 'maxFamilies'>;
+export type PromClientAdapterConfigDefaults = Pick<
+  PromClientAdapterOptionsType,
+  'namePrefix' | 'maxSeriesPerFamily' | 'maxFamilies'
+>;
 
 /**
  * Read `actor-ts.metrics.*` for the prom-client bridge: the prefix, and the

@@ -71,9 +71,8 @@ export function cassandraClientWithFailingPrune<T extends object>(client: T): T 
   return rejectMethod(
     client,
     'execute',
-    (callArguments) => typeof callArguments[0] === 'string'
-      && /^\s*DELETE/i.test(callArguments[0])
-      && /sequence_nr </i.test(callArguments[0]),
+    (callArguments) =>
+      typeof callArguments[0] === 'string' && /^\s*DELETE/i.test(callArguments[0]) && /sequence_nr </i.test(callArguments[0]),
   );
 }
 

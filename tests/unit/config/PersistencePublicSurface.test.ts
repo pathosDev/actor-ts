@@ -26,13 +26,9 @@ describe('the StoreConfig seam is on the public barrel', () => {
   test('the module exports the readers this file is asking about', () => {
     // Guards the guard: a namespace that came back empty would make the
     // per-name case below vacuously green.
-    expect(seamExports.map(([name]) => name)).toEqual(expect.arrayContaining([
-      'readStoreBytes',
-      'readStoreEnum',
-      'readStoreStringList',
-      'readStoreString',
-      'storeLeaf',
-    ]));
+    expect(seamExports.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['readStoreBytes', 'readStoreEnum', 'readStoreStringList', 'readStoreString', 'storeLeaf']),
+    );
   });
 
   test.each(seamExports)('%s is re-exported by src/persistence/index.ts', (name, value) => {
@@ -87,12 +83,14 @@ describe('every persistence options validator is on the public barrel', () => {
   test('the scan finds the validators of every backend family', () => {
     // Not vacuous: one of each shape the scan has to see — a store validator,
     // a per-backend base, a name with a digit in it.
-    expect(exportedValidators).toEqual(expect.arrayContaining([
-      'PostgresJournalOptionsValidator',
-      'MariaDbOptionsValidatorBase',
-      'MsSqlSnapshotStoreOptionsValidator',
-      'D1DurableStateStoreOptionsValidator',
-    ]));
+    expect(exportedValidators).toEqual(
+      expect.arrayContaining([
+        'PostgresJournalOptionsValidator',
+        'MariaDbOptionsValidatorBase',
+        'MsSqlSnapshotStoreOptionsValidator',
+        'D1DurableStateStoreOptionsValidator',
+      ]),
+    );
     expect(exportedValidators.length).toBeGreaterThan(30);
   });
 
@@ -150,15 +148,15 @@ describe('readStoreEnum', () => {
     const config = Config.parseString('a.speed = VERY_FAST');
 
     expect(() => readStoreEnum(config, 'a.speed', SPEEDS)).toThrow(ConfigError);
-    expect(() => readStoreEnum(config, 'a.speed', SPEEDS))
-      .toThrow('a.speed must be one of very-fast | slow (got "VERY_FAST")');
+    expect(() => readStoreEnum(config, 'a.speed', SPEEDS)).toThrow('a.speed must be one of very-fast | slow (got "VERY_FAST")');
     expect(() => readStoreEnum(config, 'a.speed', SPEEDS)).toThrow('write very-fast');
   });
 
   test('a value outside the table is refused, an inherited name and the empty string included', () => {
     for (const value of ['fast', 'toString', 'constructor', '']) {
-      expect(() => readStoreEnum(Config.parseString(`a.speed = "${value}"`), 'a.speed', SPEEDS), value)
-        .toThrow('a.speed must be one of very-fast | slow');
+      expect(() => readStoreEnum(Config.parseString(`a.speed = "${value}"`), 'a.speed', SPEEDS), value).toThrow(
+        'a.speed must be one of very-fast | slow',
+      );
     }
   });
 });

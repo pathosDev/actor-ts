@@ -22,8 +22,7 @@ import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
 import { expectExactOptions } from '../../util/ExactOptions.js';
 
-const check = (s: Partial<DeadLetterQueueOptionsType>): void =>
-  new DeadLetterQueueOptionsValidator().validate(s);
+const check = (s: Partial<DeadLetterQueueOptionsType>): void => new DeadLetterQueueOptionsValidator().validate(s);
 
 describe('DeadLetterQueueOptionsValidator', () => {
   test('rejects a store outside the four known values', () => {
@@ -133,11 +132,7 @@ describe('ActorSystemOptions.withDeadLetters — the explicit layer', () => {
    * that only checked the merged settings object would have passed on the
    * broken version too.
    */
-  function systemWith(
-    name: string,
-    hocon: ConfigObject,
-    explicit?: DeadLetterQueueOptionsBuilder,
-  ): ActorSystem {
+  function systemWith(name: string, hocon: ConfigObject, explicit?: DeadLetterQueueOptionsBuilder): ActorSystem {
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off)
@@ -153,7 +148,9 @@ describe('ActorSystemOptions.withDeadLetters — the explicit layer', () => {
       expect(sys.deadLetterQueue.store).toBe('memory');
 
       // The capture sink is the half a settings-only assertion would miss.
-      class Nothing extends Actor<string> { override onReceive(_m: string): void {} }
+      class Nothing extends Actor<string> {
+        override onReceive(_m: string): void {}
+      }
       const ref = sys.spawn(Nothing, 'gone');
       ref.stop();
       await awaitCondition(() => sys._resolvePath(['user', 'gone']).isNone(), {
@@ -172,16 +169,14 @@ describe('ActorSystemOptions.withDeadLetters — the explicit layer', () => {
 
   test('an explicit field wins over the same key in HOCON', async () => {
     const deadLetterOptions = DeadLetterQueueOptions.create().withMaxEntries(9);
-    const sys = systemWith(
-      'dlq-explicit-wins',
-      { store: 'memory', 'max-entries': 4 },
-      deadLetterOptions,
-    );
+    const sys = systemWith('dlq-explicit-wins', { store: 'memory', 'max-entries': 4 }, deadLetterOptions);
     try {
       // maxEntries is not publicly readable, so the ring's behaviour is the
       // observable: 9 wins over 4, therefore a 5th letter is not evicted.
       expect(sys.deadLetterQueue.store).toBe('memory');
-      class Nothing extends Actor<string> { override onReceive(_m: string): void {} }
+      class Nothing extends Actor<string> {
+        override onReceive(_m: string): void {}
+      }
       for (const name of ['a', 'b', 'c', 'd', 'e']) {
         const ref = sys.spawn(Nothing, name);
         ref.stop();
@@ -259,7 +254,6 @@ describe('built-in defaults', () => {
 
   test('the derived persistence id carries the system name', () => {
     expect(defaultDeadLetterPersistenceId('orders')).toContain('orders');
-    expect(defaultDeadLetterPersistenceId('orders'))
-      .not.toBe(defaultDeadLetterPersistenceId('billing'));
+    expect(defaultDeadLetterPersistenceId('orders')).not.toBe(defaultDeadLetterPersistenceId('billing'));
   });
 });

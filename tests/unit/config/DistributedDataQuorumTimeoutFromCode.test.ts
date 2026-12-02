@@ -50,9 +50,8 @@ async function joinNode(name: string, port: number, systemOptions: ActorSystemOp
   return cluster;
 }
 
-const quiet = (): ActorSystemOptionsBuilder => ActorSystemOptions.create()
-  .withLogger(new NoopLogger())
-  .withLogLevel(LogLevel.Off);
+const quiet = (): ActorSystemOptionsBuilder =>
+  ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 
 /** Why `outcome` rejected — or a sentence saying it did not, which no pattern below matches. */
 function reasonOf(outcome: PromiseSettledResult<unknown>): string {

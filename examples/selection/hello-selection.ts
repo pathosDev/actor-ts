@@ -8,7 +8,9 @@
 import { Actor, ActorSystem } from '../../src/index.js';
 
 class Greeter extends Actor<string> {
-  override onReceive(name: string): void { console.log(`Hello, ${name}!`); }
+  override onReceive(name: string): void {
+    console.log(`Hello, ${name}!`);
+  }
 }
 
 async function main(): Promise<void> {

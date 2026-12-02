@@ -14,12 +14,7 @@
 import type { ActorSystem } from '../../ActorSystem.js';
 import type { DeadLetterEntry } from '../../deadletters/DeadLetterEntry.js';
 import { toWireValue } from '../internal/WireSerializer.js';
-import {
-  DEAD_LETTER_ROWS,
-  deadLetterView,
-  type DeadLettersParameters,
-  type DeadLettersResult,
-} from '../protocol/index.js';
+import { DEAD_LETTER_ROWS, deadLetterView, type DeadLettersParameters, type DeadLettersResult } from '../protocol/index.js';
 import type { DevToolsServer } from '../DevToolsServer.js';
 
 /** Wires `deadletters.list` onto the server. */

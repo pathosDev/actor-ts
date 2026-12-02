@@ -1,8 +1,4 @@
-import {
-  DurableStateConcurrencyError,
-  type DurableStateRecord,
-  type DurableStateStore,
-} from '../DurableStateStore.js';
+import { DurableStateConcurrencyError, type DurableStateRecord, type DurableStateStore } from '../DurableStateStore.js';
 import { JournalError } from '../JournalTypes.js';
 import type { PersistenceOptionSupport } from '../PersistenceCapabilities.js';
 import type { PersistenceOptions } from '../PersistenceOptions.js';
@@ -37,7 +33,9 @@ export class InMemoryDurableStateStore implements DurableStateStore {
   /** See `InMemoryJournal.mintedStorageIdentity` — one instance, one identity (#1358). */
   private readonly mintedStorageIdentity: string = crypto.randomUUID();
 
-  async storageIdentity(): Promise<string> { return this.mintedStorageIdentity; }
+  async storageIdentity(): Promise<string> {
+    return this.mintedStorageIdentity;
+  }
 
   async upsert<S>(
     persistenceId: string,

@@ -99,16 +99,17 @@ export class ReplayRegistry {
         initialState: () => persistent.initialState(),
         fold: (state, event) => persistent.onEvent(state, event),
         ...(persistent.eventAdapter() === undefined ? {} : { eventAdapter: persistent.eventAdapter()! }),
-        ...(persistent.snapshotAdapter() === undefined
-          ? {}
-          : { snapshotAdapter: persistent.snapshotAdapter()! }),
+        ...(persistent.snapshotAdapter() === undefined ? {} : { snapshotAdapter: persistent.snapshotAdapter()! }),
       };
     }
     return null;
   }
 
   private actorAt(path: string): unknown {
-    const segments = path.replace(/^actor-ts:\/\/[^/]*/, '').split('/').filter((s) => s.length > 0);
+    const segments = path
+      .replace(/^actor-ts:\/\/[^/]*/, '')
+      .split('/')
+      .filter((s) => s.length > 0);
     return this.system._resolvePath(segments).fold(
       () => null as unknown,
       (ref) => (ref instanceof LocalActorRef ? ref.getCell()._actorForInspection() : null),

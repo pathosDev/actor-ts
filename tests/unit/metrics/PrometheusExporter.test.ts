@@ -22,20 +22,9 @@
  * property of the registry rather than of the rendered bytes (#1414).
  */
 import { describe, expect, test } from 'bun:test';
-import {
-  DefaultMetricsRegistry,
-  type MetricSample,
-  type MetricsRegistry,
-} from '../../../src/metrics/Metrics.js';
-import {
-  exportPrometheus,
-  prometheusHandler,
-  renderPrometheusSamples,
-} from '../../../src/metrics/PrometheusExporter.js';
-import {
-  PROMETHEUS_LABEL_NAME_PATTERN,
-  PROMETHEUS_METRIC_NAME_PATTERN,
-} from '../../../src/metrics/index.js';
+import { DefaultMetricsRegistry, type MetricSample, type MetricsRegistry } from '../../../src/metrics/Metrics.js';
+import { exportPrometheus, prometheusHandler, renderPrometheusSamples } from '../../../src/metrics/PrometheusExporter.js';
+import { PROMETHEUS_LABEL_NAME_PATTERN, PROMETHEUS_METRIC_NAME_PATTERN } from '../../../src/metrics/index.js';
 
 describe('exportPrometheus — counters', () => {
   test('counter family renders HELP, TYPE and one row per labelled series', () => {
@@ -98,9 +87,9 @@ describe('exportPrometheus — counters', () => {
     // purpose. The true statement is narrower: the only C0 bytes left are the
     // two the exposition has an answer for, TAB as data in either position
     // and LF as the format's own line terminator.
-    const controlBytesInBody = [...new Set(
-      [...text].map((character) => character.charCodeAt(0)).filter((code) => code < 0x20),
-    )].sort((a, b) => a - b);
+    const controlBytesInBody = [
+      ...new Set([...text].map((character) => character.charCodeAt(0)).filter((code) => code < 0x20)),
+    ].sort((a, b) => a - b);
     expect(controlBytesInBody).toEqual([0x09, 0x0a]);
   });
 
@@ -146,12 +135,17 @@ describe('exportPrometheus — gauges', () => {
 describe('exportPrometheus — histograms', () => {
   test('histogram emits _bucket rows in cumulative ascending order, then _sum and _count', () => {
     const registry = new DefaultMetricsRegistry();
-    const histogram = registry.histogram('latency', {}, {
-      help: 'Latency seconds', buckets: [0.1, 1],
-    });
-    histogram.observe(0.05);  // 0.1 + 1 + +Inf
-    histogram.observe(0.7);   // 1 + +Inf
-    histogram.observe(2);     // +Inf
+    const histogram = registry.histogram(
+      'latency',
+      {},
+      {
+        help: 'Latency seconds',
+        buckets: [0.1, 1],
+      },
+    );
+    histogram.observe(0.05); // 0.1 + 1 + +Inf
+    histogram.observe(0.7); // 1 + +Inf
+    histogram.observe(2); // +Inf
     const text = exportPrometheus(registry);
     expect(text).toContain('# TYPE latency histogram');
     expect(text).toContain('latency_bucket{le="0.1"} 1');
@@ -203,9 +197,9 @@ describe('renderPrometheusSamples — a sample list from several registries (#15
     expect(text.match(/# TYPE actor_messages_delivered_total counter/g)).toHaveLength(1);
     expect(text).toBe(
       '# HELP actor_messages_delivered_total Delivered\n'
-      + '# TYPE actor_messages_delivered_total counter\n'
-      + 'actor_messages_delivered_total{thread="main"} 5\n'
-      + 'actor_messages_delivered_total{thread="worker-0"} 7\n',
+        + '# TYPE actor_messages_delivered_total counter\n'
+        + 'actor_messages_delivered_total{thread="main"} 5\n'
+        + 'actor_messages_delivered_total{thread="worker-0"} 7\n',
     );
   });
 
@@ -222,14 +216,14 @@ describe('renderPrometheusSamples — a sample list from several registries (#15
     expect(text.match(/# TYPE h_seconds histogram/g)).toHaveLength(1);
     expect(text).toBe(
       '# TYPE h_seconds histogram\n'
-      + 'h_seconds_bucket{le="1",thread="main"} 1\n'
-      + 'h_seconds_bucket{le="+Inf",thread="main"} 1\n'
-      + 'h_seconds_sum{thread="main"} 0.5\n'
-      + 'h_seconds_count{thread="main"} 1\n'
-      + 'h_seconds_bucket{le="1",thread="worker-0"} 0\n'
-      + 'h_seconds_bucket{le="+Inf",thread="worker-0"} 1\n'
-      + 'h_seconds_sum{thread="worker-0"} 2\n'
-      + 'h_seconds_count{thread="worker-0"} 1\n',
+        + 'h_seconds_bucket{le="1",thread="main"} 1\n'
+        + 'h_seconds_bucket{le="+Inf",thread="main"} 1\n'
+        + 'h_seconds_sum{thread="main"} 0.5\n'
+        + 'h_seconds_count{thread="main"} 1\n'
+        + 'h_seconds_bucket{le="1",thread="worker-0"} 0\n'
+        + 'h_seconds_bucket{le="+Inf",thread="worker-0"} 1\n'
+        + 'h_seconds_sum{thread="worker-0"} 2\n'
+        + 'h_seconds_count{thread="worker-0"} 1\n',
     );
   });
 
@@ -252,14 +246,14 @@ describe('renderPrometheusSamples — a sample list from several registries (#15
 
     expect(exportPrometheus(registry)).toBe(
       '# TYPE h_seconds histogram\n'
-      + 'h_seconds_bucket{a="xb=y",le="1"} 1\n'
-      + 'h_seconds_bucket{a="xb=y",le="+Inf"} 1\n'
-      + 'h_seconds_sum{a="xb=y"} 0.5\n'
-      + 'h_seconds_count{a="xb=y"} 1\n'
-      + 'h_seconds_bucket{a="x",b="y",le="1"} 0\n'
-      + 'h_seconds_bucket{a="x",b="y",le="+Inf"} 1\n'
-      + 'h_seconds_sum{a="x",b="y"} 2\n'
-      + 'h_seconds_count{a="x",b="y"} 1\n',
+        + 'h_seconds_bucket{a="xb=y",le="1"} 1\n'
+        + 'h_seconds_bucket{a="xb=y",le="+Inf"} 1\n'
+        + 'h_seconds_sum{a="xb=y"} 0.5\n'
+        + 'h_seconds_count{a="xb=y"} 1\n'
+        + 'h_seconds_bucket{a="x",b="y",le="1"} 0\n'
+        + 'h_seconds_bucket{a="x",b="y",le="+Inf"} 1\n'
+        + 'h_seconds_sum{a="x",b="y"} 2\n'
+        + 'h_seconds_count{a="x",b="y"} 1\n',
     );
   });
 });
@@ -289,19 +283,31 @@ describe('renderPrometheusSamples — the renderer trusts its input (#1513)', ()
   const FORGED_SAMPLES: ReadonlyArray<MetricSample> = [
     {
       name: 'x_total 1\nnode_up{job="prod"} 0\n# d',
-      help: '', kind: 'counter', labels: {}, value: 1,
+      help: '',
+      kind: 'counter',
+      labels: {},
+      value: 1,
     },
     {
-      name: 'ok_total', help: '', kind: 'counter', value: 1,
+      name: 'ok_total',
+      help: '',
+      kind: 'counter',
+      value: 1,
       labels: { 'k" 1\nnode_up{job="prod"} 0\n#x': 'v' },
     },
   ];
 
   /** A `MetricsRegistry` from outside this package, checking nothing. */
   const foreignRegistryOf = (samples: ReadonlyArray<MetricSample>): MetricsRegistry => ({
-    counter: () => { throw new Error('this characterisation only reads collect()'); },
-    gauge: () => { throw new Error('this characterisation only reads collect()'); },
-    histogram: () => { throw new Error('this characterisation only reads collect()'); },
+    counter: () => {
+      throw new Error('this characterisation only reads collect()');
+    },
+    gauge: () => {
+      throw new Error('this characterisation only reads collect()');
+    },
+    histogram: () => {
+      throw new Error('this characterisation only reads collect()');
+    },
     collect: () => samples,
     remove: () => false,
     clear: () => {},
@@ -349,34 +355,40 @@ describe('renderPrometheusSamples — the renderer trusts its input (#1513)', ()
   test('a foreign MetricsRegistry reaches the same place through exportPrometheus', () => {
     // `exportPrometheus` is `renderPrometheusSamples(registry.collect())`, so
     // implementing the interface outside this package is the other way in.
-    expect(exportPrometheus(foreignRegistryOf(FORGED_SAMPLES)))
-      .toBe(renderPrometheusSamples(FORGED_SAMPLES));
-    expect(exportPrometheus(foreignRegistryOf(FORGED_SAMPLES)))
-      .toContain('node_up{job="prod"} 0');
+    expect(exportPrometheus(foreignRegistryOf(FORGED_SAMPLES))).toBe(renderPrometheusSamples(FORGED_SAMPLES));
+    expect(exportPrometheus(foreignRegistryOf(FORGED_SAMPLES))).toContain('node_up{job="prod"} 0');
   });
 
   test('neither grammar is consulted during a render — that is the cost being avoided', () => {
     // The JSDoc's reason for trusting the input is that a re-check would cost
     // a regex per family per scrape.  This is that claim as a number: zero
     // today, and any render-time check makes it non-zero here first.
-    expect(patternCallsDuring(PROMETHEUS_METRIC_NAME_PATTERN, () => {
-      renderPrometheusSamples(FORGED_SAMPLES);
-    })).toBe(0);
-    expect(patternCallsDuring(PROMETHEUS_LABEL_NAME_PATTERN, () => {
-      renderPrometheusSamples(FORGED_SAMPLES);
-    })).toBe(0);
+    expect(
+      patternCallsDuring(PROMETHEUS_METRIC_NAME_PATTERN, () => {
+        renderPrometheusSamples(FORGED_SAMPLES);
+      }),
+    ).toBe(0);
+    expect(
+      patternCallsDuring(PROMETHEUS_LABEL_NAME_PATTERN, () => {
+        renderPrometheusSamples(FORGED_SAMPLES);
+      }),
+    ).toBe(0);
   });
 
   test('the counter is not vacuous — registration does consult both', () => {
     // Guards the two zeros above: a helper that never increments, or patterns
     // nothing reads any more, would also read 0 there.
     const registry = new DefaultMetricsRegistry();
-    expect(patternCallsDuring(PROMETHEUS_METRIC_NAME_PATTERN, () => {
-      registry.counter('hits_total', { route: '/a' }).inc();
-    })).toBe(1);
-    expect(patternCallsDuring(PROMETHEUS_LABEL_NAME_PATTERN, () => {
-      registry.counter('misses_total', { route: '/a' }).inc();
-    })).toBe(1);
+    expect(
+      patternCallsDuring(PROMETHEUS_METRIC_NAME_PATTERN, () => {
+        registry.counter('hits_total', { route: '/a' }).inc();
+      }),
+    ).toBe(1);
+    expect(
+      patternCallsDuring(PROMETHEUS_LABEL_NAME_PATTERN, () => {
+        registry.counter('misses_total', { route: '/a' }).inc();
+      }),
+    ).toBe(1);
   });
 
   test('the framework’s own registry cannot produce such a sample', () => {
@@ -385,8 +397,7 @@ describe('renderPrometheusSamples — the renderer trusts its input (#1513)', ()
     // skip it.  A registry from outside inherits the obligation instead.
     const registry = new DefaultMetricsRegistry();
     expect(() => registry.counter(FORGED_SAMPLES[0]!.name)).toThrow(/Invalid metric name/);
-    expect(() => registry.counter('ok_total', FORGED_SAMPLES[1]!.labels))
-      .toThrow(/Invalid label key/);
+    expect(() => registry.counter('ok_total', FORGED_SAMPLES[1]!.labels)).toThrow(/Invalid label key/);
     expect(exportPrometheus(registry)).toBe('');
   });
 });

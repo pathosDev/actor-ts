@@ -34,11 +34,21 @@ class FieldCapturingLogger implements Logger {
   }
 
   readonly level = LogLevel.Debug;
-  debug(message: string): void { this.write(message); }
-  info(message: string): void { this.write(message); }
-  warn(message: string): void { this.write(message); }
-  error(message: string): void { this.write(message); }
-  withSource(_source: string): Logger { return new FieldCapturingLogger(this.lines, this.fields); }
+  debug(message: string): void {
+    this.write(message);
+  }
+  info(message: string): void {
+    this.write(message);
+  }
+  warn(message: string): void {
+    this.write(message);
+  }
+  error(message: string): void {
+    this.write(message);
+  }
+  withSource(_source: string): Logger {
+    return new FieldCapturingLogger(this.lines, this.fields);
+  }
   withFields(fields: LogContextData): Logger {
     return new FieldCapturingLogger(this.lines, { ...this.fields, ...fields });
   }
@@ -123,7 +133,9 @@ describe('the startup record (#996)', () => {
   test('a starting system says once, at info, what it runs with and which files it read', () => {
     const logger = new FieldCapturingLogger();
     newSystem('startup-record', logger);
-    const records = logger.lines.filter((line) => line.message.startsWith(`actor-ts ${ACTOR_TS_VERSION} system 'startup-record' starting`));
+    const records = logger.lines.filter((line) =>
+      line.message.startsWith(`actor-ts ${ACTOR_TS_VERSION} system 'startup-record' starting`),
+    );
     expect(records).toHaveLength(1);
     const message = records[0]!.message;
     expect(message).toContain('dispatcher=');

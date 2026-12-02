@@ -24,9 +24,7 @@ type Event = DepositedEvent | WithdrewEvent;
 type State = { balance: number };
 
 function makeSystem(): { system: ActorSystem; journal: InMemoryJournal; snapshots: InMemorySnapshotStore } {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('persist-unit', systemOptions);
   const journal = new InMemoryJournal();
   const snapshots = new InMemorySnapshotStore();
@@ -38,11 +36,16 @@ function makeSystem(): { system: ActorSystem; journal: InMemoryJournal; snapshot
 
 class Account extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
-  constructor(persistenceId: string, private readonly replyTo?: (m: unknown) => void) {
+  constructor(
+    persistenceId: string,
+    private readonly replyTo?: (m: unknown) => void,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
-  initialState(): State { return { balance: 0 }; }
+  initialState(): State {
+    return { balance: 0 };
+  }
   onEvent(s: State, e: Event): State {
     // A fold that computes a value — arms stay inline.
     return match(e)
@@ -50,7 +53,9 @@ class Account extends PersistentActor<Command, Event, State> {
       .with({ kind: 'withdrew' }, (w) => ({ balance: s.balance - w.amount }))
       .exhaustive();
   }
-  override onRecoveryComplete(s: State): void { this.replyTo?.({ ready: s.balance }); }
+  override onRecoveryComplete(s: State): void {
+    this.replyTo?.({ ready: s.balance });
+  }
   async onCommand(state: State, command: Command): Promise<void> {
     await match(command)
       .with({ kind: 'deposit' }, (c) => this.onDeposit(c))
@@ -60,12 +65,15 @@ class Account extends PersistentActor<Command, Event, State> {
   }
 
   private async onDeposit(command: DepositCommand): Promise<void> {
-    await this.persist({ kind: 'deposited', amount: command.amount }, s => this.replyTo?.({ balance: s.balance }));
+    await this.persist({ kind: 'deposited', amount: command.amount }, (s) => this.replyTo?.({ balance: s.balance }));
   }
 
   private async onWithdraw(state: State, command: WithdrawCommand): Promise<void> {
-    if (command.amount > state.balance) { this.replyTo?.({ error: 'insufficient' }); return; }
-    await this.persist({ kind: 'withdrew', amount: command.amount }, s => this.replyTo?.({ balance: s.balance }));
+    if (command.amount > state.balance) {
+      this.replyTo?.({ error: 'insufficient' });
+      return;
+    }
+    await this.persist({ kind: 'withdrew', amount: command.amount }, (s) => this.replyTo?.({ balance: s.balance }));
   }
 
   private onBalance(state: State): void {
@@ -77,7 +85,7 @@ describe('PersistentActor — write + recover', () => {
   test('persists events and applies them to the state', async () => {
     const { system } = makeSystem();
     const seen: unknown[] = [];
-    const ref = system.spawn(() => new Account('acct-1', m => seen.push(m)), 'a');
+    const ref = system.spawn(() => new Account('acct-1', (m) => seen.push(m)), 'a');
     ref.tell({ kind: 'deposit', amount: 100 });
     ref.tell({ kind: 'deposit', amount: 50 });
     ref.tell({ kind: 'withdraw', amount: 30 });
@@ -88,27 +96,25 @@ describe('PersistentActor — write + recover', () => {
       timeoutMs: 4_000,
       label: 'all four commands replied after recovery',
     });
-    expect(seen).toEqual([
-      { ready: 0 },
-      { balance: 100 },
-      { balance: 150 },
-      { balance: 120 },
-      { balance: 120 },
-    ]);
+    expect(seen).toEqual([{ ready: 0 }, { balance: 100 }, { balance: 150 }, { balance: 120 }, { balance: 120 }]);
     await system.terminate();
   });
 
   test('recovers state from the journal after a restart', async () => {
     const { system, journal, snapshots } = makeSystem();
     // Pre-populate the journal by hand — simulating a prior incarnation.
-    await journal.append<Event>('acct-7', [
-      { event: { kind: 'deposited', amount: 10 } },
-      { event: { kind: 'deposited', amount: 5 } },
-      { event: { kind: 'withdrew',  amount: 3 } },
-    ], 0);
+    await journal.append<Event>(
+      'acct-7',
+      [
+        { event: { kind: 'deposited', amount: 10 } },
+        { event: { kind: 'deposited', amount: 5 } },
+        { event: { kind: 'withdrew', amount: 3 } },
+      ],
+      0,
+    );
 
     const seen: unknown[] = [];
-    system.spawn(() => new Account('acct-7', m => seen.push(m)), 'a');
+    system.spawn(() => new Account('acct-7', (m) => seen.push(m)), 'a');
     await awaitCondition(() => seen.length > 0, {
       timeoutMs: 4_000,
       label: 'recovery from the journal completed',
@@ -121,14 +127,18 @@ describe('PersistentActor — write + recover', () => {
   test('snapshot + replay: state comes from snapshot + newer events only', async () => {
     const { system, journal, snapshots } = makeSystem();
     await snapshots.save('acct-snap', 3, { balance: 500 }); // "seq up to 3 already in state"
-    await journal.append<Event>('acct-snap', [
-      { event: { kind: 'deposited', amount: 10 } },   // seq 1 — before snapshot
-      { event: { kind: 'deposited', amount: 10 } },   // seq 2 — before snapshot
-      { event: { kind: 'deposited', amount: 10 } },   // seq 3 — at snapshot
-      { event: { kind: 'deposited', amount: 50 } },   // seq 4 — AFTER snapshot, MUST be applied
-    ], 0);
+    await journal.append<Event>(
+      'acct-snap',
+      [
+        { event: { kind: 'deposited', amount: 10 } }, // seq 1 — before snapshot
+        { event: { kind: 'deposited', amount: 10 } }, // seq 2 — before snapshot
+        { event: { kind: 'deposited', amount: 10 } }, // seq 3 — at snapshot
+        { event: { kind: 'deposited', amount: 50 } }, // seq 4 — AFTER snapshot, MUST be applied
+      ],
+      0,
+    );
     const seen: unknown[] = [];
-    system.spawn(() => new Account('acct-snap', m => seen.push(m)), 'a');
+    system.spawn(() => new Account('acct-snap', (m) => seen.push(m)), 'a');
     await awaitCondition(() => seen.length > 0, {
       timeoutMs: 4_000,
       label: 'recovery from the snapshot completed',
@@ -145,8 +155,12 @@ describe('PersistentActor — stash during persist', () => {
 
     class Slow extends PersistentActor<'ping' | 'fast', 'pinged' | 'fast', { count: number }> {
       readonly persistenceId = 'slow-1';
-      initialState() { return { count: 0 }; }
-      onEvent(s: { count: number }): { count: number } { return { count: s.count + 1 }; }
+      initialState() {
+        return { count: 0 };
+      }
+      onEvent(s: { count: number }): { count: number } {
+        return { count: s.count + 1 };
+      }
       async onCommand(_s: unknown, command: 'ping' | 'fast'): Promise<void> {
         if (command === 'ping') {
           order.push('persist-start');
@@ -180,9 +194,15 @@ describe('PersistentActor — snapshots', () => {
 
     class Counter extends PersistentActor<'inc', 'ticked', { n: number }> {
       readonly persistenceId = 'ctr';
-      initialState() { return { n: 0 }; }
-      onEvent(s: { n: number }): { n: number } { return { n: s.n + 1 }; }
-      snapshotPolicy() { return everyNEvents<{ n: number }, 'ticked'>(3); }
+      initialState() {
+        return { n: 0 };
+      }
+      onEvent(s: { n: number }): { n: number } {
+        return { n: s.n + 1 };
+      }
+      snapshotPolicy() {
+        return everyNEvents<{ n: number }, 'ticked'>(3);
+      }
       async onCommand(_s: unknown, _command: 'inc'): Promise<void> {
         await this.persist('ticked');
       }
@@ -214,8 +234,12 @@ describe('PersistentActor — persistAll atomic batch', () => {
     const { system, journal } = makeSystem();
     class Batch extends PersistentActor<'go', number, number[]> {
       readonly persistenceId = 'batch';
-      initialState() { return []; }
-      onEvent(s: number[], e: number): number[] { return [...s, e]; }
+      initialState() {
+        return [];
+      }
+      onEvent(s: number[], e: number): number[] {
+        return [...s, e];
+      }
       async onCommand(_s: unknown, _command: 'go'): Promise<void> {
         await this.persistAll([1, 2, 3]);
       }
@@ -227,8 +251,8 @@ describe('PersistentActor — persistAll atomic batch', () => {
       label: 'the batch of three events reached the journal',
     });
     const events = await journal.read<number>('batch', 1);
-    expect(events.map(e => e.event)).toEqual([1, 2, 3]);
-    expect(events.map(e => e.sequenceNr)).toEqual([1, 2, 3]);
+    expect(events.map((e) => e.event)).toEqual([1, 2, 3]);
+    expect(events.map((e) => e.sequenceNr)).toEqual([1, 2, 3]);
     await system.terminate();
   });
 });
@@ -239,10 +263,18 @@ describe('PersistentActor — tagsFor', () => {
 
     class Tagged extends PersistentActor<'go', { op: string }, number> {
       readonly persistenceId = 'tagged';
-      initialState(): number { return 0; }
-      onEvent(s: number): number { return s + 1; }
-      override tagsFor(): readonly string[] { return ['orders']; }
-      async onCommand(): Promise<void> { await this.persist({ op: 'x' }); }
+      initialState(): number {
+        return 0;
+      }
+      onEvent(s: number): number {
+        return s + 1;
+      }
+      override tagsFor(): readonly string[] {
+        return ['orders'];
+      }
+      async onCommand(): Promise<void> {
+        await this.persist({ op: 'x' });
+      }
     }
     const ref = system.spawn(Tagged, 'tg');
     ref.tell('go');
@@ -267,8 +299,12 @@ describe('PersistentActor — tagsFor', () => {
 
     class Checkout extends PersistentActor<'checkout', OrderEvent, number> {
       readonly persistenceId = 'checkout';
-      initialState(): number { return 0; }
-      onEvent(state: number): number { return state + 1; }
+      initialState(): number {
+        return 0;
+      }
+      onEvent(state: number): number {
+        return state + 1;
+      }
       override tagsFor(event: OrderEvent): readonly string[] | undefined {
         asked.push(event.kind);
         // A tagsFor that keys on the event — the shape every projection uses,
@@ -280,11 +316,7 @@ describe('PersistentActor — tagsFor', () => {
           .exhaustive();
       }
       async onCommand(): Promise<void> {
-        await this.persistAll([
-          { kind: 'orderPlaced' },
-          { kind: 'paymentCaptured' },
-          { kind: 'noteAdded' },
-        ]);
+        await this.persistAll([{ kind: 'orderPlaced' }, { kind: 'paymentCaptured' }, { kind: 'noteAdded' }]);
       }
     }
 
@@ -331,10 +363,11 @@ describe('PersistentActor — snapshot integrity hardening', () => {
   test('exploit: tampered snapshot with MAX_SAFE_INTEGER seq is refused', async () => {
     const { system, journal, snapshots } = makeSystem();
     // Genuine state: two events, seq=1+2.
-    await journal.append('tampered-1',[
-      { event: { kind: 'deposited', amount: 100 } },
-      { event: { kind: 'deposited', amount: 50 } },
-    ], 0);
+    await journal.append(
+      'tampered-1',
+      [{ event: { kind: 'deposited', amount: 100 } }, { event: { kind: 'deposited', amount: 50 } }],
+      0,
+    );
     // Attacker writes a malicious snapshot — seq way above what the
     // journal can corroborate.
     await snapshots.save('tampered-1', Number.MAX_SAFE_INTEGER, { balance: 99_999 });
@@ -361,7 +394,7 @@ describe('PersistentActor — snapshot integrity hardening', () => {
 
     const events: unknown[] = [];
     system.spawn(() => new Account('tampered-2', (m) => events.push(m)), 't2');
-    await sleep(150);  // an absence, as in the first `tampered-*` test — nothing to poll (#418)
+    await sleep(150); // an absence, as in the first `tampered-*` test — nothing to poll (#418)
     expect(events.find((e) => (e as { ready?: number }).ready !== undefined)).toBeUndefined();
     await system.terminate();
   });
@@ -373,7 +406,7 @@ describe('PersistentActor — snapshot integrity hardening', () => {
 
     const events: unknown[] = [];
     system.spawn(() => new Account('tampered-3', (m) => events.push(m)), 't3');
-    await sleep(150);  // an absence, as in the first `tampered-*` test — nothing to poll (#418)
+    await sleep(150); // an absence, as in the first `tampered-*` test — nothing to poll (#418)
     expect(events.find((e) => (e as { ready?: number }).ready !== undefined)).toBeUndefined();
     await system.terminate();
   });
@@ -383,26 +416,31 @@ describe('PersistentActor — snapshot integrity hardening', () => {
     // a tampered snapshot claims seq=4.  Refused even though seq=4
     // is "only" one above.
     const { system, journal, snapshots } = makeSystem();
-    await journal.append('tampered-4',[
-      { event: { kind: 'deposited', amount: 10 } },
-      { event: { kind: 'deposited', amount: 20 } },
-      { event: { kind: 'deposited', amount: 30 } },
-    ], 0);
+    await journal.append(
+      'tampered-4',
+      [
+        { event: { kind: 'deposited', amount: 10 } },
+        { event: { kind: 'deposited', amount: 20 } },
+        { event: { kind: 'deposited', amount: 30 } },
+      ],
+      0,
+    );
     await snapshots.save('tampered-4', 4, { balance: 99_999 });
 
     const events: unknown[] = [];
     system.spawn(() => new Account('tampered-4', (m) => events.push(m)), 't4');
-    await sleep(150);  // an absence, as in the first `tampered-*` test — nothing to poll (#418)
+    await sleep(150); // an absence, as in the first `tampered-*` test — nothing to poll (#418)
     expect(events.find((e) => (e as { ready?: number }).ready !== undefined)).toBeUndefined();
     await system.terminate();
   });
 
   test('regression: legitimate snapshot at seq=journal-highest recovers normally', async () => {
     const { system, journal, snapshots } = makeSystem();
-    await journal.append('legit-1',[
-      { event: { kind: 'deposited', amount: 100 } },
-      { event: { kind: 'deposited', amount: 50 } },
-    ], 0);
+    await journal.append(
+      'legit-1',
+      [{ event: { kind: 'deposited', amount: 100 } }, { event: { kind: 'deposited', amount: 50 } }],
+      0,
+    );
     // Snapshot at seq=2 (the journal's highest) is the standard case.
     await snapshots.save('legit-1', 2, { balance: 150 });
 
@@ -419,11 +457,15 @@ describe('PersistentActor — snapshot integrity hardening', () => {
 
   test('regression: legitimate snapshot below journal-highest replays remaining events', async () => {
     const { system, journal, snapshots } = makeSystem();
-    await journal.append('legit-2',[
-      { event: { kind: 'deposited', amount: 100 } },
-      { event: { kind: 'deposited', amount: 50 } },
-      { event: { kind: 'deposited', amount: 25 } },
-    ], 0);
+    await journal.append(
+      'legit-2',
+      [
+        { event: { kind: 'deposited', amount: 100 } },
+        { event: { kind: 'deposited', amount: 50 } },
+        { event: { kind: 'deposited', amount: 25 } },
+      ],
+      0,
+    );
     // Snapshot at seq=1; events 2+3 still need replay.
     await snapshots.save('legit-2', 1, { balance: 100 });
 
@@ -433,7 +475,7 @@ describe('PersistentActor — snapshot integrity hardening', () => {
       timeoutMs: 4_000,
       label: 'recovery replayed the events after the snapshot',
     });
-    expect(events).toContainEqual({ ready: 175 });   // 100 + 50 + 25
+    expect(events).toContainEqual({ ready: 175 }); // 100 + 50 + 25
     await system.terminate();
   });
 });

@@ -24,10 +24,7 @@ import {
   type NodemailerTransportOptionsLike,
   type SmtpTransporterLike,
 } from '../../../../../src/io/broker/EmailBridgeActor.js';
-import {
-  EmailBridgeOptions,
-  type EmailBridgeOptionsType,
-} from '../../../../../src/io/broker/EmailBridgeOptions.js';
+import { EmailBridgeOptions, type EmailBridgeOptionsType } from '../../../../../src/io/broker/EmailBridgeOptions.js';
 
 import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
 
@@ -191,14 +188,23 @@ class FakeImapClient implements ImapFlowClientLike {
   private existsListeners: Array<() => void> = [];
   private pendingIdle: (() => void) | null = null;
 
-  constructor(mails: FakeMail[], readonly options: ImapFlowOptionsLike) {
+  constructor(
+    mails: FakeMail[],
+    readonly options: ImapFlowOptionsLike,
+  ) {
     this.mails = mails;
   }
 
-  get mailbox(): { uidValidity?: unknown } { return { uidValidity: this.uidValidity }; }
+  get mailbox(): { uidValidity?: unknown } {
+    return { uidValidity: this.uidValidity };
+  }
 
-  async connect(): Promise<void> { /* nothing to do */ }
-  async mailboxOpen(_mailbox: string): Promise<unknown> { return {}; }
+  async connect(): Promise<void> {
+    /* nothing to do */
+  }
+  async mailboxOpen(_mailbox: string): Promise<unknown> {
+    return {};
+  }
 
   async mailboxCreate(path: string): Promise<unknown> {
     this.mailboxCreates.push(path);
@@ -228,11 +234,7 @@ class FakeImapClient implements ImapFlowClientLike {
     return { uid: mail.uid, size: mail.size, envelope: mail.envelope, bodyStructure: mail.bodyStructure };
   }
 
-  async download(
-    range: string,
-    part: string,
-    _options: { uid: true },
-  ): Promise<{ content?: AsyncIterable<Uint8Array> } | false> {
+  async download(range: string, part: string, _options: { uid: true }): Promise<{ content?: AsyncIterable<Uint8Array> } | false> {
     const mail = this.mails.find((m) => m.uid === Number(range));
     const body = mail?.parts[part];
     if (body === undefined) return false;
@@ -254,12 +256,24 @@ class FakeImapClient implements ImapFlowClientLike {
 
   async idle(): Promise<unknown> {
     this.idleCalls++;
-    return new Promise<void>((resolve) => { this.pendingIdle = resolve; });
+    return new Promise<void>((resolve) => {
+      this.pendingIdle = resolve;
+    });
   }
 
-  async noop(): Promise<unknown> { this.noopCalls++; return true; }
-  async logout(): Promise<unknown> { this.logoutCalls++; this.releaseIdle(); return true; }
-  close(): void { this.closeCalls++; this.releaseIdle(); }
+  async noop(): Promise<unknown> {
+    this.noopCalls++;
+    return true;
+  }
+  async logout(): Promise<unknown> {
+    this.logoutCalls++;
+    this.releaseIdle();
+    return true;
+  }
+  close(): void {
+    this.closeCalls++;
+    this.releaseIdle();
+  }
 
   on(event: 'error' | 'close' | 'exists', listener: (...args: never[]) => void): void {
     if (event === 'error') this.errorListeners.push(listener as never);
@@ -275,11 +289,23 @@ class FakeImapClient implements ImapFlowClientLike {
 
   /* ------------------------- test drive points ------------------------- */
 
-  addMail(mail: FakeMail): void { this.mails.push(mail); }
-  mailCount(): number { return this.mails.length; }
-  fireExists(): void { for (const l of [...this.existsListeners]) l(); }
-  fireClose(): void { this.releaseIdle(); for (const l of [...this.closeListeners]) l(); }
-  fireError(error: Error): void { this.releaseIdle(); for (const l of [...this.errorListeners]) l(error); }
+  addMail(mail: FakeMail): void {
+    this.mails.push(mail);
+  }
+  mailCount(): number {
+    return this.mails.length;
+  }
+  fireExists(): void {
+    for (const l of [...this.existsListeners]) l();
+  }
+  fireClose(): void {
+    this.releaseIdle();
+    for (const l of [...this.closeListeners]) l();
+  }
+  fireError(error: Error): void {
+    this.releaseIdle();
+    for (const l of [...this.errorListeners]) l(error);
+  }
 
   private releaseIdle(): void {
     const resolve = this.pendingIdle;
@@ -292,14 +318,18 @@ class FakeImapModule implements ImapFlowModuleLike {
   readonly clients: FakeImapClient[] = [];
   /** Mail each newly constructed client starts with. */
   seed: () => FakeMail[] = () => [];
-  configureClient: (client: FakeImapClient) => void = () => { /* default: leave as built */ };
+  configureClient: (client: FakeImapClient) => void = () => {
+    /* default: leave as built */
+  };
 
   /**
    * A real `function`, not an arrow: the actor calls `new module.ImapFlow(…)`
    * and an arrow function cannot be constructed.  Returning an object from a
    * constructor call hands that object back, which is what makes this work.
    */
-  readonly ImapFlow: new (options: ImapFlowOptionsLike) => ImapFlowClientLike;
+  readonly ImapFlow: new (
+    options: ImapFlowOptionsLike,
+  ) => ImapFlowClientLike;
 
   constructor() {
     const module = this;
@@ -308,10 +338,14 @@ class FakeImapModule implements ImapFlowModuleLike {
       module.configureClient(client);
       module.clients.push(client);
       return client;
-    } as unknown as new (options: ImapFlowOptionsLike) => ImapFlowClientLike;
+    } as unknown as new (
+      options: ImapFlowOptionsLike,
+    ) => ImapFlowClientLike;
   }
 
-  last(): FakeImapClient { return this.clients[this.clients.length - 1]!; }
+  last(): FakeImapClient {
+    return this.clients[this.clients.length - 1]!;
+  }
 }
 
 /* ------------------------------ fake SMTP ------------------------------ */
@@ -341,12 +375,16 @@ class FakeTransporter implements SmtpTransporterLike {
     return true;
   }
 
-  close(): void { this.closeCalls++; }
+  close(): void {
+    this.closeCalls++;
+  }
 }
 
 class FakeNodemailerModule implements NodemailerModuleLike {
   readonly transporters: FakeTransporter[] = [];
-  configureTransporter: (transporter: FakeTransporter) => void = () => { /* default: leave as built */ };
+  configureTransporter: (transporter: FakeTransporter) => void = () => {
+    /* default: leave as built */
+  };
 
   createTransport(options: NodemailerTransportOptionsLike): SmtpTransporterLike {
     const transporter = new FakeTransporter(options);
@@ -355,7 +393,9 @@ class FakeNodemailerModule implements NodemailerModuleLike {
     return transporter;
   }
 
-  last(): FakeTransporter { return this.transporters[this.transporters.length - 1]!; }
+  last(): FakeTransporter {
+    return this.transporters[this.transporters.length - 1]!;
+  }
 }
 
 /* ---------------------------- test harness ----------------------------- */
@@ -377,9 +417,15 @@ class TestEmailBridgeActor extends EmailBridgeActor {
     return Promise.resolve(this.smtpModule);
   }
 
-  get resolvedOptions(): EmailBridgeOptionsType { return this.options; }
-  get state(): string { return this.connectionState; }
-  get bufferedOutbound(): number { return this.outboundBufferSize; }
+  get resolvedOptions(): EmailBridgeOptionsType {
+    return this.options;
+  }
+  get state(): string {
+    return this.connectionState;
+  }
+  get bufferedOutbound(): number {
+    return this.outboundBufferSize;
+  }
 
   /**
    * True once `preStart` returned — the first connect attempt has settled,
@@ -430,7 +476,8 @@ class StartCapturingEmailBridgeActor extends TestEmailBridgeActor {
  */
 function awaitFirstConnect(actor: TestEmailBridgeActor): Promise<void> {
   return awaitCondition(() => actor.firstConnectSettled, {
-    timeoutMs: 4_000, label: "the bridge's first connect attempt settled",
+    timeoutMs: 4_000,
+    label: "the bridge's first connect attempt settled",
   });
 }
 
@@ -440,7 +487,9 @@ class InboxActor extends Actor<EmailMessage> {
   constructor(
     private readonly bridge: () => ActorRef<EmailBridgeCommand> | null,
     private readonly mode: 'acknowledge' | 'refuse' | 'drop' | 'silent' = 'acknowledge',
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override onReceive(message: EmailMessage): void {
     this.received.push(message);
@@ -454,9 +503,7 @@ class InboxActor extends Actor<EmailMessage> {
 
 let systemCounter = 0;
 function makeSystem(config?: ConfigObject): ActorSystem {
-  let systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config !== undefined) systemOptions = systemOptions.withConfig(config);
   return ActorSystem.create(`email-bridge-${++systemCounter}`, systemOptions);
 }
@@ -475,9 +522,7 @@ const fastImap = {
 describe('EmailBridgeActor — peer dependencies', () => {
   test('constructing an actor does not pull in the imapflow / nodemailer peer-deps', () => {
     // Neither package is installed; a construction-time import would throw.
-    expect(() => new EmailBridgeActor(
-      EmailBridgeOptions.create().withSmtp({ host: 'smtp.example.test' }),
-    )).not.toThrow();
+    expect(() => new EmailBridgeActor(EmailBridgeOptions.create().withSmtp({ host: 'smtp.example.test' }))).not.toThrow();
   });
 });
 
@@ -490,19 +535,14 @@ describe('EmailBridgeActor — inbound sweep', () => {
       const inboxRef = system.spawn(() => inbox, 'inbox');
 
       const imapModule = new FakeImapModule();
-      imapModule.seed = () => [
-        textMail(1, 'fresh alert', 'disk is full'),
-        textMail(2, 'old alert', 'already handled', true),
-      ];
-      const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef),
-        imapModule,
-      );
+      imapModule.seed = () => [textMail(1, 'fresh alert', 'disk is full'), textMail(2, 'old alert', 'already handled', true)];
+      const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef), imapModule);
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
       await awaitCondition(() => inbox.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the unseen mail was swept and delivered',
+        timeoutMs: 4_000,
+        label: 'the unseen mail was swept and delivered',
       });
-      await sleep(SETTLE_MS);  // the counts below are exact; see SETTLE_MS
+      await sleep(SETTLE_MS); // the counts below are exact; see SETTLE_MS
 
       expect(inbox.received.length).toBe(1);
       expect(inbox.received[0]!.subject).toBe('fresh alert');
@@ -525,16 +565,13 @@ describe('EmailBridgeActor — inbound sweep', () => {
 
       const imapModule = new FakeImapModule();
       imapModule.seed = () => [textMail(7, 'alert', 'body')];
-      const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef),
-        imapModule,
-      );
+      const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef), imapModule);
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
-      await awaitCondition(
-        () => imapModule.clients.length > 0 && imapModule.last().flagAdds.length >= 1,
-        { timeoutMs: 4_000, label: 'the acknowledgment reached the server as a flag add' },
-      );
-      await sleep(SETTLE_MS);  // later sweeps must not redeliver; see SETTLE_MS
+      await awaitCondition(() => imapModule.clients.length > 0 && imapModule.last().flagAdds.length >= 1, {
+        timeoutMs: 4_000,
+        label: 'the acknowledgment reached the server as a flag add',
+      });
+      await sleep(SETTLE_MS); // later sweeps must not redeliver; see SETTLE_MS
 
       expect(imapModule.last().flagAdds).toEqual([{ uid: '7', flags: ['\\Seen'] }]);
       // Settled, so later sweeps must not deliver it again.
@@ -560,11 +597,11 @@ describe('EmailBridgeActor — inbound sweep', () => {
         imapModule,
       );
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
-      await awaitCondition(
-        () => imapModule.clients.length > 0 && imapModule.last().moves.length >= 1,
-        { timeoutMs: 4_000, label: 'the acknowledgment moved the message' },
-      );
-      await sleep(SETTLE_MS);  // no flag add and no second move; see SETTLE_MS
+      await awaitCondition(() => imapModule.clients.length > 0 && imapModule.last().moves.length >= 1, {
+        timeoutMs: 4_000,
+        label: 'the acknowledgment moved the message',
+      });
+      await sleep(SETTLE_MS); // no flag add and no second move; see SETTLE_MS
 
       expect(imapModule.last().moves).toEqual([{ uid: '3', destination: 'Processed' }]);
       expect(imapModule.last().flagAdds).toEqual([]);
@@ -592,7 +629,7 @@ describe('EmailBridgeActor — inbound sweep', () => {
       );
       system.spawn(() => actor, 'bridge');
       await awaitFirstConnect(actor);
-      await sleep(SETTLE_MS);  // exactly one create, not one per sweep; see SETTLE_MS
+      await sleep(SETTLE_MS); // exactly one create, not one per sweep; see SETTLE_MS
 
       expect(imapModule.last().mailboxCreates).toEqual(['Processed']);
       expect(actor.state).toBe('connected');
@@ -609,7 +646,9 @@ describe('EmailBridgeActor — inbound sweep', () => {
 
       const imapModule = new FakeImapModule();
       // A server rejects CREATE for a mailbox that is already there.
-      imapModule.configureClient = (client) => { client.existingMailboxes.add('Processed'); };
+      imapModule.configureClient = (client) => {
+        client.existingMailboxes.add('Processed');
+      };
       const actor = new TestEmailBridgeActor(
         EmailBridgeOptions.create()
           .withImap({ ...fastImap, onProcessed: 'move', moveToMailbox: 'Processed' })
@@ -618,7 +657,7 @@ describe('EmailBridgeActor — inbound sweep', () => {
       );
       system.spawn(() => actor, 'bridge');
       await awaitFirstConnect(actor);
-      await sleep(SETTLE_MS);  // 'no reconnect cycle' is an absence; see SETTLE_MS
+      await sleep(SETTLE_MS); // 'no reconnect cycle' is an absence; see SETTLE_MS
 
       expect(actor.state).toBe('connected');
       expect(imapModule.clients.length).toBe(1); // no reconnect cycle
@@ -634,13 +673,10 @@ describe('EmailBridgeActor — inbound sweep', () => {
       const inboxRef = system.spawn(() => inbox, 'inbox');
 
       const imapModule = new FakeImapModule();
-      const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef),
-        imapModule,
-      );
+      const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef), imapModule);
       system.spawn(() => actor, 'bridge');
       await awaitFirstConnect(actor);
-      await sleep(SETTLE_MS);  // 'no create at all' is an absence; see SETTLE_MS
+      await sleep(SETTLE_MS); // 'no create at all' is an absence; see SETTLE_MS
 
       expect(imapModule.last().mailboxCreates).toEqual([]);
     } finally {
@@ -657,13 +693,11 @@ describe('EmailBridgeActor — inbound sweep', () => {
 
       const imapModule = new FakeImapModule();
       imapModule.seed = () => [textMail(9, 'poison', 'body')];
-      const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef),
-        imapModule,
-      );
+      const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef), imapModule);
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
       await awaitCondition(() => inbox.received.length > 1, {
-        timeoutMs: 4_000, label: 'the refused message came back on a later sweep',
+        timeoutMs: 4_000,
+        label: 'the refused message came back on a later sweep',
       });
 
       expect(imapModule.last().flagAdds).toEqual([]);
@@ -683,16 +717,13 @@ describe('EmailBridgeActor — inbound sweep', () => {
 
       const imapModule = new FakeImapModule();
       imapModule.seed = () => [textMail(11, 'poison', 'body')];
-      const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef),
-        imapModule,
-      );
+      const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef), imapModule);
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
-      await awaitCondition(
-        () => imapModule.clients.length > 0 && imapModule.last().flagAdds.length >= 1,
-        { timeoutMs: 4_000, label: 'the dropping negative acknowledgment still settled the message' },
-      );
-      await sleep(SETTLE_MS);  // both counts below are exact; see SETTLE_MS
+      await awaitCondition(() => imapModule.clients.length > 0 && imapModule.last().flagAdds.length >= 1, {
+        timeoutMs: 4_000,
+        label: 'the dropping negative acknowledgment still settled the message',
+      });
+      await sleep(SETTLE_MS); // both counts below are exact; see SETTLE_MS
 
       expect(imapModule.last().flagAdds).toEqual([{ uid: '11', flags: ['\\Seen'] }]);
       expect(inbox.received.length).toBe(1);
@@ -724,7 +755,8 @@ describe('EmailBridgeActor — inbound sweep', () => {
 
       // Past the deadline the bridge gives up waiting and the sweep finds it again.
       await awaitCondition(() => inbox.received.length > 1, {
-        timeoutMs: 4_000, label: 'the acknowledgment deadline expired and a sweep re-found the message',
+        timeoutMs: 4_000,
+        label: 'the acknowledgment deadline expired and a sweep re-found the message',
       });
       expect(inbox.received.length).toBeGreaterThan(1);
       expect(imapModule.last().flagAdds).toEqual([]);
@@ -759,9 +791,10 @@ describe('EmailBridgeActor — inbound sweep', () => {
       imapModule.last().addMail(textMail(21, 'urgent', 'now'));
       imapModule.last().fireExists();
       await awaitCondition(() => inbox.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the EXISTS notification triggered a sweep that delivered the mail',
+        timeoutMs: 4_000,
+        label: 'the EXISTS notification triggered a sweep that delivered the mail',
       });
-      await sleep(SETTLE_MS);  // the counts below are exact; see SETTLE_MS
+      await sleep(SETTLE_MS); // the counts below are exact; see SETTLE_MS
 
       expect(inbox.received.length).toBe(1);
       expect(inbox.received[0]!.subject).toBe('urgent');
@@ -779,19 +812,19 @@ describe('EmailBridgeActor — inbound sweep', () => {
       const inboxRef = system.spawn(() => inbox, 'inbox');
 
       const imapModule = new FakeImapModule();
-      imapModule.configureClient = (client) => { client.capabilities = new Set(['IMAP4rev1']); };
-      const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef),
-        imapModule,
-      );
+      imapModule.configureClient = (client) => {
+        client.capabilities = new Set(['IMAP4rev1']);
+      };
+      const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef), imapModule);
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
       await awaitFirstConnect(actor);
 
       imapModule.last().addMail(textMail(31, 'polled', 'body'));
       await awaitCondition(() => inbox.received.some((m) => m.subject === 'polled'), {
-        timeoutMs: 4_000, label: 'the poll loop found the new mail without IDLE',
+        timeoutMs: 4_000,
+        label: 'the poll loop found the new mail without IDLE',
       });
-      await sleep(SETTLE_MS);  // 'no IDLE call at all' is an absence; see SETTLE_MS
+      await sleep(SETTLE_MS); // 'no IDLE call at all' is an absence; see SETTLE_MS
 
       expect(imapModule.last().idleCalls).toBe(0);
       expect(imapModule.last().noopCalls).toBeGreaterThan(0);
@@ -815,11 +848,11 @@ describe('EmailBridgeActor — inbound sweep', () => {
         imapModule,
       );
       system.spawn(() => actor, 'bridge');
-      await awaitCondition(
-        () => imapModule.clients.length > 0 && imapModule.last().noopCalls > 0,
-        { timeoutMs: 4_000, label: 'the bridge fell back to polling' },
-      );
-      await sleep(SETTLE_MS);  // 'no IDLE call at all' is an absence; see SETTLE_MS
+      await awaitCondition(() => imapModule.clients.length > 0 && imapModule.last().noopCalls > 0, {
+        timeoutMs: 4_000,
+        label: 'the bridge fell back to polling',
+      });
+      await sleep(SETTLE_MS); // 'no IDLE call at all' is an absence; see SETTLE_MS
 
       expect(imapModule.last().idleCalls).toBe(0);
       expect(imapModule.last().noopCalls).toBeGreaterThan(0);
@@ -837,14 +870,14 @@ describe('EmailBridgeActor — inbound sweep', () => {
 
       const imapModule = new FakeImapModule();
       imapModule.seed = () => [textMail(1, 'broken', 'x'), textMail(2, 'fine', 'y')];
-      imapModule.configureClient = (client) => { client.failFetchForUid = 1; };
-      const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef),
-        imapModule,
-      );
+      imapModule.configureClient = (client) => {
+        client.failFetchForUid = 1;
+      };
+      const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef), imapModule);
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
       await awaitCondition(() => inbox.received.some((m) => m.subject === 'fine'), {
-        timeoutMs: 4_000, label: 'the sibling message was delivered past the broken one',
+        timeoutMs: 4_000,
+        label: 'the sibling message was delivered past the broken one',
       });
 
       expect(inbox.received.map((m) => m.subject)).toContain('fine');
@@ -872,9 +905,10 @@ describe('EmailBridgeActor — inbound sweep', () => {
       );
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
       await awaitCondition(() => inbox.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the oversized body was delivered truncated',
+        timeoutMs: 4_000,
+        label: 'the oversized body was delivered truncated',
       });
-      await sleep(SETTLE_MS);  // the counts below are exact; see SETTLE_MS
+      await sleep(SETTLE_MS); // the counts below are exact; see SETTLE_MS
 
       expect(inbox.received.length).toBe(1);
       expect(inbox.received[0]!.text).toBe('abcd');
@@ -904,17 +938,18 @@ describe('EmailBridgeActor — connection lifecycle', () => {
       );
       system.spawn(() => actor, 'bridge');
       await awaitCondition(() => inbox.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the first sweep delivered the unacknowledged message',
+        timeoutMs: 4_000,
+        label: 'the first sweep delivered the unacknowledged message',
       });
-      await sleep(SETTLE_MS);  // the counts below are exact; see SETTLE_MS
+      await sleep(SETTLE_MS); // the counts below are exact; see SETTLE_MS
       expect(inbox.received.length).toBe(1);
       expect(imapModule.clients.length).toBe(1);
 
       imapModule.last().fireClose();
-      await awaitCondition(
-        () => imapModule.clients.length > 1 && inbox.received.length > 1,
-        { timeoutMs: 4_000, label: 'a second client was built and re-delivered the message' },
-      );
+      await awaitCondition(() => imapModule.clients.length > 1 && inbox.received.length > 1, {
+        timeoutMs: 4_000,
+        label: 'a second client was built and re-delivered the message',
+      });
 
       // A second client was built, and the never-acknowledged message —
       // still unflagged — came back on its first sweep.
@@ -943,9 +978,10 @@ describe('EmailBridgeActor — connection lifecycle', () => {
       );
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
       await awaitCondition(() => inbox.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the message was delivered before the mailbox was renumbered',
+        timeoutMs: 4_000,
+        label: 'the message was delivered before the mailbox was renumbered',
       });
-      await sleep(SETTLE_MS);  // the counts below are exact; see SETTLE_MS
+      await sleep(SETTLE_MS); // the counts below are exact; see SETTLE_MS
       expect(inbox.received.length).toBe(1);
 
       // The server renumbered the mailbox: this UID is now someone else's mail.
@@ -986,14 +1022,15 @@ describe('EmailBridgeActor — connection lifecycle', () => {
       // not before the stop: `stop()` travels through the mailbox, so a sweep
       // may still start in between and prove nothing.
       await awaitCondition(() => client.logoutCalls >= 1, {
-        timeoutMs: 4_000, label: 'postStop logged the IMAP client out',
+        timeoutMs: 4_000,
+        label: 'postStop logged the IMAP client out',
       });
       const sweepsAfterStop = client.searches.length;
       await sleep(150); // several poll intervals
 
       expect(client.logoutCalls).toBe(1);
-      expect(imapModule.clients.length).toBe(1);              // no reconnect
-      expect(client.searches.length).toBe(sweepsAfterStop);   // loop stopped
+      expect(imapModule.clients.length).toBe(1); // no reconnect
+      expect(client.searches.length).toBe(sweepsAfterStop); // loop stopped
     } finally {
       await system.terminate();
     }
@@ -1018,9 +1055,10 @@ describe('EmailBridgeActor — outbound', () => {
 
       ref.tell({ kind: 'send', email: { to: 'ops@example.test', subject: 'hi', text: 'body' } });
       await awaitCondition(() => smtpModule.last().sent.length >= 1, {
-        timeoutMs: 4_000, label: 'the message reached the pooled transport',
+        timeoutMs: 4_000,
+        label: 'the message reached the pooled transport',
       });
-      await sleep(SETTLE_MS);  // one verify and one send, not two; see SETTLE_MS
+      await sleep(SETTLE_MS); // one verify and one send, not two; see SETTLE_MS
 
       const transporter = smtpModule.last();
       expect(transporter.options.pool).toBe(true);
@@ -1051,7 +1089,8 @@ describe('EmailBridgeActor — outbound', () => {
 
       ref.tell({ kind: 'send', email: { to: 'ops@example.test', from: 'alerts@example.test' } });
       await awaitCondition(() => smtpModule.last().sent.length >= 1, {
-        timeoutMs: 4_000, label: 'the message with an explicit From was sent',
+        timeoutMs: 4_000,
+        label: 'the message with an explicit From was sent',
       });
 
       expect(smtpModule.last().sent[0]!.from).toBe('alerts@example.test');
@@ -1112,11 +1151,11 @@ describe('EmailBridgeActor — outbound', () => {
       await awaitFirstConnect(actor);
 
       ref.tell({ kind: 'send', email: { to: 'ops@example.test', subject: 'retried' } });
-      await awaitCondition(
-        () => smtpModule.transporters.length > 1 && smtpModule.last().sent.length >= 1,
-        { timeoutMs: 4_000, label: 'the re-queued message went out on the second transport' },
-      );
-      await sleep(SETTLE_MS);  // the sent list is asserted exactly; see SETTLE_MS
+      await awaitCondition(() => smtpModule.transporters.length > 1 && smtpModule.last().sent.length >= 1, {
+        timeoutMs: 4_000,
+        label: 'the re-queued message went out on the second transport',
+      });
+      await sleep(SETTLE_MS); // the sent list is asserted exactly; see SETTLE_MS
 
       // The second transport carries the message the first one could not.
       expect(smtpModule.transporters.length).toBeGreaterThan(1);
@@ -1153,9 +1192,10 @@ describe('EmailBridgeActor — outbound', () => {
       // The first connect failed, so the bridge is between attempts here.
       ref.tell({ kind: 'send', email: { to: 'ops@example.test', subject: 'buffered' } });
       await awaitCondition(() => smtpModule.last().sent.length >= 1, {
-        timeoutMs: 4_000, label: 'the buffered message went out on the working transport',
+        timeoutMs: 4_000,
+        label: 'the buffered message went out on the working transport',
       });
-      await sleep(SETTLE_MS);  // the sent list is asserted exactly; see SETTLE_MS
+      await sleep(SETTLE_MS); // the sent list is asserted exactly; see SETTLE_MS
 
       expect(smtpModule.last().sent.map((m) => m.subject)).toEqual(['buffered']);
     } finally {
@@ -1168,9 +1208,7 @@ describe('EmailBridgeActor — outbound', () => {
     try {
       const inbox = new InboxActor(() => null, 'silent');
       const inboxRef = system.spawn(() => inbox, 'inbox');
-      const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef),
-      );
+      const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withImap(fastImap).withTarget(inboxRef));
       const ref = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
       await awaitFirstConnect(actor);
 
@@ -1224,9 +1262,7 @@ describe('EmailBridgeActor — options', () => {
       // The constructor supplies the whole `imap` group, so it replaces the
       // HOCON one wholesale — nested groups do not merge field by field.
       const actor = new TestEmailBridgeActor(
-        EmailBridgeOptions.create()
-          .withImap({ host: 'imap.from-code.test', pollIntervalMs: 60_000 })
-          .withTarget(inboxRef),
+        EmailBridgeOptions.create().withImap({ host: 'imap.from-code.test', pollIntervalMs: 60_000 }).withTarget(inboxRef),
       );
       system.spawn(() => actor, 'bridge');
       await awaitFirstConnect(actor);
@@ -1344,10 +1380,10 @@ describe('EmailBridgeActor — options', () => {
       imapModule.seed = () => [textMail(9, 'alert', 'body')];
       const actor = new TestEmailBridgeActor(EmailBridgeOptions.create().withTarget(inboxRef), imapModule);
       bridgeRef = system.spawn(() => actor, 'bridge') as ActorRef<EmailBridgeCommand>;
-      await awaitCondition(
-        () => imapModule.clients.length > 0 && imapModule.last().flagAdds.length >= 1,
-        { timeoutMs: 4_000, label: 'the acknowledgment reached the server as a flag add' },
-      );
+      await awaitCondition(() => imapModule.clients.length > 0 && imapModule.last().flagAdds.length >= 1, {
+        timeoutMs: 4_000,
+        label: 'the acknowledgment reached the server as a flag add',
+      });
 
       expect(actor.resolvedOptions.imap?.onProcessed).toBe('mark-seen');
       expect(imapModule.last().flagAdds).toEqual([{ uid: '9', flags: ['\\Seen'] }]);
@@ -1373,13 +1409,11 @@ describe('EmailBridgeActor — options', () => {
       const inbox = new InboxActor(() => null, 'silent');
       const inboxRef = system.spawn(() => inbox, 'inbox');
       const imapModule = new FakeImapModule();
-      const actor = new StartCapturingEmailBridgeActor(
-        EmailBridgeOptions.create().withTarget(inboxRef),
-        imapModule,
-      );
+      const actor = new StartCapturingEmailBridgeActor(EmailBridgeOptions.create().withTarget(inboxRef), imapModule);
       system.spawn(() => actor, 'bridge');
       await awaitCondition(() => actor.startSettled, {
-        timeoutMs: 4_000, label: "the bridge's preStart settled",
+        timeoutMs: 4_000,
+        label: "the bridge's preStart settled",
       });
 
       // The reader's ConfigError, not the validator's OptionsError: the value

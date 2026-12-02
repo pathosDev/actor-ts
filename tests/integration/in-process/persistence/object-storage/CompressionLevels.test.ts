@@ -4,11 +4,7 @@ import {
   probeCompressionAvailability,
   resetCompressionCache,
 } from '../../../../../src/persistence/object-storage/Compression.js';
-import {
-  COMPRESSION_ZSTD,
-  decodeBody,
-  encodeBody,
-} from '../../../../../src/persistence/object-storage/BodyCodec.js';
+import { COMPRESSION_ZSTD, decodeBody, encodeBody } from '../../../../../src/persistence/object-storage/BodyCodec.js';
 
 /**
  * Compression-level threading (gzip 0–9, zstd 1–22) + level-change

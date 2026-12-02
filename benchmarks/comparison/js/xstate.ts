@@ -30,8 +30,7 @@ import { workRounds, workSeed, workloadCase, type WorkloadCase } from './workloa
 
 const WAIT_TIMEOUT_MS = 60_000;
 
-const SYNCHRONOUS_NOTE =
-  'XState processes events synchronously on the caller\'s stack — this row does not measure a mailbox.';
+const SYNCHRONOUS_NOTE = "XState processes events synchronously on the caller's stack — this row does not measure a mailbox.";
 const EMULATED_ASK_NOTE =
   'XState has no request/response primitive; this is `send` followed by `waitFor` on the snapshot, '
   + 'which is the idiomatic equivalent but not a native ask.';
@@ -42,19 +41,11 @@ const EMULATED_ASK_NOTE =
 // documented exemption for names mirroring an external API — the library
 // parses these objects, so they are its vocabulary and not ours.
 
-type CounterEvent =
-  | { type: 'increment' }
-  | { type: 'reset' }
-  | { type: 'echo'; value: string };
+type CounterEvent = { type: 'increment' } | { type: 'reset' } | { type: 'echo'; value: string };
 
-type PongEvent =
-  | { type: 'setPartner'; partner: ActorRefLike }
-  | { type: 'ping' };
+type PongEvent = { type: 'setPartner'; partner: ActorRefLike } | { type: 'ping' };
 
-type PingEvent =
-  | { type: 'setPartner'; partner: ActorRefLike }
-  | { type: 'startVolley'; exchanges: number }
-  | { type: 'pong' };
+type PingEvent = { type: 'setPartner'; partner: ActorRefLike } | { type: 'startVolley'; exchanges: number } | { type: 'pong' };
 
 const counterMachine = setup({
   types: {
@@ -81,7 +72,11 @@ const pongMachine = setup({
   context: { partner: null },
   on: {
     setPartner: { actions: assign({ partner: ({ event }) => event.partner }) },
-    ping: { actions: ({ context }) => { context.partner?.send({ type: 'pong' }); } },
+    ping: {
+      actions: ({ context }) => {
+        context.partner?.send({ type: 'pong' });
+      },
+    },
   },
 });
 
@@ -98,7 +93,9 @@ const pingMachine = setup({
     startVolley: {
       actions: [
         assign({ exchanges: ({ event }) => event.exchanges, completed: 0 }),
-        ({ context }) => { context.partner?.send({ type: 'ping' }); },
+        ({ context }) => {
+          context.partner?.send({ type: 'ping' });
+        },
       ],
     },
     pong: {
@@ -118,7 +115,7 @@ const idleMachine = createMachine({ id: 'idle' });
 const SINGLE_THREAD_NOTE =
   'XState actors run synchronously on the one JavaScript thread: `send` computes the work before it '
   + 'returns, so the sixty-four actors run one after another — the single-threaded figure for the '
-  + 'same work, the scenario\'s finding rather than a skip.';
+  + "same work, the scenario's finding rather than a skip.";
 
 type WorkEvent = { type: 'work'; seed: number; rounds: number };
 
@@ -167,7 +164,9 @@ class ParallelWorkload {
     return correct;
   }
 
-  checksum(): number { return this.total; }
+  checksum(): number {
+    return this.total;
+  }
 
   shutdown(): void {
     for (const worker of this.workers) worker.stop();
@@ -236,11 +235,9 @@ async function main(): Promise<void> {
       run: async () => {
         const value = `hi-${echoToken++}`;
         counter.send({ type: 'echo', value });
-        const snapshot = await waitFor(
-          counter,
-          (state) => state.context.lastEcho === `echo:${value}`,
-          { timeout: WAIT_TIMEOUT_MS },
-        );
+        const snapshot = await waitFor(counter, (state) => state.context.lastEcho === `echo:${value}`, {
+          timeout: WAIT_TIMEOUT_MS,
+        });
         return snapshot.context.lastEcho === `echo:${value}` ? 1 : 0;
       },
     },
@@ -249,21 +246,19 @@ async function main(): Promise<void> {
       run: async () => {
         const exchanges = pingPongWorkload.opsPerIteration;
         ping.send({ type: 'startVolley', exchanges });
-        const snapshot = await waitFor(
-          ping,
-          (state) => state.context.completed >= exchanges,
-          { timeout: WAIT_TIMEOUT_MS },
-        );
+        const snapshot = await waitFor(ping, (state) => state.context.completed >= exchanges, { timeout: WAIT_TIMEOUT_MS });
         return snapshot.context.completed;
       },
     },
-    ...[parallelLight, parallelHeavy].map((parallel): ArmCase => ({
-      workload: parallel.workload,
-      notes: SINGLE_THREAD_NOTE,
-      setup: () => parallel.setup(),
-      run: () => parallel.run(),
-      checksum: () => parallel.checksum(),
-    })),
+    ...[parallelLight, parallelHeavy].map(
+      (parallel): ArmCase => ({
+        workload: parallel.workload,
+        notes: SINGLE_THREAD_NOTE,
+        setup: () => parallel.setup(),
+        run: () => parallel.run(),
+        checksum: () => parallel.checksum(),
+      }),
+    ),
   ];
 
   await runArm({
@@ -274,7 +269,13 @@ async function main(): Promise<void> {
       license: 'MIT',
     },
     cases,
-    shutdown: () => { parallelLight.shutdown(); parallelHeavy.shutdown(); ping.stop(); pong.stop(); counter.stop(); },
+    shutdown: () => {
+      parallelLight.shutdown();
+      parallelHeavy.shutdown();
+      ping.stop();
+      pong.stop();
+      counter.stop();
+    },
   });
 }
 

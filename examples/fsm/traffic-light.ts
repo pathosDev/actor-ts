@@ -8,7 +8,7 @@ import { ActorSystem } from '../../src/index.js';
 import { FSM } from '../../src/fsm/index.js';
 
 type Color = 'red' | 'green' | 'yellow';
-type Data = { readonly enteredAt: number; };
+type Data = { readonly enteredAt: number };
 type Command = 'tick';
 
 class TrafficLight extends FSM<Color, Data, Command> {

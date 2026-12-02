@@ -43,36 +43,27 @@ describe('readMetricsRegistryOptionsFromConfig', () => {
   });
 
   test('max-families reaches maxFamilies (#1068)', () => {
-    expectExactOptions(
-      readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-families = 7')),
-      { maxFamilies: 7 },
-    );
+    expectExactOptions(readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-families = 7')), { maxFamilies: 7 });
   });
 
   test('a fractional family cap is refused as the wrong kind, not truncated', () => {
-    expect(() => readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-families = 2.5')))
-      .toThrow(ConfigError);
+    expect(() => readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-families = 2.5'))).toThrow(ConfigError);
   });
 
   test('max-series-per-family reaches maxSeriesPerFamily', () => {
-    expectExactOptions(
-      readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-series-per-family = 3')),
-      { maxSeriesPerFamily: 3 },
-    );
+    expectExactOptions(readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-series-per-family = 3')), {
+      maxSeriesPerFamily: 3,
+    });
   });
 
   test('0, the documented opt-out, is passed through rather than read as unset', () => {
-    expectExactOptions(
-      readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-series-per-family = 0')),
-      { maxSeriesPerFamily: 0 },
-    );
+    expectExactOptions(readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-series-per-family = 0')), {
+      maxSeriesPerFamily: 0,
+    });
   });
 
-  test('name-prefix is not this reader\'s leaf: the in-process registry has no prefix', () => {
-    expectExactOptions(
-      readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.name-prefix = "app_"')),
-      {},
-    );
+  test("name-prefix is not this reader's leaf: the in-process registry has no prefix", () => {
+    expectExactOptions(readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.name-prefix = "app_"')), {});
   });
 
   test('an absent block yields nothing at all, not a bag of undefined', () => {
@@ -83,8 +74,9 @@ describe('readMetricsRegistryOptionsFromConfig', () => {
     // The cap is a count of series.  `getNumber` would hand `2.5` on to the
     // validator, which refuses it too, but only once a registry is built; the
     // reader refusing it names the key instead of the options field.
-    expect(() => readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-series-per-family = 2.5')))
-      .toThrow(ConfigError);
+    expect(() => readMetricsRegistryOptionsFromConfig(configOf('actor-ts.metrics.max-series-per-family = 2.5'))).toThrow(
+      ConfigError,
+    );
   });
 });
 
@@ -98,34 +90,28 @@ describe('readPromClientAdapterOptionsFromConfig', () => {
   });
 
   test('max-families reaches maxFamilies (#1068)', () => {
-    expectExactOptions(
-      readPromClientAdapterOptionsFromConfig(configOf('actor-ts.metrics.max-families = 3000')),
-      { maxFamilies: 3_000 },
-    );
+    expectExactOptions(readPromClientAdapterOptionsFromConfig(configOf('actor-ts.metrics.max-families = 3000')), {
+      maxFamilies: 3_000,
+    });
   });
 
   test('name-prefix reaches namePrefix', () => {
-    expectExactOptions(
-      readPromClientAdapterOptionsFromConfig(configOf('actor-ts.metrics.name-prefix = "actor_ts_"')),
-      { namePrefix: 'actor_ts_' },
-    );
+    expectExactOptions(readPromClientAdapterOptionsFromConfig(configOf('actor-ts.metrics.name-prefix = "actor_ts_"')), {
+      namePrefix: 'actor_ts_',
+    });
   });
 
   test('max-series-per-family reaches maxSeriesPerFamily', () => {
-    expectExactOptions(
-      readPromClientAdapterOptionsFromConfig(configOf('actor-ts.metrics.max-series-per-family = 50000')),
-      { maxSeriesPerFamily: 50_000 },
-    );
+    expectExactOptions(readPromClientAdapterOptionsFromConfig(configOf('actor-ts.metrics.max-series-per-family = 50000')), {
+      maxSeriesPerFamily: 50_000,
+    });
   });
 
   test('an empty prefix written out is a value, not an absence', () => {
     // `""` is the published default rather than a placeholder for "unset": the
     // bridge registers bare names unless told otherwise, so a file that says
     // so has said something, and it outranks nothing but the built-in floor.
-    expectExactOptions(
-      readPromClientAdapterOptionsFromConfig(configOf('actor-ts.metrics.name-prefix = ""')),
-      { namePrefix: '' },
-    );
+    expectExactOptions(readPromClientAdapterOptionsFromConfig(configOf('actor-ts.metrics.name-prefix = ""')), { namePrefix: '' });
   });
 
   test('an absent block yields nothing at all, not a bag of undefined', () => {
@@ -136,12 +122,14 @@ describe('readPromClientAdapterOptionsFromConfig', () => {
     // Both are live objects — the `prom-client` import and its `Registry` —
     // which HOCON has no way to express, so they stay code-only.
     expectExactOptions(
-      readPromClientAdapterOptionsFromConfig(configOf(`
+      readPromClientAdapterOptionsFromConfig(
+        configOf(`
         actor-ts.metrics {
           client   = "prom-client"
           registry = "default"
         }
-      `)),
+      `),
+      ),
       {},
     );
   });

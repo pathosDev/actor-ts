@@ -105,7 +105,8 @@ export interface SchemaRegistry {
    * concern.
    */
   register<Wire = unknown, Upcasted = unknown, Previous = unknown>(
-    manifest: string, version: number,
+    manifest: string,
+    version: number,
     registration: SchemaRegistration<Wire, Upcasted, Previous>,
   ): void;
 
@@ -148,7 +149,8 @@ export class InMemorySchemaRegistry implements SchemaRegistry {
   private readonly entries = new Map<string, Map<number, SchemaDescriptor>>();
 
   register<Wire = unknown, Upcasted = unknown, Previous = unknown>(
-    manifest: string, version: number,
+    manifest: string,
+    version: number,
     registration: SchemaRegistration<Wire, Upcasted, Previous>,
   ): void {
     if (!Number.isInteger(version) || version < 1) {
@@ -160,19 +162,15 @@ export class InMemorySchemaRegistry implements SchemaRegistry {
       if (!prev) {
         throw new Error(
           `SchemaRegistry.register: compatibility '${compat}' requested for ${manifest}@v${version}, `
-          + `but v${version - 1} is not registered`,
+            + `but v${version - 1} is not registered`,
         );
       }
       if (!registration.upcastFromPrev) {
-        throw new Error(
-          `SchemaRegistry.register: ${manifest}@v${version} compatibility=${compat} requires upcastFromPrev`,
-        );
+        throw new Error(`SchemaRegistry.register: ${manifest}@v${version} compatibility=${compat} requires upcastFromPrev`);
       }
       if (compat === 'sample') {
         if (registration.sample === undefined) {
-          throw new Error(
-            `SchemaRegistry.register: ${manifest}@v${version} compatibility='sample' requires a sample value`,
-          );
+          throw new Error(`SchemaRegistry.register: ${manifest}@v${version} compatibility='sample' requires a sample value`);
         }
         try {
           const wirePrev = prev.codec.encode(registration.sample);
@@ -189,21 +187,25 @@ export class InMemorySchemaRegistry implements SchemaRegistry {
         } catch (err) {
           throw new Error(
             `SchemaRegistry.register: ${manifest}@v${version} sample-compat check failed: `
-            + (err instanceof Error ? err.message : String(err)),
+              + (err instanceof Error ? err.message : String(err)),
           );
         }
       }
     }
 
     const descriptor: SchemaDescriptor = {
-      manifest, version,
+      manifest,
+      version,
       codec: registration.codec as Codec<unknown>,
       upcastFromPrev: registration.upcastFromPrev as ((prev: unknown) => unknown) | undefined,
       compatibility: compat,
       sample: registration.sample,
     };
     let bucket = this.entries.get(manifest);
-    if (!bucket) { bucket = new Map(); this.entries.set(manifest, bucket); }
+    if (!bucket) {
+      bucket = new Map();
+      this.entries.set(manifest, bucket);
+    }
     bucket.set(version, descriptor);
   }
 
@@ -233,10 +235,7 @@ export class InMemorySchemaRegistry implements SchemaRegistry {
       toJournal: (event: E): OutboundFrame<JournalShape> => {
         const latest = this.latestVersion(manifest);
         if (latest === undefined) {
-          throw new MigrationError(
-            `SchemaRegistry: no schema registered for '${manifest}' on the write path`,
-            manifest,
-          );
+          throw new MigrationError(`SchemaRegistry: no schema registered for '${manifest}' on the write path`, manifest);
         }
         const desc = this.get(manifest, latest)!;
         // The descriptor map is heterogeneous — keyed by manifest and
@@ -263,14 +262,16 @@ export class InMemorySchemaRegistry implements SchemaRegistry {
         if (stored.manifest !== manifest) {
           throw new MigrationError(
             `manifest mismatch: schema-registry adapter is for '${manifest}', got '${stored.manifest}'`,
-            stored.manifest, stored.version,
+            stored.manifest,
+            stored.version,
           );
         }
         const startDesc = this.get(stored.manifest, stored.version);
         if (!startDesc) {
           throw new MigrationError(
             `SchemaRegistry: no schema registered for '${stored.manifest}'@v${stored.version} on the read path`,
-            stored.manifest, stored.version,
+            stored.manifest,
+            stored.version,
           );
         }
         let value: unknown = startDesc.codec.decode(stored.payload);
@@ -280,13 +281,15 @@ export class InMemorySchemaRegistry implements SchemaRegistry {
           if (!desc) {
             throw new MigrationError(
               `SchemaRegistry: gap on the upcast path for '${stored.manifest}': v${version} not registered`,
-              stored.manifest, stored.version,
+              stored.manifest,
+              stored.version,
             );
           }
           if (!desc.upcastFromPrev) {
             throw new MigrationError(
               `SchemaRegistry: ${stored.manifest}@v${version} has no upcastFromPrev — cannot bring v${stored.version} forward`,
-              stored.manifest, stored.version,
+              stored.manifest,
+              stored.version,
             );
           }
           value = desc.upcastFromPrev(value);

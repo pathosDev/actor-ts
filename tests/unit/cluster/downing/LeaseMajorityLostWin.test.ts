@@ -36,8 +36,7 @@ import { sleep } from '../../../util/AwaitCondition.js';
 import { RecordingLogger } from '../../../util/RecordingLogger.js';
 
 const address = (port: number): NodeAddress => new NodeAddress('sys', 'h', port);
-const member = (port: number, status: 'up' | 'removed' = 'up'): Member =>
-  new Member(address(port), status, 0, []);
+const member = (port: number, status: 'up' | 'removed' = 'up'): Member => new Member(address(port), status, 0, []);
 
 /** The 2/2 split, seen from the left (`sys@h:1`) and from the right (`sys@h:3`). */
 const leftSplit: ClusterPartitionView = {
@@ -66,7 +65,9 @@ const flushMicrotasks = (): Promise<void> => sleep(0);
 /** Records every self-down a provider asks for. */
 function bindRecorder(provider: DowningProvider): string[] {
   const reasons: string[] = [];
-  provider.bindSelfDown?.((reason) => { reasons.push(reason); });
+  provider.bindSelfDown?.((reason) => {
+    reasons.push(reason);
+  });
   return reasons;
 }
 
@@ -90,9 +91,16 @@ function strategyOver(owner: string, renewalIntervalMs: number, scheduler: Manua
 class AnnouncedLease implements Lease {
   private held = false;
   private readonly handlers = new Set<(reason: string) => void>();
-  async acquire(): Promise<boolean> { this.held = true; return true; }
-  async release(): Promise<void> { this.held = false; }
-  checkAlive(): boolean { return this.held; }
+  async acquire(): Promise<boolean> {
+    this.held = true;
+    return true;
+  }
+  async release(): Promise<void> {
+    this.held = false;
+  }
+  checkAlive(): boolean {
+    return this.held;
+  }
   onLost(handler: (reason: string) => void): () => void {
     this.handlers.add(handler);
     return () => this.handlers.delete(handler);
@@ -216,16 +224,23 @@ describe('Cluster — a provider that downs this node between decisions (#1660)'
   /** A provider that never decides, and keeps the binding `Cluster` hands it. */
   class BindingProvider implements DowningProvider {
     downSelf: ((reason: string) => void) | null = null;
-    decide(): ReadonlySet<string> { return new Set(); }
-    bindSelfDown(downSelf: (reason: string) => void): void { this.downSelf = downSelf; }
+    decide(): ReadonlySet<string> {
+      return new Set();
+    }
+    bindSelfDown(downSelf: (reason: string) => void): void {
+      this.downSelf = downSelf;
+    }
   }
 
-  async function startSingleNode(systemName: string, provider: DowningProvider, log: RecordingLogger): Promise<{
-    system: ActorSystem; cluster: Cluster;
+  async function startSingleNode(
+    systemName: string,
+    provider: DowningProvider,
+    log: RecordingLogger,
+  ): Promise<{
+    system: ActorSystem;
+    cluster: Cluster;
   }> {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withLogLevel(LogLevel.Info);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Info);
     const system = ActorSystem.create(systemName, systemOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -250,9 +265,13 @@ describe('Cluster — a provider that downs this node between decisions (#1660)'
 
       // The departure is synchronous, and the downing route ends in `removed`.
       expect(selfStatus(cluster)).toBe('removed');
-      expect(log.records.some((record) => record.level === 'warn'
-        && record.message.includes('the lease behind an applied lease-majority win was lost: renewal failed')))
-        .toBe(true);
+      expect(
+        log.records.some(
+          (record) =>
+            record.level === 'warn'
+            && record.message.includes('the lease behind an applied lease-majority win was lost: renewal failed'),
+        ),
+      ).toBe(true);
     } finally {
       await system.terminate();
     }

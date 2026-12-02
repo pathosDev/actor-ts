@@ -23,18 +23,14 @@ import { ObjectStorageSnapshotStoreOptions } from '../../../../../src/persistenc
 const TEMP_TREE_BUDGET_MS = 30_000;
 let dir = '';
 
-beforeEach(
-  () => { dir = mkdtempSync(join(tmpdir(), 'actor-ts-reencrypt-probe-')); },
-  TEMP_TREE_BUDGET_MS,
-);
-afterEach(
-  () => {
-    // An empty path would empty the working directory on Bun's rmSync.
-    if (dir !== '') rmSync(dir, { recursive: true, force: true });
-    dir = '';
-  },
-  TEMP_TREE_BUDGET_MS,
-);
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'actor-ts-reencrypt-probe-'));
+}, TEMP_TREE_BUDGET_MS);
+afterEach(() => {
+  // An empty path would empty the working directory on Bun's rmSync.
+  if (dir !== '') rmSync(dir, { recursive: true, force: true });
+  dir = '';
+}, TEMP_TREE_BUDGET_MS);
 
 const info = 'acme/test/snapshot/v1';
 const v0 = new Uint8Array(32).fill(0xa0);
@@ -71,7 +67,13 @@ describe('reEncryptObjectStorage probes each sampled version before it writes (#
 
     const sweep = reEncryptObjectStorage(backend, {
       keyPrefix: '',
-      keyring: { active: { version: 1, key: v1 }, retired: [{ version: 2, key: v2 }, { version: 0, key: notV0 }] },
+      keyring: {
+        active: { version: 1, key: v1 },
+        retired: [
+          { version: 2, key: v2 },
+          { version: 0, key: notV0 },
+        ],
+      },
       info,
     });
 
@@ -103,7 +105,13 @@ describe('reEncryptObjectStorage probes each sampled version before it writes (#
     await saveUnder(backend, 0, v0, 'pid-b');
     const result = await reEncryptObjectStorage(backend, {
       keyPrefix: '',
-      keyring: { active: { version: 1, key: v1 }, retired: [{ version: 2, key: v2 }, { version: 0, key: v0 }] },
+      keyring: {
+        active: { version: 1, key: v1 },
+        retired: [
+          { version: 2, key: v2 },
+          { version: 0, key: v0 },
+        ],
+      },
       info,
     });
     expect(result.rewrote).toBe(2);
@@ -115,7 +123,13 @@ describe('reEncryptObjectStorage probes each sampled version before it writes (#
     await saveUnder(backend, 0, v0, 'pid-b');
     const sweep = reEncryptObjectStorage(backend, {
       keyPrefix: '',
-      keyring: { active: { version: 1, key: v1 }, retired: [{ version: 2, key: v2 }, { version: 0, key: notV0 }] },
+      keyring: {
+        active: { version: 1, key: v1 },
+        retired: [
+          { version: 2, key: v2 },
+          { version: 0, key: notV0 },
+        ],
+      },
       info,
       verifyKeyringCompleteness: false,
     });

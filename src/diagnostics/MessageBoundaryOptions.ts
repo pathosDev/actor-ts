@@ -69,9 +69,7 @@ export class MessageBoundaryOptionsValidator extends OptionsValidator<MessageBou
   }
 }
 
-export function readMessageBoundaryOptionsFromConfig(
-  config: Config = Config.load(),
-): MessageBoundaryOptionsType {
+export function readMessageBoundaryOptionsFromConfig(config: Config = Config.load()): MessageBoundaryOptionsType {
   const keys = ConfigKeys.messageBoundary;
   const out: { -readonly [K in keyof MessageBoundaryOptionsType]: MessageBoundaryOptionsType[K] } = {};
   if (config.hasPath(keys.structuredClone)) {

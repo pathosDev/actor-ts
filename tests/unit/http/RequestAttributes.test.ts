@@ -6,7 +6,13 @@ import { requestId } from '../../../src/http/middleware/RequestId.js';
 import { Status, type HttpRequest } from '../../../src/http/Types.js';
 
 const request = (overrides: Partial<HttpRequest> = {}): HttpRequest => ({
-  method: 'GET', path: '/', headers: {}, query: {}, params: {}, body: null, ...overrides,
+  method: 'GET',
+  path: '/',
+  headers: {},
+  query: {},
+  params: {},
+  body: null,
+  ...overrides,
 });
 
 type Principal = { readonly subject: string };
@@ -95,13 +101,19 @@ describe('RequestAttributeKey / attribute / withAttribute', () => {
     // verifier attached would be gone by the time the handler runs.
     const attach: Middleware = (incoming, next) => next(withAttribute(incoming, PRINCIPAL, { subject: 'u1' }));
     let seen: HttpRequest | undefined;
-    const route = withMiddleware(attach,
-      withMiddleware(requestId(),
-        withMiddleware(csrfProtection({ secret: 'x'.repeat(32) }),
+    const route = withMiddleware(
+      attach,
+      withMiddleware(
+        requestId(),
+        withMiddleware(
+          csrfProtection({ secret: 'x'.repeat(32) }),
           get((handled) => {
             seen = handled;
             return completeText(Status.OK, 'ok');
-          }))));
+          }),
+        ),
+      ),
+    );
     const [endpoint] = compile(route) as CompiledRoute[];
 
     const response = await endpoint!.handler(request());
@@ -117,13 +129,19 @@ describe('RequestAttributeKey / attribute / withAttribute', () => {
   test('an attribute attached inside requestId() and csrfProtection() reaches the handler too', async () => {
     const attach: Middleware = (incoming, next) => next(withAttribute(incoming, TENANT, 'acme'));
     let seen: HttpRequest | undefined;
-    const route = withMiddleware(requestId(),
-      withMiddleware(csrfProtection({ secret: 'x'.repeat(32) }),
-        withMiddleware(attach,
+    const route = withMiddleware(
+      requestId(),
+      withMiddleware(
+        csrfProtection({ secret: 'x'.repeat(32) }),
+        withMiddleware(
+          attach,
           get((handled) => {
             seen = handled;
             return completeText(Status.OK, 'ok');
-          }))));
+          }),
+        ),
+      ),
+    );
     const [endpoint] = compile(route) as CompiledRoute[];
 
     await endpoint!.handler(request());
@@ -136,10 +154,12 @@ describe('RequestAttributeKey / attribute / withAttribute', () => {
     // The point of a slot over a header: a client can send any header it
     // likes, but nothing it sends can become an attribute.
     let seen: HttpRequest | undefined;
-    const [endpoint] = compile(get((handled) => {
-      seen = handled;
-      return completeText(Status.OK, 'ok');
-    })) as CompiledRoute[];
+    const [endpoint] = compile(
+      get((handled) => {
+        seen = handled;
+        return completeText(Status.OK, 'ok');
+      }),
+    ) as CompiledRoute[];
 
     await endpoint!.handler(request({ headers: { 'test.principal': '{"subject":"admin"}' } }));
 

@@ -10,10 +10,12 @@ import { Actor, ActorSystem } from '../../src/index.js';
 import { Cluster, ClusterOptions, InMemoryTransport, NodeAddress } from '../../src/cluster/index.js';
 import { DistributedPubSubId, Publish, Subscribe } from '../../src/cluster/pubsub/index.js';
 
-type ChatMessage = { readonly from: string; readonly text: string; };
+type ChatMessage = { readonly from: string; readonly text: string };
 
 class Subscriber extends Actor<ChatMessage> {
-  constructor(private readonly name: string) { super(); }
+  constructor(private readonly name: string) {
+    super();
+  }
   override onReceive(message: ChatMessage): void {
     console.log(`[${this.name}] <${message.from}> ${message.text}`);
   }

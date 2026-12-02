@@ -1,9 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { LeaseMajority, LeaseMajorityOptions } from '../../src/cluster/downing/index.js';
-import {
-  InMemoryLease,
-  inMemoryLeaseStore,
-} from '../../src/coordination/leases/InMemoryLease.js';
+import { InMemoryLease, inMemoryLeaseStore } from '../../src/coordination/leases/InMemoryLease.js';
 import { LeaseOptions } from '../../src/coordination/LeaseOptions.js';
 import { MultiNodeSpec } from '../../src/testkit/MultiNodeSpec.js';
 import { MultiNodeSpecOptions } from '../../src/testkit/MultiNodeSpecOptions.js';
@@ -97,11 +94,7 @@ function specWith(stableAfterMs: number): MultiNodeSpec {
     .withDowning((role: string) => {
       // One named lease, one owner per node — the production shape, and the
       // reason the store below is process-global.
-      const leaseOptions = LeaseOptions.create()
-        .withName(LEASE_NAME)
-        .withOwner(role)
-        .withTtlMs(60_000)
-        .withRenewalIntervalMs(80);
+      const leaseOptions = LeaseOptions.create().withName(LEASE_NAME).withOwner(role).withTtlMs(60_000).withRenewalIntervalMs(80);
       const leaseMajorityOptions = LeaseMajorityOptions.create()
         .withLease(new InMemoryLease(leaseOptions))
         .withAcquireTimeoutMs(2_000);
@@ -180,8 +173,7 @@ describe('the split-brain resolver decides on a view that has stopped moving', (
     ).toBe(false);
     expect(
       left.length + right.length,
-      'no side survived at all, which is not split-brain protection either — '
-      + 'the lease holder was supposed to keep its side',
+      'no side survived at all, which is not split-brain protection either — ' + 'the lease holder was supposed to keep its side',
     ).toBeGreaterThanOrEqual(1);
     // And this time the arbitration really ran: exactly one owner took the
     // lease, which is the step the staggered case skipped entirely.

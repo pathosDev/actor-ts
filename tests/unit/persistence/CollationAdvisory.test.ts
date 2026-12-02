@@ -80,7 +80,9 @@ class CollationPool implements SqlPool {
     return this.statements.filter((statement) => statement.sql === this.dialect.columnCollationsSql?.());
   }
 
-  async withTransaction<T>(body: (transaction: SqlExecutor) => Promise<T>): Promise<T> { return body(this); }
+  async withTransaction<T>(body: (transaction: SqlExecutor) => Promise<T>): Promise<T> {
+    return body(this);
+  }
   async end(): Promise<void> {}
 }
 
@@ -93,8 +95,14 @@ class CollationPool implements SqlPool {
 const captureWarnings = async (body: () => Promise<void>): Promise<string[]> => {
   const captured: string[] = [];
   const original = console.warn;
-  console.warn = (...args: unknown[]): void => { captured.push(String(args[0])); };
-  try { await body(); } finally { console.warn = original; }
+  console.warn = (...args: unknown[]): void => {
+    captured.push(String(args[0]));
+  };
+  try {
+    await body();
+  } finally {
+    console.warn = original;
+  }
   return captured;
 };
 
@@ -140,16 +148,16 @@ describe('the catalogue statement is dialect-owned and exact', () => {
     // names and the connector labels the rows exactly as asked.
     expect(norm(mariaDbDialect.columnCollationsSql!())).toBe(
       'SELECT COLUMN_NAME AS column_name, COLLATION_NAME AS collation_name '
-      + 'FROM information_schema.COLUMNS '
-      + 'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+        + 'FROM information_schema.COLUMNS '
+        + 'WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
     );
   });
 
   test('SQL Server reads sys.columns through OBJECT_ID', () => {
     expect(norm(msSqlDialect.columnCollationsSql!())).toBe(
       'SELECT c.name AS column_name, c.collation_name AS collation_name '
-      + 'FROM sys.columns c '
-      + 'WHERE c.object_id = OBJECT_ID(@p1)',
+        + 'FROM sys.columns c '
+        + 'WHERE c.object_id = OBJECT_ID(@p1)',
     );
   });
 
@@ -188,10 +196,18 @@ describe('classification is binary-ness, not the collation this project pins (#1
     // of the name reads `Latin1_General_100_BIN2_UTF8` as folding and nags an
     // operator who made the strictest choice the server offers.
     for (const collation of [
-      'utf8mb4_bin', 'utf8mb4_nopad_bin', 'utf8mb4_0900_bin', 'utf8_bin', 'binary',
-      'Latin1_General_100_BIN2', 'Latin1_General_BIN', 'Latin1_General_BIN2',
-      'Japanese_XJIS_140_BIN2', 'utf8mb4_0900_bin'.toUpperCase(),
-      'Latin1_General_100_BIN2_UTF8', 'Latin1_General_BIN2_UTF8',
+      'utf8mb4_bin',
+      'utf8mb4_nopad_bin',
+      'utf8mb4_0900_bin',
+      'utf8_bin',
+      'binary',
+      'Latin1_General_100_BIN2',
+      'Latin1_General_BIN',
+      'Latin1_General_BIN2',
+      'Japanese_XJIS_140_BIN2',
+      'utf8mb4_0900_bin'.toUpperCase(),
+      'Latin1_General_100_BIN2_UTF8',
+      'Latin1_General_BIN2_UTF8',
       'Japanese_Bushu_Kakusu_140_BIN2_UTF8',
     ]) {
       expect(isBinaryCollation(collation)).toBe(true);
@@ -203,9 +219,15 @@ describe('classification is binary-ness, not the collation this project pins (#1
     // `_UTF8` is an encoding suffix and says nothing about the comparison, so
     // widening the classifier to accept it must not carry these across with it.
     for (const collation of [
-      'utf8mb4_general_ci', 'utf8mb4_0900_ai_ci', 'utf8mb4_unicode_520_ci', 'latin1_swedish_ci',
-      'SQL_Latin1_General_CP1_CI_AS', 'Latin1_General_100_CI_AI_SC', 'Latin1_General_CS_AS',
-      'Latin1_General_100_CI_AS_SC_UTF8', 'Latin1_General_100_CS_AS_SC_UTF8',
+      'utf8mb4_general_ci',
+      'utf8mb4_0900_ai_ci',
+      'utf8mb4_unicode_520_ci',
+      'latin1_swedish_ci',
+      'SQL_Latin1_General_CP1_CI_AS',
+      'Latin1_General_100_CI_AI_SC',
+      'Latin1_General_CS_AS',
+      'Latin1_General_100_CI_AS_SC_UTF8',
+      'Latin1_General_100_CS_AS_SC_UTF8',
     ]) {
       expect(isBinaryCollation(collation)).toBe(false);
     }
@@ -340,8 +362,19 @@ describe('the warning names table, column and collation found', () => {
     // need the recipe, and nothing else in the suite would notice.
     for (const dialect of [mariaDbDialect, msSqlDialect]) {
       const page = readFileSync(
-        join(import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs',
-          'persistence', 'journals', `${dialect.name}.mdx`),
+        join(
+          import.meta.dir,
+          '..',
+          '..',
+          '..',
+          'docs',
+          'src',
+          'content',
+          'docs',
+          'persistence',
+          'journals',
+          `${dialect.name}.mdx`,
+        ),
         'utf8',
       );
       expect(page).toContain('### Migrating an existing schema');
@@ -432,8 +465,7 @@ describe('a half-migrated schema is detectable per column (#1507)', () => {
    */
   const falseClaims = (warning: string): Record<string, boolean> => ({
     claimsTheJoinFails: warning.includes('a tag query joining the two fails outright'),
-    offers468WithoutItsPrecondition:
-      warning.includes('error 468') && !warning.includes(PRECONDITION_MARKER),
+    offers468WithoutItsPrecondition: warning.includes('error 468') && !warning.includes(PRECONDITION_MARKER),
   });
   const NO_FALSE_CLAIMS = { claimsTheJoinFails: false, offers468WithoutItsPrecondition: false };
 
@@ -505,8 +537,7 @@ describe('a half-migrated schema is detectable per column (#1507)', () => {
       await journal.highestSeq('probe');
     });
 
-    expect(pool.catalogueReads().map((read) => read.params?.[0]))
-      .toEqual(['events', 'projection_tags', 'events_meta']);
+    expect(pool.catalogueReads().map((read) => read.params?.[0])).toEqual(['events', 'projection_tags', 'events_meta']);
     expect(warnings[0]).toContain('events.persistence_id');
     expect(warnings[0]).toContain('half migrated');
   });
@@ -535,10 +566,9 @@ describe('the probe is not gated on autoCreateTables (#1412, FORK 2)', () => {
 describe('unknown is not evidence', () => {
   test('a catalogue read that fails leaves the store working and says nothing', async () => {
     const pool = new CollationPool(mariaDbDialect);
-    pool.catalogueFailure = Object.assign(
-      new Error("SELECT command denied to user 'app'@'%' for table 'COLUMNS'"),
-      { errno: 1142 },
-    );
+    pool.catalogueFailure = Object.assign(new Error("SELECT command denied to user 'app'@'%' for table 'COLUMNS'"), {
+      errno: 1142,
+    });
 
     const warnings = await captureWarnings(async () => {
       expect(await journalOver(pool, mariaDbDialect).highestSeq('probe')).toBe(0);
@@ -566,10 +596,10 @@ describe('unknown is not evidence', () => {
     // away a finding the probe had already made.
     const pool = new CollationPool(mariaDbDialect);
     pool.catalogue.set('events', identityColumnsOn(FOLDING));
-    pool.catalogueFailureByTable.set('events_tags', Object.assign(
-      new Error("SELECT command denied to user 'app'@'%' for table 'COLUMNS'"),
-      { errno: 1142 },
-    ));
+    pool.catalogueFailureByTable.set(
+      'events_tags',
+      Object.assign(new Error("SELECT command denied to user 'app'@'%' for table 'COLUMNS'"), { errno: 1142 }),
+    );
     pool.catalogue.set('events_meta', identityColumnsOn(FOLDING));
 
     const warnings = await captureWarnings(async () => {
@@ -577,8 +607,7 @@ describe('unknown is not evidence', () => {
     });
 
     // All three tables were still attempted — the denial skips a row, not the probe.
-    expect(pool.catalogueReads().map((read) => read.params?.[0]))
-      .toEqual(['events', 'events_tags', 'events_meta']);
+    expect(pool.catalogueReads().map((read) => read.params?.[0])).toEqual(['events', 'events_tags', 'events_meta']);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('events.persistence_id (utf8mb4_general_ci)');
     expect(warnings[0]).toContain('events_meta.persistence_id (utf8mb4_general_ci)');
@@ -599,10 +628,8 @@ describe('the Docker-gated half is wired to the same needle', () => {
   const NEEDLE = 'on a case-folding collation';
   const WIRING_TOKEN = 'collationAdvisoryScenarios(poolConfig)';
 
-  const runnerSource = (backend: string): string => readFileSync(
-    join(import.meta.dir, '..', '..', 'integration', 'brokers', backend, 'Runner.ts'),
-    'utf8',
-  );
+  const runnerSource = (backend: string): string =>
+    readFileSync(join(import.meta.dir, '..', '..', 'integration', 'brokers', backend, 'Runner.ts'), 'utf8');
 
   /**
    * Source with comments and quoted strings blanked out.
@@ -612,12 +639,13 @@ describe('the Docker-gated half is wired to the same needle', () => {
    * part of.  Comments go first: a `'` inside one (`doesn't`) would otherwise
    * open a string literal that swallows the rest of the file.
    */
-  const withoutComments = (source: string): string => source
-    .replace(/\/\*[\s\S]*?\*\//g, (match) => ' '.repeat(match.length))
-    .replace(/\/\/[^\n]*/g, (match) => ' '.repeat(match.length));
+  const withoutComments = (source: string): string =>
+    source
+      .replace(/\/\*[\s\S]*?\*\//g, (match) => ' '.repeat(match.length))
+      .replace(/\/\/[^\n]*/g, (match) => ' '.repeat(match.length));
 
-  const codeOnly = (source: string): string => withoutComments(source)
-    .replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, (match) => ' '.repeat(match.length));
+  const codeOnly = (source: string): string =>
+    withoutComments(source).replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, (match) => ' '.repeat(match.length));
 
   /**
    * True when `token` appears inside the argument list of a `runScenarios(`
@@ -689,8 +717,8 @@ describe('the Docker-gated half is wired to the same needle', () => {
    * be, talked into agreeing with itself.
    */
   describe('the coupling check refuses a token that is not a call', () => {
-    const CONNECTED = 'await runScenarios([...sqlPersistenceScenarios(), '
-      + '...collationAdvisoryScenarios(poolConfig)], context);';
+    const CONNECTED =
+      'await runScenarios([...sqlPersistenceScenarios(), ' + '...collationAdvisoryScenarios(poolConfig)], context);';
     const DISCONNECTED = 'await runScenarios([...sqlPersistenceScenarios()], context);';
 
     const attacks: ReadonlyArray<readonly [string, string, boolean]> = [
@@ -744,11 +772,24 @@ describe('the journal pages stop saying nothing warns', () => {
    * it, and requiring the new one alone is satisfied by a page that promises a
    * warning two paragraphs above a claim that none exists.
    */
-  const page = (language: 'en' | 'de', backend: string): string => readFileSync(
-    join(import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs',
-      ...(language === 'de' ? ['de'] : []), 'persistence', 'journals', `${backend}.mdx`),
-    'utf8',
-  );
+  const page = (language: 'en' | 'de', backend: string): string =>
+    readFileSync(
+      join(
+        import.meta.dir,
+        '..',
+        '..',
+        '..',
+        'docs',
+        'src',
+        'content',
+        'docs',
+        ...(language === 'de' ? ['de'] : []),
+        'persistence',
+        'journals',
+        `${backend}.mdx`,
+      ),
+      'utf8',
+    );
 
   /**
    * `warns at startup` was on this list while a relational store opened at its
@@ -807,8 +848,13 @@ describe('cost: once per table per store open, never per operation', () => {
       await snapshotStoreOver(pool, mariaDbDialect).loadLatest('probe');
     });
 
-    expect(pool.catalogueReads().map((read) => read.params?.[0]))
-      .toEqual(['events', 'events_tags', 'events_meta', 'durable_state', 'snapshots']);
+    expect(pool.catalogueReads().map((read) => read.params?.[0])).toEqual([
+      'events',
+      'events_tags',
+      'events_meta',
+      'durable_state',
+      'snapshots',
+    ]);
   });
 
   test('the snapshot store probes its own table too', async () => {

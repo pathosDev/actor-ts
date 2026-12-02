@@ -1,8 +1,4 @@
-import {
-  D1OptionsBuilderBase,
-  D1OptionsValidatorBase,
-  type D1OptionsBaseType,
-} from '../journals/D1OptionsBase.js';
+import { D1OptionsBuilderBase, D1OptionsValidatorBase, type D1OptionsBaseType } from '../journals/D1OptionsBase.js';
 import type { SealedPayloadOptionsBase } from '../storage/SealedPayloadOptions.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 
@@ -54,9 +50,7 @@ export class D1SnapshotStoreOptionsBuilder extends D1OptionsBuilderBase<D1Snapsh
  * {@link D1SnapshotStoreOptionsBuilder} OR a plain
  * {@link D1SnapshotStoreOptionsType} object.
  */
-export type D1SnapshotStoreOptions =
-  | D1SnapshotStoreOptionsBuilder
-  | Partial<D1SnapshotStoreOptionsType>;
+export type D1SnapshotStoreOptions = D1SnapshotStoreOptionsBuilder | Partial<D1SnapshotStoreOptionsType>;
 /** Value alias so `D1SnapshotStoreOptions.create()` resolves to the builder. */
 export const D1SnapshotStoreOptions = D1SnapshotStoreOptionsBuilder;
 
@@ -66,7 +60,9 @@ export const D1SnapshotStoreOptions = D1SnapshotStoreOptionsBuilder;
  * mistake.
  */
 export class D1SnapshotStoreOptionsValidator extends D1OptionsValidatorBase<D1SnapshotStoreOptionsType> {
-  constructor() { super('D1SnapshotStoreOptions'); }
+  constructor() {
+    super('D1SnapshotStoreOptions');
+  }
 
   protected rules(s: Partial<D1SnapshotStoreOptionsType>): void {
     this.checkConnection(s);

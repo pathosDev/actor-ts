@@ -136,7 +136,9 @@ function formFieldValue(request: HttpRequest, field: string): string | undefined
   if (!ct.includes('application/x-www-form-urlencoded') || !request.body) return undefined;
   try {
     return new URLSearchParams(new TextDecoder().decode(request.body)).get(field) ?? undefined;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -166,7 +168,7 @@ export function csrfProtection(options: CsrfOptions): Middleware {
   const cookieAttrs = {
     path: cookie.path ?? '/',
     secure: cookie.secure ?? true,
-    sameSite: cookie.sameSite ?? 'lax' as const,
+    sameSite: cookie.sameSite ?? ('lax' as const),
     httpOnly: false, // JS must read it to echo it into the header
     domain: cookie.domain,
     maxAgeSeconds: cookie.maxAgeSeconds,
@@ -199,12 +201,7 @@ export function csrfProtection(options: CsrfOptions): Middleware {
       throw new HttpError(Status.Forbidden, 'CSRF verification failed');
     }
     const submitted = request.headers[headerName] ?? (formFieldName ? formFieldValue(request, formFieldName) : undefined);
-    if (
-      !cookieToken
-      || submitted === undefined
-      || !verifyToken(secret, cookieToken)
-      || !safeEqual(cookieToken, submitted)
-    ) {
+    if (!cookieToken || submitted === undefined || !verifyToken(secret, cookieToken) || !safeEqual(cookieToken, submitted)) {
       throw new HttpError(Status.Forbidden, 'CSRF verification failed');
     }
     return next();

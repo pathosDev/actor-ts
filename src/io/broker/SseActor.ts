@@ -18,7 +18,7 @@ export type SseEvent = {
   readonly id?: string;
 };
 
-export type SseCommand = never;  // SSE is read-only
+export type SseCommand = never; // SSE is read-only
 
 /**
  * Server-Sent Events client actor.  Pure built-ins — uses `fetch`
@@ -31,20 +31,38 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
   private aborter: AbortController | null = null;
   private streamRunning = false;
 
-  constructor(options: SseOptions = {}) { super(options); }
+  constructor(options: SseOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.sse.root; }
-  protected builtInDefaultOptions(): Partial<SseOptionsType> { return {}; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.sse.root;
+  }
+  protected builtInDefaultOptions(): Partial<SseOptionsType> {
+    return {};
+  }
   protected readOptionsFromConfig(config: Config): Partial<SseOptionsType> {
     return readSseOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_SSE_LEAVES; }
-  protected requiredOptions(): ReadonlyArray<keyof SseOptionsType> { return ['url', 'target']; }
-  protected override optionsValidator(): SseOptionsValidator { return new SseOptionsValidator(); }
-  protected endpointLabel(): string { return this.options.url ?? '<unknown>'; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_SSE_LEAVES;
+  }
+  protected requiredOptions(): ReadonlyArray<keyof SseOptionsType> {
+    return ['url', 'target'];
+  }
+  protected override optionsValidator(): SseOptionsValidator {
+    return new SseOptionsValidator();
+  }
+  protected endpointLabel(): string {
+    return this.options.url ?? '<unknown>';
+  }
 
-  protected override idleTimeoutMs(): number | undefined { return this.options.idleTimeoutMs; }
-  protected override connectTimeoutMs(): number | undefined { return this.options.connectTimeoutMs; }
+  protected override idleTimeoutMs(): number | undefined {
+    return this.options.idleTimeoutMs;
+  }
+  protected override connectTimeoutMs(): number | undefined {
+    return this.options.connectTimeoutMs;
+  }
 
   /**
    * Abandon the stream the same way a breached buffer cap does — the abort is
@@ -54,7 +72,11 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
    */
   protected override handleIdleTimeout(cause: Error): void {
     this.streamRunning = false;
-    try { this.aborter?.abort(); } catch { /* ignore */ }
+    try {
+      this.aborter?.abort();
+    } catch {
+      /* ignore */
+    }
     this.handleConnectionLost(cause);
   }
 
@@ -69,7 +91,11 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
    * a promise this method does not hold.
    */
   protected override abortConnectAttempt(_cause: Error): void {
-    try { this.aborter?.abort(); } catch { /* ignore */ }
+    try {
+      this.aborter?.abort();
+    } catch {
+      /* ignore */
+    }
   }
 
   protected async connectImplementation(): Promise<void> {
@@ -94,7 +120,11 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
       // the failure path does not run `disconnectImplementation` — so the
       // socket to the endpoint that just failed the check would stay up until
       // the garbage collector got to it.  Aborting the signal releases it.
-      try { this.aborter?.abort(); } catch { /* ignore */ }
+      try {
+        this.aborter?.abort();
+      } catch {
+        /* ignore */
+      }
       throw rejection;
     }
 
@@ -104,7 +134,11 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
 
   protected async disconnectImplementation(): Promise<void> {
     this.streamRunning = false;
-    try { this.aborter?.abort(); } catch { /* ignore */ }
+    try {
+      this.aborter?.abort();
+    } catch {
+      /* ignore */
+    }
     this.aborter = null;
   }
 
@@ -112,7 +146,9 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
     throw new Error('SseActor is read-only');
   }
 
-  protected override onCommand(_command: SseCommand): void { /* no commands */ }
+  protected override onCommand(_command: SseCommand): void {
+    /* no commands */
+  }
 
   /* ----------------------------- internals ----------------------------- */
 
@@ -155,9 +191,9 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
     if (location === null) return;
     throw new Error(
       `SSE connect refused a redirect: HTTP ${response.status} to `
-      + `${this.redirectTarget(location)}.  Redirects are never followed, because every `
-      + 'custom request header — vendor API keys included — would be replayed to the '
-      + 'redirect target.  Point `url` at the final endpoint.',
+        + `${this.redirectTarget(location)}.  Redirects are never followed, because every `
+        + 'custom request header — vendor API keys included — would be replayed to the '
+        + 'redirect target.  Point `url` at the final endpoint.',
     );
   }
 
@@ -200,8 +236,7 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
     // the case of a media type are both the server's to choose.
     if (contentType.trim().toLowerCase().startsWith('text/event-stream')) return;
     throw new Error(
-      `SSE connect refused a non-event-stream body: content-type ${contentType || '<absent>'}, `
-      + 'expected text/event-stream.',
+      `SSE connect refused a non-event-stream body: content-type ${contentType || '<absent>'}, ` + 'expected text/event-stream.',
     );
   }
 
@@ -227,10 +262,12 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
         // work spent reaching it — that is `SseEventBuffer`'s job (#749).
         if (buffer.pendingLength() + text.length > maxBufferChars) {
           this.streamRunning = false;
-          try { this.aborter?.abort(); } catch { /* ignore */ }
-          this.handleConnectionLost(
-            new Error(`SSE event buffer exceeded ${maxBufferChars} chars without a delimiter`),
-          );
+          try {
+            this.aborter?.abort();
+          } catch {
+            /* ignore */
+          }
+          this.handleConnectionLost(new Error(`SSE event buffer exceeded ${maxBufferChars} chars without a delimiter`));
           return;
         }
         for (const block of buffer.push(text)) {
@@ -243,7 +280,11 @@ export class SseActor extends BrokerActor<SseOptionsType, SseCommand, never> {
         this.handleConnectionLost(e instanceof Error ? e : new Error(String(e)));
       }
     } finally {
-      try { reader.releaseLock(); } catch { /* ignore */ }
+      try {
+        reader.releaseLock();
+      } catch {
+        /* ignore */
+      }
       if (this.streamRunning) {
         this.handleConnectionLost(new Error('SSE stream ended'));
       }
@@ -369,6 +410,6 @@ const fetchLazy: Lazy<Promise<FetchModule>> = Lazy.of(async () => {
   if (typeof fetchImpl === 'function') return fetchImpl;
   throw new Error(
     'SseActor needs a global `fetch` (Bun, Node, and Deno all provide one).  '
-    + 'In bundled/edge environments, ensure `globalThis.fetch` is not stripped.',
+      + 'In bundled/edge environments, ensure `globalThis.fetch` is not stripped.',
   );
 });

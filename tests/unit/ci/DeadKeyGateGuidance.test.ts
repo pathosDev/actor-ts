@@ -67,9 +67,7 @@ const guide = readFileSync(join(REPOSITORY_ROOT, 'AGENTS.md'), 'utf8')
  * continuation follows, and before a top-level bullet, heading or numbered
  * item.
  */
-const passages = guide
-  .split(/\n[ \t]*\n(?![ \t])|\n(?=- |#{1,6} |\d+\. )/)
-  .map((passage) => passage.replace(/\s+/g, ' ').trim());
+const passages = guide.split(/\n[ \t]*\n(?![ \t])|\n(?=- |#{1,6} |\d+\. )/).map((passage) => passage.replace(/\s+/g, ' ').trim());
 
 /** The `ConfigKeys` rule in *Code style*, which describes the gate; `undefined` once it is gone. */
 const keysRulePassage = passages.find((passage) => passage.startsWith('- HOCON config keys go through'));
@@ -166,7 +164,9 @@ const DATA_CENTER_BLOCKS = [
 /** A Cassandra reader's answer with the data centers it read dropped: the reader the gate must not count. */
 function withoutDataCenters(options: unknown): unknown {
   const { replication } = options as { readonly replication?: object };
-  return replication === undefined ? options : { ...(options as object), replication: { ...replication, dataCenters: undefined } };
+  return replication === undefined
+    ? options
+    : { ...(options as object), replication: { ...replication, dataCenters: undefined } };
 }
 
 /**
@@ -250,7 +250,10 @@ function dataCenterReasonsIn(text: string): RegExp[] {
  */
 const DATA_CENTER_COMMENTS = [
   { file: 'tests/util/ConfigReaderRegistry.ts', holding: '`replication.data-centers` under both Cassandra blocks' },
-  { file: 'src/persistence/journals/CassandraPluginOptions.ts', holding: '`replication.data-centers` is the one leaf outside the gate' },
+  {
+    file: 'src/persistence/journals/CassandraPluginOptions.ts',
+    holding: '`replication.data-centers` is the one leaf outside the gate',
+  },
 ] as const;
 
 /**
@@ -340,8 +343,7 @@ function expectOnePatternEach(
     expect(refusals[index]!.map(String), `"${passage}" is to be refused by one pattern alone`).toHaveLength(1);
   });
   for (const pattern of patterns) {
-    expect(refusals.filter((refused) => refused.includes(pattern)).length, `${pattern} refuses no passage of its own`)
-      .toBe(1);
+    expect(refusals.filter((refused) => refused.includes(pattern)).length, `${pattern} refuses no passage of its own`).toBe(1);
   }
 }
 
@@ -411,8 +413,7 @@ type KindGap = {
 const KIND_EXCEPTIONS = [
   {
     words: /\bbare count\b/,
-    covers: (gap: KindGap): boolean =>
-      (gap.kind === 'duration' || gap.kind === 'size') && typeof gap.shipsAs === 'number',
+    covers: (gap: KindGap): boolean => (gap.kind === 'duration' || gap.kind === 'size') && typeof gap.shipsAs === 'number',
   },
   { words: /\b[Ff]ractions?\b/, covers: (gap: KindGap): boolean => gap.kind === 'fraction' },
 ] as const;
@@ -425,7 +426,8 @@ function gatePerturbations(): LeafPerturbation[] {
   return [
     ...leafPaths(tree).map((leaf) => perturbationFor(leaf, literalAt(leaf))),
     ...[...UNPUBLISHED_LEAVES].map(([leaf, unpublished]) =>
-      introductionFor(leaf, unpublished.value, unpublished.reason, unpublished.override)),
+      introductionFor(leaf, unpublished.value, unpublished.reason, unpublished.override),
+    ),
   ];
 }
 
@@ -450,9 +452,8 @@ function scanKinds(): { readonly gaps: readonly KindGap[]; readonly caught: read
       const baseline = baselineOf({ label: accessor, read }, reference);
       if (baseline.outcome.kind === 'threw') continue;
       const verdict = observeLeaf(perturbation, [baseline]);
-      const failsTheGate = verdict.kindMismatches.length > 0
-        || verdict.offKindAcceptedBy.length > 0
-        || verdict.observedBy.length === 0;
+      const failsTheGate =
+        verdict.kindMismatches.length > 0 || verdict.offKindAcceptedBy.length > 0 || verdict.observedBy.length === 0;
       (failsTheGate ? caught : gaps).push({ leaf, kind, shipsAs, accessor });
     }
   }
@@ -493,18 +494,19 @@ function firstExceptionWord(sentence: string): number {
  * with the exception the getter has to be counted under.  A word deleted, or
  * narrowed until it matches nothing, leaves its passage counting no getter.
  */
-const ONE_EXCEPTION_WORD_EACH: ReadonlyArray<{ readonly passage: string; readonly exception: string; readonly getter: string }> = [
-  {
-    passage: 'A reader of another kind fails it, with one exception: a fraction read as a size, through `getBytes`.',
-    exception: 'fraction',
-    getter: 'getBytes',
-  },
-  {
-    passage: 'A reader of another kind fails it, except a size shipped as a bare count and read with `getInt`.',
-    exception: 'bare count',
-    getter: 'getInt',
-  },
-];
+const ONE_EXCEPTION_WORD_EACH: ReadonlyArray<{ readonly passage: string; readonly exception: string; readonly getter: string }> =
+  [
+    {
+      passage: 'A reader of another kind fails it, with one exception: a fraction read as a size, through `getBytes`.',
+      exception: 'fraction',
+      getter: 'getBytes',
+    },
+    {
+      passage: 'A reader of another kind fails it, except a size shipped as a bare count and read with `getInt`.',
+      exception: 'bare count',
+      getter: 'getInt',
+    },
+  ];
 
 /**
  * The getters the kind sentence names as exceptions, by the exception whose
@@ -513,7 +515,10 @@ const ONE_EXCEPTION_WORD_EACH: ReadonlyArray<{ readonly passage: string; readonl
  * an example of what fails is not counted.  Getters named before any
  * exception's words come back as unassigned.
  */
-function namedExceptions(sentence: string): { readonly named: ReadonlyArray<ReadonlySet<string>>; readonly unassigned: readonly string[] } {
+function namedExceptions(sentence: string): {
+  readonly named: ReadonlyArray<ReadonlySet<string>>;
+  readonly unassigned: readonly string[];
+} {
   const named = KIND_EXCEPTIONS.map(() => new Set<string>());
   const unassigned: string[] = [];
   const at = firstExceptionWord(sentence);
@@ -529,16 +534,18 @@ function namedExceptions(sentence: string): { readonly named: ReadonlyArray<Read
 
 describe('AGENTS.md describes the dead-key gate as it is (#1425)', () => {
   test('the ConfigKeys rule names the gate, its registry, its tables and the consumer pin', () => {
-    expect(codeSpansOf(keysRule())).toEqual(expect.arrayContaining([
-      'tests/unit/config/NoDeadConfigKeys.test.ts',
-      'tests/util/ConfigReaderRegistry.ts',
-      'contexts',
-      'PERTURBATION_OVERRIDES',
-      'UNPUBLISHED_LEAVES',
-      'KNOWN_DEAD_KEYS',
-      'tests/unit/config/ConsumersReadThroughRegisteredReaders.test.ts',
-      ...OUTSIDE_THE_GATE,
-    ]));
+    expect(codeSpansOf(keysRule())).toEqual(
+      expect.arrayContaining([
+        'tests/unit/config/NoDeadConfigKeys.test.ts',
+        'tests/util/ConfigReaderRegistry.ts',
+        'contexts',
+        'PERTURBATION_OVERRIDES',
+        'UNPUBLISHED_LEAVES',
+        'KNOWN_DEAD_KEYS',
+        'tests/unit/config/ConsumersReadThroughRegisteredReaders.test.ts',
+        ...OUTSIDE_THE_GATE,
+      ]),
+    );
   });
 
   test('it says a refusal is not a read', () => {
@@ -558,8 +565,9 @@ describe('AGENTS.md describes the dead-key gate as it is (#1425)', () => {
     // Guards the guard: the scan reaches the gate's leaves, and it does catch
     // a reader of another kind — getInt on a duration that carries its unit.
     expect(gaps.length + caught.length).toBeGreaterThan(1000);
-    expect(caught.some((pair) => pair.kind === 'duration' && typeof pair.shipsAs === 'string' && pair.accessor === 'getInt'))
-      .toBe(true);
+    expect(
+      caught.some((pair) => pair.kind === 'duration' && typeof pair.shipsAs === 'string' && pair.accessor === 'getInt'),
+    ).toBe(true);
 
     const unworded = gaps.filter((gap) => !KIND_EXCEPTIONS.some((exception) => exception.covers(gap)));
     expect(
@@ -617,14 +625,14 @@ describe('AGENTS.md describes the dead-key gate as it is (#1425)', () => {
 
   test('every setting it says the gate leaves out is outside it', () => {
     const named = settingsNamedOutside(keysRule());
-    const gated = named.flatMap((setting) => gatedKeys
-      .filter((key) => key === `actor-ts.${setting}` || key.endsWith(`.${setting}`)
-        || key.startsWith(`actor-ts.${setting}.`))
-      .map((key) => `${setting} (the gate changes ${key})`));
+    const gated = named.flatMap((setting) =>
+      gatedKeys
+        .filter((key) => key === `actor-ts.${setting}` || key.endsWith(`.${setting}`) || key.startsWith(`actor-ts.${setting}.`))
+        .map((key) => `${setting} (the gate changes ${key})`),
+    );
 
     expect(named.length).toBeGreaterThan(0);
-    expect(gated, 'AGENTS.md says the gate leaves these out, and it changes them now: drop them from that sentence')
-      .toEqual([]);
+    expect(gated, 'AGENTS.md says the gate leaves these out, and it changes them now: drop them from that sentence').toEqual([]);
   });
 
   test('replication.data-centers needs only an entry: given an override and a context, the gate observes it', () => {
@@ -640,21 +648,27 @@ describe('AGENTS.md describes the dead-key gate as it is (#1425)', () => {
     for (const { block, read, leaf, selector } of DATA_CENTER_BLOCKS) {
       const networkTopology = { [selector]: 'network-topology-strategy' };
       const keeps = baselineOf({ label: `${block} under network-topology-strategy`, read, overlay: networkTopology }, reference);
-      const drops = baselineOf({
-        label: `${block} dropping its data centers`,
-        read: (config) => withoutDataCenters(read(config)),
-        overlay: networkTopology,
-      }, reference);
+      const drops = baselineOf(
+        {
+          label: `${block} dropping its data centers`,
+          read: (config) => withoutDataCenters(read(config)),
+          overlay: networkTopology,
+        },
+        reference,
+      );
       const unselected = baselineOf({ label: `${block} under the default class`, read }, reference);
 
       const inferred = observeLeaf(introductionFor(leaf, first, 'a list of data centers'), [keeps]);
       expect(inferred.observedBy, `${block}: the gate's own second list is one the reader takes now`).toEqual([]);
 
       const verdict = observeLeaf(introductionFor(leaf, first, 'a list of data centers', second), [keeps, drops, unselected]);
-      expect(verdict.observedBy, `${block}: only the reader that keeps the data centers answers to them`)
-        .toEqual([keeps.probe.label]);
-      expect(verdict.refusedBy.some((refusal) => refusal.startsWith(`${unselected.probe.label}:`)),
-        `${block}: the reader takes data centers without the context that selects their class`).toBe(true);
+      expect(verdict.observedBy, `${block}: only the reader that keeps the data centers answers to them`).toEqual([
+        keeps.probe.label,
+      ]);
+      expect(
+        verdict.refusedBy.some((refusal) => refusal.startsWith(`${unselected.probe.label}:`)),
+        `${block}: the reader takes data centers without the context that selects their class`,
+      ).toBe(true);
     }
   });
 
@@ -662,14 +676,17 @@ describe('AGENTS.md describes the dead-key gate as it is (#1425)', () => {
     const account = ruleParagraphNaming('`replication.data-centers`');
     expect(account).toMatch(/\bgap\b/i);
     expect(codeSpansOf(account)).toEqual(expect.arrayContaining(['UNPUBLISHED_LEAVES', 'override', 'contexts']));
-    expect(dataCenterReasonsIn(account).map(String), 'AGENTS.md says the gate lacks a value for replication.data-centers')
-      .toEqual([]);
+    expect(
+      dataCenterReasonsIn(account).map(String),
+      'AGENTS.md says the gate lacks a value for replication.data-centers',
+    ).toEqual([]);
   });
 
   test('neither comment beside the code gives replication.data-centers the reason AGENTS.md retired', () => {
-    const giving = DATA_CENTER_COMMENTS
-      .map(({ file, holding }) => ({ file, reasons: dataCenterReasonsIn(commentParagraphHolding(file, holding)).map(String) }))
-      .filter(({ reasons }) => reasons.length > 0);
+    const giving = DATA_CENTER_COMMENTS.map(({ file, holding }) => ({
+      file,
+      reasons: dataCenterReasonsIn(commentParagraphHolding(file, holding)).map(String),
+    })).filter(({ reasons }) => reasons.length > 0);
     expect(giving, 'these say the gate lacks a value for replication.data-centers').toEqual([]);
   });
 
@@ -684,15 +701,19 @@ describe('AGENTS.md describes the dead-key gate as it is (#1425)', () => {
     expect(gatePassages).toContain(keysRule());
     expect(gatePassages.filter((passage) => constantsSection().includes(passage)).length).toBeGreaterThan(0);
     for (const passage of passages) {
-      expect(retiredWordingIn(passage).map(String), `AGENTS.md still describes the gate's old text search: ${passage.slice(0, 90)}…`)
-        .toEqual([]);
+      expect(
+        retiredWordingIn(passage).map(String),
+        `AGENTS.md still describes the gate's old text search: ${passage.slice(0, 90)}…`,
+      ).toEqual([]);
     }
   });
 
   test('the retired wording it is held to is refused, every pattern on a passage of its own', () => {
     for (const shape of RETIRED_CONSTANTS_RULE_SHAPES) {
-      expect(retiredWordingIn(shape).length, `the retired-wording check lets this through: ${shape.slice(0, 90)}…`)
-        .toBeGreaterThan(0);
+      expect(
+        retiredWordingIn(shape).length,
+        `the retired-wording check lets this through: ${shape.slice(0, 90)}…`,
+      ).toBeGreaterThan(0);
     }
     expectOnePatternEach(
       [...RETIRED_CLAIMS, ...RETIRED_SEARCH_WORDS, ...RETIRED_CONFIG_KEYS_WORDS],
@@ -707,14 +728,20 @@ describe('AGENTS.md describes the dead-key gate as it is (#1425)', () => {
   });
 
   test('either word an exception opens with counts its getter, under the exception the passage names', () => {
-    expectOnePatternEach(EXCEPTION_WORDS, ONE_EXCEPTION_WORD_EACH.map(({ passage }) => passage), exceptionWordsIn);
+    expectOnePatternEach(
+      EXCEPTION_WORDS,
+      ONE_EXCEPTION_WORD_EACH.map(({ passage }) => passage),
+      exceptionWordsIn,
+    );
     for (const { passage, exception, getter } of ONE_EXCEPTION_WORD_EACH) {
       const index = KIND_EXCEPTIONS.findIndex((candidate) => candidate.words.test(exception));
       expect(index, `"${exception}" names no entry of KIND_EXCEPTIONS`).toBeGreaterThan(-1);
       const { named, unassigned } = namedExceptions(passage);
       expect(unassigned, `"${passage}" names a getter before its exception`).toEqual([]);
-      expect(named.map((getters) => [...getters]), `"${passage}" counts ${getter} under "${exception}" alone`)
-        .toEqual(KIND_EXCEPTIONS.map((_, position) => (position === index ? [getter] : [])));
+      expect(
+        named.map((getters) => [...getters]),
+        `"${passage}" counts ${getter} under "${exception}" alone`,
+      ).toEqual(KIND_EXCEPTIONS.map((_, position) => (position === index ? [getter] : [])));
     }
   });
 
@@ -724,10 +751,8 @@ describe('AGENTS.md describes the dead-key gate as it is (#1425)', () => {
     // registered reader leaves its leaf unread, which the gate reports.
     const rule = constantsSection().find((passage) => gatePassages.includes(passage));
     expect(rule, 'the Constants subsection no longer says what becomes of a moved ConfigKeys read').toBeDefined();
-    expect(codeSpansOf(rule!)).toEqual(expect.arrayContaining([
-      'tests/util/ConfigReaderRegistry.ts',
-      'bun run typecheck:dev',
-      'NoDeadConfigKeys',
-    ]));
+    expect(codeSpansOf(rule!)).toEqual(
+      expect.arrayContaining(['tests/util/ConfigReaderRegistry.ts', 'bun run typecheck:dev', 'NoDeadConfigKeys']),
+    );
   });
 });

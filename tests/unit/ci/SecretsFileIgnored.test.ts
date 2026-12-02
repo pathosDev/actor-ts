@@ -43,19 +43,19 @@ function ruleFor(path: string): string | null {
 }
 
 describe('the default secrets file stays out of version control — #1546', () => {
-  test.each([
-    [DEFAULT_SECRETS_CONF_FILENAME],
-    [`examples/config/${DEFAULT_SECRETS_CONF_FILENAME}`],
-  ])('%s is ignored by the root .gitignore, by name', (path) => {
-    const rule = ruleFor(path);
-    expect(rule, `${path} is not ignored`).not.toBeNull();
-    // `.gitignore:<line>:secrets.conf` — the root file, and the bare name,
-    // so the rule matches at any depth and is not a negation.
-    const [source, line, pattern] = rule!.split(':');
-    expect(source).toBe('.gitignore');
-    expect(Number(line)).toBeGreaterThan(0);
-    expect(pattern).toBe(DEFAULT_SECRETS_CONF_FILENAME);
-  });
+  test.each([[DEFAULT_SECRETS_CONF_FILENAME], [`examples/config/${DEFAULT_SECRETS_CONF_FILENAME}`]])(
+    '%s is ignored by the root .gitignore, by name',
+    (path) => {
+      const rule = ruleFor(path);
+      expect(rule, `${path} is not ignored`).not.toBeNull();
+      // `.gitignore:<line>:secrets.conf` — the root file, and the bare name,
+      // so the rule matches at any depth and is not a negation.
+      const [source, line, pattern] = rule!.split(':');
+      expect(source).toBe('.gitignore');
+      expect(Number(line)).toBeGreaterThan(0);
+      expect(pattern).toBe(DEFAULT_SECRETS_CONF_FILENAME);
+    },
+  );
 
   test('a configuration file an example ships is not ignored with it', () => {
     // What a broader pattern — `*.conf` — would take along: the sample
@@ -65,17 +65,17 @@ describe('the default secrets file stays out of version control — #1546', () =
 });
 
 describe('the default .env file stays out of version control — #1785', () => {
-  test.each([
-    [DEFAULT_ENVIRONMENT_FILENAME],
-    [`examples/config/${DEFAULT_ENVIRONMENT_FILENAME}`],
-  ])('%s is ignored by the root .gitignore, by name', (path) => {
-    const rule = ruleFor(path);
-    expect(rule, `${path} is not ignored`).not.toBeNull();
-    const [source, line, pattern] = rule!.split(':');
-    expect(source).toBe('.gitignore');
-    expect(Number(line)).toBeGreaterThan(0);
-    expect(pattern).toBe(DEFAULT_ENVIRONMENT_FILENAME);
-  });
+  test.each([[DEFAULT_ENVIRONMENT_FILENAME], [`examples/config/${DEFAULT_ENVIRONMENT_FILENAME}`]])(
+    '%s is ignored by the root .gitignore, by name',
+    (path) => {
+      const rule = ruleFor(path);
+      expect(rule, `${path} is not ignored`).not.toBeNull();
+      const [source, line, pattern] = rule!.split(':');
+      expect(source).toBe('.gitignore');
+      expect(Number(line)).toBeGreaterThan(0);
+      expect(pattern).toBe(DEFAULT_ENVIRONMENT_FILENAME);
+    },
+  );
 
   test('a sample env file under another name stays addable', () => {
     expect(ruleFor('examples/config/layers/example.env')).toBeNull();

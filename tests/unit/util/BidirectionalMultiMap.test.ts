@@ -142,7 +142,10 @@ describe('BidirectionalMultiMap (#1037)', () => {
   });
 
   test('clear empties both directions', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['sport', 'grace']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['sport', 'grace'],
+    ]);
     map.clear();
     expect(map.size).toBe(0);
     expect(map.hasLeft('news')).toBe(false);
@@ -168,7 +171,10 @@ describe('BidirectionalMultiMap participant pruning (#1037)', () => {
   });
 
   test('a participant with partners left over survives the delete', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['news', 'grace']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['news', 'grace'],
+    ]);
     map.delete('news', 'ada');
 
     expect(map.hasLeft('news')).toBe(true);
@@ -345,7 +351,10 @@ describe('BidirectionalMultiMap.deleteLeft / deleteRight (#1037)', () => {
   });
 
   test('deleteLeft on the only participant empties the relation entirely', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['news', 'grace']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['news', 'grace'],
+    ]);
     expect(map.deleteLeft('news')).toBe(true);
     expect(map.size).toBe(0);
     expect([...map.rights()]).toEqual([]);
@@ -355,8 +364,14 @@ describe('BidirectionalMultiMap.deleteLeft / deleteRight (#1037)', () => {
 
 describe('BidirectionalMultiMap iteration (#1037)', () => {
   test('spreads and iterates as [left, right] pairs', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['news', 'grace']]);
-    expect([...map]).toEqual([['news', 'ada'], ['news', 'grace']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['news', 'grace'],
+    ]);
+    expect([...map]).toEqual([
+      ['news', 'ada'],
+      ['news', 'grace'],
+    ]);
   });
 
   test('lefts and rights list participants once each, in insertion order', () => {
@@ -382,7 +397,9 @@ describe('BidirectionalMultiMap iteration (#1037)', () => {
   test('forEach honours thisArg', () => {
     const map = new BidirectionalMultiMap([['news', 'ada']]);
     const context = { calls: 0 };
-    map.forEach(function (this: typeof context) { this.calls++; }, context);
+    map.forEach(function (this: typeof context) {
+      this.calls++;
+    }, context);
     expect(context.calls).toBe(1);
   });
 
@@ -394,7 +411,10 @@ describe('BidirectionalMultiMap iteration (#1037)', () => {
 
 describe('BidirectionalMultiMap.inverse (#1037)', () => {
   test('reads the relation the other way round', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['sport', 'ada']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['sport', 'ada'],
+    ]);
     const inverse = map.inverse();
 
     expect([...inverse.get('ada')]).toEqual(['news', 'sport']);
@@ -424,7 +444,10 @@ describe('BidirectionalMultiMap.inverse (#1037)', () => {
   });
 
   test('a deleteLeft through the view clears both directions', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['sport', 'ada']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['sport', 'ada'],
+    ]);
     expect(map.inverse().deleteLeft('ada')).toBe(true);
 
     expect(map.size).toBe(0);
@@ -478,7 +501,10 @@ describe('BidirectionalMultiMap.inverse (#1037)', () => {
 
 describe('BidirectionalMultiMap JSON round-trip (#1037)', () => {
   test('toJSON writes an adjacency list under a discriminating kind', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['news', 'grace']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['news', 'grace'],
+    ]);
     expect(map.toJSON()).toEqual({
       kind: 'BidirectionalMultiMap',
       entries: [['news', ['ada', 'grace']]],
@@ -486,7 +512,10 @@ describe('BidirectionalMultiMap JSON round-trip (#1037)', () => {
   });
 
   test('fromJSON rebuilds both directions', () => {
-    const map = new BidirectionalMultiMap([['news', 'ada'], ['sport', 'ada']]);
+    const map = new BidirectionalMultiMap([
+      ['news', 'ada'],
+      ['sport', 'ada'],
+    ]);
     const restored = BidirectionalMultiMap.fromJSON(map.toJSON());
 
     // Never written to the wire — if this answers, it was genuinely rebuilt.
@@ -502,19 +531,19 @@ describe('BidirectionalMultiMap JSON round-trip (#1037)', () => {
   });
 
   test('fromJSON rejects a payload of the wrong kind', () => {
-    expect(() => BidirectionalMultiMap.fromJSON({ kind: 'Nope', entries: [] } as never))
-      .toThrow(/unexpected kind/);
+    expect(() => BidirectionalMultiMap.fromJSON({ kind: 'Nope', entries: [] } as never)).toThrow(/unexpected kind/);
   });
 
   test('fromJSON rejects entries that are not an array', () => {
-    expect(() => BidirectionalMultiMap.fromJSON({ kind: 'BidirectionalMultiMap', entries: {} } as never))
-      .toThrow(/must be an array of rows/);
+    expect(() => BidirectionalMultiMap.fromJSON({ kind: 'BidirectionalMultiMap', entries: {} } as never)).toThrow(
+      /must be an array of rows/,
+    );
   });
 
   test('fromJSON rejects a row that is not [left, right[]]', () => {
-    expect(() => BidirectionalMultiMap.fromJSON(
-      { kind: 'BidirectionalMultiMap', entries: [['news', 'ada']] } as never,
-    )).toThrow(/\[left, right\[\]\]/);
+    expect(() => BidirectionalMultiMap.fromJSON({ kind: 'BidirectionalMultiMap', entries: [['news', 'ada']] } as never)).toThrow(
+      /\[left, right\[\]\]/,
+    );
   });
 
   test('a __proto__ participant stays an ordinary key and reaches no prototype', () => {
@@ -531,7 +560,10 @@ describe('BidirectionalMultiMap JSON round-trip (#1037)', () => {
   test('duplicate rows in the payload are idempotent', () => {
     const restored = BidirectionalMultiMap.fromJSON<string, string>({
       kind: 'BidirectionalMultiMap',
-      entries: [['news', ['ada', 'ada']], ['news', ['ada']]],
+      entries: [
+        ['news', ['ada', 'ada']],
+        ['news', ['ada']],
+      ],
     });
     expect(restored.size).toBe(1);
     expectConsistent(restored);

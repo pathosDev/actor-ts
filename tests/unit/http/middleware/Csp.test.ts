@@ -9,7 +9,10 @@ const run = (mw: Middleware, handlerHeaders?: Record<string, string>): Promise<H
   Promise.resolve(mw(request, async () => ({ status: Status.OK, body: 'x', headers: handlerHeaders })));
 /** Drive the middleware over a `next` that throws — the idiomatic short-circuit. */
 const rethrownBy = (mw: Middleware, error: unknown): Promise<unknown> =>
-  Promise.resolve(mw(request, () => Promise.reject(error))).then(() => null, (rethrown: unknown) => rethrown);
+  Promise.resolve(mw(request, () => Promise.reject(error))).then(
+    () => null,
+    (rethrown: unknown) => rethrown,
+  );
 
 const DEFAULT_CSP =
   "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' https: 'unsafe-inline'; "
@@ -23,17 +26,23 @@ describe('contentSecurityPolicy', () => {
   });
 
   test('withoutDefaults emits only the given directives', async () => {
-    const options = CspOptions.create().withoutDefaults().withDirectives({ defaultSrc: ["'none'"] });
+    const options = CspOptions.create()
+      .withoutDefaults()
+      .withDirectives({ defaultSrc: ["'none'"] });
     const response = await run(contentSecurityPolicy(options));
     expect(response.headers?.['content-security-policy']).toBe("default-src 'none'");
   });
 
   test('a user directive overrides the baseline; [] removes it', async () => {
-    const options = CspOptions.create().withDirectives({ scriptSrc: ["'self'", 'https://cdn.example'], upgradeInsecureRequests: false, objectSrc: [] });
+    const options = CspOptions.create().withDirectives({
+      scriptSrc: ["'self'", 'https://cdn.example'],
+      upgradeInsecureRequests: false,
+      objectSrc: [],
+    });
     const response = await run(contentSecurityPolicy(options));
     const csp = response.headers?.['content-security-policy'] ?? '';
     expect(csp).toContain("script-src 'self' https://cdn.example");
-    expect(csp).not.toContain('object-src');            // removed via []
+    expect(csp).not.toContain('object-src'); // removed via []
     expect(csp).not.toContain('upgrade-insecure-requests');
   });
 

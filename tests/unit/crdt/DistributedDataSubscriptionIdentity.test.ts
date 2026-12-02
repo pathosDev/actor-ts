@@ -46,9 +46,7 @@ afterEach(async () => {
 });
 
 async function startNode(name: string, port: number): Promise<Cluster> {
-  const options = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   const clusterOptions = ClusterOptions.create()
@@ -73,7 +71,9 @@ describe('a callback subscription belongs to its function and key', () => {
     await data.getAsync(KEY, { consistency: 'local' });
 
     const seen: number[] = [];
-    const listener = (counter: GCounter): void => { seen.push(counter.value()); };
+    const listener = (counter: GCounter): void => {
+      seen.push(counter.value());
+    };
     const unsubscribeFirst = data.subscribe<GCounter>(KEY, listener);
     data.subscribe<GCounter>(KEY, listener);
     // Two replays — each `subscribe` asked for the current value — and no
@@ -98,7 +98,9 @@ describe('a callback subscription belongs to its function and key', () => {
     const data = node.system.extension(DistributedDataId).start(node);
 
     const seen: number[] = [];
-    const listener = (counter: GCounter): void => { seen.push(counter.value()); };
+    const listener = (counter: GCounter): void => {
+      seen.push(counter.value());
+    };
     const unsubscribeFirst = data.subscribe<GCounter>(KEY, listener);
     unsubscribeFirst();
     const unsubscribeSecond = data.subscribe<GCounter>(KEY, listener);
@@ -124,7 +126,9 @@ describe('a callback subscription belongs to its function and key', () => {
     const data = node.system.extension(DistributedDataId).start(node);
 
     const seen: number[] = [];
-    const listener = (counter: GCounter): void => { seen.push(counter.value()); };
+    const listener = (counter: GCounter): void => {
+      seen.push(counter.value());
+    };
     let unsubscribeListener: () => void = () => {};
     let resubscribed = false;
     data.subscribe<GCounter>(KEY, () => {

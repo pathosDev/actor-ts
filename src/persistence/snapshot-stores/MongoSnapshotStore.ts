@@ -54,7 +54,7 @@ export class MongoSnapshotStore extends MongoStore implements SnapshotStore {
   private readonly serializer?: SerializerSource;
 
   constructor(options: MongoSnapshotStoreOptions = {}) {
-    const resolvedOptions = (options as MongoSnapshotStoreOptionsType);
+    const resolvedOptions = options as MongoSnapshotStoreOptionsType;
     new MongoSnapshotStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MongoSnapshotStore',
@@ -96,7 +96,11 @@ export class MongoSnapshotStore extends MongoStore implements SnapshotStore {
     // Best-effort prune — outside the write's catch on purpose.  See the
     // retention note on `SnapshotStore.save`.
     if (this.keepN > 0) {
-      try { await this.prune(database, persistenceId); } catch { /* swallow */ }
+      try {
+        await this.prune(database, persistenceId);
+      } catch {
+        /* swallow */
+      }
     }
     return { persistenceId, sequenceNr: seq, state, timestamp: now };
   }
@@ -104,11 +108,7 @@ export class MongoSnapshotStore extends MongoStore implements SnapshotStore {
   async loadLatest<S>(persistenceId: string, _options?: PersistenceOptions): Promise<Option<Snapshot<S>>> {
     assertStringPersistenceId(persistenceId, 'MongoSnapshotStore.loadLatest');
     const { database } = await this.ensureOpen();
-    const [document] = await this.snapshots(database)
-      .find({ persistenceId })
-      .sort({ sequenceNr: -1 })
-      .limit(1)
-      .toArray();
+    const [document] = await this.snapshots(database).find({ persistenceId }).sort({ sequenceNr: -1 }).limit(1).toArray();
     return document ? some(toSnapshot<S>(document, this.serializer)) : none;
   }
 
@@ -147,7 +147,7 @@ export class MongoSnapshotStore extends MongoStore implements SnapshotStore {
       .skip(this.keepN)
       .limit(1)
       .toArray();
-    if (!cutoff) return;   // fewer than keepN snapshots — nothing to prune
+    if (!cutoff) return; // fewer than keepN snapshots — nothing to prune
     await this.snapshots(database).deleteMany({
       persistenceId,
       sequenceNr: { $lte: Number(cutoff.sequenceNr) },

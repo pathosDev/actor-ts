@@ -88,23 +88,23 @@ export function shardRegionRegistered(cluster: Cluster, typeName: string): () =>
 }
 
 /** Why the region for `typeName` is not registered, in the words an operator reading `/ready` needs. */
-function notRegisteredDetail(
-  typeName: string,
-  regionRunning: boolean,
-  refusal: ShardRegionRegistrationRefused | null,
-): string {
+function notRegisteredDetail(typeName: string, regionRunning: boolean, refusal: ShardRegionRegistrationRefused | null): string {
   if (!regionRunning) {
     return `no shard region for '${typeName}' is running on this node: it was never started here, or it has stopped`;
   }
   if (refusal !== null) {
-    return `the coordinator refused this node's region for '${typeName}': this node is configured with `
+    return (
+      `the coordinator refused this node's region for '${typeName}': this node is configured with `
       + `${refusal.regionNumShards} shards and the coordinator governs the type with ${refusal.coordinatorNumShards}. `
       + `It stays out of rotation until ${ConfigKeys.sharding.numberOfShards} agrees; a leader change lifts `
-      + 'the refusal, and the next coordinator decides again';
+      + 'the refusal, and the next coordinator decides again'
+    );
   }
-  return `the shard region for '${typeName}' is running and not registered with the coordinator yet: `
+  return (
+    `the shard region for '${typeName}' is running and not registered with the coordinator yet: `
     + 'a region registers after it starts, after the coordinator evicts it, and after a leader change lifts '
-    + 'a refusal';
+    + 'a refusal'
+  );
 }
 
 /* -------------------------- composable checks (#1541) -------------------------- */
@@ -133,11 +133,7 @@ export type AskRespondsOptions<R> = ReadinessProbeOptions & {
  * Resolved through `system.actorSelection(path).resolveOne`, so the path is
  * anything a selection takes, `/user/ingest` included.
  */
-export function actorAlive(
-  system: ActorSystem,
-  path: string,
-  options: ReadinessProbeOptions = {},
-): HealthCheckFunction {
+export function actorAlive(system: ActorSystem, path: string, options: ReadinessProbeOptions = {}): HealthCheckFunction {
   const name = options.name ?? `actor:${path}`;
   const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
   return async () => {

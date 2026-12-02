@@ -73,7 +73,9 @@ class AuthorshipCounter extends ReplicatedEventSourcedActor<Command, Event, Stat
   readonly persistenceId = PERSISTENCE_ID;
   readonly applied: number[] = [];
 
-  initialState(): State { return { value: 0 }; }
+  initialState(): State {
+    return { value: 0 };
+  }
 
   onEvent(state: State, event: Event): State {
     this.applied.push(event.n);
@@ -85,10 +87,14 @@ class AuthorshipCounter extends ReplicatedEventSourcedActor<Command, Event, Stat
   }
 
   /** Tight enough that a cross-node subscription propagates inside the test. */
-  protected override pubsubGossipIntervalMs(): number { return 25; }
+  protected override pubsubGossipIntervalMs(): number {
+    return 25;
+  }
 
   /** `replicaId` is protected-by-convention only; the tests need to read it. */
-  get replica(): string { return this.replicaId; }
+  get replica(): string {
+    return this.replicaId;
+  }
 }
 
 /**
@@ -102,7 +108,9 @@ class RegionCounter extends AuthorshipCounter {
   /** Whether this instance overrides the check at all. */
   static mapRegions = true;
 
-  override get replicaId(): string { return 'eu-west'; }
+  override get replicaId(): string {
+    return 'eu-west';
+  }
 
   protected override isAuthorizedAuthor(replica: string, origin: NodeAddress): boolean {
     if (!RegionCounter.mapRegions) return super.isAuthorizedAuthor(replica, origin);
@@ -121,19 +129,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string): void {
     this.sink.records.push({ level, message });
   }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 type Replica = {
@@ -172,16 +194,14 @@ async function startReplica(
     .withGossipIntervalMs(30);
   const cluster = await Cluster.join(system, clusterOptions);
   let instance: AuthorshipCounter | null = null;
-  const ref = system.spawn(
-    () => {
-      const created = make();
-      instance = created;
-      return created as unknown as Actor<Command>;
-    },
-    'counter',
-  );
+  const ref = system.spawn(() => {
+    const created = make();
+    instance = created;
+    return created as unknown as Actor<Command>;
+  }, 'counter');
   await awaitCondition(() => instance !== null && instance.replica.length > 0, {
-    ...WAIT, label: `${systemName}@h:${port}: the replica was constructed`,
+    ...WAIT,
+    label: `${systemName}@h:${port}: the replica was constructed`,
   });
   return { system, cluster, ref, instance: instance!, journal, logger };
 }
@@ -193,9 +213,7 @@ async function stopReplica(replica: Replica): Promise<void> {
 
 /** Deliver on the replication topic, as the mediator does for an origin-subscriber. */
 function deliverOnTopic(replica: Replica, envelope: unknown, sendingNode: string): void {
-  replica.ref.tell(
-    new PubSubEnvelope(TOPIC, envelope, NodeAddress.parse(sendingNode)) as unknown as Command,
-  );
+  replica.ref.tell(new PubSubEnvelope(TOPIC, envelope, NodeAddress.parse(sendingNode)) as unknown as Command);
 }
 
 /**
@@ -231,7 +249,8 @@ function envelopeFrom(author: string, amount: number, sequence: number): Replica
 async function drainWithSentinel(replica: Replica, marker: number): Promise<void> {
   replica.ref.tell({ kind: 'add', n: marker });
   await awaitCondition(() => replica.instance.applied.includes(marker), {
-    ...WAIT, label: `the sentinel add(${marker}) was folded, so every earlier message is handled`,
+    ...WAIT,
+    label: `the sentinel add(${marker}) was folded, so every earlier message is handled`,
   });
 }
 
@@ -243,10 +262,10 @@ describe('replicated envelope authorship — the honest path (#706)', () => {
     const alpha = await startReplica('authorship-pair', 70_601);
     const beta = await startReplica('authorship-pair', 70_602, ['authorship-pair@h:70601']);
     try {
-      await awaitCondition(
-        () => alpha.cluster.upMembers().length === 2 && beta.cluster.upMembers().length === 2,
-        { ...WAIT, label: 'both replicas see a two-member cluster' },
-      );
+      await awaitCondition(() => alpha.cluster.upMembers().length === 2 && beta.cluster.upMembers().length === 2, {
+        ...WAIT,
+        label: 'both replicas see a two-member cluster',
+      });
 
       // Re-published until it lands: the subscription has to reach alpha's
       // mediator by gossip first, and a publish that runs before it does is
@@ -256,14 +275,14 @@ describe('replicated envelope authorship — the honest path (#706)', () => {
           alpha.ref.tell({ kind: 'add', n: 7 });
           return beta.instance.applied.includes(7);
         },
-        { ...WAIT, label: "beta folded an event alpha authored" },
+        { ...WAIT, label: 'beta folded an event alpha authored' },
       );
 
       // Not just folded — attributed, and journalled under alpha's replica id,
       // which is the value the whole check is about.
       const journalled = await beta.journal.read<ReplicatedEventEnvelope<Event>>(PERSISTENCE_ID, 1);
       const fromAlpha = journalled.filter((entry) => entry.event.replica === alpha.instance.replica);
-      expect(fromAlpha.length, "beta kept no event authored by alpha").toBeGreaterThan(0);
+      expect(fromAlpha.length, 'beta kept no event authored by alpha').toBeGreaterThan(0);
       expect(warningsMatching(beta, 'dropped a remote envelope')).toEqual([]);
     } finally {
       await stopReplica(beta);
@@ -273,7 +292,7 @@ describe('replicated envelope authorship — the honest path (#706)', () => {
 });
 
 describe('replicated envelope authorship — impersonation (#706)', () => {
-  test('a member may not publish under another replica\'s id', async () => {
+  test("a member may not publish under another replica's id", async () => {
     const victim = 'authorship-victim@h:70698';
     const attacker = 'authorship-attacker@h:70699';
     const replica = await startReplica('authorship-impersonate', 70_611);
@@ -293,10 +312,9 @@ describe('replicated envelope authorship — impersonation (#706)', () => {
         replica.instance.applied,
         'an event attributed to a replica the sending node does not speak for was folded',
       ).not.toContain(1_111);
-      expect(
-        replica.instance.applied,
-        "the victim's own event was refused too — the check does not discriminate",
-      ).toContain(2_222);
+      expect(replica.instance.applied, "the victim's own event was refused too — the check does not discriminate").toContain(
+        2_222,
+      );
 
       const refusals = warningsMatching(replica, 'may not be written by');
       expect(refusals.length, 'the impersonation was dropped silently').toBe(1);
@@ -372,10 +390,9 @@ describe('replicated envelope authorship — a replica id that is not a node add
         mapped.instance.applied,
         'the mapped node was refused, so the override cannot express a region deployment',
       ).toContain(5_555);
-      expect(
-        mapped.instance.applied,
-        'any node could write as us-east — the mapping is not being consulted',
-      ).not.toContain(6_666);
+      expect(mapped.instance.applied, 'any node could write as us-east — the mapping is not being consulted').not.toContain(
+        6_666,
+      );
       expect(warningsMatching(mapped, 'may not be written by').length).toBe(1);
     } finally {
       RegionCounter.mapRegions = true;

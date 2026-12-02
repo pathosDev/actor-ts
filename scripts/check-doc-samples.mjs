@@ -283,8 +283,7 @@ export function classify(typescriptFences) {
     if (!DECLARES_IMPORT.test(source) || CLASS_MEMBER_FRAGMENT.test(source)) fragments.push(fence);
     else if (source.includes('…') || ELIDED.test(source) || COMMENT_AS_EXPRESSION_BODY.test(source)) {
       elided.push(fence);
-    }
-    else if (marker) exempt.push({ ...fence, reason: marker[1].trim() });
+    } else if (marker) exempt.push({ ...fence, reason: marker[1].trim() });
     else compiled.push({ ...fence, source });
   }
   return { fragments, elided, exempt, compiled };
@@ -324,7 +323,10 @@ export function namesFromImportClause(clause) {
 /** Names bound by a destructuring pattern, honouring `key: local` and defaults. */
 export function namesFromPattern(pattern) {
   const out = [];
-  for (const part of pattern.replace(/^[{[]/, '').replace(/[}\]]$/, '').split(',')) {
+  for (const part of pattern
+    .replace(/^[{[]/, '')
+    .replace(/[}\]]$/, '')
+    .split(',')) {
     const piece = part.split('=')[0] ?? '';
     const renamed = piece.split(':');
     const target = (renamed[renamed.length - 1] ?? '').trim();
@@ -392,17 +394,19 @@ export function importsOf(source) {
 /** One import statement that binds exactly `descriptor.local`. */
 export function importStatementFor(descriptor) {
   const keyword = descriptor.typeOnly ? 'import type' : 'import';
-  const clause = descriptor.kind === 'namespace'
-    ? `* as ${descriptor.local}`
-    : descriptor.kind === 'default'
-      ? descriptor.local
-      : descriptor.imported === descriptor.local
-        ? `{ ${descriptor.local} }`
-        : `{ ${descriptor.imported} as ${descriptor.local} }`;
+  const clause =
+    descriptor.kind === 'namespace'
+      ? `* as ${descriptor.local}`
+      : descriptor.kind === 'default'
+        ? descriptor.local
+        : descriptor.imported === descriptor.local
+          ? `{ ${descriptor.local} }`
+          : `{ ${descriptor.imported} as ${descriptor.local} }`;
   return `${keyword} ${clause} from '${descriptor.specifier}';`;
 }
 /** `const enum` first: a bare `const` alternative would capture `enum` as the name. */
-const DECLARATION = /^(?:export\s+(?:default\s+)?)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:const\s+enum|function\s*\*?|class|interface|enum|namespace|type|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
+const DECLARATION =
+  /^(?:export\s+(?:default\s+)?)?(?:declare\s+)?(?:abstract\s+)?(?:async\s+)?(?:const\s+enum|function\s*\*?|class|interface|enum|namespace|type|const|let|var)\s+([A-Za-z_$][\w$]*)/gm;
 const DESTRUCTURING = /^(?:export\s+)?(?:const|let|var)\s*([{[][\s\S]*?[}\]])\s*(?::[\s\S]*?)?=/gm;
 
 /**
@@ -496,10 +500,7 @@ export function continuityPrologue(carried) {
   if (imports.length === 0 && opaque.length === 0) {
     return '// (nothing carried from an earlier fence on this page)';
   }
-  const parts = [
-    ...imports.map(importStatementFor),
-    ...opaque.map((name) => `declare var ${name}: any; type ${name} = any;`),
-  ];
+  const parts = [...imports.map(importStatementFor), ...opaque.map((name) => `declare var ${name}: any; type ${name} = any;`)];
   return `${parts.join(' ')} // carried from earlier fences on this page`;
 }
 
@@ -620,9 +621,10 @@ export function parseDiagnostics(output, emitted, pageOf) {
       // and must not be re-based onto a line the author never wrote.
       line: generatedLine <= PROLOGUE_LINES ? null : pageLineOf(fence, generatedLine),
       column: Number(column),
-      where: generatedLine <= PROLOGUE_LINES
-        ? `${pageOf(fence)} (continuity prologue)`
-        : `${pageOf(fence)}:${pageLineOf(fence, generatedLine)}:${column}`,
+      where:
+        generatedLine <= PROLOGUE_LINES
+          ? `${pageOf(fence)} (continuity prologue)`
+          : `${pageOf(fence)}:${pageLineOf(fence, generatedLine)}:${column}`,
     });
   }
   return out;
@@ -714,8 +716,10 @@ export function outDirectoryRefusal(out, root = ROOT) {
   const fromRoot = relative(root, resolve(root, out));
   if (fromRoot === '') return 'it is the repository root itself, which the run would empty before writing into it';
   if (fromRoot === '..' || fromRoot.startsWith(`..${sep}`) || isAbsolute(fromRoot)) {
-    return 'it lies outside the repository, where the generated tsconfig resolves neither actor-ts nor the node types, '
-      + 'so the compile would check no fence';
+    return (
+      'it lies outside the repository, where the generated tsconfig resolves neither actor-ts nor the node types, '
+      + 'so the compile would check no fence'
+    );
   }
   return null;
 }
@@ -822,7 +826,9 @@ function runTypescript(configPath) {
     console.error(`\nthe compiler did not run to completion: ${incomplete}.`);
     const tail = output.trimEnd().split(/\r?\n/).slice(-20);
     if (tail.join('') !== '') console.error(`\nIts last output:\n\n${tail.map((line) => `  ${line}`).join('\n')}`);
-    console.error('\nNo fence has a verdict: a compile that ended early reports no diagnostics, which reads as every fence being clean.');
+    console.error(
+      '\nNo fence has a verdict: a compile that ended early reports no diagnostics, which reads as every fence being clean.',
+    );
     process.exit(2);
   }
   return result.status === 0 ? '' : output;
@@ -834,14 +840,14 @@ async function main() {
   const out = resolve(ROOT, options.out);
   const refusal = outDirectoryRefusal(options.out);
   if (refusal !== null) {
-    console.error(`--out=${options.out} is refused: ${refusal}. Point it at a directory inside the repository, such as ${DEFAULT_OUT}.`);
+    console.error(
+      `--out=${options.out} is refused: ${refusal}. Point it at a directory inside the repository, such as ${DEFAULT_OUT}.`,
+    );
     process.exit(2);
   }
 
   const pages = markdownFiles(docs);
-  const typescriptFences = pages
-    .flatMap(fencesOf)
-    .filter((fence) => fence.language === 'ts' || fence.language === 'typescript');
+  const typescriptFences = pages.flatMap(fencesOf).filter((fence) => fence.language === 'ts' || fence.language === 'typescript');
   const { fragments, elided, exempt, compiled } = classify(typescriptFences);
 
   const pageOf = (fence) => relative(ROOT, fence.file).split(sep).join('/');
@@ -910,25 +916,26 @@ async function main() {
   const manifest = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
   /** Posix-style hop from the generated tree back up to the repository root. */
   const toRoot = relative(out, ROOT).split(sep).join('/') || '.';
-  const tsconfig = (include) => `${JSON.stringify(
-    {
-      extends: `${toRoot}/tsconfig.json`,
-      compilerOptions: {
-        // `types: ["node"]` where the build config has `[]`: a doc sample is
-        // allowed to print to the console or read an env var, and the build's
-        // empty list exists to keep those globals out of the published `.d.ts`,
-        // which nothing here emits.
-        types: ['node'],
-        lib: ['ES2022', 'DOM', 'DOM.Iterable'],
-        noEmit: true,
-        rootDir: toRoot,
-        paths: exportsPaths(manifest, toRoot),
+  const tsconfig = (include) =>
+    `${JSON.stringify(
+      {
+        extends: `${toRoot}/tsconfig.json`,
+        compilerOptions: {
+          // `types: ["node"]` where the build config has `[]`: a doc sample is
+          // allowed to print to the console or read an env var, and the build's
+          // empty list exists to keep those globals out of the published `.d.ts`,
+          // which nothing here emits.
+          types: ['node'],
+          lib: ['ES2022', 'DOM', 'DOM.Iterable'],
+          noEmit: true,
+          rootDir: toRoot,
+          paths: exportsPaths(manifest, toRoot),
+        },
+        include,
       },
-      include,
-    },
-    null,
-    2,
-  )}\n`;
+      null,
+      2,
+    )}\n`;
 
   const configPath = join(out, 'tsconfig.json');
   writeFileSync(configPath, tsconfig(['./*.ts']), 'utf8');
@@ -946,8 +953,9 @@ async function main() {
     const broken = new Set(syntax.map((diagnostic) => diagnostic.file));
     const remaining = [...emitted.keys()].filter((name) => !broken.has(name));
     writeFileSync(configPath, tsconfig(remaining.map((name) => `./${name}`)), 'utf8');
-    semantic = parseDiagnostics(runTypescript(configPath), emitted, pageOf)
-      .filter((diagnostic) => !isSyntaxError(diagnostic.code));
+    semantic = parseDiagnostics(runTypescript(configPath), emitted, pageOf).filter(
+      (diagnostic) => !isSyntaxError(diagnostic.code),
+    );
   }
 
   const vocabulary = actorTsVocabulary(typescriptFences);
@@ -991,8 +999,8 @@ async function main() {
   for (const failure of failures) console.error(`  ${failure.where}  ${failure.code}: ${failure.message}`);
   console.error(
     '\nEach location is a real page and line. Fix the sample, or — if it is '
-    + 'deliberately not compilable — mark its fence ```ts no-compile with a reason. '
-    + 'Run with --report for the per-code and per-page tallies a sweep is planned from.',
+      + 'deliberately not compilable — mark its fence ```ts no-compile with a reason. '
+      + 'Run with --report for the per-code and per-page tallies a sweep is planned from.',
   );
   process.exit(1);
 }

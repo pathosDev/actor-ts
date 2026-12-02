@@ -56,7 +56,10 @@ describe('requestTimeout', () => {
   });
 
   test('a late handler rejection after timeout does not surface as unhandled', async () => {
-    const response = await requestTimeout(10)(request, async () => { await delay(50, null); throw new Error('late'); });
+    const response = await requestTimeout(10)(request, async () => {
+      await delay(50, null);
+      throw new Error('late');
+    });
     expect(response.status).toBe(Status.ServiceUnavailable);
     // give the late rejection time to fire; the middleware swallows it.
     await delay(80, null);
@@ -89,7 +92,9 @@ describe('requestTimeout', () => {
   test('the ceiling itself is a deadline that does not fire early', async () => {
     // The inclusive side of the bound: the largest value a timer holds is a
     // real deadline, so a handler well inside it answers for itself.
-    const response = await requestTimeout(MAX_TIMER_DELAY_MS)(request, async () => delay(30, { status: Status.OK, body: 'in time' }));
+    const response = await requestTimeout(MAX_TIMER_DELAY_MS)(request, async () =>
+      delay(30, { status: Status.OK, body: 'in time' }),
+    );
     expect(response.status).toBe(Status.OK);
   });
 });
@@ -102,7 +107,8 @@ describe('requestTimeout', () => {
  * there.
  */
 describe('requestTimeout — the deadline it answers at, once compile() resolved it (#1487)', () => {
-  const endpointDeadline = (route: Route, config?: Config): number | undefined => compile(route, [], config)[0]!.requestDeadlineMs;
+  const endpointDeadline = (route: Route, config?: Config): number | undefined =>
+    compile(route, [], config)[0]!.requestDeadlineMs;
 
   test('the resolved middleware carries the merged deadline: options over the configuration over the built-in', () => {
     const config = Config.parseString('actor-ts.http.request-timeout.deadline = 2s');

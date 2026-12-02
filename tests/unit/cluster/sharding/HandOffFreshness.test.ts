@@ -28,10 +28,7 @@ import { InMemoryTransport } from '../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { StartShardingOptions } from '../../../../src/cluster/sharding/StartShardingOptions.js';
 import { hashShardId } from '../../../../src/cluster/sharding/ShardAllocator.js';
-import {
-  AuthenticatedShardingMessage,
-  type ShardingMessage,
-} from '../../../../src/cluster/sharding/ShardingProtocol.js';
+import { AuthenticatedShardingMessage, type ShardingMessage } from '../../../../src/cluster/sharding/ShardingProtocol.js';
 import { SystemGroups, shardRegionName, systemActorPath } from '../../../../src/internal/SystemPaths.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import type { ActorRef } from '../../../../src/ActorRef.js';
@@ -60,7 +57,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type Victim = {
@@ -86,10 +85,20 @@ let running: Victim | null = null;
 const transports: InMemoryTransport[] = [];
 
 afterEach(async () => {
-  await Promise.all(transports.splice(0).map((t) => t.shutdown().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    transports.splice(0).map((t) =>
+      t.shutdown().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -101,9 +110,7 @@ afterEach(async () => {
  * pushed out of the run, so every `HandOff` a case sees is one it caused.
  */
 async function startVictim(systemName: string, port: number): Promise<Victim> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -144,8 +151,9 @@ async function startVictim(systemName: string, port: number): Promise<Victim> {
 function tellAsCoordinator(victim: Victim, message: ShardingMessage | Record<string, unknown>): void {
   const resolved = victim.system._resolvePath(regionSegments(victim.system.name, TYPE_NAME));
   if (resolved.isNone()) throw new Error('region actor not found');
-  (resolved.value as ActorRef<ShardingMessage | AuthenticatedShardingMessage>)
-    .tell(new AuthenticatedShardingMessage(victim.cluster.selfAddress, message as ShardingMessage));
+  (resolved.value as ActorRef<ShardingMessage | AuthenticatedShardingMessage>).tell(
+    new AuthenticatedShardingMessage(victim.cluster.selfAddress, message as ShardingMessage),
+  );
 }
 
 function actorOf<T>(victim: Victim, segments: string[]): T {
@@ -158,17 +166,14 @@ function actorOf<T>(victim: Victim, segments: string[]): T {
 }
 
 function coordinatorTokens(victim: Victim): Map<number, number> {
-  return actorOf<{ readonly shardTokens: Map<number, number> }>(
-    victim, coordinatorSegments(victim.system.name, TYPE_NAME),
-  ).shardTokens;
+  return actorOf<{ readonly shardTokens: Map<number, number> }>(victim, coordinatorSegments(victim.system.name, TYPE_NAME))
+    .shardTokens;
 }
 
 function entityIsUp(victim: Victim): boolean {
-  return victim.system._resolvePath([
-    ...regionSegments(victim.system.name, TYPE_NAME),
-    `shard-${victim.shardId}`,
-    `entity-${ENTITY_ID}`,
-  ]).isSome();
+  return victim.system
+    ._resolvePath([...regionSegments(victim.system.name, TYPE_NAME), `shard-${victim.shardId}`, `entity-${ENTITY_ID}`])
+    .isSome();
 }
 
 function homeOn(victim: Victim, node: NodeAddress, region: string, token: number): Record<string, unknown> {
@@ -188,7 +193,9 @@ async function claimant(name: string, port: number): Promise<Claimant> {
   const address = new NodeAddress(name, 'h', port);
   const transport = new InMemoryTransport(address);
   const received: WireMessage[] = [];
-  transport.setHandler((_from, message) => { received.push(message); });
+  transport.setHandler((_from, message) => {
+    received.push(message);
+  });
   await transport.start();
   transports.push(transport);
   return {
@@ -300,10 +307,9 @@ describe('HandOff freshness token: the region (#1214)', () => {
     tellAsCoordinator(victim, homeOn(victim, victim.cluster.selfAddress, victim.regionPath, fromPreviousCoordinator));
 
     tellAsCoordinator(victim, { kind: 'sharding.RegistrationRequest', coordinator: victim.coordinatorPath });
-    await awaitCondition(
-      () => (coordinatorTokens(victim).get(victim.shardId) ?? 0) >= fromPreviousCoordinator,
-      { label: 'the coordinator took the reported token as its floor' },
-    );
+    await awaitCondition(() => (coordinatorTokens(victim).get(victim.shardId) ?? 0) >= fromPreviousCoordinator, {
+      label: 'the coordinator took the reported token as its floor',
+    });
   });
 });
 
@@ -321,7 +327,7 @@ describe('HandOff freshness token: the coordinator (#1214)', () => {
 
     const tokens = handOffsTo(stale).map((body) => body.token);
     for (const token of tokens) expect(Number.isSafeInteger(token)).toBe(true);
-    expect((tokens[1] as number)).toBeGreaterThan(tokens[0] as number);
+    expect(tokens[1] as number).toBeGreaterThan(tokens[0] as number);
     // No lower than the clock: what outdates a frame a previous coordinator sent
     // and no region has seen yet.
     expect(tokens[0] as number).toBeGreaterThanOrEqual(before);

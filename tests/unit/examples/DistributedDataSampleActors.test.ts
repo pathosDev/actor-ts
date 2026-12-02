@@ -116,8 +116,7 @@ function recordSubscriptions(data: DistributedDataHandle): SubscribeCall[] {
   return calls;
 }
 
-const callsFor = (calls: readonly SubscribeCall[], key: string): SubscribeCall[] =>
-  calls.filter((call) => call.key === key);
+const callsFor = (calls: readonly SubscribeCall[], key: string): SubscribeCall[] => calls.filter((call) => call.key === key);
 
 /** An ORSet holding `elements`, as another replica wrote them — what a notification would carry. */
 const orSetOf = (...elements: string[]): ORSet<string> =>
@@ -156,7 +155,9 @@ describe('ChatRoomDirectoryActor', () => {
     const directory = node.system.spawn(ChatRoomDirectoryActor, 'chat-room-directory');
     const session = new TestProbe(node.system);
     directory.tell({ kind: 'Subscribe', ref: session });
-    await settled(node.data, async () => { await roomsListed(node, directory); });
+    await settled(node.data, async () => {
+      await roomsListed(node, directory);
+    });
     expect(await roomsListed(node, directory)).toEqual(sorted(DEFAULT_ROOMS));
     session.clearInbox();
     return { node, subscriptions, directory, session };
@@ -249,7 +250,7 @@ describe('OnlineUsersActor', () => {
   const subscribe = (onlineUsers: ActorRef<OnlineUsersCommand>, room: string, session: TestProbe): void =>
     onlineUsers.tell({ kind: 'Subscribe', room, ref: session });
 
-  test('a DistributedDataChanged for a room key tells that room\'s sessions UsersChanged, and no other room\'s', async () => {
+  test("a DistributedDataChanged for a room key tells that room's sessions UsersChanged, and no other room's", async () => {
     const { node, onlineUsers, roundTrip } = await spawnOnlineUsers('dd-sample-online-a');
     const general = new TestProbe(node.system);
     const random = new TestProbe(node.system);
@@ -299,7 +300,7 @@ describe('OnlineUsersActor', () => {
     expect(await second.receiveOne()).toEqual({ kind: 'UsersChanged', room: 'general', users: ['alice'] });
   });
 
-  test('subscribes its own ref once per room, and unsubscribes when the room\'s last session leaves', async () => {
+  test("subscribes its own ref once per room, and unsubscribes when the room's last session leaves", async () => {
     const { node, subscriptions, onlineUsers, roundTrip } = await spawnOnlineUsers('dd-sample-online-c');
     const first = new TestProbe(node.system);
     const second = new TestProbe(node.system);
@@ -322,7 +323,7 @@ describe('OnlineUsersActor', () => {
     expect(general[0]!.unsubscribed).toBe(1);
   });
 
-  test('a notification queued before a room\'s last session left is dropped, and the actor carries on', async () => {
+  test("a notification queued before a room's last session left is dropped, and the actor carries on", async () => {
     const { node, subscriptions, onlineUsers, roundTrip } = await spawnOnlineUsers('dd-sample-online-d');
     const general = new TestProbe(node.system);
     const random = new TestProbe(node.system);
@@ -376,7 +377,7 @@ describe('ReadReceiptsActor', () => {
   const subscribe = (readReceipts: ActorRef<ReadReceiptsCommand>, room: string, session: TestProbe): void =>
     readReceipts.tell({ kind: 'Subscribe', room, ref: session });
 
-  test('a DistributedDataChanged for a room key tells that room\'s sessions ReceiptsChanged, and no other room\'s', async () => {
+  test("a DistributedDataChanged for a room key tells that room's sessions ReceiptsChanged, and no other room's", async () => {
     const { node, readReceipts, roundTrip } = await spawnReadReceipts('dd-sample-receipts-a');
     const general = new TestProbe(node.system);
     const random = new TestProbe(node.system);
@@ -422,7 +423,7 @@ describe('ReadReceiptsActor', () => {
     expect(await second.receiveOne()).toEqual({ kind: 'ReceiptsChanged', room: 'general', receipts: { alice: 42 } });
   });
 
-  test('subscribes its own ref once per room, and unsubscribes when the room\'s last session leaves', async () => {
+  test("subscribes its own ref once per room, and unsubscribes when the room's last session leaves", async () => {
     const { node, subscriptions, readReceipts, roundTrip } = await spawnReadReceipts('dd-sample-receipts-c');
     const first = new TestProbe(node.system);
     const second = new TestProbe(node.system);
@@ -436,7 +437,8 @@ describe('ReadReceiptsActor', () => {
 
     readReceipts.tell({ kind: 'Update', room: 'general', username: 'alice', ts: 42 });
     await first.fishForMessage((m) =>
-      isDeepStrictEqual(m, { kind: 'ReceiptsChanged', room: 'general', receipts: { alice: 42 } }));
+      isDeepStrictEqual(m, { kind: 'ReceiptsChanged', room: 'general', receipts: { alice: 42 } }),
+    );
 
     readReceipts.tell({ kind: 'Unsubscribe', room: 'general', ref: first });
     await roundTrip();
@@ -446,7 +448,7 @@ describe('ReadReceiptsActor', () => {
     expect(general[0]!.unsubscribed).toBe(1);
   });
 
-  test('a notification queued before a room\'s last session left is dropped, and the actor carries on', async () => {
+  test("a notification queued before a room's last session left is dropped, and the actor carries on", async () => {
     const { node, subscriptions, readReceipts, roundTrip } = await spawnReadReceipts('dd-sample-receipts-d');
     const general = new TestProbe(node.system);
     const random = new TestProbe(node.system);
@@ -487,7 +489,7 @@ describe('VoicePresenceActor', () => {
   const subscribe = (voicePresence: ActorRef<VoicePresenceCommand>, key: string, session: TestProbe): void =>
     voicePresence.tell({ kind: 'Subscribe', key, ref: session });
 
-  test('a DistributedDataChanged for a key tells that key\'s sessions PresenceChanged, and no other key\'s', async () => {
+  test("a DistributedDataChanged for a key tells that key's sessions PresenceChanged, and no other key's", async () => {
     const { node, voicePresence, roundTrip } = await spawnVoicePresence('dd-sample-presence-a');
     const online = new TestProbe(node.system);
     const standup = new TestProbe(node.system);
@@ -534,7 +536,7 @@ describe('VoicePresenceActor', () => {
     expect(await second.receiveOne()).toEqual({ kind: 'PresenceChanged', key, users: ['alice'] });
   });
 
-  test('subscribes its own ref once per key, and unsubscribes when the key\'s last session leaves', async () => {
+  test("subscribes its own ref once per key, and unsubscribes when the key's last session leaves", async () => {
     const { node, subscriptions, voicePresence, roundTrip } = await spawnVoicePresence('dd-sample-presence-c');
     const first = new TestProbe(node.system);
     const second = new TestProbe(node.system);
@@ -547,8 +549,7 @@ describe('VoicePresenceActor', () => {
     expect(online[0]!.subscriber).toBe(voicePresence);
 
     voicePresence.tell({ kind: 'Add', key: ONLINE_USERS_KEY, username: 'alice' });
-    await first.fishForMessage((m) =>
-      isDeepStrictEqual(m, { kind: 'PresenceChanged', key: ONLINE_USERS_KEY, users: ['alice'] }));
+    await first.fishForMessage((m) => isDeepStrictEqual(m, { kind: 'PresenceChanged', key: ONLINE_USERS_KEY, users: ['alice'] }));
 
     voicePresence.tell({ kind: 'Unsubscribe', key: ONLINE_USERS_KEY, ref: first });
     await roundTrip();
@@ -558,7 +559,7 @@ describe('VoicePresenceActor', () => {
     expect(online[0]!.unsubscribed).toBe(1);
   });
 
-  test('a notification queued before a key\'s last session left is dropped, and the actor carries on', async () => {
+  test("a notification queued before a key's last session left is dropped, and the actor carries on", async () => {
     const { node, subscriptions, voicePresence, roundTrip } = await spawnVoicePresence('dd-sample-presence-d');
     const online = new TestProbe(node.system);
     const standup = new TestProbe(node.system);

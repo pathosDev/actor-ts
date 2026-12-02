@@ -14,11 +14,7 @@ import {
   JournalRememberEntitiesStore,
   type RememberEvent,
 } from '../../../../../src/cluster/index.js';
-import {
-  JournalError,
-  type CassandraClientLike,
-  type CassandraRowResult,
-} from '../../../../../src/persistence/index.js';
+import { JournalError, type CassandraClientLike, type CassandraRowResult } from '../../../../../src/persistence/index.js';
 import { InMemoryJournal } from '../../../../../src/persistence/journals/InMemoryJournal.js';
 import { FakeCassandraClient } from '../../persistence/FakeCassandraClient.js';
 
@@ -36,8 +32,7 @@ function makeStore(): {
   return { store, client };
 }
 
-const sortById = (events: RememberEvent[]): RememberEvent[] =>
-  [...events].sort((a, b) => a.entityId.localeCompare(b.entityId));
+const sortById = (events: RememberEvent[]): RememberEvent[] => [...events].sort((a, b) => a.entityId.localeCompare(b.entityId));
 
 type ExecuteOptions = { prepare?: boolean; consistency?: number };
 
@@ -81,15 +76,23 @@ class LifecycleClient extends FakeCassandraClient {
   readonly firstCreate: Promise<void>;
   private readonly failingConnects: ReadonlySet<number>;
   private failNextCreate: boolean;
-  private markConnecting: () => void = () => { /* replaced below */ };
-  private markCreating: () => void = () => { /* replaced below */ };
+  private markConnecting: () => void = () => {
+    /* replaced below */
+  };
+  private markCreating: () => void = () => {
+    /* replaced below */
+  };
 
   constructor(failures: LifecycleClientFailures = {}) {
     super();
     this.failingConnects = new Set(failures.connects ?? []);
     this.failNextCreate = failures.firstCreate === true;
-    this.firstConnect = new Promise<void>((resolve) => { this.markConnecting = resolve; });
-    this.firstCreate = new Promise<void>((resolve) => { this.markCreating = resolve; });
+    this.firstConnect = new Promise<void>((resolve) => {
+      this.markConnecting = resolve;
+    });
+    this.firstCreate = new Promise<void>((resolve) => {
+      this.markCreating = resolve;
+    });
   }
 
   override async connect(): Promise<void> {
@@ -144,9 +147,7 @@ class OwningCassandraRememberEntitiesStore extends CassandraRememberEntitiesStor
   private readonly creating: Promise<void> | undefined;
 
   constructor(newClient: () => LifecycleClient, creating?: Promise<void>) {
-    const storeOptions = CassandraRememberEntitiesStoreOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('sharding');
+    const storeOptions = CassandraRememberEntitiesStoreOptions.create().withContactPoints(['fake']).withKeyspace('sharding');
     super(storeOptions);
     this.newClient = newClient;
     this.creating = creating;
@@ -163,7 +164,9 @@ class OwningCassandraRememberEntitiesStore extends CassandraRememberEntitiesStor
 /** A promise the test settles by hand — how a step is held in flight without a timer. */
 function heldOpen(): { readonly held: Promise<void>; readonly release: () => void } {
   let release!: () => void;
-  const held = new Promise<void>((resolve) => { release = resolve; });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   return { held, release };
 }
 
@@ -220,14 +223,12 @@ describe('CassandraRememberEntitiesStore — append / load round-trip', () => {
     const { store } = makeStore();
     await store.append('orders', { kind: 'started', shardId: 0, entityId: 'a' });
     await store.append('orders', { kind: 'started', shardId: 1, entityId: 'b' });
-    await store.append('users',  { kind: 'started', shardId: 0, entityId: 'u1' });
+    await store.append('users', { kind: 'started', shardId: 0, entityId: 'u1' });
 
     await store.clear('orders');
 
     expect(await store.load('orders')).toEqual([]);
-    expect(sortById(await store.load('users'))).toEqual([
-      { kind: 'started', shardId: 0, entityId: 'u1' },
-    ]);
+    expect(sortById(await store.load('users'))).toEqual([{ kind: 'started', shardId: 0, entityId: 'u1' }]);
 
     await store.close();
   });
@@ -251,9 +252,7 @@ describe('CassandraRememberEntitiesStore — append / load round-trip', () => {
 // `qualified()`, so both doors needed the guard the sibling Cassandra stores
 // have always had.
 describe('CassandraRememberEntitiesStore validates its identifiers (#615)', () => {
-  const storeWith = (
-    keyspace: string, table?: string, autoCreateTables = true,
-  ): CassandraRememberEntitiesStore => {
+  const storeWith = (keyspace: string, table?: string, autoCreateTables = true): CassandraRememberEntitiesStore => {
     const storeOptions = CassandraRememberEntitiesStoreOptions.create()
       .withContactPoints(['fake'])
       .withKeyspace(keyspace)
@@ -265,8 +264,7 @@ describe('CassandraRememberEntitiesStore validates its identifiers (#615)', () =
 
   test('the auto-create path rejects a hostile table name', async () => {
     const store = storeWith('sharding', 'remember_entities) WITH x --');
-    await expect(store.append('orders', { kind: 'started', shardId: 0, entityId: 'a' }))
-      .rejects.toThrow(/identifier/);
+    await expect(store.append('orders', { kind: 'started', shardId: 0, entityId: 'a' })).rejects.toThrow(/identifier/);
     await store.close();
   });
 
@@ -274,10 +272,8 @@ describe('CassandraRememberEntitiesStore validates its identifiers (#615)', () =
     // `autoCreateTables: false` skips rememberEntitiesDdl entirely, so this
     // reaches `qualified()` — the one string all four statements share.
     const store = storeWith('sharding', 'remember_entities (a) VALUES (?) USING TTL 1 --', false);
-    await expect(store.append('orders', { kind: 'started', shardId: 0, entityId: 'a' }))
-      .rejects.toThrow(/identifier/);
-    await expect(store.append('orders', { kind: 'stopped', shardId: 0, entityId: 'a' }))
-      .rejects.toThrow(/identifier/);
+    await expect(store.append('orders', { kind: 'started', shardId: 0, entityId: 'a' })).rejects.toThrow(/identifier/);
+    await expect(store.append('orders', { kind: 'stopped', shardId: 0, entityId: 'a' })).rejects.toThrow(/identifier/);
     await expect(store.load('orders')).rejects.toThrow(/identifier/);
     await expect(store.clear('orders')).rejects.toThrow(/identifier/);
     await store.close();
@@ -292,8 +288,7 @@ describe('CassandraRememberEntitiesStore validates its identifiers (#615)', () =
   test('rememberEntitiesDdl rejects an injected keyspace or table', () => {
     expect(() => rememberEntitiesDdl({ keyspace: 'app;DROP KEYSPACE x' })).toThrow(/identifier/);
     expect(() => rememberEntitiesDdl({ keyspace: 'app', table: 't) WITH x --' })).toThrow(/identifier/);
-    expect(rememberEntitiesDdl({ keyspace: 'app', table: 'remembered' }))
-      .toMatch(/^CREATE TABLE IF NOT EXISTS app\.remembered/);
+    expect(rememberEntitiesDdl({ keyspace: 'app', table: 'remembered' })).toMatch(/^CREATE TABLE IF NOT EXISTS app\.remembered/);
   });
 });
 
@@ -337,7 +332,7 @@ describe('CassandraRememberEntitiesStore — oracle equivalence with JournalReme
     for (const entity of journalEvents) {
       const key = `${entity.shardId}|${entity.entityId}`;
       if (entity.kind === 'started') journalSet.add(key);
-      else                      journalSet.delete(key);
+      else journalSet.delete(key);
     }
 
     expect(cassandraSet).toEqual(journalSet);
@@ -389,8 +384,10 @@ describe('CassandraRememberEntitiesStore — one start() at a time (#1491)', () 
     ]);
 
     expect(client.connects).toBe(1);
-    expect(createStatements(client).map((statement) => statement.split(' ').slice(0, 2).join(' ')))
-      .toEqual(['CREATE KEYSPACE', 'CREATE TABLE']);
+    expect(createStatements(client).map((statement) => statement.split(' ').slice(0, 2).join(' '))).toEqual([
+      'CREATE KEYSPACE',
+      'CREATE TABLE',
+    ]);
     await store.close();
   });
 
@@ -465,10 +462,8 @@ describe('CassandraRememberEntitiesStore — start() and close() (found while #1
 
     const statementsBefore = client.log.length;
     await expect(store.load('orders')).rejects.toThrow(closedMessage);
-    await expect(store.append('orders', { kind: 'started', shardId: 0, entityId: 'b' }))
-      .rejects.toThrow(closedMessage);
-    await expect(store.append('orders', { kind: 'stopped', shardId: 0, entityId: 'a' }))
-      .rejects.toThrow(closedMessage);
+    await expect(store.append('orders', { kind: 'started', shardId: 0, entityId: 'b' })).rejects.toThrow(closedMessage);
+    await expect(store.append('orders', { kind: 'stopped', shardId: 0, entityId: 'a' })).rejects.toThrow(closedMessage);
     await expect(store.clear('orders')).rejects.toThrow(closedMessage);
     expect(client.log.length).toBe(statementsBefore);
   });
@@ -542,7 +537,10 @@ describe('CassandraRememberEntitiesStore — close() racing a start() (found whi
     const creating = heldOpen();
     const store = new OwningCassandraRememberEntitiesStore(() => client, creating.held);
 
-    const starting = store.start().then(() => 'started', (e: unknown) => (e as Error).message);
+    const starting = store.start().then(
+      () => 'started',
+      (e: unknown) => (e as Error).message,
+    );
     // `created` fills synchronously: the start is inside createClient now.
     expect(store.created).toHaveLength(1);
     const closing = store.close();
@@ -560,7 +558,10 @@ describe('CassandraRememberEntitiesStore — close() racing a start() (found whi
     client.heldConnect = connecting.held;
     const store = new OwningCassandraRememberEntitiesStore(() => client);
 
-    const starting = store.start().then(() => 'started', (e: unknown) => (e as Error).message);
+    const starting = store.start().then(
+      () => 'started',
+      (e: unknown) => (e as Error).message,
+    );
     // Close only once the start has created the client and reached its connect.
     await client.firstConnect;
     const closing = store.close();
@@ -582,7 +583,10 @@ describe('CassandraRememberEntitiesStore — close() racing a start() (found whi
     client.heldCreate = schema.held;
     const store = new OwningCassandraRememberEntitiesStore(() => client);
 
-    const starting = store.start().then(() => 'started', (e: unknown) => (e as Error).message);
+    const starting = store.start().then(
+      () => 'started',
+      (e: unknown) => (e as Error).message,
+    );
     await client.firstCreate;
     const closing = store.close();
     schema.release();
@@ -600,15 +604,17 @@ describe('CassandraRememberEntitiesStore — close() racing a start() (found whi
     client.heldCreate = keyspace.held;
     const store = storeOver(client, true);
 
-    const starting = store.start().then(() => 'started', (e: unknown) => (e as Error).message);
+    const starting = store.start().then(
+      () => 'started',
+      (e: unknown) => (e as Error).message,
+    );
     await client.firstCreate;
     const closing = store.close();
     keyspace.release();
     await closing;
 
     expect(await starting).toBe(closedMessage);
-    expect(createStatements(client).map((statement) => statement.split(' ').slice(0, 2).join(' ')))
-      .toEqual(['CREATE KEYSPACE']);
+    expect(createStatements(client).map((statement) => statement.split(' ').slice(0, 2).join(' '))).toEqual(['CREATE KEYSPACE']);
   });
 });
 
@@ -648,10 +654,12 @@ async function sendEveryDataPathStatement(store: CassandraRememberEntitiesStore)
 
 /** The options each data-path statement went out with, keyed by its shape. */
 function dataPathOptions(client: RecordingCassandraClient): Record<string, Array<ExecuteOptions | undefined>> {
-  return Object.fromEntries(Object.entries(dataPathStatements).map(([shape, pattern]) => [
-    shape,
-    client.sent.filter((sent) => pattern.test(sent.statement)).map((sent) => sent.options),
-  ]));
+  return Object.fromEntries(
+    Object.entries(dataPathStatements).map(([shape, pattern]) => [
+      shape,
+      client.sent.filter((sent) => pattern.test(sent.statement)).map((sent) => sent.options),
+    ]),
+  );
 }
 
 /** The options the schema statements went out with. */

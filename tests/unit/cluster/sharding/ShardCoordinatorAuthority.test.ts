@@ -64,7 +64,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type Victim = {
@@ -83,13 +85,16 @@ type Victim = {
  * merely had nobody left to tell.
  */
 type CoordinatorState = {
-  readonly regions: Map<string, {
-    readonly node: NodeAddress;
-    readonly path: string;
-    readonly shards: Set<number>;
-    readonly lastSeenAtMs: number;
-    readonly lastHeartbeatAtMs: number | null;
-  }>;
+  readonly regions: Map<
+    string,
+    {
+      readonly node: NodeAddress;
+      readonly path: string;
+      readonly shards: Set<number>;
+      readonly lastSeenAtMs: number;
+      readonly lastHeartbeatAtMs: number | null;
+    }
+  >;
   readonly shardHome: Map<number, string>;
 };
 
@@ -97,10 +102,20 @@ let running: Victim | null = null;
 const transports: InMemoryTransport[] = [];
 
 afterEach(async () => {
-  await Promise.all(transports.splice(0).map((t) => t.shutdown().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    transports.splice(0).map((t) =>
+      t.shutdown().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -112,9 +127,7 @@ afterEach(async () => {
  * and every attacker address is a different one.
  */
 async function startVictim(systemName: string, port: number): Promise<Victim> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -138,9 +151,7 @@ async function startVictim(systemName: string, port: number): Promise<Victim> {
     cluster,
     region: region as Victim['region'],
     regionPath: systemActorPath(systemName, SystemGroups.clusterSharding, shardRegionName(TYPE_NAME)),
-    coordinatorPath: systemActorPath(
-      systemName, SystemGroups.clusterSharding, `coordinator-${TYPE_NAME}`,
-    ),
+    coordinatorPath: systemActorPath(systemName, SystemGroups.clusterSharding, `coordinator-${TYPE_NAME}`),
     shardId: hashShardId(ENTITY_ID, NUM_SHARDS),
   };
   running = victim;
@@ -156,7 +167,9 @@ async function startVictim(systemName: string, port: number): Promise<Victim> {
 /** A bare transport that speaks the wire under its own identity. */
 async function attacker(name: string, port: number): Promise<InMemoryTransport> {
   const transport = new InMemoryTransport(new NodeAddress(name, 'h', port));
-  transport.setHandler(() => { /* the attacker ignores replies */ });
+  transport.setHandler(() => {
+    /* the attacker ignores replies */
+  });
   await transport.start();
   transports.push(transport);
   return transport;
@@ -167,14 +180,19 @@ async function attacker(name: string, port: number): Promise<InMemoryTransport> 
  * statistics arm, where the harm is the coordinator *dialling* an
  * attacker-named address rather than anything it writes down.
  */
-async function recorder(name: string, port: number): Promise<{
+async function recorder(
+  name: string,
+  port: number,
+): Promise<{
   address: NodeAddress;
   received: WireMessage[];
 }> {
   const address = new NodeAddress(name, 'h', port);
   const transport = new InMemoryTransport(address);
   const received: WireMessage[] = [];
-  transport.setHandler((_from, message) => { received.push(message); });
+  transport.setHandler((_from, message) => {
+    received.push(message);
+  });
   await transport.start();
   transports.push(transport);
   return { address, received };
@@ -207,11 +225,9 @@ function registeredNodes(victim: Victim): string[] {
 }
 
 function entityIsUp(victim: Victim): boolean {
-  return victim.system._resolvePath([
-    ...regionSegments(victim.system.name, TYPE_NAME),
-    `shard-${victim.shardId}`,
-    `entity-${ENTITY_ID}`,
-  ]).isSome();
+  return victim.system
+    ._resolvePath([...regionSegments(victim.system.name, TYPE_NAME), `shard-${victim.shardId}`, `entity-${ENTITY_ID}`])
+    .isSome();
 }
 
 describe('ShardCoordinator sender authority (#712)', () => {
@@ -380,10 +396,7 @@ describe('ShardCoordinator sender authority (#712)', () => {
     const victim = await startVictim('coordinator-hosted', 47_372);
     const evil = await attacker('evil-hosted', 47_373);
 
-    const outOfRange = [
-      ...Array.from({ length: 4_000 }, () => NUM_SHARDS + 3),
-      -1, NUM_SHARDS, 1.5, null, '2',
-    ];
+    const outOfRange = [...Array.from({ length: 4_000 }, () => NUM_SHARDS + 3), -1, NUM_SHARDS, 1.5, null, '2'];
     forge(evil, victim, victim.coordinatorPath, {
       kind: 'sharding.Register',
       region: '/self-declared',
@@ -398,27 +411,33 @@ describe('ShardCoordinator sender authority (#712)', () => {
         ...outOfRange,
         // Twice as many in-range ids as there are shards, so the accepted set
         // has to dedupe as well as bound.
-        0, 1, 2, 3, 0, 1, 2, 3,
+        0,
+        1,
+        2,
+        3,
+        0,
+        1,
+        2,
+        3,
         ...Array.from({ length: 4_000 }, () => -2),
       ],
       numShards: NUM_SHARDS,
     });
     await awaitCondition(
-      () => Array.from(coordinatorState(victim).regions.values())
-        .some((info) => info.path === '/self-declared'),
+      () => Array.from(coordinatorState(victim).regions.values()).some((info) => info.path === '/self-declared'),
       { label: 'the self-declared region was admitted' },
     );
 
     const state = coordinatorState(victim);
-    const claimant = Array.from(state.regions.values())
-      .find((info) => info.path === '/self-declared');
+    const claimant = Array.from(state.regions.values()).find((info) => info.path === '/self-declared');
     // The identity gate lets this one in — it speaks for itself.
     expect(claimant).toBeDefined();
     // Every in-range id survives the bound and the dedupe; the one the victim's
     // own region already owns is then adjudicated away by #948, which is what
     // separates "the array was cleaned up" from "the claim was believed".
-    const expected = Array.from({ length: NUM_SHARDS }, (_unused, shardId) => shardId)
-      .filter((shardId) => shardId !== victim.shardId);
+    const expected = Array.from({ length: NUM_SHARDS }, (_unused, shardId) => shardId).filter(
+      (shardId) => shardId !== victim.shardId,
+    );
     expect(Array.from(claimant!.shards).sort((a, b) => a - b)).toEqual(expected);
 
     // Nothing outside `0..numShards-1` reached the allocation map, and it cannot

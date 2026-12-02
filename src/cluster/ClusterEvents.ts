@@ -6,7 +6,9 @@ import { markFrameworkMessage } from '../util/FrameworkMessage.js';
 /* -------------------------------- Self events ------------------------------ */
 
 /** Fired on the local node when its own member transitions to Up. */
-export class SelfUp { constructor(public readonly member: Member) {} }
+export class SelfUp {
+  constructor(public readonly member: Member) {}
+}
 
 /**
  * Fired on the local node when its own member has been removed.
@@ -16,7 +18,9 @@ export class SelfUp { constructor(public readonly member: Member) {} }
  * keep this node's address as a `removed` tombstone until their
  * `tombstoneTtlMs` (default 24 h) expires (#75).
  */
-export class SelfRemoved { constructor(public readonly member: Member) {} }
+export class SelfRemoved {
+  constructor(public readonly member: Member) {}
+}
 
 /** Fired on the local node when the cluster leader has changed. */
 export class LeaderChanged {
@@ -62,19 +66,29 @@ export class CurrentClusterState {
 /* ------------------------------- Member events ----------------------------- */
 
 /** A member was added to the cluster (first time we see it). */
-export class MemberJoined { constructor(public readonly member: Member) {} }
+export class MemberJoined {
+  constructor(public readonly member: Member) {}
+}
 
 /** A member transitioned to the Up state and is ready to receive work. */
-export class MemberUp { constructor(public readonly member: Member) {} }
+export class MemberUp {
+  constructor(public readonly member: Member) {}
+}
 
 /** A joining member has been tentatively upgraded to WeaklyUp. */
-export class MemberWeaklyUp { constructor(public readonly member: Member) {} }
+export class MemberWeaklyUp {
+  constructor(public readonly member: Member) {}
+}
 
 /** Heartbeats have been missed; the member may still come back. */
-export class MemberUnreachable { constructor(public readonly member: Member) {} }
+export class MemberUnreachable {
+  constructor(public readonly member: Member) {}
+}
 
 /** Previously-unreachable member responded again. */
-export class MemberReachable { constructor(public readonly member: Member) {} }
+export class MemberReachable {
+  constructor(public readonly member: Member) {}
+}
 
 /**
  * This node's own failure detector changed its verdict about one peer (#161).
@@ -116,10 +130,14 @@ export class ReachabilityChanged {
 }
 
 /** Confirmed down — taken out of the cluster and shards re-assigned. */
-export class MemberDown { constructor(public readonly member: Member) {} }
+export class MemberDown {
+  constructor(public readonly member: Member) {}
+}
 
 /** Member is leaving gracefully (after calling cluster.leave()). */
-export class MemberLeft { constructor(public readonly member: Member) {} }
+export class MemberLeft {
+  constructor(public readonly member: Member) {}
+}
 
 /**
  * Member removed from the cluster.  Fires on two distinct paths:
@@ -150,7 +168,9 @@ export class MemberLeft { constructor(public readonly member: Member) {} }
  * tombstone.  See `tests/cluster.test.ts` → "a node that
  * gracefully left can rejoin on the same address".
  */
-export class MemberRemoved { constructor(public readonly member: Member) {} }
+export class MemberRemoved {
+  constructor(public readonly member: Member) {}
+}
 
 /** One region participating in a sharded type, as carried by {@link ShardMapChanged}. */
 export type ShardMapRegion = {
@@ -225,8 +245,7 @@ export class ShardRegionRegistered {
 export const SHARD_REGISTRATION_REFUSAL_REASONS = ['num-shards-mismatch'] as const;
 
 /** One of {@link SHARD_REGISTRATION_REFUSAL_REASONS}. */
-export type ShardRegistrationRefusalReason =
-  typeof SHARD_REGISTRATION_REFUSAL_REASONS[number];
+export type ShardRegistrationRefusalReason = (typeof SHARD_REGISTRATION_REFUSAL_REASONS)[number];
 
 /**
  * The coordinator refused this node's region for a sharded type (#1300).
@@ -255,8 +274,10 @@ export class ShardRegionRegistrationRefused {
     public readonly coordinatorNumShards: number,
   ) {}
   toString(): string {
-    return `ShardRegionRegistrationRefused(${this.type}, ${this.reason},`
-      + ` region=${this.regionNumShards}, coordinator=${this.coordinatorNumShards})`;
+    return (
+      `ShardRegionRegistrationRefused(${this.type}, ${this.reason},`
+      + ` region=${this.regionNumShards}, coordinator=${this.coordinatorNumShards})`
+    );
   }
 }
 
@@ -298,9 +319,11 @@ export class MemberConfigurationMismatch {
     public readonly enforced: boolean,
   ) {}
   toString(): string {
-    return `MemberConfigurationMismatch(${this.member.address}, ${this.fact},`
+    return (
+      `MemberConfigurationMismatch(${this.member.address}, ${this.fact},`
       + ` local=${this.localValue}, remote=${this.remoteValue},`
-      + ` ${this.enforced ? 'enforced' : 'warned'})`;
+      + ` ${this.enforced ? 'enforced' : 'warned'})`
+    );
   }
 }
 
@@ -348,8 +371,9 @@ export class ClusterStatsPublished {
     public readonly selfAddress: NodeAddress,
   ) {}
   toString(): string {
-    return `ClusterStatsPublished(${this.selfAddress}, members=${this.members},`
-      + ` up=${this.up}, unreachable=${this.unreachable})`;
+    return (
+      `ClusterStatsPublished(${this.selfAddress}, members=${this.members},` + ` up=${this.up}, unreachable=${this.unreachable})`
+    );
   }
 }
 
@@ -397,4 +421,24 @@ export type ClusterEvent =
 
 // The framework's own messages, exempt from the message-boundary check
 // (#1386): each crosses the boundaries it needs to by its own mechanism.
-markFrameworkMessage(SelfUp, SelfRemoved, LeaderChanged, CurrentClusterState, MemberJoined, MemberUp, MemberWeaklyUp, MemberUnreachable, MemberReachable, ReachabilityChanged, MemberDown, MemberLeft, MemberRemoved, ShardMapChanged, ShardRegionRegistered, ShardRegionRegistrationRefused, MemberConfigurationMismatch, ClusterStatsPublished, ClusterFormed);
+markFrameworkMessage(
+  SelfUp,
+  SelfRemoved,
+  LeaderChanged,
+  CurrentClusterState,
+  MemberJoined,
+  MemberUp,
+  MemberWeaklyUp,
+  MemberUnreachable,
+  MemberReachable,
+  ReachabilityChanged,
+  MemberDown,
+  MemberLeft,
+  MemberRemoved,
+  ShardMapChanged,
+  ShardRegionRegistered,
+  ShardRegionRegistrationRefused,
+  MemberConfigurationMismatch,
+  ClusterStatsPublished,
+  ClusterFormed,
+);

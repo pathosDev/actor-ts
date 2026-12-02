@@ -343,12 +343,7 @@ export interface TimerScheduler<TMessage = unknown> {
    * mailbox drops counts as handled, so the timer carries on.  Use
    * {@link startTimerAtFixedRate} for a wall-clock cadence instead.
    */
-  startTimerWithFixedDelay(
-    key: string,
-    message: TMessage,
-    intervalMs: number,
-    initialDelayMs?: number,
-  ): void;
+  startTimerWithFixedDelay(key: string, message: TMessage, intervalMs: number, initialDelayMs?: number): void;
 
   /**
    * Fire `message` every `intervalMs` of wall-clock time, the first after
@@ -357,12 +352,7 @@ export interface TimerScheduler<TMessage = unknown> {
    * in the mailbox; choose this only when the cadence matters more than that.
    * Until 0.20 this was what `startTimerWithFixedDelay` did.
    */
-  startTimerAtFixedRate(
-    key: string,
-    message: TMessage,
-    intervalMs: number,
-    initialDelayMs?: number,
-  ): void;
+  startTimerAtFixedRate(key: string, message: TMessage, intervalMs: number, initialDelayMs?: number): void;
 
   /** Cancel a specific timer.  Returns true if a timer was actually running. */
   cancel(key: string): boolean;

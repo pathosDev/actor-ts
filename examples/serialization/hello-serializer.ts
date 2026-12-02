@@ -6,14 +6,13 @@
  *
  *   bun run examples/serialization/hello-serializer.ts
  */
-import {
-  CborSerializer,
-  JsonSerializer,
-  SerializationExtension,
-} from '../../src/serialization/index.js';
+import { CborSerializer, JsonSerializer, SerializationExtension } from '../../src/serialization/index.js';
 
 class Greeting {
-  constructor(public readonly who: string, public readonly at: Date) {}
+  constructor(
+    public readonly who: string,
+    public readonly at: Date,
+  ) {}
 }
 
 function main(): void {
@@ -26,7 +25,7 @@ function main(): void {
 
   const message = { op: 'increment', amount: 42, payload: new Uint8Array([1, 2, 3, 4]) };
 
-  const asJson = ext.encode(message);   // uses JsonSerializer (default)
+  const asJson = ext.encode(message); // uses JsonSerializer (default)
   console.log('JSON bytes  :', asJson.bytes.byteLength, 'bytes');
   console.log('             ', new TextDecoder().decode(asJson.bytes));
 

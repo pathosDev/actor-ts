@@ -3,11 +3,7 @@ import { createServer, type Server, type Socket } from 'node:net';
 import { AggregateSeedProvider } from '../../../src/discovery/AggregateSeedProvider.js';
 import { ConfigSeedProvider } from '../../../src/discovery/ConfigSeedProvider.js';
 import { ConfigSeedProviderOptions } from '../../../src/discovery/ConfigSeedProviderOptions.js';
-import {
-  endpointsPath,
-  KubernetesApiSeedProvider,
-  requestEndpoints,
-} from '../../../src/discovery/KubernetesApiSeedProvider.js';
+import { endpointsPath, KubernetesApiSeedProvider, requestEndpoints } from '../../../src/discovery/KubernetesApiSeedProvider.js';
 import { KubernetesApiSeedProviderOptions } from '../../../src/discovery/KubernetesApiSeedProviderOptions.js';
 
 /**
@@ -49,13 +45,19 @@ async function settlesWithin<T>(promise: Promise<T>, ms: number): Promise<T> {
   const hung = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(`HUNG: the request was still pending after ${ms}ms — the bound never fired`)), ms);
   });
-  try { return await Promise.race([promise, hung]); } finally { clearTimeout(timer); }
+  try {
+    return await Promise.race([promise, hung]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Accepts connections and holds every socket open without writing a byte. */
 async function serverThatNeverAnswers(): Promise<{ port: number; server: Server; sockets: Set<Socket> }> {
   const sockets = new Set<Socket>();
-  const server = createServer((socket) => { sockets.add(socket); });
+  const server = createServer((socket) => {
+    sockets.add(socket);
+  });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('expected a TCP address');
@@ -64,7 +66,9 @@ async function serverThatNeverAnswers(): Promise<{ port: number; server: Server;
 
 describe('KubernetesApiSeedProvider — a request that is never answered (#1524)', () => {
   const cleanups: Array<() => Promise<void>> = [];
-  afterEach(async () => { for (const cleanup of cleanups.splice(0)) await cleanup(); });
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0)) await cleanup();
+  });
 
   async function stalledApiServer(): Promise<number> {
     const { port, server, sockets } = await serverThatNeverAnswers();
@@ -75,57 +79,67 @@ describe('KubernetesApiSeedProvider — a request that is never answered (#1524)
     return port;
   }
 
-  test('requestEndpoints rejects within its ceiling instead of pending', async () => {
-    const port = await stalledApiServer();
-    const started = performance.now();
+  test(
+    'requestEndpoints rejects within its ceiling instead of pending',
+    async () => {
+      const port = await stalledApiServer();
+      const started = performance.now();
 
-    const outcome = requestEndpoints({
-      host: '127.0.0.1',
-      port,
-      path: endpointsPath('default', 'my-svc'),
-      token: 'irrelevant',
-      timeoutMs: CEILING_MS,
-    });
-
-    await expect(settlesWithin(outcome, CEILING_MS + SLACK_MS)).rejects.toThrow(/no answer from 127\.0\.0\.1:\d+ within 300ms/);
-    // Rejected because the ceiling fired, not because something else failed
-    // first: not so fast it was a refusal.  Only the lower bound — the
-    // fixture cap above already holds the upper one (#1338).
-    expect(performance.now() - started).toBeGreaterThanOrEqual(CEILING_MS * 0.5);
-  }, CEILING_MS + SLACK_MS + 2_000);
-
-  test('the discovery ladder falls through to its next rung', async () => {
-    // The precise property the issue names: a stalled Kubernetes rung used to
-    // stop the ladder, so the static fallback that exists for this case was
-    // unreachable.  With the ceiling the rung rejects, the aggregate logs the
-    // fall-through and the next provider answers.
-    const port = await stalledApiServer();
-    const kubernetesOptions = KubernetesApiSeedProviderOptions.create()
-      .withNamespace('default')
-      .withServiceName('my-svc')
-      .withSystemName('sys')
-      .withPort(2552)
-      .withFetchEndpoints(() => requestEndpoints({
+      const outcome = requestEndpoints({
         host: '127.0.0.1',
         port,
         path: endpointsPath('default', 'my-svc'),
         token: 'irrelevant',
         timeoutMs: CEILING_MS,
-      }));
-    const fallbackOptions = ConfigSeedProviderOptions.create()
-      .withSystemName('sys')
-      .withSeeds(['10.0.0.9:2552']);
-    const logged: string[] = [];
-    const ladder = new AggregateSeedProvider(
-      [new KubernetesApiSeedProvider(kubernetesOptions), new ConfigSeedProvider(fallbackOptions)],
-      (message) => { logged.push(message); },
-    );
+      });
 
-    const seeds = await settlesWithin(ladder.lookup(), CEILING_MS + SLACK_MS);
+      await expect(settlesWithin(outcome, CEILING_MS + SLACK_MS)).rejects.toThrow(/no answer from 127\.0\.0\.1:\d+ within 300ms/);
+      // Rejected because the ceiling fired, not because something else failed
+      // first: not so fast it was a refusal.  Only the lower bound — the
+      // fixture cap above already holds the upper one (#1338).
+      expect(performance.now() - started).toBeGreaterThanOrEqual(CEILING_MS * 0.5);
+    },
+    CEILING_MS + SLACK_MS + 2_000,
+  );
 
-    expect(seeds.map((seed) => seed.toString())).toEqual(['sys@10.0.0.9:2552']);
-    expect(logged.some((line) => line.includes('falling through to next'))).toBe(true);
-  }, CEILING_MS + SLACK_MS + 2_000);
+  test(
+    'the discovery ladder falls through to its next rung',
+    async () => {
+      // The precise property the issue names: a stalled Kubernetes rung used to
+      // stop the ladder, so the static fallback that exists for this case was
+      // unreachable.  With the ceiling the rung rejects, the aggregate logs the
+      // fall-through and the next provider answers.
+      const port = await stalledApiServer();
+      const kubernetesOptions = KubernetesApiSeedProviderOptions.create()
+        .withNamespace('default')
+        .withServiceName('my-svc')
+        .withSystemName('sys')
+        .withPort(2552)
+        .withFetchEndpoints(() =>
+          requestEndpoints({
+            host: '127.0.0.1',
+            port,
+            path: endpointsPath('default', 'my-svc'),
+            token: 'irrelevant',
+            timeoutMs: CEILING_MS,
+          }),
+        );
+      const fallbackOptions = ConfigSeedProviderOptions.create().withSystemName('sys').withSeeds(['10.0.0.9:2552']);
+      const logged: string[] = [];
+      const ladder = new AggregateSeedProvider(
+        [new KubernetesApiSeedProvider(kubernetesOptions), new ConfigSeedProvider(fallbackOptions)],
+        (message) => {
+          logged.push(message);
+        },
+      );
+
+      const seeds = await settlesWithin(ladder.lookup(), CEILING_MS + SLACK_MS);
+
+      expect(seeds.map((seed) => seed.toString())).toEqual(['sys@10.0.0.9:2552']);
+      expect(logged.some((line) => line.includes('falling through to next'))).toBe(true);
+    },
+    CEILING_MS + SLACK_MS + 2_000,
+  );
 
   test('the ceiling is validated as a positive number', () => {
     const options = KubernetesApiSeedProviderOptions.create()

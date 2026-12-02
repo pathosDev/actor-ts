@@ -1,11 +1,5 @@
 import { assertDialCredentialIsWhole, listenerUsesTls } from './TcpBackend.js';
-import type {
-  TcpBackend,
-  TcpListener,
-  TcpSocketHandlers,
-  TcpSocketLike,
-  TlsTransportOptionsType,
-} from './TcpBackend.js';
+import type { TcpBackend, TcpListener, TcpSocketHandlers, TcpSocketLike, TlsTransportOptionsType } from './TcpBackend.js';
 
 /**
  * Deno implementation of `TcpBackend` — wraps `Deno.listen` / `Deno.connect`
@@ -21,7 +15,10 @@ import type {
  */
 export class DenoTcpBackend implements TcpBackend {
   async listen(options: {
-    host: string; port: number; tls?: TlsTransportOptionsType; handlers: TcpSocketHandlers;
+    host: string;
+    port: number;
+    tls?: TlsTransportOptionsType;
+    handlers: TcpSocketHandlers;
   }): Promise<TcpListener> {
     const deno = (globalThis as { Deno?: DenoGlobal }).Deno;
     if (!deno) throw new Error('DenoTcpBackend: globalThis.Deno is not defined');
@@ -56,8 +53,16 @@ export class DenoTcpBackend implements TcpBackend {
     let accepting = accept(listener);
 
     const handle: TcpListener = {
-      get port(): number { return listener.addr.port ?? options.port; },
-      close(): void { try { listener.close(); } catch { /* ignore */ } },
+      get port(): number {
+        return listener.addr.port ?? options.port;
+      },
+      close(): void {
+        try {
+          listener.close();
+        } catch {
+          /* ignore */
+        }
+      },
     };
     if (usesTls) {
       handle.reloadTls = async (next: TlsTransportOptionsType): Promise<void> => {
@@ -112,20 +117,18 @@ export class DenoTcpBackend implements TcpBackend {
     const { signal } = options;
     signal?.throwIfAborted();
 
-    const connection: DenoConnection = options.tls === undefined
-      ? await deno.connect({
-          hostname: options.host,
-          port: options.port,
-          transport: 'tcp',
-          ...(signal === undefined ? {} : { signal }),
-        })
-      : await completeHandshake(
-          await abandonable(
-            deno.connectTls(this.denoConnectTlsOptions(options.host, options.port, options.tls)),
+    const connection: DenoConnection =
+      options.tls === undefined
+        ? await deno.connect({
+            hostname: options.host,
+            port: options.port,
+            transport: 'tcp',
+            ...(signal === undefined ? {} : { signal }),
+          })
+        : await completeHandshake(
+            await abandonable(deno.connectTls(this.denoConnectTlsOptions(options.host, options.port, options.tls)), signal),
             signal,
-          ),
-          signal,
-        );
+          );
     // The connect can complete in the same turn the abort lands in, and then
     // its connection arrives anyway.  It is closed, not attached: attaching
     // would run `onOpen` for a dial the caller has already given up.
@@ -158,11 +161,7 @@ export class DenoTcpBackend implements TcpBackend {
    * self-signed peer therefore does nothing on Deno — supply the signing CA in
    * `ca` instead, which is the shape the docs already recommend.
    */
-  private denoConnectTlsOptions(
-    host: string,
-    port: number,
-    tls: TlsTransportOptionsType,
-  ): DenoConnectTlsOptions {
+  private denoConnectTlsOptions(host: string, port: number, tls: TlsTransportOptionsType): DenoConnectTlsOptions {
     const options: DenoConnectTlsOptions = {
       // SNI: Deno takes the name to present from `hostname`, so an override
       // replaces the dial target's name rather than riding alongside it.
@@ -215,8 +214,14 @@ export class DenoTcpBackend implements TcpBackend {
       end(): void {
         if (closed) return;
         closed = true;
-        void writer.close().catch(() => { /* ignore */ });
-        try { connection.close(); } catch { /* ignore */ }
+        void writer.close().catch(() => {
+          /* ignore */
+        });
+        try {
+          connection.close();
+        } catch {
+          /* ignore */
+        }
         handlers.onClose(sock);
       },
       // Deno draws no distinction: `Deno.Conn.close()` already tears down
@@ -224,7 +229,9 @@ export class DenoTcpBackend implements TcpBackend {
       // and there is nothing stronger to reach for.  Present anyway, so a
       // caller that means "abort" does not have to ask which runtime it is
       // on (#1096).
-      destroy(): void { sock.end(); },
+      destroy(): void {
+        sock.end();
+      },
       get remoteAddress(): string | undefined {
         // Deno.NetAddr on TCP carries { hostname, port, transport }.  Return
         // `hostname:port` for parity with Bun/Node's `socket.remoteAddress`.
@@ -258,7 +265,11 @@ export class DenoTcpBackend implements TcpBackend {
       } catch (err) {
         if (!closed) handlers.onError(sock, err as Error);
       } finally {
-        try { reader.releaseLock(); } catch { /* ignore */ }
+        try {
+          reader.releaseLock();
+        } catch {
+          /* ignore */
+        }
         if (!closed) {
           closed = true;
           handlers.onClose(sock);
@@ -293,7 +304,9 @@ function abandonable<Connection extends DenoConnection>(
 ): Promise<Connection> {
   if (signal === undefined) return pending;
   return new Promise<Connection>((resolve, reject) => {
-    const onAbort = (): void => { reject(signal.reason); };
+    const onAbort = (): void => {
+      reject(signal.reason);
+    };
     signal.addEventListener('abort', onAbort, { once: true });
     pending.then(
       (connection) => {
@@ -333,11 +346,10 @@ function abandonable<Connection extends DenoConnection>(
  * waits never ends the TCP connection under it, and the far side saw no end of
  * it within 20 s, where closing a plaintext one ends it at once.
  */
-async function completeHandshake(
-  connection: DenoTlsConnection,
-  signal: AbortSignal | undefined,
-): Promise<DenoTlsConnection> {
-  const onAbort = (): void => { closeQuietly(connection); };
+async function completeHandshake(connection: DenoTlsConnection, signal: AbortSignal | undefined): Promise<DenoTlsConnection> {
+  const onAbort = (): void => {
+    closeQuietly(connection);
+  };
   signal?.addEventListener('abort', onAbort, { once: true });
   try {
     if (signal?.aborted) throw signal.reason;
@@ -352,7 +364,11 @@ async function completeHandshake(
 }
 
 function closeQuietly(connection: DenoConnection): void {
-  try { connection.close(); } catch { /* already closed */ }
+  try {
+    connection.close();
+  } catch {
+    /* already closed */
+  }
 }
 
 function asString(v: string | Uint8Array): string {
@@ -420,8 +436,6 @@ interface DenoGlobal {
    */
   listenTls(options: { hostname: string; port: number; cert: string; key: string }): DenoListener;
   /** `Deno.ConnectOptions` — the plaintext dial is the one Deno can cancel. */
-  connect(options: {
-    hostname: string; port: number; transport: 'tcp'; signal?: AbortSignal;
-  }): Promise<DenoConnection>;
+  connect(options: { hostname: string; port: number; transport: 'tcp'; signal?: AbortSignal }): Promise<DenoConnection>;
   connectTls(options: DenoConnectTlsOptions): Promise<DenoTlsConnection>;
 }

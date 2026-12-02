@@ -38,9 +38,7 @@ export type RouteTestResponse = {
 };
 
 /** The answer to an upgrade request: let through, or refused with a response. */
-export type RouteTestUpgrade =
-  | { readonly accepted: true }
-  | { readonly accepted: false; readonly response: RouteTestResponse };
+export type RouteTestUpgrade = { readonly accepted: true } | { readonly accepted: false; readonly response: RouteTestResponse };
 
 /** Optional step that configures the server the kit binds, as `newServerAt` would. */
 export type RouteTestKitConfigure = (server: ServerBuilder) => ServerBuilder;
@@ -72,7 +70,10 @@ let nextPseudoPort = 1;
  * ```
  */
 export class RouteTestKit {
-  private constructor(private readonly listener: InProcessListener, private readonly binding: ServerBinding) {}
+  private constructor(
+    private readonly listener: InProcessListener,
+    private readonly binding: ServerBinding,
+  ) {}
 
   /**
    * Bind `routes` in-process against `system`.  Async because binding is: a
@@ -105,7 +106,8 @@ export class RouteTestKit {
       const isBytes = raw instanceof Uint8Array;
       payload = isBytes ? raw : new TextEncoder().encode(isText ? raw : JSON.stringify(raw));
       if (!hasHeader(headers, 'content-type')) {
-        const contentType = request.contentType
+        const contentType =
+          request.contentType
           ?? (isText ? 'text/plain; charset=utf-8' : isBytes ? 'application/octet-stream' : 'application/json');
         headers['content-type'] = contentType;
       }
@@ -186,7 +188,10 @@ class InProcessBackend implements HttpServerBackend {
   readonly streamsRequestBodies = true;
   private listener: InProcessListener | null = null;
 
-  constructor(private readonly inner: NativeHttpBackend, private readonly maxContentLength: number | undefined) {
+  constructor(
+    private readonly inner: NativeHttpBackend,
+    private readonly maxContentLength: number | undefined,
+  ) {
     this.name = inner.name;
   }
 
@@ -215,7 +220,11 @@ class InProcessBackend implements HttpServerBackend {
   }
 
   async listen(host: string, port: number): Promise<ServerBinding> {
-    this.listener = await this.inner.listenInProcess(host, port, this.maxContentLength === undefined ? {} : { maxContentLength: this.maxContentLength });
+    this.listener = await this.inner.listenInProcess(
+      host,
+      port,
+      this.maxContentLength === undefined ? {} : { maxContentLength: this.maxContentLength },
+    );
     return this.listener;
   }
 
@@ -247,7 +256,9 @@ function targetOf(path: string, query: RouteTestRequest['query']): string {
 function responseOf(status: number, raw: Headers, payload: Uint8Array): RouteTestResponse {
   const headers: Record<string, string> = {};
   // `Headers` already lower-cases names and joins a repeated header with `, `.
-  raw.forEach((value, name) => { headers[name] = value; });
+  raw.forEach((value, name) => {
+    headers[name] = value;
+  });
   const body = new Uint8Array(payload);
   return {
     status,

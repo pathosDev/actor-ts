@@ -53,21 +53,24 @@ type Outcome = { readonly answered?: number; readonly refused?: string };
 /** One HTTPS request presenting `client`'s certificate, or none; never rejects. */
 function requestPresenting(port: number, client: MintedCertificate | undefined): Promise<Outcome> {
   return new Promise((resolve) => {
-    const request = httpsRequest({
-      host: '127.0.0.1',
-      port,
-      path: '/',
-      ca: SERVER_CA,
-      servername: 'localhost',
-      agent: false,
-      ...(client === undefined ? {} : { cert: client.cert, key: client.key }),
-    }, (response) => {
-      response.resume();
-      response.on('end', () => {
-        clearTimeout(cap);
-        resolve({ answered: response.statusCode ?? 0 });
-      });
-    });
+    const request = httpsRequest(
+      {
+        host: '127.0.0.1',
+        port,
+        path: '/',
+        ca: SERVER_CA,
+        servername: 'localhost',
+        agent: false,
+        ...(client === undefined ? {} : { cert: client.cert, key: client.key }),
+      },
+      (response) => {
+        response.resume();
+        response.on('end', () => {
+          clearTimeout(cap);
+          resolve({ answered: response.statusCode ?? 0 });
+        });
+      },
+    );
     const cap = setTimeout(() => request.destroy(new Error(`no answer within ${REQUEST_CAP_MS} ms`)), REQUEST_CAP_MS);
     request.on('error', (error: NodeJS.ErrnoException) => {
       clearTimeout(cap);
@@ -93,7 +96,10 @@ afterEach(async () => {
   restoreNativeGlobals();
 });
 
-const routes = path('', get(() => completeText(200, 'verified')));
+const routes = path(
+  '',
+  get(() => completeText(200, 'verified')),
+);
 
 /** `actor-ts.http.backend`, and for `native:<listener>` the native backend's listener beside it. */
 function backendConfigOf(backend: string): ConfigObject {
@@ -111,7 +117,8 @@ async function boundDemanding(backend: string, runtime: RuntimeKind | undefined,
   const system = ActorSystem.create(`http-client-certificates-${backend.replace(':', '-')}`, systemOptions);
   systems.push(system);
   const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY, ca, requestClientCert: true });
-  const binding = await system.extension(HttpExtensionId)
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .withServerOptions(serverOptions)
     .bind(routes);
@@ -160,25 +167,33 @@ describe('Fastify built by hand — it verifies the way the server options say, 
   const demanding = { tls: { cert: CERT, key: KEY, ca: configuredAuthority.cert, requestClientCert: true } };
 
   /** Bind `backend` under `serverOptions` through bind(); the binding, or what refused it. */
-  async function bindByHand(backend: FastifyBackend, serverOptions: Partial<HttpServerOptionsType>): Promise<ServerBinding | unknown> {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+  async function bindByHand(
+    backend: FastifyBackend,
+    serverOptions: Partial<HttpServerOptionsType>,
+  ): Promise<ServerBinding | unknown> {
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-client-certificates-fastify-by-hand', systemOptions);
     systems.push(system);
-    return system.extension(HttpExtensionId)
+    return system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(backend)
       .withServerOptions(serverOptions)
       .bind(routes)
-      .then((binding) => {
-        bindings.push(binding);
-        return binding;
-      }, (error: unknown) => error);
+      .then(
+        (binding) => {
+          bindings.push(binding);
+          return binding;
+        },
+        (error: unknown) => error,
+      );
   }
 
   test('built without the demand, or without its ca, it refuses the demand rather than bind without it', async () => {
-    for (const https of [{ cert: CERT, key: KEY }, { cert: CERT, key: KEY, requestCert: true }]) {
+    for (const https of [
+      { cert: CERT, key: KEY },
+      { cert: CERT, key: KEY, requestCert: true },
+    ]) {
       const outcome = await bindByHand(new FastifyBackend({ https }), demanding);
       expect(outcome).toBeInstanceOf(Error);
       expect((outcome as Error).message).toContain('FastifyBackend');
@@ -201,7 +216,9 @@ describe('Fastify built by hand — it verifies the way the server options say, 
     expect(await requestPresenting(port, unrelatedClient)).toHaveProperty('refused');
     // The same material read twice is the same `ca`: bytes are compared, not identities.
     const asBytes = { tls: { ...demanding.tls, ca: new TextEncoder().encode(configuredAuthority.cert) } };
-    const rebuilt = await bindByHand(new FastifyBackend(fastifyFactoryOptions(asBytes)), { tls: { ...asBytes.tls, ca: new TextEncoder().encode(configuredAuthority.cert) } });
+    const rebuilt = await bindByHand(new FastifyBackend(fastifyFactoryOptions(asBytes)), {
+      tls: { ...asBytes.tls, ca: new TextEncoder().encode(configuredAuthority.cert) },
+    });
     expect(rebuilt).not.toBeInstanceOf(Error);
   });
 });

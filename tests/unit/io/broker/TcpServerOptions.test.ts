@@ -57,13 +57,11 @@ describe('TcpServerOptionsValidator — framing caps', () => {
   // Same rule as TcpSocketOptions: a NaN cap does not clamp, it REMOVES the
   // cap, because both are applied as `length > cap`.
   test('rejects a non-numeric maxLineBytes', () => {
-    expect(() => check({ framing: { kind: 'lines', maxLineBytes: Number.NaN } }))
-      .toThrow(/framing\.maxLineBytes/);
+    expect(() => check({ framing: { kind: 'lines', maxLineBytes: Number.NaN } })).toThrow(/framing\.maxLineBytes/);
   });
 
   test('rejects a zero maxFrameBytes', () => {
-    expect(() => check({ framing: { kind: 'length-prefixed', maxFrameBytes: 0 } }))
-      .toThrow(/framing\.maxFrameBytes/);
+    expect(() => check({ framing: { kind: 'length-prefixed', maxFrameBytes: 0 } })).toThrow(/framing\.maxFrameBytes/);
   });
 
   test('accepts framing that leaves the caps unset', () => {
@@ -91,8 +89,7 @@ describe('TcpServerOptionsValidator — TLS coherence (#144)', () => {
   });
 
   test('rejects requestClientCert without a ca to verify against', () => {
-    expect(() => check({ tls: { cert: CERT, key: KEY, requestClientCert: true } }))
-      .toThrow(/requestClientCert/);
+    expect(() => check({ tls: { cert: CERT, key: KEY, requestClientCert: true } })).toThrow(/requestClientCert/);
   });
 
   test('an empty string counts as absent, not as configured', () => {
@@ -109,18 +106,13 @@ describe('TcpServerOptionsValidator — TLS coherence (#144)', () => {
 
 describe('TcpServerOptions — builder is its settings', () => {
   test('a builder validates identically to the plain object it spreads to', () => {
-    const serverOptions = TcpServerOptions.create()
-      .withBindHost('127.0.0.1')
-      .withBindPort(0)
-      .withMaxConnections(10);
+    const serverOptions = TcpServerOptions.create().withBindHost('127.0.0.1').withBindPort(0).withMaxConnections(10);
     expect(() => check(serverOptions as Partial<TcpServerOptionsType>)).not.toThrow();
     expect({ ...serverOptions }).toEqual({ bindHost: '127.0.0.1', bindPort: 0, maxConnections: 10 });
   });
 
   test('a builder carrying a broken TLS block is rejected the same way', () => {
-    const serverOptions = TcpServerOptions.create()
-      .withBindPort(0)
-      .withTls({ cert: CERT });
+    const serverOptions = TcpServerOptions.create().withBindPort(0).withTls({ cert: CERT });
     expect(() => check(serverOptions as Partial<TcpServerOptionsType>)).toThrow(/PLAINTEXT/);
   });
 });

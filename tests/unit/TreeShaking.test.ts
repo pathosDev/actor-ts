@@ -31,7 +31,11 @@ async function bundleSize(source: string): Promise<{ bytes: number; text: string
     const text = await built.outputs[0]!.text();
     return { bytes: text.length, text };
   } finally {
-    try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -62,15 +66,9 @@ const devtoolsEntry = join(repoRoot, 'src/devtools/index.ts').replace(/\\/g, '/'
  * from byte-identical source — once for the `UiAssets` assertion, again as the
  * baseline of the size comparison — so three builds now do what four did.
  */
-const narrow = await bundleSize(
-  `import { Actor } from '${barrel}';\nexport const used = Actor;\n`,
-);
-const devtools = await bundleSize(
-  `import { DevTools } from '${devtoolsEntry}';\nexport const used = DevTools;\n`,
-);
-const everything = await bundleSize(
-  `import * as everything from '${barrel}';\nexport const used = everything;\n`,
-);
+const narrow = await bundleSize(`import { Actor } from '${barrel}';\nexport const used = Actor;\n`);
+const devtools = await bundleSize(`import { DevTools } from '${devtoolsEntry}';\nexport const used = DevTools;\n`);
+const everything = await bundleSize(`import * as everything from '${barrel}';\nexport const used = everything;\n`);
 
 describe('tree-shaking (#415)', () => {
   test('package.json declares sideEffects: false', () => {

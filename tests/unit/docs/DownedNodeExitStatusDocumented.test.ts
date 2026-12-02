@@ -91,7 +91,9 @@ function statusesOfRun(name: string, reason: Reason, settings: ConfigObject = {}
 async function statusesOfHaltedDowningRun(): Promise<number[]> {
   const system = systemWith('downed-and-halted', { 'exit-process': true, phases: { 'service-stop': { recover: false } } });
   const shutdown = system.extension(CoordinatedShutdownId);
-  shutdown.addTask(Phases.ServiceStop, 'halts', () => { throw new Error('the halt'); });
+  shutdown.addTask(Phases.ServiceStop, 'halts', () => {
+    throw new Error('the halt');
+  });
   const statuses = await exitStatusesDuring(async () => {
     try {
       await shutdown.run(ClusterDowningReason.instance);
@@ -130,7 +132,7 @@ const PAGES: readonly Page[] = [
       '`Restart=on-failure`',
       '`Restart=always`',
       'every run `exit-process` ends exits with it',
-      'a signal\'s run and the run of a `system.terminate()` that runs the pipeline',
+      "a signal's run and the run of a `system.terminate()` that runs the pipeline",
       `the runs for a failure exit with it instead of \`${measured.failureStatus}\``,
     ],
   },
@@ -196,15 +198,15 @@ describe('a node its own downing decision stands down exits as a clean stop does
     expect(await statusesOfHaltedDowningRun()).toEqual([failureStatus!]);
   });
 
-  test('a non-zero exit-code is every run\'s status, and the failures\' instead of theirs', async () => {
+  test("a non-zero exit-code is every run's status, and the failures' instead of theirs", async () => {
     const settings = { 'exit-code': NON_ZERO_EXIT_CODE };
     expect(await statusesOfRun('downed-non-zero', ClusterDowningReason.instance, settings)).toEqual([NON_ZERO_EXIT_CODE]);
     expect(await statusesOfRun('signal-non-zero', new ProcessTerminateReason('SIGTERM'), settings)).toEqual([NON_ZERO_EXIT_CODE]);
-    expect(await statusesOfRun('could-not-join-non-zero', ClusterJoinUnsuccessfulReason.instance, settings))
-      .toEqual([NON_ZERO_EXIT_CODE]);
+    expect(await statusesOfRun('could-not-join-non-zero', ClusterJoinUnsuccessfulReason.instance, settings)).toEqual([
+      NON_ZERO_EXIT_CODE,
+    ]);
     const terminating = systemWith('terminate-non-zero', { 'exit-process': true, ...settings });
-    expect(await exitStatusesDuring(() => terminating.terminate({ runCoordinatedShutdown: true })))
-      .toEqual([NON_ZERO_EXIT_CODE]);
+    expect(await exitStatusesDuring(() => terminating.terminate({ runCoordinatedShutdown: true }))).toEqual([NON_ZERO_EXIT_CODE]);
   });
 
   for (const page of PAGES) {

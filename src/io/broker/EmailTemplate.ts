@@ -82,7 +82,7 @@ export class EmailTemplate {
     if (!this.names.includes(name)) {
       throw new EmailTemplateError(
         `EmailTemplate: unknown placeholder '${name}'`
-        + (this.names.length > 0 ? ` — the template declares ${this.names.join(', ')}` : ' — the template declares none'),
+          + (this.names.length > 0 ? ` — the template declares ${this.names.join(', ')}` : ' — the template declares none'),
       );
     }
     this.values.set(name, value instanceof SafeHtml ? value.value : escapeHtml(String(value)));

@@ -39,19 +39,20 @@ const DEMAND = { kind: 'reliable-delivery.request', demand: 4 } as const;
  */
 const REPORT_INTERVAL_MS = 60_000;
 
-const quietOptions = (): TestKitOptions => TestKitOptions.create()
-  .withLogger(new NoopLogger())
-  .withLogLevel(LogLevel.Off);
+const quietOptions = (): TestKitOptions => TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 
 /** The decline warnings among everything the system logger was told. */
-const declineWarnings = (logger: RecordingLogger): string[] => logger.records
-  .filter((record) => record.level === 'warn' && record.message.startsWith('consumer declined'))
-  .map((record) => record.message);
+const declineWarnings = (logger: RecordingLogger): string[] =>
+  logger.records
+    .filter((record) => record.level === 'warn' && record.message.startsWith('consumer declined'))
+    .map((record) => record.message);
 
 /** `actor_unhandled_total` for one actor class, summed over its series. */
-const unhandledCount = (registry: MetricsRegistry, className: string): number => registry.collect()
-  .filter((sample) => sample.name === 'actor_unhandled_total' && sample.labels['class'] === className)
-  .reduce((total, sample) => total + sample.value, 0);
+const unhandledCount = (registry: MetricsRegistry, className: string): number =>
+  registry
+    .collect()
+    .filter((sample) => sample.name === 'actor_unhandled_total' && sample.labels['class'] === className)
+    .reduce((total, sample) => total + sample.value, 0);
 
 /**
  * The next dead letter carrying `message`, skipping any other.
@@ -61,7 +62,7 @@ const unhandledCount = (registry: MetricsRegistry, className: string): number =>
  */
 async function letterCarrying(deadLetters: TestProbe, message: unknown): Promise<DeadLetter> {
   for (;;) {
-    const letter = await deadLetters.receiveOne(4_000) as DeadLetter;
+    const letter = (await deadLetters.receiveOne(4_000)) as DeadLetter;
     if (JSON.stringify(letter.message) === JSON.stringify(message)) return letter;
   }
 }
@@ -105,7 +106,9 @@ describe('ConsumerController — a message that is not a delivery', () => {
     const handled: string[] = [];
     const acknowledgments = kit.createTestProbe();
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (body) => { handled.push(body); },
+      handler: (body) => {
+        handled.push(body);
+      },
     });
 
     deliver(consumer.ref, acknowledgments, 1, 'one');
@@ -121,7 +124,7 @@ describe('ConsumerController — a message that is not a delivery', () => {
     deliver(consumer.ref, acknowledgments, 1, 'one-again');
     deliver(consumer.ref, acknowledgments, 2, 'two');
 
-    const acknowledged = await acknowledgments.receiveN(3, 4_000) as Acknowledgment[];
+    const acknowledged = (await acknowledgments.receiveN(3, 4_000)) as Acknowledgment[];
     expect(acknowledged.map((acknowledgment) => acknowledgment.seq)).toEqual([1, 1, 2]);
     expect(handled).toEqual(['one', 'two']);
 

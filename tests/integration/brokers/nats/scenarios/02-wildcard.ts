@@ -17,31 +17,32 @@ export const scenario: BrokerScenario<NatsContext> = {
     try {
       // `*` matches exactly one token (no dots in the substitution).
       nats.tell({
-        kind: 'subscribe', subject: `${base}.*.leaf`,
+        kind: 'subscribe',
+        subject: `${base}.*.leaf`,
         target: starRef as unknown as { tell(_m: NatsMessage): void },
       });
       // `>` matches one-or-more tokens, including dots.
       nats.tell({
-        kind: 'subscribe', subject: `${base}.sensor.>`,
+        kind: 'subscribe',
+        subject: `${base}.sensor.>`,
         target: gtRef as unknown as { tell(_m: NatsMessage): void },
       });
       await new Promise((r) => setTimeout(r, 100));
 
       const publishes = [
-        `${base}.a.leaf`,         // matches *.leaf
-        `${base}.b.leaf`,         // matches *.leaf
-        `${base}.c.deeper.leaf`,  // does NOT match *.leaf (two tokens)
-        `${base}.sensor.temp`,    // matches sensor.>
-        `${base}.sensor.a.b`,     // matches sensor.>
-        `${base}.other.x`,        // matches neither
+        `${base}.a.leaf`, // matches *.leaf
+        `${base}.b.leaf`, // matches *.leaf
+        `${base}.c.deeper.leaf`, // does NOT match *.leaf (two tokens)
+        `${base}.sensor.temp`, // matches sensor.>
+        `${base}.sensor.a.b`, // matches sensor.>
+        `${base}.other.x`, // matches neither
       ];
       for (const s of publishes) {
         nats.tell({ kind: 'publish', publish: { subject: s, payload: s } });
       }
       await new Promise((r) => setTimeout(r, 200));
 
-      await waitFor(`* inbox saw both .leaf messages`,
-        () => starInbox.received.length >= 2, 3_000);
+      await waitFor(`* inbox saw both .leaf messages`, () => starInbox.received.length >= 2, 3_000);
       const starSubs = new Set(starInbox.received.map((m) => m.subject));
       if (!starSubs.has(`${base}.a.leaf`) || !starSubs.has(`${base}.b.leaf`)) {
         throw new Error(`* inbox missing expected subjects: ${[...starSubs].join(', ')}`);
@@ -50,8 +51,7 @@ export const scenario: BrokerScenario<NatsContext> = {
         throw new Error(`* matched too-deep ${base}.c.deeper.leaf — wildcard scoping broken`);
       }
 
-      await waitFor(`> inbox saw both sensor.* messages`,
-        () => gtInbox.received.length >= 2, 3_000);
+      await waitFor(`> inbox saw both sensor.* messages`, () => gtInbox.received.length >= 2, 3_000);
       const gtSubs = new Set(gtInbox.received.map((m) => m.subject));
       if (!gtSubs.has(`${base}.sensor.temp`) || !gtSubs.has(`${base}.sensor.a.b`)) {
         throw new Error(`> inbox missing expected subjects: ${[...gtSubs].join(', ')}`);

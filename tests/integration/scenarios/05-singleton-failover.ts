@@ -36,7 +36,7 @@ type WhoResponse = {
 async function who(host: string, controlPort: number): Promise<WhoResponse> {
   const response = await fetch(`http://${host}:${controlPort}/test/singleton/who`);
   if (!response.ok) throw new Error(`/test/singleton/who on ${host} → ${response.status}: ${await response.text()}`);
-  return await response.json() as WhoResponse;
+  return (await response.json()) as WhoResponse;
 }
 
 async function inc(host: string, controlPort: number): Promise<void> {
@@ -48,7 +48,6 @@ async function leave(host: string, controlPort: number): Promise<void> {
   const response = await fetch(`http://${host}:${controlPort}/test/leave`, { method: 'POST' });
   if (!response.ok) throw new Error(`/test/leave on ${host} → ${response.status}: ${await response.text()}`);
 }
-
 
 export const scenario: Scenario = {
   name: '05-singleton-failover',
@@ -69,10 +68,9 @@ export const scenario: Scenario = {
     console.log('[05] waiting for singleton to settle on a leader...');
     let initialHost: string | null = null;
     await waitFor(
-      'every node\'s proxy reports the same singleton host',
+      "every node's proxy reports the same singleton host",
       async () => {
-        const responses = await Promise.all(live.map((h) =>
-          who(h, context.controlPort).catch(() => null)));
+        const responses = await Promise.all(live.map((h) => who(h, context.controlPort).catch(() => null)));
         if (responses.some((r) => r === null)) return false;
         const hosts = new Set(responses.map((r) => r!.host));
         if (hosts.size !== 1) return false;
@@ -115,12 +113,11 @@ export const scenario: Scenario = {
     await waitFor(
       'a different node hosts the singleton after failover',
       async () => {
-        const responses = await Promise.all(remainingNodes.map((h) =>
-          who(h, context.controlPort).catch(() => null)));
+        const responses = await Promise.all(remainingNodes.map((h) => who(h, context.controlPort).catch(() => null)));
         const liveResponses = responses.filter((r) => r !== null);
         if (liveResponses.length === 0) return false;
         const hosts = new Set(liveResponses.map((r) => r!.host));
-        if (hosts.size !== 1) return false;          // not converged yet
+        if (hosts.size !== 1) return false; // not converged yet
         const candidate = [...hosts][0]!;
         if (candidate === initialHost) return false; // still old host (gossip not propagated)
         newHost = candidate;

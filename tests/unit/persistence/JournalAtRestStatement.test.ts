@@ -69,11 +69,13 @@ const REPOSITORY_ROOT = join(import.meta.dir, '..', '..', '..');
 
 /** The sentence, per language, as an author writes it — code spans and all. */
 const STATEMENT = {
-  english: '`encryption()` and `integrity()` on a `PersistentActor` protect its snapshots only: every '
+  english:
+    '`encryption()` and `integrity()` on a `PersistentActor` protect its snapshots only: every '
     + 'journal stores events as plaintext JSON, nothing detects an event edited in place, and '
     + 'database-side controls — transparent data encryption, an encrypted volume, access control — '
     + 'are the only protection for events today.',
-  german: '`encryption()` und `integrity()` an einem `PersistentActor` schützen nur seine Snapshots: '
+  german:
+    '`encryption()` und `integrity()` an einem `PersistentActor` schützen nur seine Snapshots: '
     + 'Jedes Journal speichert Events als Klartext-JSON, nichts erkennt ein an Ort und Stelle '
     + 'manipuliertes Event, und datenbankseitige Kontrollen — Transparent Data Encryption, ein '
     + 'verschlüsseltes Volume, Zugriffskontrolle — sind heute der einzige Schutz für Events.',
@@ -172,7 +174,7 @@ function jsDocAbove(source: string, declaration: string): string {
   if (at < 0 || source.indexOf(declaration, at + 1) >= 0) {
     throw new Error(
       `expected exactly one \`${declaration.trim()}\` — the declaration moved or was duplicated, `
-      + 'so this guard no longer knows which JSDoc to read. Re-point it rather than deleting it.',
+        + 'so this guard no longer knows which JSDoc to read. Re-point it rather than deleting it.',
     );
   }
   const before = source.slice(0, at);
@@ -204,7 +206,10 @@ function lineCommentRunAround(source: string, marker: string): string {
   while (isLineComment(lines[first - 1])) first -= 1;
   let last = at;
   while (isLineComment(lines[last + 1])) last += 1;
-  return lines.slice(first, last + 1).map((line) => line.replace(/^\s*\/\/\s?/, '')).join('\n');
+  return lines
+    .slice(first, last + 1)
+    .map((line) => line.replace(/^\s*\/\/\s?/, ''))
+    .join('\n');
 }
 
 /* ================================ the mechanism ============================ */
@@ -249,19 +254,29 @@ const LEDGER_ID = 'ledger-at-rest';
 class Ledger extends PersistentActor<DepositCommand, DepositedEvent, LedgerState> {
   readonly persistenceId = LEDGER_ID;
 
-  constructor(private readonly observations: LedgerObservations) { super(); }
+  constructor(private readonly observations: LedgerObservations) {
+    super();
+  }
 
-  initialState(): LedgerState { return { balance: 0 }; }
+  initialState(): LedgerState {
+    return { balance: 0 };
+  }
 
   onEvent(state: LedgerState, event: DepositedEvent): LedgerState {
     return { balance: state.balance + event.amount };
   }
 
-  override encryption(): EncryptionConfig { return CLIENT_ENCRYPTION; }
+  override encryption(): EncryptionConfig {
+    return CLIENT_ENCRYPTION;
+  }
 
-  override integrity(): IntegrityConfig { return HMAC_INTEGRITY; }
+  override integrity(): IntegrityConfig {
+    return HMAC_INTEGRITY;
+  }
 
-  override onRecoveryComplete(state: LedgerState): void { this.observations.recovered = state; }
+  override onRecoveryComplete(state: LedgerState): void {
+    this.observations.recovered = state;
+  }
 
   /**
    * Records whatever `preStart` throws — a refusal is raised there, ahead of
@@ -307,8 +322,7 @@ class DecliningJournal extends InMemoryJournal {
 /** The store the pages recommend: it encrypts and verifies both hooks, on write and read. */
 function objectStorageSnapshots(directory: string): ObjectStorageSnapshotStore {
   const backendOptions = FilesystemObjectStorageOptions.create().withDir(directory);
-  const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-    .withBackend(new FilesystemObjectStorageBackend(backendOptions));
+  const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(new FilesystemObjectStorageBackend(backendOptions));
   return new ObjectStorageSnapshotStore(storeOptions);
 }
 
@@ -327,113 +341,134 @@ function systemOver(name: string, journal: Journal, snapshotStore: SnapshotStore
  * says nothing about what the file held.
  */
 function removeBestEffort(directory: string): void {
-  try { rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); } catch { /* ignore */ }
+  try {
+    rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  } catch {
+    /* ignore */
+  }
 }
 
 async function recovered(observations: LedgerObservations, label: string): Promise<void> {
-  await awaitCondition(
-    () => observations.recovered !== null || observations.failure !== null,
-    { label, timeoutMs: MECHANISM_WAIT_BUDGET_MS },
-  );
+  await awaitCondition(() => observations.recovered !== null || observations.failure !== null, {
+    label,
+    timeoutMs: MECHANISM_WAIT_BUDGET_MS,
+  });
 }
 
 describe('the mechanism the sentence describes — red the day it stops being true (#1430)', () => {
-  test('the journal is never asked: one declaring it protects nothing still gets the actor, and three arguments', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'actor-ts-journal-at-rest-'));
-    const journal = new DecliningJournal();
-    const log = new RecordingLogger();
-    const system = systemOver('journal-never-asked', journal, objectStorageSnapshots(directory), log);
-    const observations: LedgerObservations = { recovered: null, failure: null };
-    try {
-      const ledger = system.spawn(() => new Ledger(observations), 'ledger');
-      await recovered(observations, 'the ledger finished recovering');
-      expect(
-        observations.failure,
-        'the actor was refused — something now asks the journal about encryption() or integrity(), '
-        + 'so "the journal is never asked" and the sentence it backs are stale',
-      ).toBeNull();
-
-      ledger.tell({ kind: 'deposit', amount: 10 });
-      await awaitCondition(
-        async () => (await journal.highestSeq(LEDGER_ID)) >= 1,
-        { label: 'the deposit reached the journal', timeoutMs: MECHANISM_WAIT_BUDGET_MS },
-      );
-      expect(
-        journal.appendArity,
-        'append received more than its three arguments — the actor now hands the journal something, '
-        + 'which is the seam the sentence says does not exist',
-      ).toEqual([3]);
-      // The domain value itself reached the journal, not a ciphertext frame.
-      const stored = await journal.read<DepositedEvent>(LEDGER_ID, 1);
-      expect(stored.map((persisted) => persisted.event)).toEqual([{ kind: 'deposited', amount: 10 }]);
-      expect(
-        log.records.filter((record) => record.message.includes('#960')),
-        'something now reports on the hooks at start — the pages say nothing refuses and nothing warns',
-      ).toEqual([]);
-    } finally {
-      await system.terminate();
-      removeBestEffort(directory);
-    }
-  }, MECHANISM_TEST_CAP_MS);
-
-  test('under both hooks a SQLite row is plaintext JSON, and an edit to it folds without an error', async () => {
-    const directory = mkdtempSync(join(tmpdir(), 'actor-ts-journal-at-rest-'));
-    const path = join(directory, 'journal.db');
-    const journalOptions = SqliteJournalOptions.create().withPath(path);
-    try {
-      const writer: LedgerObservations = { recovered: null, failure: null };
-      const journal = new SqliteJournal(journalOptions);
-      const system = systemOver('journal-at-rest-write', journal, objectStorageSnapshots(join(directory, 'snapshots')),
-        new RecordingLogger());
+  test(
+    'the journal is never asked: one declaring it protects nothing still gets the actor, and three arguments',
+    async () => {
+      const directory = mkdtempSync(join(tmpdir(), 'actor-ts-journal-at-rest-'));
+      const journal = new DecliningJournal();
+      const log = new RecordingLogger();
+      const system = systemOver('journal-never-asked', journal, objectStorageSnapshots(directory), log);
+      const observations: LedgerObservations = { recovered: null, failure: null };
       try {
-        const ledger = system.spawn(() => new Ledger(writer), 'ledger');
-        await recovered(writer, 'the first incarnation finished recovering');
+        const ledger = system.spawn(() => new Ledger(observations), 'ledger');
+        await recovered(observations, 'the ledger finished recovering');
+        expect(
+          observations.failure,
+          'the actor was refused — something now asks the journal about encryption() or integrity(), '
+            + 'so "the journal is never asked" and the sentence it backs are stale',
+        ).toBeNull();
+
         ledger.tell({ kind: 'deposit', amount: 10 });
-        await awaitCondition(
-          async () => (await journal.highestSeq(LEDGER_ID)) >= 1,
-          { label: 'the deposit reached the SQLite file', timeoutMs: MECHANISM_WAIT_BUDGET_MS },
-        );
+        await awaitCondition(async () => (await journal.highestSeq(LEDGER_ID)) >= 1, {
+          label: 'the deposit reached the journal',
+          timeoutMs: MECHANISM_WAIT_BUDGET_MS,
+        });
+        expect(
+          journal.appendArity,
+          'append received more than its three arguments — the actor now hands the journal something, '
+            + 'which is the seam the sentence says does not exist',
+        ).toEqual([3]);
+        // The domain value itself reached the journal, not a ciphertext frame.
+        const stored = await journal.read<DepositedEvent>(LEDGER_ID, 1);
+        expect(stored.map((persisted) => persisted.event)).toEqual([{ kind: 'deposited', amount: 10 }]);
+        expect(
+          log.records.filter((record) => record.message.includes('#960')),
+          'something now reports on the hooks at start — the pages say nothing refuses and nothing warns',
+        ).toEqual([]);
       } finally {
         await system.terminate();
-        await journal.close();
+        removeBestEffort(directory);
       }
+    },
+    MECHANISM_TEST_CAP_MS,
+  );
 
-      // The row at rest, read the way anyone with access to the file reads it — then edited in place.
-      const database = (await getSqliteDriver()).open(path);
+  test(
+    'under both hooks a SQLite row is plaintext JSON, and an edit to it folds without an error',
+    async () => {
+      const directory = mkdtempSync(join(tmpdir(), 'actor-ts-journal-at-rest-'));
+      const path = join(directory, 'journal.db');
+      const journalOptions = SqliteJournalOptions.create().withPath(path);
       try {
-        const row = database.prepare('SELECT payload FROM events WHERE persistence_id = ?').get<{ payload: string }>(LEDGER_ID);
+        const writer: LedgerObservations = { recovered: null, failure: null };
+        const journal = new SqliteJournal(journalOptions);
+        const system = systemOver(
+          'journal-at-rest-write',
+          journal,
+          objectStorageSnapshots(join(directory, 'snapshots')),
+          new RecordingLogger(),
+        );
+        try {
+          const ledger = system.spawn(() => new Ledger(writer), 'ledger');
+          await recovered(writer, 'the first incarnation finished recovering');
+          ledger.tell({ kind: 'deposit', amount: 10 });
+          await awaitCondition(async () => (await journal.highestSeq(LEDGER_ID)) >= 1, {
+            label: 'the deposit reached the SQLite file',
+            timeoutMs: MECHANISM_WAIT_BUDGET_MS,
+          });
+        } finally {
+          await system.terminate();
+          await journal.close();
+        }
+
+        // The row at rest, read the way anyone with access to the file reads it — then edited in place.
+        const database = (await getSqliteDriver()).open(path);
+        try {
+          const row = database.prepare('SELECT payload FROM events WHERE persistence_id = ?').get<{ payload: string }>(LEDGER_ID);
+          expect(
+            JSON.parse(row!.payload),
+            'the stored event is no longer the plaintext domain value — something now encrypts or wraps '
+              + 'events, so "every journal stores events as plaintext JSON" is stale',
+          ).toEqual({ kind: 'deposited', amount: 10 });
+          database
+            .prepare('UPDATE events SET payload = ? WHERE persistence_id = ?')
+            .run(JSON.stringify({ kind: 'deposited', amount: 1_000_000 }), LEDGER_ID);
+        } finally {
+          database.close();
+        }
+
+        const reader: LedgerObservations = { recovered: null, failure: null };
+        const reopened = new SqliteJournal(journalOptions);
+        const restarted = systemOver(
+          'journal-at-rest-recover',
+          reopened,
+          objectStorageSnapshots(join(directory, 'snapshots')),
+          new RecordingLogger(),
+        );
+        try {
+          restarted.spawn(() => new Ledger(reader), 'ledger');
+          await recovered(reader, 'the second incarnation finished recovering');
+        } finally {
+          await restarted.terminate();
+          await reopened.close();
+        }
         expect(
-          JSON.parse(row!.payload),
-          'the stored event is no longer the plaintext domain value — something now encrypts or wraps '
-          + 'events, so "every journal stores events as plaintext JSON" is stale',
-        ).toEqual({ kind: 'deposited', amount: 10 });
-        database.prepare('UPDATE events SET payload = ? WHERE persistence_id = ?')
-          .run(JSON.stringify({ kind: 'deposited', amount: 1_000_000 }), LEDGER_ID);
+          reader.failure,
+          'recovery refused the edited row — something now verifies events, so "nothing detects an '
+            + 'event edited in place" is stale',
+        ).toBeNull();
+        expect(reader.recovered).toEqual({ balance: 1_000_000 });
       } finally {
-        database.close();
+        removeBestEffort(directory);
       }
-
-      const reader: LedgerObservations = { recovered: null, failure: null };
-      const reopened = new SqliteJournal(journalOptions);
-      const restarted = systemOver('journal-at-rest-recover', reopened,
-        objectStorageSnapshots(join(directory, 'snapshots')), new RecordingLogger());
-      try {
-        restarted.spawn(() => new Ledger(reader), 'ledger');
-        await recovered(reader, 'the second incarnation finished recovering');
-      } finally {
-        await restarted.terminate();
-        await reopened.close();
-      }
-      expect(
-        reader.failure,
-        'recovery refused the edited row — something now verifies events, so "nothing detects an '
-        + 'event edited in place" is stale',
-      ).toBeNull();
-      expect(reader.recovered).toEqual({ balance: 1_000_000 });
-    } finally {
-      removeBestEffort(directory);
-    }
-  }, MECHANISM_TEST_CAP_MS);
+    },
+    MECHANISM_TEST_CAP_MS,
+  );
 });
 
 /* ============================ the source surfaces ========================== */
@@ -458,7 +493,7 @@ describe('the journal at-rest statement — source surfaces (#1430)', () => {
     expect(
       statementViolations(jsDocAbove(read(path), declaration), 'english'),
       `${path}: the JSDoc above \`${declaration.trim()}\` no longer states the journal at-rest sentence, `
-      + 'or states its inversion. That block is what an IDE shows at the moment the hook is configured.',
+        + 'or states its inversion. That block is what an IDE shows at the moment the hook is configured.',
     ).toEqual([]);
   });
 
@@ -470,20 +505,20 @@ describe('the journal at-rest statement — source surfaces (#1430)', () => {
     expect(block).not.toContain('any persistence store may accept');
   });
 
-  test('the example\'s per-actor encryption recipe says what it protects', () => {
+  test("the example's per-actor encryption recipe says what it protects", () => {
     // The recipe sits on an actor whose journal is an InMemoryJournal, and a
     // reader who uncomments it believes the account is now encrypted.
     const recipe = lineCommentRunAround(read(S3_SNAPSHOT_EXAMPLE), 'override encryption(): EncryptionConfig {');
     expect(
       statementViolations(recipe, 'english'),
       `${S3_SNAPSHOT_EXAMPLE}: the commented encryption() recipe no longer states the journal at-rest `
-      + 'sentence, or states its inversion.',
+        + 'sentence, or states its inversion.',
     ).toEqual([]);
   });
 
-  test('the example\'s plugin-wide encryption recipe says the events are not covered', () => {
+  test("the example's plugin-wide encryption recipe says the events are not covered", () => {
     const recipe = normalised(lineCommentRunAround(read(S3_SNAPSHOT_EXAMPLE), '.withEncryption({'));
-    expect(recipe).toContain('the snapshots, never the journal\'s events');
+    expect(recipe).toContain("the snapshots, never the journal's events");
   });
 
   test('the refusal text carries the same sentence as the pages', () => {
@@ -651,12 +686,12 @@ const PAGE_SURFACES: readonly MirroredSurface[] = [
     german: { path: docsPage('german', SNAPSHOTS), scope: underHeading('## Wo Snapshots leben') },
   },
   {
-    surface: 'the PersistentActor page\'s snapshot section',
+    surface: "the PersistentActor page's snapshot section",
     english: { path: docsPage('english', PERSISTENT_ACTOR_PAGE), scope: underHeading('## Snapshots') },
     german: { path: docsPage('german', PERSISTENT_ACTOR_PAGE), scope: underHeading('## Snapshots') },
   },
   {
-    surface: 'the object-storage encryption page\'s snapshot integrity section',
+    surface: "the object-storage encryption page's snapshot integrity section",
     english: { path: docsPage('english', OBJECT_STORAGE_ENCRYPTION), scope: underHeading('### Snapshots need it too') },
     german: {
       path: docsPage('german', OBJECT_STORAGE_ENCRYPTION),
@@ -664,7 +699,7 @@ const PAGE_SURFACES: readonly MirroredSurface[] = [
     },
   },
   {
-    surface: 'the snapshot-store backend\'s per-actor overrides',
+    surface: "the snapshot-store backend's per-actor overrides",
     english: { path: docsPage('english', SNAPSHOT_STORE_BACKEND), scope: underHeading('## Per-actor overrides') },
     german: { path: docsPage('german', SNAPSHOT_STORE_BACKEND), scope: underHeading('## Per-Actor-Overrides') },
   },
@@ -672,7 +707,7 @@ const PAGE_SURFACES: readonly MirroredSurface[] = [
   // object-storage snapshot store "when you need at-rest encryption", and a
   // security table whose at-rest row read as covering all persisted data.
   {
-    surface: 'the Cassandra snapshot store\'s aside, which recommends the object-storage store',
+    surface: "the Cassandra snapshot store's aside, which recommends the object-storage store",
     english: {
       path: docsPage('english', CASSANDRA_SNAPSHOT_STORE),
       scope: insideAside('No compression, encryption or integrity at rest'),
@@ -683,15 +718,17 @@ const PAGE_SURFACES: readonly MirroredSurface[] = [
     },
   },
   {
-    surface: 'the operations overview\'s security section',
+    surface: "the operations overview's security section",
     english: { path: docsPage('english', OPERATIONS_OVERVIEW), scope: underHeading('## Security') },
     german: { path: docsPage('german', OPERATIONS_OVERVIEW), scope: underHeading('## Sicherheit') },
   },
-  ...journalPages().map((backend): MirroredSurface => ({
-    surface: `the ${backend} journal page's pitfall aside`,
-    english: { path: journalPage('english', backend), scope: insideAside(JOURNAL_ASIDE_TITLE.english) },
-    german: { path: journalPage('german', backend), scope: insideAside(JOURNAL_ASIDE_TITLE.german) },
-  })),
+  ...journalPages().map(
+    (backend): MirroredSurface => ({
+      surface: `the ${backend} journal page's pitfall aside`,
+      english: { path: journalPage('english', backend), scope: insideAside(JOURNAL_ASIDE_TITLE.english) },
+      german: { path: journalPage('german', backend), scope: insideAside(JOURNAL_ASIDE_TITLE.german) },
+    }),
+  ),
 ];
 
 /**
@@ -715,8 +752,7 @@ const POLICY_SURFACE: PageSurface = {
  * heading that exists, so a renamed heading turns that file red rather than
  * leaving these links scrolling nowhere.
  */
-const DECISION_RECORD_URL =
-  'https://github.com/pathosDev/actor-ts/blob/main/SECURITY.md#out-of-scope--the-event-journal-at-rest';
+const DECISION_RECORD_URL = 'https://github.com/pathosDev/actor-ts/blob/main/SECURITY.md#out-of-scope--the-event-journal-at-rest';
 
 type DecisionCitation = { readonly path: string; readonly scope: PageScope; readonly callsIt: string };
 
@@ -742,7 +778,7 @@ const DECISION_CITATIONS: readonly MirroredCitation[] = [
     },
   },
   {
-    surface: 'the operations overview\'s security section',
+    surface: "the operations overview's security section",
     english: {
       path: docsPage('english', OPERATIONS_OVERVIEW),
       scope: underHeading('## Security'),
@@ -778,7 +814,7 @@ type MirroredPhrase = {
  */
 const CORRECTED_CLAIMS: readonly MirroredPhrase[] = [
   {
-    claim: 'a persistent actor\'s hooks reach its snapshots and never its events',
+    claim: "a persistent actor's hooks reach its snapshots and never its events",
     english: {
       path: docsPage('english', PER_ACTOR_POLICIES),
       scope: underHeading('## Working with the snapshot store'),
@@ -808,7 +844,7 @@ const CORRECTED_CLAIMS: readonly MirroredPhrase[] = [
     },
   },
   {
-    claim: 'the operations overview\'s at-rest row names what master-key rotation covers',
+    claim: "the operations overview's at-rest row names what master-key rotation covers",
     english: {
       path: docsPage('english', OPERATIONS_OVERVIEW),
       scope: underHeading('## Security'),
@@ -824,21 +860,23 @@ const CORRECTED_CLAIMS: readonly MirroredPhrase[] = [
   },
   // Page-wide rather than aside-scoped on purpose: the unqualified refusal
   // must not survive anywhere on a journal page, including in a second aside.
-  ...journalPages().map((backend): MirroredPhrase => ({
-    claim: `the ${backend} journal page says the journal is never asked, and no refusal reads as covering it`,
-    english: {
-      path: journalPage('english', backend),
-      scope: WHOLE_PAGE,
-      mustSay: 'the journal is never asked',
-      mustNotSay: /override against a store that cannot honou?r it/,
-    },
-    german: {
-      path: journalPage('german', backend),
-      scope: WHOLE_PAGE,
-      mustSay: 'das journal wird nie gefragt',
-      mustNotSay: /override gegen einen store, der es nicht honorieren kann/,
-    },
-  })),
+  ...journalPages().map(
+    (backend): MirroredPhrase => ({
+      claim: `the ${backend} journal page says the journal is never asked, and no refusal reads as covering it`,
+      english: {
+        path: journalPage('english', backend),
+        scope: WHOLE_PAGE,
+        mustSay: 'the journal is never asked',
+        mustNotSay: /override against a store that cannot honou?r it/,
+      },
+      german: {
+        path: journalPage('german', backend),
+        scope: WHOLE_PAGE,
+        mustSay: 'das journal wird nie gefragt',
+        mustNotSay: /override gegen einen store, der es nicht honorieren kann/,
+      },
+    }),
+  ),
 ];
 
 describe('the journal at-rest statement — page surfaces, both languages (#1430)', () => {
@@ -849,8 +887,8 @@ describe('the journal at-rest statement — page surfaces, both languages (#1430
         expect(
           statementViolations(surfaceText(surface), language),
           `${surface.path}: ${mirrored.surface} no longer states the journal at-rest sentence where a `
-          + 'reader configures the hooks, or states its inversion. Re-word it everywhere at once — the '
-          + 'constant above, every page, the JSDoc and the refusal text — or not at all.',
+            + 'reader configures the hooks, or states its inversion. Re-word it everywhere at once — the '
+            + 'constant above, every page, the JSDoc and the refusal text — or not at all.',
         ).toEqual([]);
       });
     }
@@ -859,8 +897,8 @@ describe('the journal at-rest statement — page surfaces, both languages (#1430
   test('english: the SECURITY.md scope record of the decision', () => {
     expect(
       statementViolations(surfaceText(POLICY_SURFACE), 'english'),
-      'SECURITY.md\'s record of the journal decision no longer states the journal at-rest sentence, or '
-      + 'states its inversion — the record and the pages would be making two different claims.',
+      "SECURITY.md's record of the journal decision no longer states the journal at-rest sentence, or "
+        + 'states its inversion — the record and the pages would be making two different claims.',
     ).toEqual([]);
   });
 
@@ -891,7 +929,7 @@ describe('the journal at-rest statement — page surfaces, both languages (#1430
     }
   }
 
-  test('every surface is bound in both languages, each to its own language\'s page', () => {
+  test("every surface is bound in both languages, each to its own language's page", () => {
     for (const mirrored of [...PAGE_SURFACES, ...CORRECTED_CLAIMS, ...DECISION_CITATIONS]) {
       expect(mirrored.english.path.includes('/docs/de/'), `${mirrored.english.path} is a German page`).toBe(false);
       expect(mirrored.german.path.includes('/docs/de/'), `${mirrored.german.path} is not a German page`).toBe(true);
@@ -911,8 +949,7 @@ describe('the journal at-rest guard — what it accepts and refuses', () => {
   const ENGLISH = STATEMENT.english;
 
   test('the statement survives a reflow, a code span and emphasis', () => {
-    const reflowed = ENGLISH
-      .replace('every journal', 'every\n * journal')
+    const reflowed = ENGLISH.replace('every journal', 'every\n * journal')
       .replace('`PersistentActor`', '**PersistentActor**')
       .replace('plaintext JSON', '`plaintext JSON`');
     expect(statementViolations(reflowed, 'english')).toEqual([]);
@@ -956,14 +993,16 @@ describe('the journal at-rest guard — what it accepts and refuses', () => {
   });
 
   test('the statement on a neighbouring declaration does not count for this one', () => {
-    const source = `/** ${ENGLISH} */\n  compression(): CompressionConfig | undefined {}\n`
+    const source =
+      `/** ${ENGLISH} */\n  compression(): CompressionConfig | undefined {}\n`
       + '/** Per-actor encryption. */\n  encryption(): EncryptionConfig | undefined {}\n';
     const block = jsDocAbove(source, '\n  encryption(): EncryptionConfig | undefined {');
     expect(statementViolations(block, 'english')).not.toEqual([]);
   });
 
   test('a declaration that appears twice is refused rather than guessed at', () => {
-    const source = '/** a */\n  encryption(): EncryptionConfig | undefined {}\n'
+    const source =
+      '/** a */\n  encryption(): EncryptionConfig | undefined {}\n'
       + '/** b */\n  encryption(): EncryptionConfig | undefined {}\n';
     expect(() => jsDocAbove(source, '\n  encryption(): EncryptionConfig | undefined {')).toThrow(/exactly one/);
   });
@@ -1008,24 +1047,34 @@ describe('the journal at-rest guard — what it accepts and refuses', () => {
 
   test('a section ends at the next heading of its level, and a fenced # line is not one', () => {
     const fencedComment = [
-      '', '## Snapshots', '', '```hocon', '# a comment, not a heading', '```', '', ENGLISH, '',
-      '## Tagging events', '', 'unrelated', '',
+      '',
+      '## Snapshots',
+      '',
+      '```hocon',
+      '# a comment, not a heading',
+      '```',
+      '',
+      ENGLISH,
+      '',
+      '## Tagging events',
+      '',
+      'unrelated',
+      '',
     ].join('\n');
-    expect(statementViolations(renderedProse(headingSection('fixture', fencedComment, '## Snapshots')), 'english'))
-      .toEqual([]);
-    const inTheNextSection = ['', '## Snapshots', '', 'Nothing here.', '', '## Tagging events', '', ENGLISH, '']
-      .join('\n');
-    expect(statementViolations(renderedProse(headingSection('fixture', inTheNextSection, '## Snapshots')), 'english'))
-      .not.toEqual([]);
+    expect(statementViolations(renderedProse(headingSection('fixture', fencedComment, '## Snapshots')), 'english')).toEqual([]);
+    const inTheNextSection = ['', '## Snapshots', '', 'Nothing here.', '', '## Tagging events', '', ENGLISH, ''].join('\n');
+    expect(
+      statementViolations(renderedProse(headingSection('fixture', inTheNextSection, '## Snapshots')), 'english'),
+    ).not.toEqual([]);
   });
 
   test('a heading commented out of a Markdown page is gone, not found', () => {
     // SECURITY.md is plain Markdown: a section wrapped in an HTML comment
     // renders nothing, heading and all, and must not be read as present.
-    const commentedOut = ['', '<!--', '### Out of scope — the event journal at rest', '', ENGLISH, '-->', '']
-      .join('\n');
-    expect(() => headingSection('fixture', commentedOut, '### Out of scope — the event journal at rest'))
-      .toThrow(/heading is gone/);
+    const commentedOut = ['', '<!--', '### Out of scope — the event journal at rest', '', ENGLISH, '-->', ''].join('\n');
+    expect(() => headingSection('fixture', commentedOut, '### Out of scope — the event journal at rest')).toThrow(
+      /heading is gone/,
+    );
   });
 
   test('an aside is read on its own, not with the one beside it', () => {

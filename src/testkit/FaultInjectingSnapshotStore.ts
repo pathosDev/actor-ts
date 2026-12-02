@@ -58,23 +58,26 @@ export class FaultInjectingSnapshotStore implements SnapshotStore {
   }
 
   /** Read through rather than copied — see `FaultInjectingJournal.storageLocality`. */
-  get storageLocality(): StorageLocality | undefined { return this.inner.storageLocality; }
+  get storageLocality(): StorageLocality | undefined {
+    return this.inner.storageLocality;
+  }
 
   /** The wrapped store's declaration, so the capability check at start answers as it would unwrapped. */
-  get persistenceOptionSupport(): PersistenceOptionSupport | undefined { return this.inner.persistenceOptionSupport; }
+  get persistenceOptionSupport(): PersistenceOptionSupport | undefined {
+    return this.inner.persistenceOptionSupport;
+  }
 
   /** How many failures this store has injected so far. */
-  get failuresInjected(): number { return this.script.failuresInjected; }
+  get failuresInjected(): number {
+    return this.script.failuresInjected;
+  }
 
   /** How many times `operation` was called, failing calls included. */
-  callsTo(operation: SnapshotStoreOperation): number { return this.script.callsTo(operation); }
+  callsTo(operation: SnapshotStoreOperation): number {
+    return this.script.callsTo(operation);
+  }
 
-  save<S = unknown>(
-    persistenceId: string,
-    seq: number,
-    state: S,
-    options?: PersistenceOptions,
-  ): Promise<Snapshot<S>> {
+  save<S = unknown>(persistenceId: string, seq: number, state: S, options?: PersistenceOptions): Promise<Snapshot<S>> {
     return this.script.run('save', () => this.inner.save(persistenceId, seq, state, options));
   }
 
@@ -82,11 +85,7 @@ export class FaultInjectingSnapshotStore implements SnapshotStore {
     return this.script.run('loadLatest', () => this.inner.loadLatest<S>(persistenceId, options));
   }
 
-  loadBefore<S = unknown>(
-    persistenceId: string,
-    seq: number,
-    options?: PersistenceOptions,
-  ): Promise<Option<Snapshot<S>>> {
+  loadBefore<S = unknown>(persistenceId: string, seq: number, options?: PersistenceOptions): Promise<Option<Snapshot<S>>> {
     return this.script.run('loadBefore', () => this.inner.loadBefore<S>(persistenceId, seq, options));
   }
 

@@ -110,13 +110,13 @@ describe('Member.fromData — status is checked, not trusted (#563)', () => {
     // `Cluster.emitStatusTransition`'s `match(...).exhaustive()`, which throws —
     // from a socket callback, and only after the member had been stored and
     // was therefore queued to be re-gossiped to every peer.
-    expect(() => Member.fromData({ address, status: 'pwned' as never, version: 1 }))
-      .toThrow(/Invalid member status/);
+    expect(() => Member.fromData({ address, status: 'pwned' as never, version: 1 })).toThrow(/Invalid member status/);
   });
 
   test('names the legal values so the error is actionable', () => {
-    expect(() => Member.fromData({ address, status: '' as never, version: 1 }))
-      .toThrow(/joining, weakly-up, up, unreachable, leaving, down, removed/);
+    expect(() => Member.fromData({ address, status: '' as never, version: 1 })).toThrow(
+      /joining, weakly-up, up, unreachable, leaving, down, removed/,
+    );
   });
 
   test('accepts every legal status and round-trips through toData', () => {

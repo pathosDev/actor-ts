@@ -24,7 +24,7 @@ async function main(): Promise<void> {
   for (const addr of cluster.addresses) console.log('  -', addr.toString());
 
   // Run for 3 seconds so the workers gossip + shut themselves down.
-  await new Promise(resolve => setTimeout(resolve, 3_000));
+  await new Promise((resolve) => setTimeout(resolve, 3_000));
 
   await cluster.terminate();
   console.log('main: worker cluster terminated');

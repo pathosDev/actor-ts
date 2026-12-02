@@ -70,13 +70,21 @@ const BARE_KEY_CHARACTERS = 'abcXYZ019_-';
  * `include` is here as a bare key on purpose — see note 2 in the header.
  */
 const EXOTIC_KEYS: readonly string[] = [
-  'key with spaces', 'dotted.key', 'ünïcøde', 'with"quote', 'tab\ttab',
-  '', 'include', 'a=b', '#hash', '//slashes', 'trailing ',
+  'key with spaces',
+  'dotted.key',
+  'ünïcøde',
+  'with"quote',
+  'tab\ttab',
+  '',
+  'include',
+  'a=b',
+  '#hash',
+  '//slashes',
+  'trailing ',
 ];
 
 const keyArbitrary = fc.oneof(
-  fc.array(fc.constantFrom(...BARE_KEY_CHARACTERS), { minLength: 1, maxLength: 6 })
-    .map((characters) => characters.join('')),
+  fc.array(fc.constantFrom(...BARE_KEY_CHARACTERS), { minLength: 1, maxLength: 6 }).map((characters) => characters.join('')),
   fc.constantFrom(...EXOTIC_KEYS),
 );
 
@@ -95,8 +103,7 @@ const modelTree = fc.letrec<ModelTree>((tie) => ({
   array: fc.array(tie('value'), { maxLength: 4 }),
   // Spread to a plain object: `toStrictEqual` compares prototypes, and the
   // parser always builds `{}` literals.
-  object: fc.dictionary(keyArbitrary, tie('value'), { maxKeys: 4 })
-    .map((entries) => ({ ...entries })),
+  object: fc.dictionary(keyArbitrary, tie('value'), { maxKeys: 4 }).map((entries) => ({ ...entries })),
 }));
 
 const modelArbitrary = modelTree.object;
@@ -126,8 +133,7 @@ const styleArbitrary = fc.record<RenderStyle>({
 const isModelObject = (value: ModelValue): value is ModelObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const renderKey = (key: string): string =>
-  BARE_KEY_PATTERN.test(key) ? key : JSON.stringify(key);
+const renderKey = (key: string): string => (BARE_KEY_PATTERN.test(key) ? key : JSON.stringify(key));
 
 /**
  * `JSON.stringify` is the string renderer because every escape it emits —
@@ -160,9 +166,10 @@ function renderFields(value: ModelObject, style: RenderStyle, depth: number): st
   for (const [key, entry] of Object.entries(value)) {
     if (style.comments) lines.push(`${padding}# a comment nobody reads`);
     const rendered = renderValue(entry, style, depth);
-    const head = style.objectShorthand && isModelObject(entry)
-      ? `${padding}${renderKey(key)} ${rendered}`
-      : `${padding}${renderKey(key)} ${style.assignment} ${rendered}`;
+    const head =
+      style.objectShorthand && isModelObject(entry)
+        ? `${padding}${renderKey(key)} ${rendered}`
+        : `${padding}${renderKey(key)} ${style.assignment} ${rendered}`;
     lines.push(style.separator === 'comma' ? `${head},` : head);
   }
   if (style.comments) lines.push(`${padding}// and a trailing one`);
@@ -197,8 +204,7 @@ describe('HOCON properties — a model survives the text', () => {
   test('two renderings of one model parse to the same object', () => {
     fc.assert(
       fc.property(modelArbitrary, styleArbitrary, styleArbitrary, (model, first, second) => {
-        expect(parseHocon(renderRoot(model, first)))
-          .toStrictEqual(parseHocon(renderRoot(model, second)));
+        expect(parseHocon(renderRoot(model, first))).toStrictEqual(parseHocon(renderRoot(model, second)));
       }),
       { numRuns: RUNS },
     );
@@ -217,26 +223,23 @@ describe('HOCON properties — path expressions are nesting', () => {
       .map((characters) => characters.join(''));
 
     fc.assert(
-      fc.property(
-        fc.array(bareSegment, { minLength: 1, maxLength: 4 }),
-        primitiveArbitrary,
-        (segments, leaf) => {
-          const style: RenderStyle = {
-            assignment: '=', separator: 'newline', explicitRootBraces: false,
-            objectShorthand: false, comments: false, indentation: '',
-          };
-          const rendered = renderValue(leaf, style, 0);
-          // `minLength: 1` guarantees a head segment, so the expansion is
-          // always an object — which is what `parseHocon` returns.
-          const nested: ModelObject = {
-            [segments[0]!]: segments.slice(1).reduceRight<ModelValue>(
-              (inner, segment) => ({ [segment]: inner }),
-              leaf,
-            ),
-          };
-          expect(parseHocon(`${segments.join('.')} = ${rendered}`)).toStrictEqual(nested);
-        },
-      ),
+      fc.property(fc.array(bareSegment, { minLength: 1, maxLength: 4 }), primitiveArbitrary, (segments, leaf) => {
+        const style: RenderStyle = {
+          assignment: '=',
+          separator: 'newline',
+          explicitRootBraces: false,
+          objectShorthand: false,
+          comments: false,
+          indentation: '',
+        };
+        const rendered = renderValue(leaf, style, 0);
+        // `minLength: 1` guarantees a head segment, so the expansion is
+        // always an object — which is what `parseHocon` returns.
+        const nested: ModelObject = {
+          [segments[0]!]: segments.slice(1).reduceRight<ModelValue>((inner, segment) => ({ [segment]: inner }), leaf),
+        };
+        expect(parseHocon(`${segments.join('.')} = ${rendered}`)).toStrictEqual(nested);
+      }),
       { numRuns: RUNS },
     );
   });
@@ -253,7 +256,8 @@ describe('HOCON properties — declaring a key twice merges', () => {
   test('concatenating two documents equals deep-merging them', () => {
     fc.assert(
       fc.property(modelArbitrary, modelArbitrary, styleArbitrary, (base, overlay, style) => {
-        const combined = `${renderRoot(base, { ...style, explicitRootBraces: false })}\n`
+        const combined =
+          `${renderRoot(base, { ...style, explicitRootBraces: false })}\n`
           + `${renderRoot(overlay, { ...style, explicitRootBraces: false })}`;
         expect(parseHocon(combined)).toStrictEqual(deepMerge(base, overlay));
       }),
@@ -270,8 +274,12 @@ describe('HOCON properties — declaring a key twice merges', () => {
    */
   test('a blank assignment of an existing key, anywhere in the document, changes nothing', () => {
     const style: RenderStyle = {
-      assignment: '=', separator: 'newline', explicitRootBraces: false,
-      objectShorthand: false, comments: false, indentation: '',
+      assignment: '=',
+      separator: 'newline',
+      explicitRootBraces: false,
+      objectShorthand: false,
+      comments: false,
+      indentation: '',
     };
     fc.assert(
       fc.property(
@@ -287,10 +295,7 @@ describe('HOCON properties — declaring a key twice merges', () => {
           // multi-line object a root key would be a different, nested key.
           // With no indentation, a top-level field is a line that starts with
           // a key character rather than a closing brace or a value.
-          const boundaries = [
-            ...lines.flatMap((line, index) => (/^["A-Za-z0-9_-]/.test(line) ? [index] : [])),
-            lines.length,
-          ];
+          const boundaries = [...lines.flatMap((line, index) => (/^["A-Za-z0-9_-]/.test(line) ? [index] : [])), lines.length];
           const at = boundaries[linePick % boundaries.length]!;
           const source = [...lines.slice(0, at), blank, ...lines.slice(at)].join('\n');
           expect(parseHocon(source)).toStrictEqual(parseHocon(lines.join('\n')));
@@ -309,20 +314,27 @@ describe('HOCON properties — substitutions read the tree', () => {
    * `g`, `e` or `t`, so `aliasTarget` is unreachable from it.
    */
   test('a substitution of an existing key resolves to that key value', () => {
-    const bareKeyed = fc.dictionary(
-      fc.array(fc.constantFrom(...BARE_KEY_CHARACTERS), { minLength: 1, maxLength: 5 })
-        .map((characters) => characters.join('')),
-      primitiveArbitrary,
-      { minKeys: 1, maxKeys: 4 },
-    ).map((entries) => ({ ...entries }));
+    const bareKeyed = fc
+      .dictionary(
+        fc
+          .array(fc.constantFrom(...BARE_KEY_CHARACTERS), { minLength: 1, maxLength: 5 })
+          .map((characters) => characters.join('')),
+        primitiveArbitrary,
+        { minKeys: 1, maxKeys: 4 },
+      )
+      .map((entries) => ({ ...entries }));
 
     fc.assert(
       fc.property(bareKeyed, fc.integer({ min: 0, max: 99 }), fc.boolean(), (model, pick, optional) => {
         const keys = Object.keys(model);
         const target = keys[pick % keys.length]!;
         const style: RenderStyle = {
-          assignment: '=', separator: 'newline', explicitRootBraces: false,
-          objectShorthand: false, comments: false, indentation: '',
+          assignment: '=',
+          separator: 'newline',
+          explicitRootBraces: false,
+          objectShorthand: false,
+          comments: false,
+          indentation: '',
         };
         const source = `${renderRoot(model, style)}\naliasTarget = \${${optional ? '?' : ''}${target}}`;
         // An empty env so a stray matching variable cannot answer instead.
@@ -336,7 +348,8 @@ describe('HOCON properties — substitutions read the tree', () => {
   test('an unresolvable substitution throws when required and vanishes when optional', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.constantFrom(...BARE_KEY_CHARACTERS), { minLength: 1, maxLength: 6 })
+        fc
+          .array(fc.constantFrom(...BARE_KEY_CHARACTERS), { minLength: 1, maxLength: 6 })
           .map((characters) => characters.join('')),
         (missing) => {
           expect(() => resolveSubstitutions(parseHocon(`a = \${${missing}zzz}`), {})).toThrow();
@@ -355,8 +368,12 @@ describe('HOCON properties — substitutions read the tree', () => {
    */
   test('an unset optional override never removes a value the same document set earlier', () => {
     const style: RenderStyle = {
-      assignment: '=', separator: 'newline', explicitRootBraces: false,
-      objectShorthand: false, comments: false, indentation: '',
+      assignment: '=',
+      separator: 'newline',
+      explicitRootBraces: false,
+      objectShorthand: false,
+      comments: false,
+      indentation: '',
     };
     fc.assert(
       fc.property(primitiveArbitrary, (value) => {
@@ -394,8 +411,14 @@ describe('HOCON properties — substitutions read the tree', () => {
           let quoted: string | null = null;
           for (const [index, { text, fromVariable }] of pieces.entries()) {
             // An empty variable counts as unset (#1787), so an empty piece is written quoted.
-            if (!fromVariable || text === '') { quoted = (quoted ?? '') + text; continue; }
-            if (quoted !== null) { written.push(JSON.stringify(quoted)); quoted = null; }
+            if (!fromVariable || text === '') {
+              quoted = (quoted ?? '') + text;
+              continue;
+            }
+            if (quoted !== null) {
+              written.push(JSON.stringify(quoted));
+              quoted = null;
+            }
             environment[`PIECE_${index}`] = text;
             written.push(`\${PIECE_${index}}`);
           }
@@ -417,20 +440,24 @@ describe('HOCON properties — substitutions read the tree', () => {
    */
   test('a chain of aliases resolves to its last link in every declaration order', () => {
     const style: RenderStyle = {
-      assignment: '=', separator: 'newline', explicitRootBraces: false,
-      objectShorthand: false, comments: false, indentation: '',
+      assignment: '=',
+      separator: 'newline',
+      explicitRootBraces: false,
+      objectShorthand: false,
+      comments: false,
+      indentation: '',
     };
-    const chain = fc.integer({ min: 1, max: 6 }).chain((links) => fc.record({
-      value: primitiveArbitrary,
-      order: fc.shuffledSubarray([...Array(links + 1).keys()], { minLength: links + 1 }),
-    }));
+    const chain = fc.integer({ min: 1, max: 6 }).chain((links) =>
+      fc.record({
+        value: primitiveArbitrary,
+        order: fc.shuffledSubarray([...Array(links + 1).keys()], { minLength: links + 1 }),
+      }),
+    );
     fc.assert(
       fc.property(chain, ({ value, order }) => {
         const last = order.length - 1;
         const source = order
-          .map((link) => link === last
-            ? renderRoot({ [`link${link}`]: value }, style)
-            : `link${link} = \${link${link + 1}}`)
+          .map((link) => (link === last ? renderRoot({ [`link${link}`]: value }, style) : `link${link} = \${link${link + 1}}`))
           .join('\n');
         const resolved = resolveSubstitutions(parseHocon(source), {});
         for (let link = 0; link <= last; link++) expect(resolved[`link${link}`]).toStrictEqual(value);
@@ -452,8 +479,12 @@ describe('HOCON properties — the refusals hold', () => {
     fc.assert(
       fc.property(fc.constantFrom(...FORBIDDEN_KEYS), primitiveArbitrary, (forbidden, leaf) => {
         const style: RenderStyle = {
-          assignment: '=', separator: 'newline', explicitRootBraces: false,
-          objectShorthand: false, comments: false, indentation: '',
+          assignment: '=',
+          separator: 'newline',
+          explicitRootBraces: false,
+          objectShorthand: false,
+          comments: false,
+          indentation: '',
         };
         const rendered = renderValue(leaf, style, 0);
         for (const source of [
@@ -490,8 +521,7 @@ describe('HOCON properties — the refusals hold', () => {
           expect(() => parseHocon(directive)).toThrow(/include/);
         }
         expect(parseHocon(`include = ${JSON.stringify(target)}`)).toStrictEqual({ include: target });
-        expect(parseHocon(`include { path = ${JSON.stringify(target)} }`))
-          .toStrictEqual({ include: { path: target } });
+        expect(parseHocon(`include { path = ${JSON.stringify(target)} }`)).toStrictEqual({ include: { path: target } });
       }),
       { numRuns: RUNS },
     );
@@ -507,7 +537,21 @@ describe('HOCON properties — the refusals hold', () => {
  * a unit is linear, and its spelling is insensitive to case and to the space
  * before it.
  */
-const DURATION_UNITS = ['ms', 'millis', 'milliseconds', 's', 'sec', 'seconds', 'm', 'min', 'minutes', 'h', 'hours', 'd', 'days'] as const;
+const DURATION_UNITS = [
+  'ms',
+  'millis',
+  'milliseconds',
+  's',
+  'sec',
+  'seconds',
+  'm',
+  'min',
+  'minutes',
+  'h',
+  'hours',
+  'd',
+  'days',
+] as const;
 const SIZE_UNITS = ['B', 'bytes', 'K', 'KB', 'KiB', 'M', 'MB', 'MiB', 'G', 'GB', 'GiB'] as const;
 
 describe('Duration and Size properties', () => {

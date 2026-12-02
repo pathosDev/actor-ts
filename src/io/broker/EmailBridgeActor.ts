@@ -109,10 +109,7 @@ export type EmailNegativeAcknowledgmentCommand = {
   readonly drop?: boolean;
 };
 
-export type EmailBridgeCommand =
-  | EmailSendCommand
-  | EmailAcknowledgmentCommand
-  | EmailNegativeAcknowledgmentCommand;
+export type EmailBridgeCommand = EmailSendCommand | EmailAcknowledgmentCommand | EmailNegativeAcknowledgmentCommand;
 
 /** What the bridge remembers about a delivered-but-unsettled message. */
 type PendingAcknowledgment = {
@@ -176,9 +173,13 @@ export class EmailBridgeActor extends BrokerActor<EmailBridgeOptionsType, EmailB
   /** Timer behind the current wait, so an abandoned one can be cancelled. */
   private wakeTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(options: EmailBridgeOptions = {}) { super(options); }
+  constructor(options: EmailBridgeOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.emailBridge.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.emailBridge.root;
+  }
 
   /**
    * Empty on purpose — every default belongs to a nested group, and
@@ -186,16 +187,22 @@ export class EmailBridgeActor extends BrokerActor<EmailBridgeOptionsType, EmailB
    * The defaults are applied where the fields are read; see the module
    * comment on `EmailBridgeOptions`.
    */
-  protected builtInDefaultOptions(): Partial<EmailBridgeOptionsType> { return {}; }
+  protected builtInDefaultOptions(): Partial<EmailBridgeOptionsType> {
+    return {};
+  }
 
   protected readOptionsFromConfig(config: Config): Partial<EmailBridgeOptionsType> {
     return readEmailBridgeOptionsFromConfig(config);
   }
 
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_EMAIL_BRIDGE_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_EMAIL_BRIDGE_LEAVES;
+  }
 
   /** Empty — which side is required depends on the other, so the validator decides. */
-  protected requiredOptions(): ReadonlyArray<keyof EmailBridgeOptionsType> { return []; }
+  protected requiredOptions(): ReadonlyArray<keyof EmailBridgeOptionsType> {
+    return [];
+  }
 
   protected override optionsValidator(): EmailBridgeOptionsValidator {
     return new EmailBridgeOptionsValidator();
@@ -234,13 +241,29 @@ export class EmailBridgeActor extends BrokerActor<EmailBridgeOptionsType, EmailB
     const client = this.imapClient;
     this.imapClient = null;
     if (client !== null) {
-      try { client.removeAllListeners(); } catch { /* ignore */ }
-      try { await client.logout(); } catch { try { client.close(); } catch { /* ignore */ } }
+      try {
+        client.removeAllListeners();
+      } catch {
+        /* ignore */
+      }
+      try {
+        await client.logout();
+      } catch {
+        try {
+          client.close();
+        } catch {
+          /* ignore */
+        }
+      }
     }
 
     const transporter = this.smtpTransporter;
     this.smtpTransporter = null;
-    try { transporter?.close(); } catch { /* ignore */ }
+    try {
+      transporter?.close();
+    } catch {
+      /* ignore */
+    }
   }
 
   protected async dispatchOutgoing(envelope: OutboundEnvelope<EmailSend>): Promise<void> {
@@ -454,8 +477,8 @@ export class EmailBridgeActor extends BrokerActor<EmailBridgeOptionsType, EmailB
       this.inFlightUids.delete(uid);
       this.log.warn(
         `EmailBridgeActor: no acknowledgment for uid=${uid} within `
-        + `${imap.acknowledgmentTimeoutMs ?? DEFAULT_EMAIL_ACKNOWLEDGMENT_TIMEOUT_MS}ms `
-        + '— leaving it unflagged for redelivery',
+          + `${imap.acknowledgmentTimeoutMs ?? DEFAULT_EMAIL_ACKNOWLEDGMENT_TIMEOUT_MS}ms `
+          + '— leaving it unflagged for redelivery',
       );
     }, imap.acknowledgmentTimeoutMs ?? DEFAULT_EMAIL_ACKNOWLEDGMENT_TIMEOUT_MS);
 
@@ -547,9 +570,13 @@ export class EmailBridgeActor extends BrokerActor<EmailBridgeOptionsType, EmailB
   /* ------------------------------ test seams ---------------------------- */
 
   /** @internal Overridden in tests to inject a fake driver. */
-  protected imapflowModule(): Promise<ImapFlowModuleLike> { return imapflowLazy.get(); }
+  protected imapflowModule(): Promise<ImapFlowModuleLike> {
+    return imapflowLazy.get();
+  }
   /** @internal Overridden in tests to inject a fake driver. */
-  protected nodemailerModule(): Promise<NodemailerModuleLike> { return nodemailerLazy.get(); }
+  protected nodemailerModule(): Promise<NodemailerModuleLike> {
+    return nodemailerLazy.get();
+  }
 }
 
 /* ------------------------------- helpers -------------------------------- */
@@ -574,7 +601,13 @@ export function isMessageLevelSmtpFailure(error: unknown): boolean {
 }
 
 const TRANSPORT_ERROR_CODES: ReadonlySet<string> = new Set([
-  'ECONNECTION', 'ESOCKET', 'ETIMEDOUT', 'ECONNRESET', 'EDNS', 'EAUTH', 'EPIPE',
+  'ECONNECTION',
+  'ESOCKET',
+  'ETIMEDOUT',
+  'ECONNRESET',
+  'EDNS',
+  'EAUTH',
+  'EPIPE',
 ]);
 
 /** A text body part worth downloading, and which field it fills. */
@@ -611,10 +644,7 @@ export function pickTextParts(node: ImapBodyStructureLike | undefined): Readonly
  * input, so the cap is what keeps one oversized message from being the
  * whole heap; the caller reports the cut as `truncated`.
  */
-async function readCapped(
-  stream: AsyncIterable<Uint8Array>,
-  maxBytes: number,
-): Promise<{ content: string; truncated: boolean }> {
+async function readCapped(stream: AsyncIterable<Uint8Array>, maxBytes: number): Promise<{ content: string; truncated: boolean }> {
   const decoder = new TextDecoder('utf-8');
   let content = '';
   let read = 0;
@@ -662,9 +692,11 @@ function toAddressList(addresses: ReadonlyArray<ImapEnvelopeAddressLike> | undef
   const out: EmailAddress[] = [];
   for (const entry of addresses) {
     if (entry.address === undefined) continue;
-    out.push(entry.name !== undefined && entry.name.length > 0
-      ? { name: entry.name, address: entry.address }
-      : { address: entry.address });
+    out.push(
+      entry.name !== undefined && entry.name.length > 0
+        ? { name: entry.name, address: entry.address }
+        : { address: entry.address },
+    );
   }
   return out;
 }
@@ -724,9 +756,7 @@ const RETIRED_EMAIL_BRIDGE_LEAVES: RetiredLeaves = {
  * it.  A `Map` rather than an object literal, so a value spelled like an
  * `Object.prototype` member is never mistaken for an entry.
  */
-const RETIRED_PROCESSED_ACTIONS: ReadonlyMap<string, EmailProcessedAction> = new Map([
-  ['markSeen', 'mark-seen'],
-]);
+const RETIRED_PROCESSED_ACTIONS: ReadonlyMap<string, EmailProcessedAction> = new Map([['markSeen', 'mark-seen']]);
 
 /**
  * Read the `actor-ts.io.broker.email-bridge` block's own leaves off the system
@@ -761,9 +791,9 @@ function readProcessedAction(config: Config, path: string): EmailProcessedAction
   if (replacement !== undefined) {
     throw new ConfigError(
       `${path} = "${value}" has been renamed to "${replacement}" — every value a `
-      + 'HOCON key takes is kebab-case now, and the retired spelling is read by nothing.  '
-      + 'Change the value in your application.conf; code that sets it changes the same '
-      + 'way, since the TypeScript union was renamed with it.',
+        + 'HOCON key takes is kebab-case now, and the retired spelling is read by nothing.  '
+        + 'Change the value in your application.conf; code that sets it changes the same '
+        + 'way, since the TypeScript union was renamed with it.',
     );
   }
   return value as EmailProcessedAction;
@@ -773,10 +803,7 @@ function readProcessedAction(config: Config, path: string): EmailProcessedAction
  * The inbound half.  `max-message-bytes` is a size, read with `getBytes`, so
  * `25M` is 26 214 400; the three intervals are durations.
  */
-function readImapOptions(
-  config: Config,
-  imapKeys: typeof ConfigKeys.io.broker.emailBridge.imap,
-): EmailImapOptionsType {
+function readImapOptions(config: Config, imapKeys: typeof ConfigKeys.io.broker.emailBridge.imap): EmailImapOptionsType {
   const out: { -readonly [K in keyof EmailImapOptionsType]?: EmailImapOptionsType[K] } = {};
   if (config.hasPath(imapKeys.host)) out.host = config.getString(imapKeys.host);
   if (config.hasPath(imapKeys.port)) out.port = config.getInt(imapKeys.port);
@@ -797,10 +824,7 @@ function readImapOptions(
 }
 
 /** The outbound half. */
-function readSmtpOptions(
-  config: Config,
-  smtpKeys: typeof ConfigKeys.io.broker.emailBridge.smtp,
-): EmailSmtpOptionsType {
+function readSmtpOptions(config: Config, smtpKeys: typeof ConfigKeys.io.broker.emailBridge.smtp): EmailSmtpOptionsType {
   const out: { -readonly [K in keyof EmailSmtpOptionsType]?: EmailSmtpOptionsType[K] } = {};
   if (config.hasPath(smtpKeys.host)) out.host = config.getString(smtpKeys.host);
   if (config.hasPath(smtpKeys.port)) out.port = config.getInt(smtpKeys.port);
@@ -856,11 +880,7 @@ export interface ImapFlowClientLike {
     query: { envelope: true; size: true; bodyStructure: true },
     options: { uid: true },
   ): Promise<ImapFetchedMessageLike | false>;
-  download(
-    range: string,
-    part: string,
-    options: { uid: true },
-  ): Promise<{ content?: AsyncIterable<Uint8Array> } | false>;
+  download(range: string, part: string, options: { uid: true }): Promise<{ content?: AsyncIterable<Uint8Array> } | false>;
   messageFlagsAdd(range: string, flags: ReadonlyArray<string>, options: { uid: true }): Promise<unknown>;
   messageMove(range: string, destination: string, options: { uid: true }): Promise<unknown>;
   idle(): Promise<unknown>;
@@ -925,15 +945,15 @@ export interface NodemailerModuleLike {
   createTransport(options: NodemailerTransportOptionsLike): SmtpTransporterLike;
 }
 
-const imapflowLazy: Lazy<Promise<ImapFlowModuleLike>> = Lazy.of(
-  () => lazyImportModule<ImapFlowModuleLike>('imapflow', { context: 'EmailBridgeActor' }),
+const imapflowLazy: Lazy<Promise<ImapFlowModuleLike>> = Lazy.of(() =>
+  lazyImportModule<ImapFlowModuleLike>('imapflow', { context: 'EmailBridgeActor' }),
 );
 
 const nodemailerLazy: Lazy<Promise<NodemailerModuleLike>> = Lazy.of(async () => {
   // nodemailer ships CJS with `module.exports = …`; under ESM that arrives as
   // the default export in some runtimes and as the namespace in others.
-  const imported = await lazyImportModule<NodemailerModuleLike & { default?: NodemailerModuleLike }>(
-    'nodemailer', { context: 'EmailBridgeActor' },
-  );
+  const imported = await lazyImportModule<NodemailerModuleLike & { default?: NodemailerModuleLike }>('nodemailer', {
+    context: 'EmailBridgeActor',
+  });
   return typeof imported.createTransport === 'function' ? imported : imported.default!;
 });

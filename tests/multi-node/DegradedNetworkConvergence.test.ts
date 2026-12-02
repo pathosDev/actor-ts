@@ -29,16 +29,24 @@ const ROLES = ['a', 'b', 'c'] as const;
 
 /** Three nodes, one virtual clock, faults reproducible from `seed`. */
 function specWith(scheduler: ManualScheduler, seed: number): MultiNodeSpec {
-  return new MultiNodeSpec(MultiNodeSpecOptions.create()
-    .withRoles([...ROLES])
-    .withGossipIntervalMs(100)
-    .withScheduler(scheduler)
-    .withFaultSeed(seed));
+  return new MultiNodeSpec(
+    MultiNodeSpecOptions.create()
+      .withRoles([...ROLES])
+      .withGossipIntervalMs(100)
+      .withScheduler(scheduler)
+      .withFaultSeed(seed),
+  );
 }
 
 /** Every role's own view of how many members are `up`. */
 const upCounts = (spec: MultiNodeSpec): number[] =>
-  ROLES.map((role) => spec.clusterFor(role).getMembers().filter((m) => m.status === 'up').length);
+  ROLES.map(
+    (role) =>
+      spec
+        .clusterFor(role)
+        .getMembers()
+        .filter((m) => m.status === 'up').length,
+  );
 
 describe('membership converges on a degraded network', () => {
   test('a fifth of every frame lost still reaches agreement, given enough rounds', async () => {
@@ -49,14 +57,18 @@ describe('membership converges on a degraded network', () => {
       // Degrade after start, which is the case an immutable profile could not
       // express: the cluster forms on a clean network and the network then
       // gets worse, rather than nodes booting into a broken one.
-      for (const [left, right] of [['a', 'b'], ['b', 'c'], ['a', 'c']] as const) {
+      for (const [left, right] of [
+        ['a', 'b'],
+        ['b', 'c'],
+        ['a', 'c'],
+      ] as const) {
         spec.degrade(left, right, { dropProbability: 0.2 });
       }
 
-      await spec.advanceUntil(
-        () => upCounts(spec).every((count) => count === ROLES.length),
-        { budgetMs: 60_000, description: 'every node sees all three members up' },
-      );
+      await spec.advanceUntil(() => upCounts(spec).every((count) => count === ROLES.length), {
+        budgetMs: 60_000,
+        description: 'every node sees all three members up',
+      });
 
       expect(upCounts(spec)).toEqual([3, 3, 3]);
     } finally {
@@ -72,19 +84,26 @@ describe('membership converges on a degraded network', () => {
     const spec = specWith(scheduler, 20_232);
     try {
       await spec.start();
-      for (const [left, right] of [['a', 'b'], ['b', 'c'], ['a', 'c']] as const) {
+      for (const [left, right] of [
+        ['a', 'b'],
+        ['b', 'c'],
+        ['a', 'c'],
+      ] as const) {
         spec.degrade(left, right, { reorderWindow: 4, duplicateProbability: 0.5 });
       }
 
-      await spec.advanceUntil(
-        () => upCounts(spec).every((count) => count === ROLES.length),
-        { budgetMs: 60_000, description: 'every node sees all three members up' },
-      );
+      await spec.advanceUntil(() => upCounts(spec).every((count) => count === ROLES.length), {
+        budgetMs: 60_000,
+        description: 'every node sees all three members up',
+      });
 
       // Not just "three members" — the same three, with no member counted
       // twice by a duplicated frame and none lost to a reordered one.
       for (const role of ROLES) {
-        const addresses = spec.clusterFor(role).getMembers().map((m) => m.address.toString());
+        const addresses = spec
+          .clusterFor(role)
+          .getMembers()
+          .map((m) => m.address.toString());
         expect(new Set(addresses).size).toBe(ROLES.length);
       }
     } finally {
@@ -100,10 +119,10 @@ describe('membership converges on a degraded network', () => {
     const spec = specWith(scheduler, 20_233);
     try {
       await spec.start();
-      await spec.advanceUntil(
-        () => upCounts(spec).every((count) => count === ROLES.length),
-        { budgetMs: 30_000, description: 'the cluster forms on a clean network' },
-      );
+      await spec.advanceUntil(() => upCounts(spec).every((count) => count === ROLES.length), {
+        budgetMs: 30_000,
+        description: 'the cluster forms on a clean network',
+      });
 
       spec.degrade('a', 'b', { latencyMs: 50 });
       // One gossip interval per step.  A single `advance(5_000)` fires every
@@ -137,18 +156,18 @@ describe('membership converges on a degraded network', () => {
       // is `up` within a hop, and a link degraded before the view has spread
       // leaves one side holding the other `unreachable` — which no gossip
       // heals (#930), and which is not what this test is about.
-      await spec.advanceUntil(
-        () => upCounts(spec).every((count) => count === ROLES.length),
-        { budgetMs: 10_000, description: 'the cluster forms on a clean network' },
-      );
+      await spec.advanceUntil(() => upCounts(spec).every((count) => count === ROLES.length), {
+        budgetMs: 10_000,
+        description: 'the cluster forms on a clean network',
+      });
       spec.degrade('a', 'b', { dropProbability: 0.9, reorderWindow: 4 });
       await spec.advance(2_000);
       spec.restore('a', 'b');
 
-      await spec.advanceUntil(
-        () => upCounts(spec).every((count) => count === ROLES.length),
-        { budgetMs: 60_000, description: 'the cluster converges after the link is restored' },
-      );
+      await spec.advanceUntil(() => upCounts(spec).every((count) => count === ROLES.length), {
+        budgetMs: 60_000,
+        description: 'the cluster converges after the link is restored',
+      });
       expect(upCounts(spec)).toEqual([3, 3, 3]);
     } finally {
       await spec.stop();
@@ -167,7 +186,11 @@ describe('the negative control, without which none of the above means anything',
     const spec = specWith(scheduler, 20_235);
     try {
       await spec.start();
-      for (const [left, right] of [['a', 'b'], ['b', 'c'], ['a', 'c']] as const) {
+      for (const [left, right] of [
+        ['a', 'b'],
+        ['b', 'c'],
+        ['a', 'c'],
+      ] as const) {
         spec.degrade(left, right, { dropProbability: 1 });
       }
 
@@ -192,7 +215,10 @@ describe('a failure on a degraded network says how to reproduce it', () => {
 
       const failure = await spec
         .advanceUntil(() => false, { budgetMs: 300, description: 'a condition that never holds' })
-        .then(() => undefined, (error: Error) => error);
+        .then(
+          () => undefined,
+          (error: Error) => error,
+        );
 
       expect(failure?.message).toContain('withFaultSeed(4242)');
       expect(failure?.message).toContain('Faults were injected on: a, b');
@@ -208,7 +234,10 @@ describe('a failure on a degraded network says how to reproduce it', () => {
       await spec.start();
       const failure = await spec
         .advanceUntil(() => false, { budgetMs: 300, description: 'a condition that never holds' })
-        .then(() => undefined, (error: Error) => error);
+        .then(
+          () => undefined,
+          (error: Error) => error,
+        );
 
       expect(failure?.message).not.toContain('withFaultSeed');
     } finally {

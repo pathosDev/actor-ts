@@ -95,6 +95,5 @@ export function expectExactOptions<T>(actual: T, expected: NoInfer<T>): void {
   const actualPaths: string[] = [];
   const expectedPaths: string[] = [];
   collectKeyPaths(actual, expected, '', actualPaths, expectedPaths);
-  expect(actualPaths.sort(), 'own keys differ: a key present as undefined is not an omitted one')
-    .toEqual(expectedPaths.sort());
+  expect(actualPaths.sort(), 'own keys differ: a key present as undefined is not an omitted one').toEqual(expectedPaths.sort());
 }

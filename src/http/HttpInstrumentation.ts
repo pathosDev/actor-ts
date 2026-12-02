@@ -25,7 +25,17 @@ export const FALLBACK_ROUTE_LABEL = '(fallback)';
  * these, but the fallback answers whatever method a client sent, and a label
  * must not take values a client makes up.
  */
-const KNOWN_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'CONNECT', 'OPTIONS', 'TRACE', 'PATCH']);
+const KNOWN_METHODS: ReadonlySet<string> = new Set([
+  'GET',
+  'HEAD',
+  'POST',
+  'PUT',
+  'DELETE',
+  'CONNECT',
+  'OPTIONS',
+  'TRACE',
+  'PATCH',
+]);
 
 function methodLabel(method: string): string {
   return KNOWN_METHODS.has(method) ? method : '_OTHER';
@@ -73,14 +83,20 @@ export async function instrumentRequest(
       span.end();
     }
     if (metrics !== null) {
-      metrics.counter(
-        'http_server_requests_total', { method: methodLabel(request.method), route, status: String(status) },
-        { help: 'HTTP requests answered by a route, by method, route pattern and status.' },
-      ).inc();
-      metrics.histogram(
-        'http_server_request_duration_seconds', { method: methodLabel(request.method), route },
-        { help: 'Time a route took to answer, seconds.' },
-      ).observe(elapsedSeconds);
+      metrics
+        .counter(
+          'http_server_requests_total',
+          { method: methodLabel(request.method), route, status: String(status) },
+          { help: 'HTTP requests answered by a route, by method, route pattern and status.' },
+        )
+        .inc();
+      metrics
+        .histogram(
+          'http_server_request_duration_seconds',
+          { method: methodLabel(request.method), route },
+          { help: 'Time a route took to answer, seconds.' },
+        )
+        .observe(elapsedSeconds);
     }
   }
 }
@@ -94,9 +110,10 @@ export async function instrumentRequest(
 function startServerSpan(tracer: NonNullable<ActorSystem['_tracer']>, request: HttpRequest, route: string): Span {
   const traceparent = request.headers['traceparent'];
   const tracestate = request.headers['tracestate'];
-  const parent = traceparent === undefined
-    ? null
-    : tracer.extractContext({ traceparent, ...(tracestate === undefined ? {} : { tracestate }) });
+  const parent =
+    traceparent === undefined
+      ? null
+      : tracer.extractContext({ traceparent, ...(tracestate === undefined ? {} : { tracestate }) });
   const method = methodLabel(request.method);
   return tracer.startSpan(`${method} ${route}`, {
     kind: 'server',

@@ -7,12 +7,7 @@
  *   bun run examples/mailbox/priority-dispatch.ts
  */
 import { match } from 'ts-pattern';
-import {
-  Actor,
-  ActorSystem,
-  PriorityMailbox,
-  ActorOptions,
-} from '../../src/index.js';
+import { Actor, ActorSystem, PriorityMailbox, ActorOptions } from '../../src/index.js';
 
 type HeartbeatMessage = { kind: 'heartbeat'; ts: number };
 type CommandMessage = { kind: 'command'; id: string };
@@ -58,8 +53,9 @@ class Dispatcher extends Actor<Message> {
 
 async function main(): Promise<void> {
   const system = ActorSystem.create('pri-dispatch');
-  const dispatcherOptions = ActorOptions.create<Message>()
-    .withMailbox(() => new PriorityMailbox<Message>({ priorityFor }) as never);
+  const dispatcherOptions = ActorOptions.create<Message>().withMailbox(
+    () => new PriorityMailbox<Message>({ priorityFor }) as never,
+  );
   const ref = system.spawnAnonymous(Dispatcher, dispatcherOptions);
 
   // Fire a burst: a bunch of logs, a heartbeat, a command, a few more logs.

@@ -148,11 +148,7 @@ export class ClusterRouterOptionsValidator<TMessage> extends OptionsValidator<Cl
     const refreshMs = s.mailboxDepthRefreshMs ?? DEFAULT_MAILBOX_DEPTH_REFRESH_MS;
     const staleAfterMs = s.mailboxDepthStaleAfterMs ?? DEFAULT_MAILBOX_DEPTH_STALE_AFTER_MS;
     if (staleAfterMs > 0 && staleAfterMs < refreshMs) {
-      this.fail(
-        'mailboxDepthStaleAfterMs',
-        `must be 0 (never stale) or >= mailboxDepthRefreshMs (${refreshMs})`,
-        staleAfterMs,
-      );
+      this.fail('mailboxDepthStaleAfterMs', `must be 0 (never stale) or >= mailboxDepthRefreshMs (${refreshMs})`, staleAfterMs);
     }
   }
 }
@@ -162,8 +158,6 @@ export class ClusterRouterOptionsValidator<TMessage> extends OptionsValidator<Cl
  * {@link ClusterRouterOptionsBuilder} OR a plain (partial)
  * {@link ClusterRouterOptionsType} object.
  */
-export type ClusterRouterOptions<TMessage> =
-  | ClusterRouterOptionsBuilder<TMessage>
-  | Partial<ClusterRouterOptionsType<TMessage>>;
+export type ClusterRouterOptions<TMessage> = ClusterRouterOptionsBuilder<TMessage> | Partial<ClusterRouterOptionsType<TMessage>>;
 /** Value alias so `ClusterRouterOptions.create()` / `new ClusterRouterOptions()` resolve to the builder. */
 export const ClusterRouterOptions = ClusterRouterOptionsBuilder;

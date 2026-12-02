@@ -82,7 +82,8 @@ export class SnapshotMigrationTest<E> {
     };
     const upcast = this.defaultAdapter.fromJournal(stored);
     assertDeepEqual(
-      upcast, spec.expected,
+      upcast,
+      spec.expected,
       `SnapshotMigrationTest.expectUpcast: v${spec.storedVersion} → currentVersion=${this.chain.currentVersion}`,
     );
   }
@@ -94,13 +95,15 @@ export class SnapshotMigrationTest<E> {
    * current version.
    */
   expectRoundTrip(spec: ExpectRoundTripSpec<E>): void {
-    const writer = spec.writeVersion === undefined
-      ? this.defaultAdapter
-      : migratingSnapshotAdapter(this.chain, { writeVersion: spec.writeVersion });
+    const writer =
+      spec.writeVersion === undefined
+        ? this.defaultAdapter
+        : migratingSnapshotAdapter(this.chain, { writeVersion: spec.writeVersion });
     const wire = writer.toJournal(spec.state);
     const rebuilt = this.defaultAdapter.fromJournal(wire);
     assertDeepEqual(
-      rebuilt, spec.expectedAfterRoundTrip,
+      rebuilt,
+      spec.expectedAfterRoundTrip,
       `SnapshotMigrationTest.expectRoundTrip: writeVersion=${spec.writeVersion ?? this.chain.currentVersion} → read`,
     );
   }
@@ -111,28 +114,28 @@ export class SnapshotMigrationTest<E> {
    * The thrown error's message must include `messageContains` if
    * provided.
    */
-  expectUpcastError(
-    spec: { storedVersion: number; payload: unknown; storedManifest?: string },
-    messageContains?: string,
-  ): void {
+  expectUpcastError(spec: { storedVersion: number; payload: unknown; storedManifest?: string }, messageContains?: string): void {
     const stored: StoredFrame = {
       manifest: spec.storedManifest ?? this.chain.manifest,
       version: spec.storedVersion,
       payload: spec.payload,
     };
     let thrown: Error | null = null;
-    try { this.defaultAdapter.fromJournal(stored); }
-    catch (e) { thrown = e as Error; }
+    try {
+      this.defaultAdapter.fromJournal(stored);
+    } catch (e) {
+      thrown = e as Error;
+    }
     if (!thrown) {
       throw new Error(
-        `SnapshotMigrationTest.expectUpcastError: expected upcast to throw for v${spec.storedVersion} ` +
-        `but it succeeded.  Stored manifest=${stored.manifest}.`,
+        `SnapshotMigrationTest.expectUpcastError: expected upcast to throw for v${spec.storedVersion} `
+          + `but it succeeded.  Stored manifest=${stored.manifest}.`,
       );
     }
     if (messageContains && !thrown.message.includes(messageContains)) {
       throw new Error(
-        `SnapshotMigrationTest.expectUpcastError: expected error message to contain '${messageContains}' ` +
-        `but got '${thrown.message}'`,
+        `SnapshotMigrationTest.expectUpcastError: expected error message to contain '${messageContains}' `
+          + `but got '${thrown.message}'`,
       );
     }
   }

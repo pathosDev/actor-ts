@@ -25,8 +25,7 @@ export type RetiredLeaves = Readonly<Record<string, string>>;
  * broker breaker's (`circuitBreaker`, `withCircuitBreaker`), whose numbers
  * became an id.
  */
-const HOCON_ONLY_RENAME_NOTE =
-  'The TypeScript field names and builder methods are unchanged, so no code change is needed.';
+const HOCON_ONLY_RENAME_NOTE = 'The TypeScript field names and builder methods are unchanged, so no code change is needed.';
 
 /**
  * Refuse a leaf that has been renamed, naming both spellings.
@@ -79,8 +78,8 @@ export function rejectRetiredLeaves(
     if (!config.hasPath(oldPath)) continue;
     throw new ConfigError(
       `${oldPath} has been renamed to ${root}.${newLeaf} — HOCON keys are `
-      + 'kebab-case, and the retired spelling is read by nothing.  Rename the '
-      + `key in your application.conf.  ${codeNote}`,
+        + 'kebab-case, and the retired spelling is read by nothing.  Rename the '
+        + `key in your application.conf.  ${codeNote}`,
     );
   }
 }

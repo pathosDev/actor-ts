@@ -1,11 +1,7 @@
 import type { Clock } from '../Clock.js';
 import { systemClock } from '../Clock.js';
 import { NodeAddress } from '../cluster/NodeAddress.js';
-import {
-  isBrokeredMessage,
-  type BrokeredMessage,
-  type PortLike,
-} from '../cluster/transports/MessageChannelTransport.js';
+import { isBrokeredMessage, type BrokeredMessage, type PortLike } from '../cluster/transports/MessageChannelTransport.js';
 import { ConsoleLogger, LogLevel, type Logger } from '../Logger.js';
 import { WORKER_BROKER_DROP_REPORT_INTERVAL_MS } from './Constants.js';
 
@@ -52,18 +48,19 @@ export class WorkerBroker {
   private readonly log: Logger;
   private readonly clock: Clock;
   /** Cumulative drops per reason, for the process lifetime — what {@link dropped} snapshots. */
-  private readonly dropCounts: Record<WorkerBrokerDropReason, number> =
-    { malformed: 0, 'unknown-destination': 0, unroutable: 0 };
+  private readonly dropCounts: Record<WorkerBrokerDropReason, number> = { malformed: 0, 'unknown-destination': 0, unroutable: 0 };
   /** Drops counted per reason since that reason last reached the log. */
-  private readonly suppressed: Record<WorkerBrokerDropReason, number> =
-    { malformed: 0, 'unknown-destination': 0, unroutable: 0 };
+  private readonly suppressed: Record<WorkerBrokerDropReason, number> = { malformed: 0, 'unknown-destination': 0, unroutable: 0 };
   /**
    * When each reason last reached the log.  `-Infinity` rather than `0` so
    * the first drop of a reason reports whatever the clock reads — an injected
    * test clock may well start at zero.
    */
-  private readonly lastReportedAt: Record<WorkerBrokerDropReason, number> =
-    { malformed: -Infinity, 'unknown-destination': -Infinity, unroutable: -Infinity };
+  private readonly lastReportedAt: Record<WorkerBrokerDropReason, number> = {
+    malformed: -Infinity,
+    'unknown-destination': -Infinity,
+    unroutable: -Infinity,
+  };
 
   /**
    * `log` is where the drops are reported.  A positional optional parameter
@@ -92,7 +89,11 @@ export class WorkerBroker {
     // `onMessage` then drops — inert, permanently retained, and keeping its
     // worker reachable-but-dead for the process lifetime (#735).
     if (this.stopped) {
-      try { port.close?.(); } catch { /* ignore */ }
+      try {
+        port.close?.();
+      } catch {
+        /* ignore */
+      }
       return;
     }
     if (this.ports.has(key)) throw new Error(`WorkerBroker: address ${key} already registered`);
@@ -109,8 +110,16 @@ export class WorkerBroker {
     const key = address.toString();
     const port = this.ports.get(key);
     if (!port) return;
-    try { port.onmessage = null; } catch { /* ignore */ }
-    try { port.close?.(); } catch { /* ignore */ }
+    try {
+      port.onmessage = null;
+    } catch {
+      /* ignore */
+    }
+    try {
+      port.close?.();
+    } catch {
+      /* ignore */
+    }
     this.ports.delete(key);
   }
 
@@ -118,15 +127,23 @@ export class WorkerBroker {
   close(): void {
     this.stopped = true;
     for (const [, port] of this.ports) {
-      try { port.onmessage = null; } catch { /* ignore */ }
-      try { port.close?.(); } catch { /* ignore */ }
+      try {
+        port.onmessage = null;
+      } catch {
+        /* ignore */
+      }
+      try {
+        port.close?.();
+      } catch {
+        /* ignore */
+      }
     }
     this.ports.clear();
   }
 
   /** Snapshot of currently-registered addresses — diagnostic only. */
   registered(): NodeAddress[] {
-    return Array.from(this.ports.keys()).map(k => NodeAddress.parse(k));
+    return Array.from(this.ports.keys()).map((k) => NodeAddress.parse(k));
   }
 
   /**
@@ -248,12 +265,15 @@ function dropDetail(reason: WorkerBrokerDropReason, error: unknown): string {
   // incoming message, which is the exemption the delegation rule carves out —
   // the same shape as `EnvelopeTrust.refusalDetail`.
   if (reason === 'malformed') {
-    return 'the envelope is not a BrokeredMessage — its address fields failed the shape check, '
-      + 'and nothing past them was read';
+    return (
+      'the envelope is not a BrokeredMessage — its address fields failed the shape check, ' + 'and nothing past them was read'
+    );
   }
   if (reason === 'unknown-destination') {
-    return 'no worker is registered at the destination address — expected briefly after a worker dies, '
-      + 'while its siblings\' gossip catches up with the failure detector';
+    return (
+      'no worker is registered at the destination address — expected briefly after a worker dies, '
+      + "while its siblings' gossip catches up with the failure detector"
+    );
   }
   return `the destination port refused the frame: ${describeRefusal(error)}`;
 }
@@ -390,9 +410,7 @@ export function reportThrough(log: Logger, level: ReportLevel, line: string): vo
  */
 export function withChannelSource(frame: BrokeredMessage, source: NodeAddress): BrokeredMessage {
   const { from } = frame;
-  if (from.systemName === source.systemName
-    && from.host === source.host
-    && from.port === source.port) {
+  if (from.systemName === source.systemName && from.host === source.host && from.port === source.port) {
     return frame;
   }
   return { ...frame, from: source.toJSON() };

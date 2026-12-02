@@ -67,7 +67,9 @@ type Command = WorkCommand;
 const started = new Set<string>();
 
 class Entity extends Actor<Command> {
-  override preStart(): void { started.add(this.entityId); }
+  override preStart(): void {
+    started.add(this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -75,7 +77,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { /* the start is the observation */ }
+  private onWork(): void {
+    /* the start is the observation */
+  }
 }
 
 /**
@@ -91,11 +95,19 @@ class FrameCappedTransport implements Transport {
     readonly maxFrameBytes: number,
   ) {}
 
-  get self(): NodeAddress { return this.inner.self; }
+  get self(): NodeAddress {
+    return this.inner.self;
+  }
 
-  start(): Promise<void> { return this.inner.start(); }
-  shutdown(): Promise<void> { return this.inner.shutdown(); }
-  setHandler(handler: WireHandler): void { this.inner.setHandler(handler); }
+  start(): Promise<void> {
+    return this.inner.start();
+  }
+  shutdown(): Promise<void> {
+    return this.inner.shutdown();
+  }
+  setHandler(handler: WireHandler): void {
+    this.inner.setHandler(handler);
+  }
 
   send(to: NodeAddress, message: WireMessage): void {
     this.sent.push(message);
@@ -103,8 +115,12 @@ class FrameCappedTransport implements Transport {
     this.inner.send(to, message);
   }
 
-  disconnect(peer: NodeAddress): void { this.inner.disconnect(peer); }
-  peers(): NodeAddress[] { return this.inner.peers(); }
+  disconnect(peer: NodeAddress): void {
+    this.inner.disconnect(peer);
+  }
+  peers(): NodeAddress[] {
+    return this.inner.peers();
+  }
 
   /** The envelopes carrying a `sharding.RememberedEntities` body. */
   rememberedFrames(): WireMessage[] {
@@ -129,9 +145,15 @@ function decoderAccepts(message: WireMessage, cap: number): boolean {
 class PreloadedRememberStore implements RememberEntitiesStore {
   constructor(private readonly events: RememberEvent[]) {}
 
-  append(_typeName: string, _event: RememberEvent): Promise<void> { return Promise.resolve(); }
-  load(_typeName: string): Promise<RememberEvent[]> { return Promise.resolve(this.events); }
-  clear(_typeName: string): Promise<void> { return Promise.resolve(); }
+  append(_typeName: string, _event: RememberEvent): Promise<void> {
+    return Promise.resolve();
+  }
+  load(_typeName: string): Promise<RememberEvent[]> {
+    return Promise.resolve(this.events);
+  }
+  clear(_typeName: string): Promise<void> {
+    return Promise.resolve();
+  }
 }
 
 /** Ids long enough that {@link REMEMBERED_COUNT} of them overflow one frame several times. */
@@ -143,17 +165,27 @@ const systems: ActorSystem[] = [];
 const clusters: Cluster[] = [];
 
 afterEach(async () => {
-  await Promise.all(clusters.splice(0).map((cluster) => cluster.leave().catch(() => { /* best-effort */ })));
-  await Promise.all(systems.splice(0).map((system) => system.terminate().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    clusters.splice(0).map((cluster) =>
+      cluster.leave().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
+  await Promise.all(
+    systems.splice(0).map((system) =>
+      system.terminate().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   started.clear();
 });
 
 type Node = { readonly cluster: Cluster; readonly transport: FrameCappedTransport };
 
 async function startNode(name: string, port: number, seeds: string[]): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   const transport = new FrameCappedTransport(new InMemoryTransport(new NodeAddress(name, 'h', port)), FRAME_CAP_BYTES);
@@ -168,7 +200,11 @@ async function startNode(name: string, port: number, seeds: string[]): Promise<N
   return { cluster, transport };
 }
 
-async function shipRegistry(prefix: string, basePort: number, strategy: EntityRecoveryStrategy): Promise<{
+async function shipRegistry(
+  prefix: string,
+  basePort: number,
+  strategy: EntityRecoveryStrategy,
+): Promise<{
   readonly coordinatorNode: Node;
   readonly ids: string[];
 }> {
@@ -180,22 +216,28 @@ async function shipRegistry(prefix: string, basePort: number, strategy: EntityRe
     label: 'the two-node cluster converged',
   });
   // The coordinator runs on the leader; the shape needs it on the proxy node.
-  expect(a.cluster.leader().map((member) => member.address.equals(a.cluster.selfAddress)).getOrElse(false)).toBe(true);
+  expect(
+    a.cluster
+      .leader()
+      .map((member) => member.address.equals(a.cluster.selfAddress))
+      .getOrElse(false),
+  ).toBe(true);
 
   const ids = rememberedIds();
   const store = new PreloadedRememberStore(ids.map((entityId) => ({ kind: 'started', shardId: 0, entityId })));
-  const shardingOptions = (proxy: boolean): StartShardingOptions<Command> => StartShardingOptions.create<Command>()
-    .withTypeName(TYPE_NAME)
-    .withEntityActor(Entity)
-    .withExtractEntityId((message) => message.id)
-    .withNumShards(1)
-    .withProxy(proxy)
-    .withRememberEntities(true)
-    .withRememberEntitiesStore(store)
-    .withEntityRecoveryStrategy(strategy)
-    .withEntityRecoveryConstantRateFrequencyMs(10)
-    .withEntityRecoveryConstantRateNumberOfEntities(50)
-    .withPassivationIdleMs(0);
+  const shardingOptions = (proxy: boolean): StartShardingOptions<Command> =>
+    StartShardingOptions.create<Command>()
+      .withTypeName(TYPE_NAME)
+      .withEntityActor(Entity)
+      .withExtractEntityId((message) => message.id)
+      .withNumShards(1)
+      .withProxy(proxy)
+      .withRememberEntities(true)
+      .withRememberEntitiesStore(store)
+      .withEntityRecoveryStrategy(strategy)
+      .withEntityRecoveryConstantRateFrequencyMs(10)
+      .withEntityRecoveryConstantRateNumberOfEntities(50)
+      .withPassivationIdleMs(0);
   a.cluster.sharding.start<Command>(shardingOptions(true));
   const region = b.cluster.sharding.start<Command>(shardingOptions(false));
 
@@ -209,7 +251,10 @@ async function shipRegistry(prefix: string, basePort: number, strategy: EntityRe
 }
 
 describe('remembered registry in chunks below the frame cap (#1825)', () => {
-  for (const [strategy, basePort] of [['all', 18_250], ['constant-rate', 18_260]] as const) {
+  for (const [strategy, basePort] of [
+    ['all', 18_250],
+    ['constant-rate', 18_260],
+  ] as const) {
     test(`a registry larger than one frame reaches the region and every entity starts (${strategy})`, async () => {
       const { coordinatorNode, ids } = await shipRegistry(`chunks-${strategy}`, basePort, strategy);
 

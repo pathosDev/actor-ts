@@ -45,10 +45,16 @@ describe('JsonSerializer', () => {
   });
 
   test('round-trips Map', () => {
-    const map = new Map<string, number>([['a', 1], ['b', 2]]);
+    const map = new Map<string, number>([
+      ['a', 1],
+      ['b', 2],
+    ]);
     const out = rt(map);
     expect(out).toBeInstanceOf(Map);
-    expect(Array.from((out as Map<string, number>).entries())).toEqual([['a', 1], ['b', 2]]);
+    expect(Array.from((out as Map<string, number>).entries())).toEqual([
+      ['a', 1],
+      ['b', 2],
+    ]);
   });
 
   test('round-trips Set', () => {

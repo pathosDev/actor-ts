@@ -45,7 +45,9 @@ beforeAll(async () => {
   await writeFile(join(root, '.secret'), 'nope');
   await writeFile(join(root, 'large.bin'), largeFileBytes());
 });
-afterAll(async () => { await rm(root, { recursive: true, force: true }); });
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true });
+});
 
 const backends: Array<[string, () => HttpServerBackend]> = [
   ['fastify', () => new FastifyBackend({ logger: false })],
@@ -130,7 +132,9 @@ describe.each(backends)('static files — %s backend', (backendName, mk) => {
    * above any observation, finite so a wedged bind fails in half a minute
    * rather than burning the job's hour (#1504).
    */
-  beforeAll(async () => { url = await start(mk, routes()); }, 30_000);
+  beforeAll(async () => {
+    url = await start(mk, routes());
+  }, 30_000);
 
   test('serves a file with the correct MIME type', async () => {
     const response = await fetch(`${url}/static/style.css`);
@@ -278,7 +282,12 @@ describe.each(backends)('static files — %s backend', (backendName, mk) => {
  */
 describe('static files — nosniff on the served file', () => {
   const requestFor = (headers: Readonly<Record<string, string>> = {}): HttpRequest => ({
-    method: 'GET', path: '/', headers, query: {}, params: {}, body: null,
+    method: 'GET',
+    path: '/',
+    headers,
+    query: {},
+    params: {},
+    body: null,
   });
 
   async function serveStyleCss(headers?: Readonly<Record<string, string>>): Promise<HttpResponse> {
@@ -328,11 +337,21 @@ describe('static files — nosniff on the served file', () => {
  */
 
 /** Drive a compiled `getFromDirectory`; `rest` `''` hits the mount-root endpoint. */
-async function serveFrom(fsRoot: string, options: StaticFilesOptions | undefined, urlPath: string, rest = ''): Promise<HttpResponse> {
+async function serveFrom(
+  fsRoot: string,
+  options: StaticFilesOptions | undefined,
+  urlPath: string,
+  rest = '',
+): Promise<HttpResponse> {
   const compiled = compile(getFromDirectory(fsRoot, options));
   const route = compiled[rest === '' ? 0 : 1] as CompiledRoute;
   const request: HttpRequest = {
-    method: 'GET', path: urlPath, headers: {}, query: {}, params: rest === '' ? {} : { '*': rest }, body: null,
+    method: 'GET',
+    path: urlPath,
+    headers: {},
+    query: {},
+    params: rest === '' ? {} : { '*': rest },
+    body: null,
   };
   return await route.handler(request);
 }
@@ -540,11 +559,13 @@ describeIfFileSymlinks('static files — within-root confinement on file links',
  * memory behaviour, and only one of the two can regress silently.
  */
 describe('static files — read window and streaming', () => {
-  const requestFor = (
-    headers: Readonly<Record<string, string>> = {},
-    method: HttpRequest['method'] = 'GET',
-  ): HttpRequest => ({
-    method, path: '/large.bin', headers, query: {}, params: {}, body: null,
+  const requestFor = (headers: Readonly<Record<string, string>> = {}, method: HttpRequest['method'] = 'GET'): HttpRequest => ({
+    method,
+    path: '/large.bin',
+    headers,
+    query: {},
+    params: {},
+    body: null,
   });
 
   const serveLarge = async (
@@ -647,9 +668,7 @@ describe('static files — read window and streaming', () => {
   });
 
   test('a threshold retires that 413 instead of refusing what streaming exists for', async () => {
-    const options = StaticFilesOptions.create()
-      .withMaxFileSize(1024)
-      .withStreamThreshold(1024);
+    const options = StaticFilesOptions.create().withMaxFileSize(1024).withStreamThreshold(1024);
     const response = await serveLarge(options);
     expect(response.status).toBe(200);
     expect(response.body).toBeInstanceOf(ReadableStream);
@@ -661,9 +680,7 @@ describe('static files — read window and streaming', () => {
     // buffer more than `streamThreshold` bytes, so the cap is unreachable
     // rather than waived.  Without it there would be a band of sizes that
     // streaming is enabled for and the cap still refuses.
-    const options = StaticFilesOptions.create()
-      .withMaxFileSize(1024)
-      .withStreamThreshold(2048);
+    const options = StaticFilesOptions.create().withMaxFileSize(1024).withStreamThreshold(2048);
     expect(() => getFromFile(join(root, 'large.bin'), options)).toThrow(OptionsError);
     expect(() => getFromFile(join(root, 'large.bin'), options)).toThrow(/streamThreshold must not exceed maxFileSize/);
   });

@@ -86,14 +86,19 @@ export class PhiAccrualFailureDetector implements FailureDetectorLike {
    *   cluster, so the detector's notion of elapsed time is the same one the
    *   heartbeat ticks are scheduled on (#1424).
    */
-  constructor(options: PhiAccrualOptions = {}, private readonly clock: Clock = systemClock) {
+  constructor(
+    options: PhiAccrualOptions = {},
+    private readonly clock: Clock = systemClock,
+  ) {
     this.options = { ...defaultPhiAccrualOptions, ...(options as Partial<PhiAccrualOptionsType>) };
     new PhiAccrualOptionsValidator().validate(this.options);
     const estimate = this.options.expectedResponseAfterMs;
     this.expectedResponseMs = estimate === 'auto' ? this.options.heartbeatIntervalMs : estimate;
   }
 
-  get interval(): number { return this.options.heartbeatIntervalMs; }
+  get interval(): number {
+    return this.options.heartbeatIntervalMs;
+  }
 
   /**
    * Peer is now known.  No sample is added until a heartbeat interval is
@@ -165,7 +170,9 @@ export class PhiAccrualFailureDetector implements FailureDetectorLike {
     return 'healthy';
   }
 
-  forget(peer: NodeAddress): void { this.peers.delete(peer.toString()); }
+  forget(peer: NodeAddress): void {
+    this.peers.delete(peer.toString());
+  }
 
   lastSeen(peer: NodeAddress): Option<number> {
     return fromNullable(this.peers.get(peer.toString())?.lastHeardAt);
@@ -240,17 +247,17 @@ export class PhiAccrualFailureDetector implements FailureDetectorLike {
 function standardNormalCdf(x: number): number {
   // Handle tails explicitly for numerical stability.
   if (x < -8) return 0;
-  if (x >  8) return 1;
-  const b1 = 0.319381530;
+  if (x > 8) return 1;
+  const b1 = 0.31938153;
   const b2 = -0.356563782;
   const b3 = 1.781477937;
   const b4 = -1.821255978;
   const b5 = 1.330274429;
-  const p  = 0.2316419;
-  const c  = 0.39894228;
+  const p = 0.2316419;
+  const c = 0.39894228;
   const ax = Math.abs(x);
   const t = 1 / (1 + p * ax);
   const y = t * (b1 + t * (b2 + t * (b3 + t * (b4 + t * b5))));
-  const cdf = 1 - c * Math.exp(-x * x / 2) * y;
+  const cdf = 1 - c * Math.exp((-x * x) / 2) * y;
   return x >= 0 ? cdf : 1 - cdf;
 }

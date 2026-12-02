@@ -118,8 +118,12 @@ let nextPort = 47_500;
 afterEach(async () => {
   if (running) {
     for (const rebalance of running.coordinator.rebalanceInProgress.values()) rebalance.timer.cancel();
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
 });
@@ -140,9 +144,7 @@ type Limits = { readonly absolute: number; readonly relative: number };
  */
 async function startCoordinator(systemName: string, limits: Limits): Promise<Harness> {
   const port = nextPort++;
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -197,10 +199,7 @@ async function startCoordinator(systemName: string, limits: Limits): Promise<Har
  * settle window is then let run out on the resulting set, so the next tick is
  * one the strategy is consulted on.
  */
-function fabricateShardMap(
-  harness: Harness,
-  owners: ReadonlyArray<readonly [string, ReadonlyArray<number>]>,
-): void {
+function fabricateShardMap(harness: Harness, owners: ReadonlyArray<readonly [string, ReadonlyArray<number>]>): void {
   const { coordinator } = harness;
   const members = (harness.cluster as unknown as ClusterInternals).members;
   coordinator.regions.clear();
@@ -251,7 +250,11 @@ describe('ShardCoordinator rebalance ceiling (#850)', () => {
     // 24 shards, all misplaced; 0.25 of 24 is 6.
     const harness = await startCoordinator('ceiling-one-tick', { absolute: 0, relative: 0.25 });
     const { coordinator } = harness;
-    fabricateShardMap(harness, [['a', [0, 1, 2, 3, 4, 5, 6, 7]], ['b', [8, 9, 10, 11, 12, 13, 14, 15]], ['c', [16, 17, 18, 19, 20, 21, 22, 23]]]);
+    fabricateShardMap(harness, [
+      ['a', [0, 1, 2, 3, 4, 5, 6, 7]],
+      ['b', [8, 9, 10, 11, 12, 13, 14, 15]],
+      ['c', [16, 17, 18, 19, 20, 21, 22, 23]],
+    ]);
 
     coordinator.rebalanceTick();
 
@@ -263,7 +266,10 @@ describe('ShardCoordinator rebalance ceiling (#850)', () => {
     // would be decoration whenever a relative one was also set.
     const harness = await startCoordinator('ceiling-lower-wins', { absolute: 2, relative: 0.25 });
     const { coordinator } = harness;
-    fabricateShardMap(harness, [['a', [0, 1, 2, 3]], ['b', [4, 5, 6, 7]]]);
+    fabricateShardMap(harness, [
+      ['a', [0, 1, 2, 3]],
+      ['b', [4, 5, 6, 7]],
+    ]);
 
     coordinator.rebalanceTick();
 
@@ -276,7 +282,10 @@ describe('ShardCoordinator rebalance ceiling (#850)', () => {
     // outcome a ceiling must not produce.
     const harness = await startCoordinator('ceiling-floor-of-one', { absolute: 0, relative: 0.01 });
     const { coordinator } = harness;
-    fabricateShardMap(harness, [['a', [0, 1, 2, 3]], ['b', [4, 5, 6, 7]]]);
+    fabricateShardMap(harness, [
+      ['a', [0, 1, 2, 3]],
+      ['b', [4, 5, 6, 7]],
+    ]);
 
     coordinator.rebalanceTick();
 
@@ -290,7 +299,10 @@ describe('ShardCoordinator rebalance ceiling (#850)', () => {
     // six would admit roughly thirty at once.
     const harness = await startCoordinator('ceiling-in-flight', { absolute: 4, relative: 0 });
     const { coordinator } = harness;
-    fabricateShardMap(harness, [['a', [0, 1, 2, 3, 4, 5, 6, 7]], ['b', [8, 9, 10, 11, 12, 13, 14, 15]]]);
+    fabricateShardMap(harness, [
+      ['a', [0, 1, 2, 3, 4, 5, 6, 7]],
+      ['b', [8, 9, 10, 11, 12, 13, 14, 15]],
+    ]);
 
     for (let tick = 0; tick < 5; tick++) {
       coordinator.rebalanceTick();
@@ -301,7 +313,10 @@ describe('ShardCoordinator rebalance ceiling (#850)', () => {
   test('the cluster still converges — the remainder rides the following ticks', async () => {
     const harness = await startCoordinator('ceiling-converges', { absolute: 3, relative: 0 });
     const { coordinator } = harness;
-    fabricateShardMap(harness, [['a', [0, 1, 2, 3, 4, 5]], ['b', [6, 7, 8, 9, 10, 11]]]);
+    fabricateShardMap(harness, [
+      ['a', [0, 1, 2, 3, 4, 5]],
+      ['b', [6, 7, 8, 9, 10, 11]],
+    ]);
 
     const moved = new Set<number>();
     // Twelve shards, three at a time, each round completing what it started.
@@ -314,8 +329,7 @@ describe('ShardCoordinator rebalance ceiling (#850)', () => {
       }
     }
 
-    expect(Array.from(moved).sort((left, right) => left - right))
-      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(Array.from(moved).sort((left, right) => left - right)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
     // Nothing left to propose, so a further tick is a no-op rather than a
     // budget spent on shards that already moved.
     coordinator.rebalanceTick();
@@ -330,7 +344,11 @@ describe('ShardCoordinator rebalance ceiling (#850)', () => {
     // ceiling.
     const harness = await startCoordinator('ceiling-round-robin', { absolute: 3, relative: 0 });
     const { coordinator } = harness;
-    fabricateShardMap(harness, [['a', [0, 1, 2, 3, 4, 5]], ['b', [6, 7, 8]], ['c', [9, 10, 11]]]);
+    fabricateShardMap(harness, [
+      ['a', [0, 1, 2, 3, 4, 5]],
+      ['b', [6, 7, 8]],
+      ['c', [9, 10, 11]],
+    ]);
 
     coordinator.rebalanceTick();
 
@@ -344,22 +362,29 @@ describe('ShardCoordinator rebalance ceiling (#850)', () => {
   test('both limits at zero reproduces the unbounded behaviour', async () => {
     const harness = await startCoordinator('ceiling-uncapped', { absolute: 0, relative: 0 });
     const { coordinator } = harness;
-    fabricateShardMap(harness, [['a', [0, 1, 2, 3, 4, 5]], ['b', [6, 7, 8, 9, 10, 11]]]);
+    fabricateShardMap(harness, [
+      ['a', [0, 1, 2, 3, 4, 5]],
+      ['b', [6, 7, 8, 9, 10, 11]],
+    ]);
 
     coordinator.rebalanceTick();
 
-    expect(Array.from(coordinator.rebalanceInProgress.keys()).sort((left, right) => left - right))
-      .toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(Array.from(coordinator.rebalanceInProgress.keys()).sort((left, right) => left - right)).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+    ]);
   });
 
-  test('a dead region\'s shards are re-homed in one pass, ceiling or not', async () => {
+  test("a dead region's shards are re-homed in one pass, ceiling or not", async () => {
     // The involuntary path must NOT be throttled: those shards have no owner at
     // all, so a budget would leave them unreachable rather than merely slow to
     // settle.  The ceiling here is one shard — a throttled reallocation would
     // leave five of the six homeless.
     const harness = await startCoordinator('ceiling-region-death', { absolute: 1, relative: 0 });
     const { coordinator } = harness;
-    fabricateShardMap(harness, [['a', [0, 1, 2, 3, 4, 5]], ['b', [6, 7, 8, 9, 10, 11]]]);
+    fabricateShardMap(harness, [
+      ['a', [0, 1, 2, 3, 4, 5]],
+      ['b', [6, 7, 8, 9, 10, 11]],
+    ]);
     const dead = coordinator.regions.get(Array.from(coordinator.regions.keys())[0]!)!;
 
     coordinator.onRegionTerminated({

@@ -10,14 +10,18 @@ import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 class RecordingRef<T = unknown> extends ActorRef<T> {
   readonly path = new ActorPath('rec');
   readonly received: T[] = [];
-  tell(message: T): void { this.received.push(message); }
+  tell(message: T): void {
+    this.received.push(message);
+  }
 }
 
 describe('Scheduler.scheduleOnceFunction', () => {
   test('fires the callback after the delay', async () => {
     const scheduler = new Scheduler();
     let fired = false;
-    scheduler.scheduleOnceFunction(20, () => { fired = true; });
+    scheduler.scheduleOnceFunction(20, () => {
+      fired = true;
+    });
     expect(fired).toBe(false);
     // The 20 ms lower bound is asserted by the `false` above; this half only
     // has to see the callback land.
@@ -31,7 +35,9 @@ describe('Scheduler.scheduleOnceFunction', () => {
   test('cancel prevents the callback', async () => {
     const scheduler = new Scheduler();
     let fired = false;
-    const cancellable = scheduler.scheduleOnceFunction(20, () => { fired = true; });
+    const cancellable = scheduler.scheduleOnceFunction(20, () => {
+      fired = true;
+    });
     expect(cancellable.cancel()).toBe(true);
     expect(cancellable.isCancelled).toBe(true);
     // An absence, so it cannot be polled: the window has to outlast the 20 ms
@@ -51,7 +57,9 @@ describe('Scheduler.scheduleOnceFunction', () => {
   test('shutdown prevents delivery for unfired timers', async () => {
     const scheduler = new Scheduler();
     let fired = false;
-    scheduler.scheduleOnceFunction(30, () => { fired = true; });
+    scheduler.scheduleOnceFunction(30, () => {
+      fired = true;
+    });
     scheduler.shutdown();
     // An absence: the wait has to outlast the 30 ms delay so that a timer the
     // shutdown failed to clear would have fired by now.
@@ -67,8 +75,12 @@ describe('Scheduler.scheduleOnceFunction', () => {
     // observable.
     const scheduler = new Scheduler();
     const reported: unknown[] = [];
-    scheduler.onError = (error) => { reported.push(error); };
-    scheduler.scheduleOnceFunction(10, () => { throw new Error('boom'); });
+    scheduler.onError = (error) => {
+      reported.push(error);
+    };
+    scheduler.scheduleOnceFunction(10, () => {
+      throw new Error('boom');
+    });
     await awaitCondition(() => reported.length === 1, {
       timeoutMs: 4_000,
       label: 'the throwing callback was reported to the scheduler error sink',
@@ -108,7 +120,9 @@ describe('Scheduler.scheduleAtFixedRateFunction', () => {
   test('fires periodically until cancelled', async () => {
     const scheduler = new Scheduler();
     let count = 0;
-    const cancellable = scheduler.scheduleAtFixedRateFunction(0, 20, () => { count++; });
+    const cancellable = scheduler.scheduleAtFixedRateFunction(0, 20, () => {
+      count++;
+    });
     await awaitCondition(() => count >= 3, {
       timeoutMs: 4_000,
       label: 'the fixed-rate callback fired at least three times',
@@ -126,7 +140,9 @@ describe('Scheduler.scheduleAtFixedRateFunction', () => {
   test('respects the initial delay', async () => {
     const scheduler = new Scheduler();
     let count = 0;
-    const cancellable = scheduler.scheduleAtFixedRateFunction(40, 20, () => { count++; });
+    const cancellable = scheduler.scheduleAtFixedRateFunction(40, 20, () => {
+      count++;
+    });
     await sleep(10); // inside initial delay — the elapsed time *is* the claim
     expect(count).toBe(0);
     await awaitCondition(() => count >= 1, {
@@ -140,7 +156,9 @@ describe('Scheduler.scheduleAtFixedRateFunction', () => {
   test('shutdown suppresses further firings', async () => {
     const scheduler = new Scheduler();
     let count = 0;
-    scheduler.scheduleAtFixedRateFunction(0, 20, () => { count++; });
+    scheduler.scheduleAtFixedRateFunction(0, 20, () => {
+      count++;
+    });
     // Without this the shutdown could land before the first firing and the
     // assertion would compare 0 against 0.
     await awaitCondition(() => count >= 1, {
@@ -271,7 +289,9 @@ describe('Scheduler.scheduleAtFixedRateFunction', () => {
   test('exceptions in the callback do not stop the schedule', async () => {
     const scheduler = new Scheduler();
     const reported: unknown[] = [];
-    scheduler.onError = (error) => { reported.push(error); };
+    scheduler.onError = (error) => {
+      reported.push(error);
+    };
     let count = 0;
     const cancellable = scheduler.scheduleAtFixedRateFunction(0, 20, () => {
       count++;
@@ -334,7 +354,9 @@ describe('Scheduler.shutdown', () => {
   test('a schedule armed before shutdown cannot fire after it', async () => {
     const scheduler = new Scheduler();
     let fired = false;
-    scheduler.scheduleOnceFunction(15, () => { fired = true; });
+    scheduler.scheduleOnceFunction(15, () => {
+      fired = true;
+    });
     scheduler.shutdown();
     // An absence: the wait outlasts the 15 ms the timer was armed for, so a
     // firing the shutdown did not prevent would have happened by now.
@@ -359,7 +381,9 @@ describe('Cancellable settlement', () => {
     // `isCancelled` itself — that flag is the assertion, and polling it would
     // make the test pass by definition.
     let ran = false;
-    const handle = scheduler.scheduleOnceFunction(5, () => { ran = true; });
+    const handle = scheduler.scheduleOnceFunction(5, () => {
+      ran = true;
+    });
     expect(handle.isCancelled).toBe(false);
 
     await awaitCondition(() => ran, {
@@ -374,7 +398,9 @@ describe('Cancellable settlement', () => {
     // claimed success.
     const scheduler = new Scheduler();
     let ran = false;
-    const handle = scheduler.scheduleOnceFunction(5, () => { ran = true; });
+    const handle = scheduler.scheduleOnceFunction(5, () => {
+      ran = true;
+    });
     await awaitCondition(() => ran, {
       timeoutMs: 4_000,
       label: 'the one-shot ran',
@@ -396,7 +422,9 @@ describe('Cancellable settlement', () => {
     // way a one-shot does after its first run.
     const scheduler = new Scheduler();
     let ticks = 0;
-    const handle = scheduler.scheduleAtFixedRateFunction(5, 5, () => { ticks++; });
+    const handle = scheduler.scheduleAtFixedRateFunction(5, 5, () => {
+      ticks++;
+    });
 
     await awaitCondition(() => ticks > 1, {
       timeoutMs: 4_000,

@@ -21,9 +21,7 @@ import { ACTOR_TS_VERSION } from '../util/Constants.js';
  * a spelling that file accepts and this one does not is a key an operator set
  * to a boolean and still cannot read back.
  */
-const HOCON_BOOLEAN_WORDS: ReadonlySet<string> = new Set([
-  'true', 'yes', 'on', 'false', 'no', 'off',
-]);
+const HOCON_BOOLEAN_WORDS: ReadonlySet<string> = new Set(['true', 'yes', 'on', 'false', 'no', 'off']);
 
 /**
  * Which layer's value survived the merge for one key.
@@ -180,18 +178,15 @@ export function resolveConfigLeaves(config: Config): ResolvedConfigLeaf[] {
   const out: ResolvedConfigLeaf[] = [];
   for (const [segments, value] of leaves(config.toJSON())) {
     const path = pathOf(segments);
-    const attribution: Attribution = layers === null
-      ? { layer: 'reference', displaced: false, variables: variablesAt([config._variables()], segments) }
-      : attributionOf(layers, segments);
-    const inSecretsFile = layers === null
-      ? config._secretPaths().has(path)
-      : heldBySecretsLayer(layers, segments, path);
+    const attribution: Attribution =
+      layers === null
+        ? { layer: 'reference', displaced: false, variables: variablesAt([config._variables()], segments) }
+        : attributionOf(layers, segments);
+    const inSecretsFile = layers === null ? config._secretPaths().has(path) : heldBySecretsLayer(layers, segments, path);
     // Every layer's variables, not the winner's: a worker's `override` wins
     // every leaf, and a key the code replaced may still hold what the file
     // read out of `${DB_PASSWORD}` for all this can tell.
-    const everyLayer = layers === null
-      ? [config._variables()]
-      : LAYERS_LOWEST_FIRST.map((layer) => layer.variables(layers));
+    const everyLayer = layers === null ? [config._variables()] : LAYERS_LOWEST_FIRST.map((layer) => layer.variables(layers));
     const fromCredentialVariable = variablesAt(everyLayer, segments).some(variableNamesCredential);
     out.push({
       path,
@@ -247,8 +242,7 @@ export function configDumpLines(config: Config): string {
   // the secrets file, then a credential-named variable, then its own name.
   const redactedFromSecrets = entries.filter((entry) => entry.inSecretsFile).length;
   const redactedByVariable = entries.filter((entry) => entry.fromCredentialVariable && !entry.inSecretsFile).length;
-  const redactedByName = entries
-    .filter((entry) => entry.secret && !entry.inSecretsFile && !entry.fromCredentialVariable).length;
+  const redactedByName = entries.filter((entry) => entry.secret && !entry.inSecretsFile && !entry.fromCredentialVariable).length;
   // A withheld key is never shown, so nothing in it is withheld or masked
   // again.  The two value-side counts are per kind of hiding: a list with a
   // withheld field AND a masked URL is in both, since each says something
@@ -258,7 +252,8 @@ export function configDumpLines(config: Config): string {
   const withheldFields = entries.filter((entry, index) => fieldsWithheld[index] !== entry.value).length;
   const masked = shown.filter((value, index) => value !== fieldsWithheld[index]).length;
 
-  const head = `configuration in effect — ${entries.length} keys`
+  const head =
+    `configuration in effect — ${entries.length} keys`
     + `, ${redactedByName} redacted by key name`
     + `, ${redactedFromSecrets} redacted from a secrets file`
     + `, ${redactedByVariable} redacted by variable name`
@@ -320,9 +315,7 @@ export function withUrlCredentialsMasked(value: ConfigValue): ConfigValue {
   if (isPlainObject(value)) {
     const fields = Object.entries(value);
     const masked = fields.map(([key, field]) => [key, withUrlCredentialsMasked(field)] as const);
-    return masked.some(([, field], index) => field !== fields[index]![1])
-      ? Object.fromEntries(masked)
-      : value;
+    return masked.some(([, field], index) => field !== fields[index]![1]) ? Object.fromEntries(masked) : value;
   }
   return value;
 }
@@ -359,9 +352,7 @@ function fieldsWithheldBelow(value: ConfigValue, underCredential: boolean): Conf
       // its name, so `pwd` here is `db.upstreams.pwd` and counts.
       ([name, field]) => [name, fieldsWithheldBelow(field, underCredential || wordsNameCredential(wordsOf(name), true))] as const,
     );
-    return withheld.some(([, field], index) => field !== fields[index]![1])
-      ? Object.fromEntries(withheld)
-      : value;
+    return withheld.some(([, field], index) => field !== fields[index]![1]) ? Object.fromEntries(withheld) : value;
   }
   if (underCredential) return statesOnlyABoolean(value) ? value : CONFIG_REDACTED;
   if (Array.isArray(value)) {
@@ -429,9 +420,10 @@ function namesSecretConfigValue(segments: readonly string[], path: string, value
  * cannot come to be read differently, because there is one rule and not two.
  */
 function wordsNameCredential(words: readonly string[], besideOtherWords: boolean): boolean {
-  return words.some((word) => CONFIG_SECRET_PATTERN.test(word) || CONFIG_SECRET_COMPOUND_PATTERN.test(word))
-    || ((besideOtherWords || words.length > 1)
-      && words.some((word) => CONFIG_SECRET_WORDS_IN_LONGER_NAMES.has(word)));
+  return (
+    words.some((word) => CONFIG_SECRET_PATTERN.test(word) || CONFIG_SECRET_COMPOUND_PATTERN.test(word))
+    || ((besideOtherWords || words.length > 1) && words.some((word) => CONFIG_SECRET_WORDS_IN_LONGER_NAMES.has(word)))
+  );
 }
 
 /** Whether an environment variable's name names a credential — {@link wordsNameCredential} over its words. */
@@ -454,16 +446,18 @@ function statesOnlyABoolean(value: ConfigValue): boolean {
  * `apiKey` and not another is a redaction with a hole in it.
  */
 function wordsOf(segment: string): string[] {
-  return segment
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    // A digit ends the word before it, so `password2` and `apiKey2` read as
-    // the word they number (#1759).  Never the other way round: `s3`, `http2`
-    // and `d1` become words that name nothing.
-    .replace(/([A-Za-z])([0-9])/g, '$1 $2')
-    .split(/[^A-Za-z0-9]+/)
-    .filter((word) => word !== '')
-    .map((word) => word.toLowerCase());
+  return (
+    segment
+      .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      // A digit ends the word before it, so `password2` and `apiKey2` read as
+      // the word they number (#1759).  Never the other way round: `s3`, `http2`
+      // and `d1` become words that name nothing.
+      .replace(/([A-Za-z])([0-9])/g, '$1 $2')
+      .split(/[^A-Za-z0-9]+/)
+      .filter((word) => word !== '')
+      .map((word) => word.toLowerCase())
+  );
 }
 
 /** Which layer won one key, whether a layer below it also set the key, and the variables behind the winner's value. */
@@ -489,8 +483,7 @@ function attributionOf(layers: ConfigLayers, segments: readonly string[]): Attri
   for (let index = LAYERS_LOWEST_FIRST.length - 1; index >= 0; index--) {
     const winner = LAYERS_LOWEST_FIRST[index]!;
     if (!winner.of(layers)._hasPathSegments(segments)) continue;
-    const displaced = LAYERS_LOWEST_FIRST.slice(0, index)
-      .some((lower) => lower.of(layers)._hasPathSegments(segments));
+    const displaced = LAYERS_LOWEST_FIRST.slice(0, index).some((lower) => lower.of(layers)._hasPathSegments(segments));
     return { layer: winner.name, displaced, variables: variablesAt([winner.variables(layers)], segments) };
   }
   return { layer: 'reference', displaced: false, variables: [] };
@@ -502,10 +495,7 @@ function attributionOf(layers: ConfigLayers, segments: readonly string[]): Attri
  * Looked up by the keys as a JSON array, the way the resolver recorded them:
  * a quoted key holding a dot is one key, and a dotted path would look up two.
  */
-function variablesAt(
-  maps: ReadonlyArray<ReadonlyMap<string, ReadonlySet<string>>>,
-  segments: readonly string[],
-): string[] {
+function variablesAt(maps: ReadonlyArray<ReadonlyMap<string, ReadonlySet<string>>>, segments: readonly string[]): string[] {
   const key = JSON.stringify(segments);
   const names = new Set<string>();
   for (const map of maps) for (const name of map.get(key) ?? []) names.add(name);
@@ -567,7 +557,9 @@ function heldBySecretsLayer(layers: ConfigLayers, segments: readonly string[], p
  * holding a dot from two keys, which a list of strings has to.
  */
 export function secretLayerPaths(config: Config): string[] {
-  return resolveConfigLeaves(config).filter((leaf) => leaf.inSecretsFile).map((leaf) => leaf.path);
+  return resolveConfigLeaves(config)
+    .filter((leaf) => leaf.inSecretsFile)
+    .map((leaf) => leaf.path);
 }
 
 /**
@@ -593,17 +585,14 @@ export function leafVariables(config: Config): Record<string, string[]> {
  * file, or none, logged nothing that said so.  The full dump stays behind
  * `actor-ts.diagnostics.log-config-on-start`.
  */
-export function startupRecordLine(
-  systemName: string,
-  dispatcherId: string,
-  logLevel: string,
-  config: Config,
-): string {
+export function startupRecordLine(systemName: string, dispatcherId: string, logLevel: string, config: Config): string {
   const layers = config._sources();
-  return `actor-ts ${ACTOR_TS_VERSION} system '${systemName}' starting — dispatcher=${dispatcherId}, logLevel=${logLevel}`
+  return (
+    `actor-ts ${ACTOR_TS_VERSION} system '${systemName}' starting — dispatcher=${dispatcherId}, logLevel=${logLevel}`
     + `, profile=${layers?.profile ?? '(none)'}`
     + `, application.conf=${fileLabel(layers?.applicationPath ?? null, layers?.applicationFound ?? false)}`
-    + `, secrets.conf=${fileLabel(layers?.secretsPath ?? null, layers?.secretsFound ?? false)}`;
+    + `, secrets.conf=${fileLabel(layers?.secretsPath ?? null, layers?.secretsFound ?? false)}`
+  );
 }
 
 function fileLabel(path: string | null, found: boolean): string {
@@ -621,10 +610,7 @@ function fileLabel(path: string | null, found: boolean): string {
  * and splitting it into `seed-nodes.0` and `seed-nodes.1` would turn one
  * answer into several that no one configured.
  */
-function* leaves(
-  tree: ConfigObject,
-  prefix: readonly string[] = [],
-): Generator<[readonly string[], ConfigValue]> {
+function* leaves(tree: ConfigObject, prefix: readonly string[] = []): Generator<[readonly string[], ConfigValue]> {
   for (const [key, value] of Object.entries(tree)) {
     const segments = [...prefix, key];
     if (isBranch(value)) {
@@ -657,9 +643,7 @@ const BARE_KEY_SEGMENT = /^[A-Za-z0-9_-]+$/;
  * prints as `\n`.
  */
 function pathOf(segments: readonly string[]): string {
-  return segments
-    .map((segment) => (BARE_KEY_SEGMENT.test(segment) ? segment : JSON.stringify(segment)))
-    .join('.');
+  return segments.map((segment) => (BARE_KEY_SEGMENT.test(segment) ? segment : JSON.stringify(segment))).join('.');
 }
 
 function isBranch(value: ConfigValue): value is ConfigObject {

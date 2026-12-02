@@ -60,34 +60,43 @@ const element = fc.constantFrom('apple', 'banana', 'cherry', 'date', 'elderberry
 
 /* ----------------------------- GCounter ----------------------------- */
 
-const gcounterArb: fc.Arbitrary<GCounter> = fc.array(
-  fc.record({ replica: replicaId, delta: positiveDelta }),
-  { maxLength: 20 },
-).map((ops) => ops.reduce((acc, op) => acc.increment(op.replica, op.delta), GCounter.empty()));
+const gcounterArb: fc.Arbitrary<GCounter> = fc
+  .array(fc.record({ replica: replicaId, delta: positiveDelta }), { maxLength: 20 })
+  .map((ops) => ops.reduce((acc, op) => acc.increment(op.replica, op.delta), GCounter.empty()));
 
 describe('GCounter — CRDT laws (property-based)', () => {
   test('commutativity: merge(a, b) ≡ merge(b, a)', () => {
-    fc.assert(fc.property(gcounterArb, gcounterArb, (a, b) => {
-      expect(a.merge(b).equals(b.merge(a))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(gcounterArb, gcounterArb, (a, b) => {
+        expect(a.merge(b).equals(b.merge(a))).toBe(true);
+      }),
+    );
   });
 
   test('associativity: merge(merge(a, b), c) ≡ merge(a, merge(b, c))', () => {
-    fc.assert(fc.property(gcounterArb, gcounterArb, gcounterArb, (a, b, counter) => {
-      expect(a.merge(b).merge(counter).equals(a.merge(b.merge(counter)))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(gcounterArb, gcounterArb, gcounterArb, (a, b, counter) => {
+        expect(
+          a
+            .merge(b)
+            .merge(counter)
+            .equals(a.merge(b.merge(counter))),
+        ).toBe(true);
+      }),
+    );
   });
 
   test('idempotence: merge(a, a) ≡ a', () => {
-    fc.assert(fc.property(gcounterArb, (a) => {
-      expect(a.merge(a).equals(a)).toBe(true);
-    }));
+    fc.assert(
+      fc.property(gcounterArb, (a) => {
+        expect(a.merge(a).equals(a)).toBe(true);
+      }),
+    );
   });
 
   test('value() is the sum of all per-replica increments', () => {
-    fc.assert(fc.property(
-      fc.array(fc.record({ replica: replicaId, delta: positiveDelta }), { maxLength: 20 }),
-      (ops) => {
+    fc.assert(
+      fc.property(fc.array(fc.record({ replica: replicaId, delta: positiveDelta }), { maxLength: 20 }), (ops) => {
         // Total stamped should equal max-per-replica sum, which for a
         // single replica's sequence of increments equals the simple sum
         // (operations on the same replica are additive, max is monotonic).
@@ -97,113 +106,138 @@ describe('GCounter — CRDT laws (property-based)', () => {
         for (const op of ops) perReplica[op.replica] = (perReplica[op.replica] ?? 0) + op.delta;
         const expected = Object.values(perReplica).reduce((s, n) => s + n, 0);
         expect(counter.value()).toBe(expected);
-      },
-    ));
+      }),
+    );
   });
 });
 
 /* ----------------------------- PNCounter ----------------------------- */
 
-const pncounterArb: fc.Arbitrary<PNCounter> = fc.array(
-  fc.oneof(
-    fc.record({ kind: fc.constant('increment' as const), replica: replicaId, delta: positiveDelta }),
-    fc.record({ kind: fc.constant('decrement' as const), replica: replicaId, delta: positiveDelta }),
-  ),
-  { maxLength: 20 },
-).map((ops) => ops.reduce((acc, op) =>
-  op.kind === 'increment'
-    ? acc.increment(op.replica, op.delta)
-    : acc.decrement(op.replica, op.delta),
-  PNCounter.empty(),
-));
+const pncounterArb: fc.Arbitrary<PNCounter> = fc
+  .array(
+    fc.oneof(
+      fc.record({ kind: fc.constant('increment' as const), replica: replicaId, delta: positiveDelta }),
+      fc.record({ kind: fc.constant('decrement' as const), replica: replicaId, delta: positiveDelta }),
+    ),
+    { maxLength: 20 },
+  )
+  .map((ops) =>
+    ops.reduce(
+      (acc, op) => (op.kind === 'increment' ? acc.increment(op.replica, op.delta) : acc.decrement(op.replica, op.delta)),
+      PNCounter.empty(),
+    ),
+  );
 
 describe('PNCounter — CRDT laws', () => {
   test('commutativity', () => {
-    fc.assert(fc.property(pncounterArb, pncounterArb, (a, b) => {
-      expect(a.merge(b).value()).toBe(b.merge(a).value());
-    }));
+    fc.assert(
+      fc.property(pncounterArb, pncounterArb, (a, b) => {
+        expect(a.merge(b).value()).toBe(b.merge(a).value());
+      }),
+    );
   });
 
   test('associativity', () => {
-    fc.assert(fc.property(pncounterArb, pncounterArb, pncounterArb, (a, b, counter) => {
-      expect(a.merge(b).merge(counter).value()).toBe(a.merge(b.merge(counter)).value());
-    }));
+    fc.assert(
+      fc.property(pncounterArb, pncounterArb, pncounterArb, (a, b, counter) => {
+        expect(a.merge(b).merge(counter).value()).toBe(a.merge(b.merge(counter)).value());
+      }),
+    );
   });
 
   test('idempotence', () => {
-    fc.assert(fc.property(pncounterArb, (a) => {
-      expect(a.merge(a).value()).toBe(a.value());
-    }));
+    fc.assert(
+      fc.property(pncounterArb, (a) => {
+        expect(a.merge(a).value()).toBe(a.value());
+      }),
+    );
   });
 });
 
 /* ------------------------------- GSet ------------------------------- */
 
-const gsetArb: fc.Arbitrary<GSet<string>> = fc.array(element, { maxLength: 20 })
+const gsetArb: fc.Arbitrary<GSet<string>> = fc
+  .array(element, { maxLength: 20 })
   .map((elems) => elems.reduce((acc, e) => acc.add(e), GSet.empty<string>()));
 
 describe('GSet — CRDT laws', () => {
   test('commutativity (set union is symmetric)', () => {
-    fc.assert(fc.property(gsetArb, gsetArb, (a, b) => {
-      const ab = Array.from(a.merge(b).value()).sort();
-      const ba = Array.from(b.merge(a).value()).sort();
-      expect(ab).toEqual(ba);
-    }));
+    fc.assert(
+      fc.property(gsetArb, gsetArb, (a, b) => {
+        const ab = Array.from(a.merge(b).value()).sort();
+        const ba = Array.from(b.merge(a).value()).sort();
+        expect(ab).toEqual(ba);
+      }),
+    );
   });
 
   test('associativity', () => {
-    fc.assert(fc.property(gsetArb, gsetArb, gsetArb, (a, b, counter) => {
-      const left = Array.from(a.merge(b).merge(counter).value()).sort();
-      const right = Array.from(a.merge(b.merge(counter)).value()).sort();
-      expect(left).toEqual(right);
-    }));
+    fc.assert(
+      fc.property(gsetArb, gsetArb, gsetArb, (a, b, counter) => {
+        const left = Array.from(a.merge(b).merge(counter).value()).sort();
+        const right = Array.from(a.merge(b.merge(counter)).value()).sort();
+        expect(left).toEqual(right);
+      }),
+    );
   });
 
   test('idempotence', () => {
-    fc.assert(fc.property(gsetArb, (a) => {
-      const aa = Array.from(a.merge(a).value()).sort();
-      const orig = Array.from(a.value()).sort();
-      expect(aa).toEqual(orig);
-    }));
+    fc.assert(
+      fc.property(gsetArb, (a) => {
+        const aa = Array.from(a.merge(a).value()).sort();
+        const orig = Array.from(a.value()).sort();
+        expect(aa).toEqual(orig);
+      }),
+    );
   });
 });
 
 /* ------------------------------- ORSet ------------------------------- */
 
-const orsetArb: fc.Arbitrary<ORSet<string>> = fc.array(
-  fc.oneof(
-    fc.record({ kind: fc.constant('add' as const), replica: replicaId, element }),
-    fc.record({ kind: fc.constant('remove' as const), element }),
-  ),
-  { maxLength: 20 },
-).map((ops) => ops.reduce((acc, op) =>
-  op.kind === 'add' ? acc.add(op.replica, op.element) : acc.remove(op.element),
-  ORSet.empty<string>(),
-));
+const orsetArb: fc.Arbitrary<ORSet<string>> = fc
+  .array(
+    fc.oneof(
+      fc.record({ kind: fc.constant('add' as const), replica: replicaId, element }),
+      fc.record({ kind: fc.constant('remove' as const), element }),
+    ),
+    { maxLength: 20 },
+  )
+  .map((ops) =>
+    ops.reduce(
+      (acc, op) => (op.kind === 'add' ? acc.add(op.replica, op.element) : acc.remove(op.element)),
+      ORSet.empty<string>(),
+    ),
+  );
 
 describe('ORSet — CRDT laws', () => {
   test('commutativity', () => {
-    fc.assert(fc.property(orsetArb, orsetArb, (a, b) => {
-      const ab = Array.from(a.merge(b).value()).sort();
-      const ba = Array.from(b.merge(a).value()).sort();
-      expect(ab).toEqual(ba);
-    }));
+    fc.assert(
+      fc.property(orsetArb, orsetArb, (a, b) => {
+        const ab = Array.from(a.merge(b).value()).sort();
+        const ba = Array.from(b.merge(a).value()).sort();
+        expect(ab).toEqual(ba);
+      }),
+    );
   });
 
   test('associativity', () => {
-    fc.assert(fc.property(orsetArb, orsetArb, orsetArb, (a, b, counter) => {
-      const left = Array.from(a.merge(b).merge(counter).value()).sort();
-      const right = Array.from(a.merge(b.merge(counter)).value()).sort();
-      expect(left).toEqual(right);
-    }));
+    fc.assert(
+      fc.property(orsetArb, orsetArb, orsetArb, (a, b, counter) => {
+        const left = Array.from(a.merge(b).merge(counter).value()).sort();
+        const right = Array.from(a.merge(b.merge(counter)).value()).sort();
+        expect(left).toEqual(right);
+      }),
+    );
   });
 
   test('idempotence', () => {
-    fc.assert(fc.property(orsetArb, (a) => {
-      const aa = Array.from(a.merge(a).value()).sort();
-      const orig = Array.from(a.value()).sort();
-      expect(aa).toEqual(orig);
-    }));
+    fc.assert(
+      fc.property(orsetArb, (a) => {
+        const aa = Array.from(a.merge(a).value()).sort();
+        const orig = Array.from(a.value()).sort();
+        expect(aa).toEqual(orig);
+      }),
+    );
   });
 });
 
@@ -222,14 +256,16 @@ describe('ORSet — CRDT laws', () => {
  * — and the property has to see it.
  */
 const lwwTimestamp = fc.integer({ min: 1, max: 3 });
-const lwwArb: fc.Arbitrary<LWWRegister<string>> = fc.array(
-  fc.record({
-    replica: replicaId,
-    value: element,
-    timestamp: lwwTimestamp,
-  }),
-  { minLength: 1, maxLength: 4 },
-).map((ops) => ops.reduce((acc, op) => acc.assign(op.replica, op.value, op.timestamp), LWWRegister.empty<string>()));
+const lwwArb: fc.Arbitrary<LWWRegister<string>> = fc
+  .array(
+    fc.record({
+      replica: replicaId,
+      value: element,
+      timestamp: lwwTimestamp,
+    }),
+    { minLength: 1, maxLength: 4 },
+  )
+  .map((ops) => ops.reduce((acc, op) => acc.assign(op.replica, op.value, op.timestamp), LWWRegister.empty<string>()));
 
 describe('LWWRegister — CRDT laws', () => {
   test('the generator produces full (timestamp, replica) ties with differing values', () => {
@@ -245,21 +281,32 @@ describe('LWWRegister — CRDT laws', () => {
   });
 
   test('commutativity: merge(a, b) ≡ merge(b, a), full ties included', () => {
-    fc.assert(fc.property(lwwArb, lwwArb, (a, b) => {
-      expect(a.merge(b).equals(b.merge(a))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(lwwArb, lwwArb, (a, b) => {
+        expect(a.merge(b).equals(b.merge(a))).toBe(true);
+      }),
+    );
   });
 
   test('associativity', () => {
-    fc.assert(fc.property(lwwArb, lwwArb, lwwArb, (a, b, c) => {
-      expect(a.merge(b).merge(c).equals(a.merge(b.merge(c)))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(lwwArb, lwwArb, lwwArb, (a, b, c) => {
+        expect(
+          a
+            .merge(b)
+            .merge(c)
+            .equals(a.merge(b.merge(c))),
+        ).toBe(true);
+      }),
+    );
   });
 
   test('idempotence', () => {
-    fc.assert(fc.property(lwwArb, (a) => {
-      expect(a.merge(a).equals(a)).toBe(true);
-    }));
+    fc.assert(
+      fc.property(lwwArb, (a) => {
+        expect(a.merge(a).equals(a)).toBe(true);
+      }),
+    );
   });
 });
 
@@ -279,23 +326,47 @@ const otherCyclicValue: { other?: unknown } = {};
 otherCyclicValue.other = otherCyclicValue;
 const tieBreakFunction = (): number => 1;
 const confusableValue: fc.Arbitrary<unknown> = fc.constantFrom<unknown>(
-  1n, '1n', 1, '1', 0, -0, undefined, null, 'null', tieBreakFunction, '',
-  { v: 1 }, { v: 2 }, { v: 1n }, { v: '1n' }, { v: undefined }, {}, [1n], ['1n'],
-  cyclicValue, otherCyclicValue, true, 'true',
+  1n,
+  '1n',
+  1,
+  '1',
+  0,
+  -0,
+  undefined,
+  null,
+  'null',
+  tieBreakFunction,
+  '',
+  { v: 1 },
+  { v: 2 },
+  { v: 1n },
+  { v: '1n' },
+  { v: undefined },
+  {},
+  [1n],
+  ['1n'],
+  cyclicValue,
+  otherCyclicValue,
+  true,
+  'true',
 );
-const confusableLwwArb: fc.Arbitrary<LWWRegister<unknown>> = fc.record({
-  replica: fc.constantFrom('node-a', 'node-b'),
-  value: confusableValue,
-  timestamp: fc.integer({ min: 1, max: 2 }),
-}).map((op) => LWWRegister.empty<unknown>().assign(op.replica, op.value, op.timestamp));
+const confusableLwwArb: fc.Arbitrary<LWWRegister<unknown>> = fc
+  .record({
+    replica: fc.constantFrom('node-a', 'node-b'),
+    value: confusableValue,
+    timestamp: fc.integer({ min: 1, max: 2 }),
+  })
+  .map((op) => LWWRegister.empty<unknown>().assign(op.replica, op.value, op.timestamp));
 
 describe('LWWRegister — commutativity over values a tie-break key could confuse (#1841)', () => {
   test('merge(a, b) and merge(b, a) keep the same value, full ties included', () => {
     let fullTies = 0;
-    fc.assert(fc.property(confusableLwwArb, confusableLwwArb, (a, b) => {
-      if (a.timestamp() === b.timestamp() && a.toJSON().replica === b.toJSON().replica) fullTies += 1;
-      expect(Object.is(a.merge(b).value(), b.merge(a).value())).toBe(true);
-    }));
+    fc.assert(
+      fc.property(confusableLwwArb, confusableLwwArb, (a, b) => {
+        if (a.timestamp() === b.timestamp() && a.toJSON().replica === b.toJSON().replica) fullTies += 1;
+        expect(Object.is(a.merge(b).value(), b.merge(a).value())).toBe(true);
+      }),
+    );
     expect(fullTies).toBeGreaterThan(0);
   });
 });
@@ -304,43 +375,52 @@ describe('LWWRegister — commutativity over values a tie-break key could confus
 
 const mapKey = fc.constantFrom('page-views', 'clicks', 'signups');
 
-const gcounterMapArb: fc.Arbitrary<GCounterMap<string>> = fc.array(
-  fc.record({ replica: replicaId, key: mapKey, delta: positiveDelta }),
-  { maxLength: 20 },
-).map((ops) => ops.reduce(
-  (acc, op) => acc.increment(op.replica, op.key, op.delta),
-  GCounterMap.empty<string>(),
-));
+const gcounterMapArb: fc.Arbitrary<GCounterMap<string>> = fc
+  .array(fc.record({ replica: replicaId, key: mapKey, delta: positiveDelta }), { maxLength: 20 })
+  .map((ops) => ops.reduce((acc, op) => acc.increment(op.replica, op.key, op.delta), GCounterMap.empty<string>()));
 
 describe('GCounterMap — CRDT laws (property-based)', () => {
   test('commutativity: merge(a, b) ≡ merge(b, a)', () => {
-    fc.assert(fc.property(gcounterMapArb, gcounterMapArb, (a, b) => {
-      expect(a.merge(b).equals(b.merge(a))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(gcounterMapArb, gcounterMapArb, (a, b) => {
+        expect(a.merge(b).equals(b.merge(a))).toBe(true);
+      }),
+    );
   });
 
   test('associativity: merge(merge(a, b), c) ≡ merge(a, merge(b, c))', () => {
-    fc.assert(fc.property(gcounterMapArb, gcounterMapArb, gcounterMapArb, (a, b, c) => {
-      expect(a.merge(b).merge(c).equals(a.merge(b.merge(c)))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(gcounterMapArb, gcounterMapArb, gcounterMapArb, (a, b, c) => {
+        expect(
+          a
+            .merge(b)
+            .merge(c)
+            .equals(a.merge(b.merge(c))),
+        ).toBe(true);
+      }),
+    );
   });
 
   test('idempotence: merge(a, a) ≡ a', () => {
-    fc.assert(fc.property(gcounterMapArb, (a) => {
-      expect(a.merge(a).equals(a)).toBe(true);
-    }));
+    fc.assert(
+      fc.property(gcounterMapArb, (a) => {
+        expect(a.merge(a).equals(a)).toBe(true);
+      }),
+    );
   });
 
   test('the merged total is the per-key maximum summed, never a double count', () => {
     // The law tests above would all hold for a merge that dropped every key,
     // so one of them has to look at the value.  Per key the merge takes the
     // per-replica maximum, so a key's merged count is at least either side's.
-    fc.assert(fc.property(gcounterMapArb, gcounterMapArb, (a, b) => {
-      const merged = a.merge(b);
-      for (const key of [...a.keys(), ...b.keys()]) {
-        expect(merged.value(key)).toBeGreaterThanOrEqual(Math.max(a.value(key), b.value(key)));
-      }
-    }));
+    fc.assert(
+      fc.property(gcounterMapArb, gcounterMapArb, (a, b) => {
+        const merged = a.merge(b);
+        for (const key of [...a.keys(), ...b.keys()]) {
+          expect(merged.value(key)).toBeGreaterThanOrEqual(Math.max(a.value(key), b.value(key)));
+        }
+      }),
+    );
   });
 });
 
@@ -368,84 +448,107 @@ describe('GCounterMap — CRDT laws (property-based)', () => {
  * thing at one instant.** An `fc.pre` would have thrown most runs away to
  * enforce the same fact from outside.
  */
-const lwwMapArb: fc.Arbitrary<LWWMap<string, string>> = fc.array(
-  fc.record({ replica: replicaId, key: mapKey }),
-  { maxLength: 20 },
-).map((ops) => ops.reduce((acc, op, index) => {
-  const timestamp = index + 1;
-  // Same replica, same instant ⇒ same operation and same value, on both sides.
-  return timestamp % 4 === 3
-    ? acc.remove(op.replica, op.key, timestamp)
-    : acc.put(op.replica, op.key, `${op.replica}@${timestamp}`, timestamp);
-}, LWWMap.empty<string, string>()));
+const lwwMapArb: fc.Arbitrary<LWWMap<string, string>> = fc
+  .array(fc.record({ replica: replicaId, key: mapKey }), { maxLength: 20 })
+  .map((ops) =>
+    ops.reduce((acc, op, index) => {
+      const timestamp = index + 1;
+      // Same replica, same instant ⇒ same operation and same value, on both sides.
+      return timestamp % 4 === 3
+        ? acc.remove(op.replica, op.key, timestamp)
+        : acc.put(op.replica, op.key, `${op.replica}@${timestamp}`, timestamp);
+    }, LWWMap.empty<string, string>()),
+  );
 
 describe('LWWMap — CRDT laws (property-based)', () => {
   test('commutativity: merge(a, b) ≡ merge(b, a)', () => {
-    fc.assert(fc.property(lwwMapArb, lwwMapArb, (a, b) => {
-      expect(a.merge(b).equals(b.merge(a))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(lwwMapArb, lwwMapArb, (a, b) => {
+        expect(a.merge(b).equals(b.merge(a))).toBe(true);
+      }),
+    );
   });
 
   test('associativity: merge(merge(a, b), c) ≡ merge(a, merge(b, c))', () => {
-    fc.assert(fc.property(lwwMapArb, lwwMapArb, lwwMapArb, (a, b, c) => {
-      expect(a.merge(b).merge(c).equals(a.merge(b.merge(c)))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(lwwMapArb, lwwMapArb, lwwMapArb, (a, b, c) => {
+        expect(
+          a
+            .merge(b)
+            .merge(c)
+            .equals(a.merge(b.merge(c))),
+        ).toBe(true);
+      }),
+    );
   });
 
   test('idempotence: merge(a, a) ≡ a', () => {
-    fc.assert(fc.property(lwwMapArb, (a) => {
-      expect(a.merge(a).equals(a)).toBe(true);
-    }));
+    fc.assert(
+      fc.property(lwwMapArb, (a) => {
+        expect(a.merge(a).equals(a)).toBe(true);
+      }),
+    );
   });
 
   test('a removal is not a gap: the merged map never resurrects a deleted key', () => {
     // The tombstone half, which the three laws cannot see: they hold equally
     // for a merge that forgets removals, because both sides forget them.
-    fc.assert(fc.property(lwwMapArb, (a) => {
-      const removed = a.remove('node-a', 'page-views', 100_000);
-      expect(removed.merge(a).get('page-views')).toBeUndefined();
-      expect(a.merge(removed).get('page-views')).toBeUndefined();
-    }));
+    fc.assert(
+      fc.property(lwwMapArb, (a) => {
+        const removed = a.remove('node-a', 'page-views', 100_000);
+        expect(removed.merge(a).get('page-views')).toBeUndefined();
+        expect(a.merge(removed).get('page-views')).toBeUndefined();
+      }),
+    );
   });
 });
 
 /* ----------------------------- MVRegister ----------------------------- */
 
-const mvRegisterArb: fc.Arbitrary<MVRegister<string>> = fc.array(
-  fc.record({ replica: replicaId, value: element }),
-  { maxLength: 10 },
-).map((ops) => ops.reduce(
-  (acc, op) => acc.assign(op.replica, op.value),
-  MVRegister.empty<string>(),
-));
+const mvRegisterArb: fc.Arbitrary<MVRegister<string>> = fc
+  .array(fc.record({ replica: replicaId, value: element }), { maxLength: 10 })
+  .map((ops) => ops.reduce((acc, op) => acc.assign(op.replica, op.value), MVRegister.empty<string>()));
 
 describe('MVRegister — CRDT laws (property-based)', () => {
   test('commutativity: merge(a, b) ≡ merge(b, a)', () => {
-    fc.assert(fc.property(mvRegisterArb, mvRegisterArb, (a, b) => {
-      expect(a.merge(b).equals(b.merge(a))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(mvRegisterArb, mvRegisterArb, (a, b) => {
+        expect(a.merge(b).equals(b.merge(a))).toBe(true);
+      }),
+    );
   });
 
   test('associativity: merge(merge(a, b), c) ≡ merge(a, merge(b, c))', () => {
-    fc.assert(fc.property(mvRegisterArb, mvRegisterArb, mvRegisterArb, (a, b, c) => {
-      expect(a.merge(b).merge(c).equals(a.merge(b.merge(c)))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(mvRegisterArb, mvRegisterArb, mvRegisterArb, (a, b, c) => {
+        expect(
+          a
+            .merge(b)
+            .merge(c)
+            .equals(a.merge(b.merge(c))),
+        ).toBe(true);
+      }),
+    );
   });
 
   test('idempotence: merge(a, a) ≡ a', () => {
-    fc.assert(fc.property(mvRegisterArb, (a) => {
-      expect(a.merge(a).equals(a)).toBe(true);
-    }));
+    fc.assert(
+      fc.property(mvRegisterArb, (a) => {
+        expect(a.merge(a).equals(a)).toBe(true);
+      }),
+    );
   });
 
   test('a value that both sides agree on is not duplicated by the merge', () => {
     // The multi-value half: concurrent writes are kept, and a *dominated*
     // write is not.  A merge that simply concatenated would satisfy all three
     // laws above and grow without bound.
-    fc.assert(fc.property(mvRegisterArb, (a) => {
-      const merged = a.merge(a);
-      expect(merged.values().length).toBe(a.values().length);
-    }));
+    fc.assert(
+      fc.property(mvRegisterArb, (a) => {
+        const merged = a.merge(a);
+        expect(merged.values().length).toBe(a.values().length);
+      }),
+    );
   });
 });
 
@@ -457,50 +560,68 @@ describe('MVRegister — CRDT laws (property-based)', () => {
  * With a value type whose merge is trivial, the map's laws would hold however
  * the nested merge behaved.
  */
-const ormapArb: fc.Arbitrary<ORMap<string, GCounter>> = fc.array(
-  fc.oneof(
-    fc.record({
-      kind: fc.constant('put' as const),
-      replica: replicaId,
-      key: mapKey,
-      delta: positiveDelta,
-    }),
-    fc.record({ kind: fc.constant('remove' as const), key: mapKey }),
-  ),
-  { maxLength: 15 },
-).map((ops) => ops.reduce((acc, op) => (op.kind === 'remove'
-  ? acc.remove(op.key)
-  : acc.put(op.replica, op.key, GCounter.empty().increment(op.replica, op.delta))),
-ORMap.empty<string, GCounter>()));
+const ormapArb: fc.Arbitrary<ORMap<string, GCounter>> = fc
+  .array(
+    fc.oneof(
+      fc.record({
+        kind: fc.constant('put' as const),
+        replica: replicaId,
+        key: mapKey,
+        delta: positiveDelta,
+      }),
+      fc.record({ kind: fc.constant('remove' as const), key: mapKey }),
+    ),
+    { maxLength: 15 },
+  )
+  .map((ops) =>
+    ops.reduce(
+      (acc, op) =>
+        op.kind === 'remove' ? acc.remove(op.key) : acc.put(op.replica, op.key, GCounter.empty().increment(op.replica, op.delta)),
+      ORMap.empty<string, GCounter>(),
+    ),
+  );
 
 describe('ORMap — CRDT laws (property-based)', () => {
   test('commutativity: merge(a, b) ≡ merge(b, a)', () => {
-    fc.assert(fc.property(ormapArb, ormapArb, (a, b) => {
-      expect(a.merge(b).equals(b.merge(a))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(ormapArb, ormapArb, (a, b) => {
+        expect(a.merge(b).equals(b.merge(a))).toBe(true);
+      }),
+    );
   });
 
   test('associativity: merge(merge(a, b), c) ≡ merge(a, merge(b, c))', () => {
-    fc.assert(fc.property(ormapArb, ormapArb, ormapArb, (a, b, c) => {
-      expect(a.merge(b).merge(c).equals(a.merge(b.merge(c)))).toBe(true);
-    }));
+    fc.assert(
+      fc.property(ormapArb, ormapArb, ormapArb, (a, b, c) => {
+        expect(
+          a
+            .merge(b)
+            .merge(c)
+            .equals(a.merge(b.merge(c))),
+        ).toBe(true);
+      }),
+    );
   });
 
   test('idempotence: merge(a, a) ≡ a', () => {
-    fc.assert(fc.property(ormapArb, (a) => {
-      expect(a.merge(a).equals(a)).toBe(true);
-    }));
+    fc.assert(
+      fc.property(ormapArb, (a) => {
+        expect(a.merge(a).equals(a)).toBe(true);
+      }),
+    );
   });
 
   test('the nested value merges rather than one side winning whole', () => {
     // What distinguishes an ORMap from a map of last-writer-wins values, and
     // the property the three laws are blind to: a key present on both sides
     // comes out with the two counters merged, not with either one chosen.
-    fc.assert(fc.property(ormapArb, (a) => {
-      const left = a.put('node-a', 'signups', GCounter.empty().increment('node-a', 3));
-      const right = a.put('node-b', 'signups', GCounter.empty().increment('node-b', 4));
-      expect(left.merge(right).get('signups')?.value()).toBe(7);
-    }));
+    fc.assert(
+      fc.property(ormapArb, (a) => {
+        const left = a.put('node-a', 'signups', GCounter.empty().increment('node-a', 3));
+        const right = a.put('node-b', 'signups', GCounter.empty().increment('node-b', 4));
+        expect(left.merge(right).get('signups')?.value()).toBe(7);
+      }),
+    );
   });
 });
 

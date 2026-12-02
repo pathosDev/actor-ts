@@ -51,7 +51,10 @@ type State = { subscriptions: BidirectionalMultiMap<string, string> };
 class TopicRegistry extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
 
-  constructor(persistenceId: string, private readonly replyTo?: (state: State) => void) {
+  constructor(
+    persistenceId: string,
+    private readonly replyTo?: (state: State) => void,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
@@ -105,9 +108,7 @@ class TopicRegistry extends PersistentActor<Command, Event, State> {
 
 describe('PersistentActor — a BidirectionalMultiMap in state, with no adapter (#1037)', () => {
   test('recovers as a real instance with the reverse direction intact', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('bidirectional-multi-map-recovery', systemOptions);
     const journalOptions = SqliteJournalOptions.create().withPath(':memory:');
     const journal = new SqliteJournal(journalOptions);
@@ -143,7 +144,13 @@ describe('PersistentActor — a BidirectionalMultiMap in state, with no adapter 
     expect(await gracefulStop(writer, 4_000)).toBe(true);
 
     let recovered: State | undefined;
-    system.spawn(() => new TopicRegistry('registry-1', (s) => { recovered = s; }), 'reader');
+    system.spawn(
+      () =>
+        new TopicRegistry('registry-1', (s) => {
+          recovered = s;
+        }),
+      'reader',
+    );
     await awaitCondition(() => recovered !== undefined, {
       timeoutMs: 4_000,
       label: 'the reader finished recovering from snapshot + journal',

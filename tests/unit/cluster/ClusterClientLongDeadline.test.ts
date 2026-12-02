@@ -1,17 +1,9 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { ClusterClient } from '../../../src/cluster/ClusterClient.js';
 import { ClusterClientOptions, type ClusterClientOptionsBuilder } from '../../../src/cluster/ClusterClientOptions.js';
-import type {
-  ClusterClientEnvelopeMessage,
-  ClusterClientReplyMessage,
-} from '../../../src/cluster/ClusterClientReceptionist.js';
+import type { ClusterClientEnvelopeMessage, ClusterClientReplyMessage } from '../../../src/cluster/ClusterClientReceptionist.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
-import {
-  encodeFrame,
-  FrameDecoder,
-  type HelloAcknowledgmentMessage,
-  type WireMessage,
-} from '../../../src/cluster/Protocol.js';
+import { encodeFrame, FrameDecoder, type HelloAcknowledgmentMessage, type WireMessage } from '../../../src/cluster/Protocol.js';
 import { Config } from '../../../src/config/Config.js';
 import { getTcpBackend, type TcpListener, type TcpSocketLike } from '../../../src/runtime/tcp/index.js';
 import { MAX_TIMER_DELAY_MS } from '../../../src/util/Constants.js';
@@ -174,7 +166,9 @@ async function contactPoint(options: { readonly holdHelloAcknowledgment: boolean
           }
         }
       },
-      onClose: (socket) => { decoders.delete(socket); },
+      onClose: (socket) => {
+        decoders.delete(socket);
+      },
       onError: () => {},
     },
   });
@@ -183,7 +177,9 @@ async function contactPoint(options: { readonly holdHelloAcknowledgment: boolean
   return {
     port: listener.port,
     envelopes,
-    get helloReceived() { return helloReceived; },
+    get helloReceived() {
+      return helloReceived;
+    },
     acknowledgeHello: () => {
       if (heldHello === null) throw new Error('no hello is being held');
       acknowledge(heldHello);
@@ -256,7 +252,11 @@ describe('a ClusterClient ask deadline past the host timer ceiling', () => {
 
   test('a 30-day ask-timeout from configuration does not fire at once, and close() clears it', async () => {
     const point = await contactPoint({ holdHelloAcknowledgment: false });
-    const client = clientOf(point, ClusterClientOptions.create(), Config.parseString('actor-ts.cluster.client.ask-timeout = 30d'));
+    const client = clientOf(
+      point,
+      ClusterClientOptions.create(),
+      Config.parseString('actor-ts.cluster.client.ask-timeout = 30d'),
+    );
     const timers = recordRuntimeTimers();
 
     // No per-call timeout, so the deadline is the configured one.

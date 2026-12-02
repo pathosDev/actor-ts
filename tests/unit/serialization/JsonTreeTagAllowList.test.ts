@@ -19,20 +19,20 @@ import { BidirectionalMultiMap } from '../../../src/util/BidirectionalMultiMap.j
 
 /** One value per tag name, encoded by the real encoder so the fixture is a real tag. */
 const SAMPLES: Readonly<Record<JsonTreeTagName, unknown>> = {
-  'date': new Date('2026-11-14T00:00:00.000Z'),
-  'bytes': new Uint8Array([1, 2, 3]),
-  'map': new Map([['a', 1]]),
-  'set': new Set(['x']),
+  date: new Date('2026-11-14T00:00:00.000Z'),
+  bytes: new Uint8Array([1, 2, 3]),
+  map: new Map([['a', 1]]),
+  set: new Set(['x']),
   'bidirectional-map': new BidirectionalMap([['left', 1]]),
   'bidirectional-multi-map': new BidirectionalMultiMap([['left', 1]]),
-  'bigint': 12n,
-  'number': Number.NaN,
-  'undefined': [undefined],
+  bigint: 12n,
+  number: Number.NaN,
+  undefined: [undefined],
   // Deliberately catastrophic (js/redos): the test proves this pattern is refused
   // before it is ever compiled, so it has to be one that would backtrack.
-  'regexp': /(a+)+$/g,
-  'url': new URL('file:///etc/passwd'),
-  'error': new TypeError('x'),
+  regexp: /(a+)+$/g,
+  url: new URL('file:///etc/passwd'),
+  error: new TypeError('x'),
   'typed-array': new Float64Array([1.5]),
 };
 
@@ -65,16 +65,28 @@ describe('tags: [] — plain JSON', () => {
   });
 
   test('property: decoding any JSON document is the identity — what JSON.parse gave', () => {
-    fc.assert(fc.property(fc.jsonValue(), (value) => {
-      const parsed = JSON.parse(JSON.stringify(value)) as unknown;
-      expect(decodeJsonTree(parsed, { tags: [] })).toEqual(parsed);
-    }));
+    fc.assert(
+      fc.property(fc.jsonValue(), (value) => {
+        const parsed = JSON.parse(JSON.stringify(value)) as unknown;
+        expect(decodeJsonTree(parsed, { tags: [] })).toEqual(parsed);
+      }),
+    );
   });
 
   test('property: reserved keys anywhere in the tree stay plain data', () => {
     const reservedKey = fc.constantFrom(
-      '__date__', '__bytes__', '__map__', '__set__', '__bigint__', '__number__',
-      '__undefined__', '__regexp__', '__url__', '__error__', '__typedarray__', '__literal__',
+      '__date__',
+      '__bytes__',
+      '__map__',
+      '__set__',
+      '__bigint__',
+      '__number__',
+      '__undefined__',
+      '__regexp__',
+      '__url__',
+      '__error__',
+      '__typedarray__',
+      '__literal__',
     );
     const hostile = fc.letrec((tie) => ({
       node: fc.oneof(
@@ -84,10 +96,12 @@ describe('tags: [] — plain JSON', () => {
         fc.array(tie('node'), { maxLength: 3 }),
       ),
     })).node;
-    fc.assert(fc.property(hostile, (value) => {
-      const parsed = JSON.parse(JSON.stringify(value)) as unknown;
-      expect(decodeJsonTree(parsed, { tags: [] })).toEqual(parsed);
-    }));
+    fc.assert(
+      fc.property(hostile, (value) => {
+        const parsed = JSON.parse(JSON.stringify(value)) as unknown;
+        expect(decodeJsonTree(parsed, { tags: [] })).toEqual(parsed);
+      }),
+    );
   });
 });
 
@@ -115,8 +129,7 @@ describe('tags: [...] — an allow-list', () => {
 
   test('a refused tag is refused before its content is read — a RegExp is never compiled', () => {
     // Malformed content would throw a "Malformed" error if it were read first.
-    expect(() => decodeJsonTree({ __regexp__: { source: '(', flags: 'zz' } }, { tags: ['date'] }))
-      .toThrow(RefusedTagError);
+    expect(() => decodeJsonTree({ __regexp__: { source: '(', flags: 'zz' } }, { tags: ['date'] })).toThrow(RefusedTagError);
   });
 
   test('the escape wrapper is honoured, so data the encoder escaped round-trips', () => {
@@ -126,8 +139,7 @@ describe('tags: [...] — an allow-list', () => {
   });
 
   test('an unknown name in the list is a programming error, reported as such', () => {
-    expect(() => decodeJsonTree({}, { tags: ['regex' as JsonTreeTagName] }))
-      .toThrow(/unknown JsonTree tag name 'regex'/);
+    expect(() => decodeJsonTree({}, { tags: ['regex' as JsonTreeTagName] })).toThrow(/unknown JsonTree tag name 'regex'/);
   });
 });
 

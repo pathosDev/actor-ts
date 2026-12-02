@@ -30,16 +30,7 @@
  */
 import type { RecordedSpan } from './RecordingTracer.js';
 import { highResNow } from '../runtime/Detect.js';
-import type {
-  AttributeValue,
-  Span,
-  SpanContext,
-  SpanKind,
-  SpanOptions,
-  SpanStatus,
-  TraceCarrier,
-  Tracer,
-} from './Tracer.js';
+import type { AttributeValue, Span, SpanContext, SpanKind, SpanOptions, SpanStatus, TraceCarrier, Tracer } from './Tracer.js';
 
 export class TeeTracer implements Tracer {
   constructor(
@@ -69,9 +60,7 @@ export class TeeTracer implements Tracer {
     // `null` means root, an explicit context wins, otherwise inherit the
     // active span.  The inner span cannot be asked — `Span` exposes only
     // its own context — so it is recomputed here.
-    const parent = options?.parent === null
-      ? null
-      : options?.parent ?? this.activeSpan()?.context() ?? null;
+    const parent = options?.parent === null ? null : (options?.parent ?? this.activeSpan()?.context() ?? null);
 
     return new TeeSpan(
       this.inner.startSpan(name, this.withoutWithheldAttributes(options)),

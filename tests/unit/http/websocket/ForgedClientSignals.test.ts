@@ -78,18 +78,30 @@ class FakeSocket {
     this.sent.push(typeof data === 'string' ? data : decoder.decode(data));
   }
 
-  close(): void { this.fire('close'); }
-  pause(): void { this.isPaused = true; this.transitions.push('pause'); }
-  resume(): void { this.isPaused = false; this.transitions.push('resume'); }
+  close(): void {
+    this.fire('close');
+  }
+  pause(): void {
+    this.isPaused = true;
+    this.transitions.push('pause');
+  }
+  resume(): void {
+    this.isPaused = false;
+    this.transitions.push('resume');
+  }
 
   fire(event: string, payload?: unknown): void {
     for (const listener of [...(this.listeners.get(event) ?? [])]) listener(payload);
   }
 
   /** One text frame from the server, as the runtime hands it to the `message` listener. */
-  deliver(text: string): void { this.fire('message', { data: text }); }
+  deliver(text: string): void {
+    this.fire('message', { data: text });
+  }
 
-  get isOpen(): boolean { return (this.listeners.get('message') ?? []).length > 0; }
+  get isOpen(): boolean {
+    return (this.listeners.get('message') ?? []).length > 0;
+  }
 }
 
 /** Point the client actor at `socket`, which opens on the next microtask. */
@@ -239,7 +251,7 @@ function expectUntouched(h: Harness): void {
 
 /** The body came back as a dead letter naming the client — declined, not dispatched. */
 async function expectDeclined(h: Harness, body: unknown): Promise<void> {
-  const letter = await h.deadLetters.receiveOne(2_000) as DeadLetter;
+  const letter = (await h.deadLetters.receiveOne(2_000)) as DeadLetter;
   expect(letter.message).toBe(body);
   expect(letter.recipient.path.toString()).toBe(h.client.path.toString());
 }
@@ -330,7 +342,9 @@ class GatedClient extends WebsocketClientActor<WebsocketFrame, WebsocketFrame> {
   onMessage(frame: WebsocketFrame): Promise<void> {
     this.gate.handled.push(`${String(frame.data)}:${this.gate.socket.isPaused ? 'paused' : 'flowing'}`);
     if (this.gate.open) return Promise.resolve();
-    return new Promise<void>((resolve) => { this.gate.release = resolve; });
+    return new Promise<void>((resolve) => {
+      this.gate.release = resolve;
+    });
   }
 }
 
@@ -364,14 +378,8 @@ describe('a body spelling websocket-client-inbound leaves the inbound high-water
 
     // Paused until the real backlog is down to the low-water mark, and no
     // forged message among what onMessage was handed.
-    expect(gate.handled).toEqual([
-      'frame-0:flowing',
-      'frame-1:paused',
-      'frame-2:paused',
-      'frame-3:flowing',
-      'frame-4:flowing',
-    ]);
-    const letters = await deadLetters.receiveN(HIGH_WATER_MARK, 2_000) as DeadLetter[];
+    expect(gate.handled).toEqual(['frame-0:flowing', 'frame-1:paused', 'frame-2:paused', 'frame-3:flowing', 'frame-4:flowing']);
+    const letters = (await deadLetters.receiveN(HIGH_WATER_MARK, 2_000)) as DeadLetter[];
     expect(letters.map((letter) => letter.message)).toEqual(bodies);
     expect(letters.every((letter) => letter.recipient.path.toString() === client.path.toString())).toBe(true);
     expect(socket.transitions).toEqual(['pause', 'resume']);
@@ -382,9 +390,7 @@ describe('a body spelling websocket-client-inbound leaves the inbound high-water
 describe('the mark', () => {
   const signals = (): Array<[string, object]> => [
     ['websocket-client-inbound', websocketClientInbound<ServerMessage>({ kind: 'pong', n: 1 })],
-    ['websocket-client-invalid', websocketClientInvalid(
-      new WebsocketDecodeError('bad frame', { kind: 'text', data: 'x' }),
-    )],
+    ['websocket-client-invalid', websocketClientInvalid(new WebsocketDecodeError('bad frame', { kind: 'text', data: 'x' }))],
     ['websocket-client-connected', websocketClientConnected()],
     ['websocket-client-disconnected', websocketClientDisconnected(new Error('websocket closed'))],
   ];

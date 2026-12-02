@@ -209,7 +209,7 @@ export class WebsocketPolicyOptionsValidator extends OptionsValidator<WebsocketP
       this.fail(
         'connectionMailboxOverflow',
         'needs a connectionMailboxCapacity beside it — restate the capacity to reshape '
-        + 'a global mailbox bound for this route\'s connections',
+          + "a global mailbox bound for this route's connections",
         s.connectionMailboxOverflow,
       );
     }

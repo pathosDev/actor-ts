@@ -21,16 +21,8 @@
  * consumers do.
  */
 import { describe, expect, test } from 'bun:test';
-import {
-  InMemoryJournal,
-  type Journal,
-  type JournalEntry,
-  type PersistentEvent,
-} from '../../../../src/persistence/index.js';
-import {
-  journalContractScenarios,
-  type JournalHarness,
-} from '../../brokers/lib/persistence-contract/index.js';
+import { InMemoryJournal, type Journal, type JournalEntry, type PersistentEvent } from '../../../../src/persistence/index.js';
+import { journalContractScenarios, type JournalHarness } from '../../brokers/lib/persistence-contract/index.js';
 
 /**
  * A journal that omits `raiseCompactionMark` — and only that.
@@ -109,7 +101,10 @@ async function resolveJournalContract(harness: JournalHarness): Promise<Scenario
   return outcomes;
 }
 
-const namespacer = (label: string) => (name: string): string => `${label}:${name}`;
+const namespacer =
+  (label: string) =>
+  (name: string): string =>
+    `${label}:${name}`;
 
 /** Omits the method AND declares the omission — a conforming third-party store. */
 const declaredHarness: JournalHarness = {
@@ -157,19 +152,21 @@ describe('journal contract — capabilities.compactionMark', () => {
     // The blast radius, pinned: this harness sets no `makeQuery`, so the
     // read-side scenario skips for the reason it always did.  Anything else
     // appearing here means the new flag widened past the two scenarios it owns.
-    const otherReasons = [...new Set(
-      outcomes
-        .filter((outcome) => outcome.skipReason !== null && !gatedByCapability.includes(outcome.name))
-        .map((outcome) => outcome.skipReason),
-    )];
+    const otherReasons = [
+      ...new Set(
+        outcomes
+          .filter((outcome) => outcome.skipReason !== null && !gatedByCapability.includes(outcome.name))
+          .map((outcome) => outcome.skipReason),
+      ),
+    ];
     expect(otherReasons).toEqual(['backend has no query implementation']);
   });
 
   test('an undeclared gap still fails — the flag never papers over a divergence', async () => {
     const outcomes = await resolveJournalContract(undeclaredHarness);
-    const gated = outcomes.filter((outcome) => compactionMarkScenarioNames.includes(
-      outcome.name as (typeof compactionMarkScenarioNames)[number],
-    ));
+    const gated = outcomes.filter((outcome) =>
+      compactionMarkScenarioNames.includes(outcome.name as (typeof compactionMarkScenarioNames)[number]),
+    );
     expect(gated.length).toBe(compactionMarkScenarioNames.length);
     for (const outcome of gated) {
       // Absent capabilities mean "default", which for this flag is `true`, so
@@ -183,9 +180,9 @@ describe('journal contract — capabilities.compactionMark', () => {
 
   test('a journal that implements it still runs both scenarios and passes them', async () => {
     const outcomes = await resolveJournalContract(inTreeHarness);
-    const gated = outcomes.filter((outcome) => compactionMarkScenarioNames.includes(
-      outcome.name as (typeof compactionMarkScenarioNames)[number],
-    ));
+    const gated = outcomes.filter((outcome) =>
+      compactionMarkScenarioNames.includes(outcome.name as (typeof compactionMarkScenarioNames)[number]),
+    );
     expect(gated.length).toBe(compactionMarkScenarioNames.length);
     for (const outcome of gated) {
       expect(outcome.skipReason).toBeNull();

@@ -118,10 +118,7 @@ const SELECTOR_HTML = /* html */ `<!doctype html>
  * `websocket('/ws', ingress)` upgrades WebSocket clients (rawCodec — the
  * chat protocol is JSON-over-text the session actor encodes itself).
  */
-export function buildRoutes(
-  ingress: ActorRef<WebsocketServerMessage<WebsocketFrame, WebsocketFrame>>,
-  staticDir: string,
-): Route {
+export function buildRoutes(ingress: ActorRef<WebsocketServerMessage<WebsocketFrame, WebsocketFrame>>, staticDir: string): Route {
   // No origin option here on purpose: `websocket()` requires a same-origin
   // `Origin` by default (#756), and every frontend under `/static/*` dials
   // `${location.host}` — the socket is served by the page's own origin, so the
@@ -130,9 +127,7 @@ export function buildRoutes(
   // `.withAllowedOrigins([...])`, or `.withRequireSameOrigin(false)` to opt out.
   const wsRouteOptions = WebsocketRouteOptions.create().withCodec(rawCodec());
   return concat(
-    get(() =>
-      complete(Status.OK, SELECTOR_HTML, { 'content-type': 'text/html; charset=utf-8' }),
-    ),
+    get(() => complete(Status.OK, SELECTOR_HTML, { 'content-type': 'text/html; charset=utf-8' })),
     getFromDirectory('static', staticDir),
     websocket('/ws', ingress, wsRouteOptions),
   );

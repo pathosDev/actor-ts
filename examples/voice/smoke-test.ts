@@ -24,8 +24,8 @@ import { spawn } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { WebSocket } from 'ws';
 
-const HTTP_PORT = 8091;     // distinct from the default 8081 so this
-                            // can be run while a real cluster is up
+const HTTP_PORT = 8091; // distinct from the default 8081 so this
+// can be run while a real cluster is up
 const CLUSTER_PORT = 2691;
 
 /**
@@ -60,19 +60,30 @@ async function openConnection(username: string, password: string): Promise<Conne
       }
       const text = typeof raw === 'string' ? raw : raw.toString('utf-8');
       let m: any;
-      try { m = JSON.parse(text); } catch { return; }
+      try {
+        m = JSON.parse(text);
+      } catch {
+        return;
+      }
       events.push({ kind: 'text', data: m });
-      if (m.kind === 'logged-in') { clearTimeout(timer); resolve(); }
-      if (m.kind === 'login-failed') { clearTimeout(timer); reject(new Error(m.reason)); }
+      if (m.kind === 'logged-in') {
+        clearTimeout(timer);
+        resolve();
+      }
+      if (m.kind === 'login-failed') {
+        clearTimeout(timer);
+        reject(new Error(m.reason));
+      }
     });
-    ws.on('error', (e) => { clearTimeout(timer); reject(e); });
+    ws.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
   });
   return { ws, username, events, ready };
 }
 
-async function waitFor<T>(
-  ev: () => T | undefined, timeoutMs: number, label: string,
-): Promise<T> {
+async function waitFor<T>(ev: () => T | undefined, timeoutMs: number, label: string): Promise<T> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     const result = ev();
@@ -82,16 +93,16 @@ async function waitFor<T>(
   throw new Error(`waitFor: ${label} timed out after ${timeoutMs}ms`);
 }
 
-function clearEvents(c: Connection): void { c.events.length = 0; }
+function clearEvents(c: Connection): void {
+  c.events.length = 0;
+}
 
 function findText(c: Connection, predicate: (m: any) => boolean): any | undefined {
   return c.events.find((e): e is TextEvent => e.kind === 'text' && predicate(e.data))?.data;
 }
 
 function findBinary(c: Connection, predicate?: (b: Uint8Array) => boolean): Uint8Array | undefined {
-  return c.events.find(
-    (e): e is BinaryEvent => e.kind === 'binary' && (!predicate || predicate(e.data)),
-  )?.data;
+  return c.events.find((e): e is BinaryEvent => e.kind === 'binary' && (!predicate || predicate(e.data)))?.data;
 }
 
 function decodeIncoming(buffer: Uint8Array): { sender: string; opus: Uint8Array } {
@@ -104,12 +115,11 @@ function decodeIncoming(buffer: Uint8Array): { sender: string; opus: Uint8Array 
 async function main(): Promise<void> {
   // Spawn the voice backend on isolated ports so we don't collide
   // with whatever else might be running.
-  const child = spawn('bun', [
-    'examples/voice/backend/main.ts',
-    '--port', String(CLUSTER_PORT),
-    '--http-port', String(HTTP_PORT),
-    '--seeds', '',
-  ], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(
+    'bun',
+    ['examples/voice/backend/main.ts', '--port', String(CLUSTER_PORT), '--http-port', String(HTTP_PORT), '--seeds', ''],
+    { stdio: ['ignore', 'pipe', 'pipe'] },
+  );
   let booted = false;
   child.stdout.on('data', (b: Buffer) => {
     const text = b.toString('utf-8');
@@ -137,28 +147,29 @@ async function main(): Promise<void> {
     // PresenceChanged, sent to the browser as online-users).
     await waitFor(
       () => findText(alice, (m) => m.kind === 'online-users' && m.users.includes('bob')),
-      10_000, 'online-users at alice including bob',
+      10_000,
+      'online-users at alice including bob',
     );
     await waitFor(
       () => findText(bob, (m) => m.kind === 'online-users' && m.users.includes('alice')),
-      10_000, 'online-users at bob including alice',
+      10_000,
+      'online-users at bob including alice',
     );
     console.log('presence ok: each side is told the other is online');
 
     /* ---------------- Mode 1: 1:1 PTT ---------------- */
-    clearEvents(alice); clearEvents(bob);
+    clearEvents(alice);
+    clearEvents(bob);
     alice.ws.send(JSON.stringify({ kind: 'voice-target', mode: 'peer', target: 'bob' }));
     await waitFor(
       () => findText(alice, (m) => m.kind === 'voice-target-ok' && m.key === 'bob'),
-      3_000, 'voice-target-ok peer→bob',
+      3_000,
+      'voice-target-ok peer→bob',
     );
 
     const fakeOpus = new Uint8Array(32).fill(0x42);
     alice.ws.send(fakeOpus);
-    const inFrame = await waitFor(
-      () => findBinary(bob),
-      2_000, 'bob receives 1:1 audio frame',
-    );
+    const inFrame = await waitFor(() => findBinary(bob), 2_000, 'bob receives 1:1 audio frame');
     const decoded = decodeIncoming(inFrame);
     if (decoded.sender !== 'alice') throw new Error(`expected sender alice, got ${decoded.sender}`);
     console.log(`1:1 ok: bob received ${decoded.opus.byteLength} bytes from ${decoded.sender}`);
@@ -166,50 +177,50 @@ async function main(): Promise<void> {
     alice.ws.send(JSON.stringify({ kind: 'voice-stop' }));
     await waitFor(
       () => findText(bob, (m) => m.kind === 'voice-incoming-end' && m.from === 'alice'),
-      2_000, 'bob receives voice-incoming-end',
+      2_000,
+      'bob receives voice-incoming-end',
     );
 
     /* ---------------- Mode 2: 1:N group ---------------- */
-    clearEvents(alice); clearEvents(bob);
+    clearEvents(alice);
+    clearEvents(bob);
     alice.ws.send(JSON.stringify({ kind: 'voice-target', mode: 'group', group: 'engineering' }));
     await waitFor(
       () => findText(alice, (m) => m.kind === 'voice-target-ok' && m.key === 'engineering'),
-      2_000, 'voice-target-ok group→engineering',
+      2_000,
+      'voice-target-ok group→engineering',
     );
     alice.ws.send(fakeOpus);
-    const inGroup = await waitFor(
-      () => findBinary(bob),
-      2_000, 'bob receives group audio',
-    );
+    const inGroup = await waitFor(() => findBinary(bob), 2_000, 'bob receives group audio');
     const decGroup = decodeIncoming(inGroup);
     if (decGroup.sender !== 'alice') throw new Error(`group: expected alice, got ${decGroup.sender}`);
     console.log(`group ok: bob (engineering) heard ${decGroup.opus.byteLength} bytes`);
     alice.ws.send(JSON.stringify({ kind: 'voice-stop' }));
-    await waitFor(
-      () => findText(bob, (m) => m.kind === 'voice-incoming-end' && m.from === 'alice'),
-      2_000, 'bob group end',
-    );
+    await waitFor(() => findText(bob, (m) => m.kind === 'voice-incoming-end' && m.from === 'alice'), 2_000, 'bob group end');
 
     /* ---------------- Mode 3: N:N room ---------------- */
-    clearEvents(alice); clearEvents(bob);
+    clearEvents(alice);
+    clearEvents(bob);
     alice.ws.send(JSON.stringify({ kind: 'room-enter', room: 'standup' }));
     bob.ws.send(JSON.stringify({ kind: 'room-enter', room: 'standup' }));
     await delay(500); // let DD ORSet converge
     await waitFor(
-      () => findText(alice, (m) => m.kind === 'room-participants' && m.room === 'standup'
-        && m.users.includes('alice') && m.users.includes('bob')),
-      10_000, 'room-participants(standup) at alice with alice and bob',
+      () =>
+        findText(
+          alice,
+          (m) => m.kind === 'room-participants' && m.room === 'standup' && m.users.includes('alice') && m.users.includes('bob'),
+        ),
+      10_000,
+      'room-participants(standup) at alice with alice and bob',
     );
     alice.ws.send(JSON.stringify({ kind: 'voice-target', mode: 'room', room: 'standup' }));
     await waitFor(
       () => findText(alice, (m) => m.kind === 'voice-target-ok' && m.key === 'standup'),
-      2_000, 'voice-target-ok room→standup',
+      2_000,
+      'voice-target-ok room→standup',
     );
     alice.ws.send(fakeOpus);
-    const inRoom = await waitFor(
-      () => findBinary(bob),
-      2_000, 'bob receives room audio',
-    );
+    const inRoom = await waitFor(() => findBinary(bob), 2_000, 'bob receives room audio');
     const decRoom = decodeIncoming(inRoom);
     if (decRoom.sender !== 'alice') throw new Error(`room: expected alice, got ${decRoom.sender}`);
     console.log(`room ok: bob (standup) heard ${decRoom.opus.byteLength} bytes`);
@@ -220,12 +231,10 @@ async function main(): Promise<void> {
     console.log('self-filter ok: alice did not hear own room audio');
 
     alice.ws.send(JSON.stringify({ kind: 'voice-stop' }));
-    await waitFor(
-      () => findText(bob, (m) => m.kind === 'voice-incoming-end' && m.from === 'alice'),
-      2_000, 'bob room end',
-    );
+    await waitFor(() => findText(bob, (m) => m.kind === 'voice-incoming-end' && m.from === 'alice'), 2_000, 'bob room end');
 
-    alice.ws.close(); bob.ws.close();
+    alice.ws.close();
+    bob.ws.close();
     console.log('\n✓ all three modes round-tripped');
   } finally {
     child.kill('SIGINT');

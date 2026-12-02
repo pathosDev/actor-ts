@@ -65,12 +65,24 @@ type Rig = {
 class WarningRecorder implements Logger {
   readonly level = LogLevel.Warn;
   readonly warnings: string[] = [];
-  debug(): void { /* below the level */ }
-  info(): void { /* below the level */ }
-  warn(message: string): void { this.warnings.push(message); }
-  error(message: string): void { this.warnings.push(message); }
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  debug(): void {
+    /* below the level */
+  }
+  info(): void {
+    /* below the level */
+  }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
+  error(message: string): void {
+    this.warnings.push(message);
+  }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 }
 
 /**
@@ -82,11 +94,12 @@ class WarningRecorder implements Logger {
  */
 function rig(logger: Logger = new NoopLogger()): Rig {
   const hosted: Rig['hosted'] = [];
-  const backend = new FakeWorkerBackend({ onSpawn: (worker) => { hosted.push(hostMeshNode(worker, realImport).node); } });
-  const parallelism = ParallelismOptions.create()
-    .withModule(ENCODERS)
-    .withWorkers(WORKERS)
-    .withBackend(backend);
+  const backend = new FakeWorkerBackend({
+    onSpawn: (worker) => {
+      hosted.push(hostMeshNode(worker, realImport).node);
+    },
+  });
+  const parallelism = ParallelismOptions.create().withModule(ENCODERS).withWorkers(WORKERS).withBackend(backend);
   const systemOptions = ActorSystemOptions.create()
     .withLogger(logger)
     .withLogLevel(logger.level)
@@ -107,7 +120,10 @@ const encode = (router: Encoders, timeoutMs?: number): Promise<EncodedFrame> =>
   router.ask<EncodedFrame>({ kind: 'encode', frame: new Uint8Array(16) }, timeoutMs);
 
 const sortedAddresses = (system: ActorSystem): string[] =>
-  system.extension(ParallelismExtensionId).workerMesh!.addresses.map((address) => address.toString()).sort();
+  system
+    .extension(ParallelismExtensionId)
+    .workerMesh!.addresses.map((address) => address.toString())
+    .sort();
 
 /** The main thread's own node — joined by the mesh, so present once `whenReady()` has resolved. */
 const mainCluster = (system: ActorSystem): Cluster => system.cluster.toNullable()!;
@@ -209,7 +225,8 @@ describe('a ClusterRouter over the worker mesh — one routee per worker, one lo
       const dropped = (): string[] =>
         logger.warnings.filter((line) => line.includes('dropping message to actor-ts://media/user/encoder'));
       await awaitCondition(() => dropped().length === 1, {
-        timeoutMs: 4_000, label: 'the main thread warned exactly once about its dropped share',
+        timeoutMs: 4_000,
+        label: 'the main thread warned exactly once about its dropped share',
       });
       expect(dropped()[0]).toContain('no envelope handler registered');
     } finally {
@@ -248,7 +265,10 @@ function blockBetweenMarkers(source: string): string {
   const end = lines.findIndex((line) => line.includes('// recipe:end'));
   if (start < 0 || end < 0 || end <= start) throw new Error('recipe markers not found');
   const indent = /^\s*/.exec(lines[start]!)![0].length;
-  return lines.slice(start + 1, end).map((line) => line.slice(indent)).join('\n');
+  return lines
+    .slice(start + 1, end)
+    .map((line) => line.slice(indent))
+    .join('\n');
 }
 
 /** The two recipe fences of a routing overview page, found by the file comment each opens with. */

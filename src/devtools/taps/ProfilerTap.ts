@@ -146,10 +146,7 @@ export class ProfilerTap implements DevToolsTap {
    */
   private async onCapabilities(): Promise<ProfilerCapabilitiesResult> {
     return {
-      modes: [
-        { mode: 'wallclock', available: true },
-        await cpuCapability(),
-      ],
+      modes: [{ mode: 'wallclock', available: true }, await cpuCapability()],
     };
   }
 
@@ -170,9 +167,10 @@ export class ProfilerTap implements DevToolsTap {
 
     const sessionId = `profile-${++this.sessionCounter}`;
     const startedAtMs = Date.now();
-    this.session = mode === 'cpu'
-      ? await this.startCpu(sessionId, startedAtMs, ownerConnectionId)
-      : this.startWallclock(sessionId, startedAtMs, ownerConnectionId);
+    this.session =
+      mode === 'cpu'
+        ? await this.startCpu(sessionId, startedAtMs, ownerConnectionId)
+        : this.startWallclock(sessionId, startedAtMs, ownerConnectionId);
 
     this.session.autoStop = this.system.scheduler.scheduleOnceFunction(durationMs, () => {
       void this.finish().then((result) => {
@@ -185,9 +183,7 @@ export class ProfilerTap implements DevToolsTap {
     return { sessionId, mode, startedAtMs };
   }
 
-  private startWallclock(
-    sessionId: string, startedAtMs: number, ownerConnectionId: string | null,
-  ): WallclockSession {
+  private startWallclock(sessionId: string, startedAtMs: number, ownerConnectionId: string | null): WallclockSession {
     const session: WallclockSession = {
       mode: 'wallclock',
       sessionId,
@@ -212,9 +208,7 @@ export class ProfilerTap implements DevToolsTap {
    * incomplete on some runtimes, and a profiler that throws on start is
    * worse than one that says it cannot run here.
    */
-  private async startCpu(
-    sessionId: string, startedAtMs: number, ownerConnectionId: string | null,
-  ): Promise<CpuSession> {
+  private async startCpu(sessionId: string, startedAtMs: number, ownerConnectionId: string | null): Promise<CpuSession> {
     const inspectorSession = await openInspectorSession();
     try {
       inspectorSession.connect();
@@ -222,12 +216,13 @@ export class ProfilerTap implements DevToolsTap {
       throw new Error(`could not connect the inspector: ${(cause as Error).message}`);
     }
 
-    const post = (method: string): Promise<unknown> => new Promise((resolve, reject) => {
-      inspectorSession.post(method, (error: Error | null, result?: unknown) => {
-        if (error) reject(error);
-        else resolve(result);
+    const post = (method: string): Promise<unknown> =>
+      new Promise((resolve, reject) => {
+        inspectorSession.post(method, (error: Error | null, result?: unknown) => {
+          if (error) reject(error);
+          else resolve(result);
+        });
       });
-    });
 
     await post('Profiler.enable');
     await post('Profiler.start');
@@ -236,7 +231,7 @@ export class ProfilerTap implements DevToolsTap {
       sessionId,
       startedAtMs,
       stop: async () => {
-        const result = await post('Profiler.stop') as { profile?: unknown };
+        const result = (await post('Profiler.stop')) as { profile?: unknown };
         inspectorSession.disconnect();
         return result.profile ?? null;
       },
@@ -302,20 +297,18 @@ export class ProfilerTap implements DevToolsTap {
 
   private startProgress(): void {
     if (this.progressTicker !== null) return;
-    this.progressTicker = this.system.scheduler.scheduleAtFixedRateFunction(
-      PROGRESS_INTERVAL_MS,
-      PROGRESS_INTERVAL_MS,
-      () => {
-        const session = this.session;
-        if (session === null) return;
-        this.emit?.(profilerProgressPayload(
+    this.progressTicker = this.system.scheduler.scheduleAtFixedRateFunction(PROGRESS_INTERVAL_MS, PROGRESS_INTERVAL_MS, () => {
+      const session = this.session;
+      if (session === null) return;
+      this.emit?.(
+        profilerProgressPayload(
           Date.now(),
           session.sessionId,
           session.mode === 'wallclock' ? session.sampleCount : 0,
           Date.now() - session.startedAtMs,
-        ));
-      },
-    );
+        ),
+      );
+    });
   }
 
   private stopProgress(): void {
@@ -378,7 +371,9 @@ function toSpeedscope(session: WallclockSession, stoppedAtMs: number): unknown {
   const weights: number[] = [];
   let total = 0;
   for (const bucket of session.buckets.values()) {
-    const segments = bucket.actorPath.replace(/^actor-ts:\/\/[^/]*/, '').split('/')
+    const segments = bucket.actorPath
+      .replace(/^actor-ts:\/\/[^/]*/, '')
+      .split('/')
       .filter((segment) => segment.length > 0);
     const stack = [...segments, `${bucket.messageType} (${bucket.className})`].map(indexOf);
     samples.push(stack);
@@ -392,15 +387,17 @@ function toSpeedscope(session: WallclockSession, stoppedAtMs: number): unknown {
     activeProfileIndex: 0,
     exporter: 'actor-ts devtools',
     shared: { frames },
-    profiles: [{
-      type: 'sampled',
-      name: `wallclock ${new Date(session.startedAtMs).toISOString()}`,
-      unit: 'milliseconds',
-      startValue: 0,
-      endValue: total,
-      samples,
-      weights,
-    }],
+    profiles: [
+      {
+        type: 'sampled',
+        name: `wallclock ${new Date(session.startedAtMs).toISOString()}`,
+        unit: 'milliseconds',
+        startValue: 0,
+        endValue: total,
+        samples,
+        weights,
+      },
+    ],
     // Not part of the speedscope schema, but harmless there and exactly
     // what the panel needs to render counts and error rates.
     actorTs: {

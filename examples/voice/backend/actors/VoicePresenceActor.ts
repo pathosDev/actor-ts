@@ -65,12 +65,7 @@ type GetUsersCommand = {
   readonly replyTo: ActorRef<PresenceChanged>;
 };
 
-export type VoicePresenceCommand =
-  | AddCommand
-  | RemoveCommand
-  | SubscribeCommand
-  | UnsubscribeCommand
-  | GetUsersCommand;
+export type VoicePresenceCommand = AddCommand | RemoveCommand | SubscribeCommand | UnsubscribeCommand | GetUsersCommand;
 
 export type PresenceChanged = {
   readonly kind: 'PresenceChanged';
@@ -115,11 +110,11 @@ export class VoicePresenceActor extends Actor<VoicePresenceInbox> {
 
   override onReceive(message: VoicePresenceInbox): void {
     match(message)
-      .with({ kind: 'Add' },                      (m) => this.onAdd(m))
-      .with({ kind: 'Remove' },                   (m) => this.onRemove(m))
-      .with({ kind: 'Subscribe' },                (m) => this.onSubscribe(m))
-      .with({ kind: 'Unsubscribe' },              (m) => this.onUnsubscribe(m))
-      .with({ kind: 'GetUsers' },                 (m) => this.onGetUsers(m))
+      .with({ kind: 'Add' }, (m) => this.onAdd(m))
+      .with({ kind: 'Remove' }, (m) => this.onRemove(m))
+      .with({ kind: 'Subscribe' }, (m) => this.onSubscribe(m))
+      .with({ kind: 'Unsubscribe' }, (m) => this.onUnsubscribe(m))
+      .with({ kind: 'GetUsers' }, (m) => this.onGetUsers(m))
       .with({ kind: 'distributed-data-changed' }, (m) => this.onDistributedDataChanged(m))
       .exhaustive();
   }

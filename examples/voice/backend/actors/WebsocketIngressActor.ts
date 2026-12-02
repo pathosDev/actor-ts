@@ -5,18 +5,12 @@
  * (text control + binary Opus) to it.  Uses `rawCodec()` so both frame
  * kinds pass through untouched — the session actor owns the wire format.
  */
-import {
-  type ActorRef,
-} from '../../../../src/index.js';
+import { type ActorRef } from '../../../../src/index.js';
 import { WebsocketServerActor } from '../../../../src/http/websocket/WebsocketServerActor.js';
 import type { WebsocketConnection } from '../../../../src/http/websocket/WebsocketConnection.js';
 import type { WebsocketFrame } from '../../../../src/http/websocket/Types.js';
 import type { Publish, Subscribe, Unsubscribe } from '../../../../src/cluster/pubsub/Messages.js';
-import {
-  VoiceSessionActor,
-  type InboundFrame,
-  type SocketClosed,
-} from './VoiceSessionActor.js';
+import { VoiceSessionActor, type InboundFrame, type SocketClosed } from './VoiceSessionActor.js';
 import type { VoicePresenceCommand } from './VoicePresenceActor.js';
 import type { SessionStore } from '../auth/sessionStore.js';
 

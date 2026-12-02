@@ -45,14 +45,18 @@ import { RecordingLogger } from '../../util/RecordingLogger.js';
 
 /** Lives on the restarting node; a watcher elsewhere has something to watch. */
 class Subject extends Actor<'stop'> {
-  override onReceive(): void { this.context.stopSelf(); }
+  override onReceive(): void {
+    this.context.stopSelf();
+  }
 }
 
 type WatcherCommand = { kind: 'watch'; subject: ActorRef };
 
 /** Records every `Terminated` it is handed. */
 class Watcher extends Actor<WatcherCommand> {
-  constructor(private readonly terminations: Terminated[]) { super(); }
+  constructor(private readonly terminations: Terminated[]) {
+    super();
+  }
 
   override onReceive(command: WatcherCommand): void {
     this.context.watch(command.subject);
@@ -74,15 +78,18 @@ type Announcement = {
 /** Every status event `cluster` announces about `subject`, from now on. */
 function announcementsAbout(cluster: Cluster, subject: NodeAddress): Announcement[] {
   const seen: Announcement[] = [];
-  cluster.subscribe((event: ClusterEvent) => {
-    const member = (event as { member?: Member }).member;
-    if (member === undefined || !member.address.equals(subject)) return;
-    seen.push({
-      event: event.constructor.name,
-      status: member.status,
-      incarnation: member.address.incarnation,
-    });
-  }, { replayMode: 'snapshot' });
+  cluster.subscribe(
+    (event: ClusterEvent) => {
+      const member = (event as { member?: Member }).member;
+      if (member === undefined || !member.address.equals(subject)) return;
+      seen.push({
+        event: event.constructor.name,
+        status: member.status,
+        incarnation: member.address.incarnation,
+      });
+    },
+    { replayMode: 'snapshot' },
+  );
   return seen;
 }
 
@@ -113,15 +120,21 @@ let live: LiveNode[] = [];
 
 afterEach(async () => {
   for (const node of live) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   live = [];
 });
 
-async function startLiveNode(
-  systemName: string, port: number, seeds: string[], setup: LiveSetup,
-): Promise<LiveNode> {
+async function startLiveNode(systemName: string, port: number, seeds: string[], setup: LiveSetup): Promise<LiveNode> {
   const address = new NodeAddress(systemName, 'h', port);
   const log = new RecordingLogger(LogLevel.Warn);
   const systemOptions = ActorSystemOptions.create().withLogger(log).withLogLevel(LogLevel.Warn);
@@ -169,17 +182,18 @@ type WatchedRestart = {
 async function watchedPair(systemName: string, basePort: number, setup: LiveSetup): Promise<WatchedRestart> {
   const survivor = await startLiveNode(systemName, basePort, [], setup);
   const crashed = await startLiveNode(systemName, basePort + 1, [survivor.address.toString()], setup);
-  await awaitCondition(
-    () => survivor.cluster.upMembers().length === 2 && crashed.cluster.upMembers().length === 2,
-    { timeoutMs: 4_000, label: 'both nodes up in both views' },
-  );
+  await awaitCondition(() => survivor.cluster.upMembers().length === 2 && crashed.cluster.upMembers().length === 2, {
+    timeoutMs: 4_000,
+    label: 'both nodes up in both views',
+  });
   const subject = crashed.system.spawn(Subject, 'subject');
   const terminations: Terminated[] = [];
   const watcher = survivor.system.spawn(() => new Watcher(terminations), 'watcher');
   const remote = new RemoteActorRef<'stop'>(crashed.address, subject.path.toString(), survivor.cluster);
   watcher.tell({ kind: 'watch', subject: remote });
   await awaitCondition(() => outboundWatchesOn(survivor.cluster, crashed.address) === 1, {
-    timeoutMs: 2_000, label: 'the survivor holds the watch on the actor across the node boundary',
+    timeoutMs: 2_000,
+    label: 'the survivor holds the watch on the actor across the node boundary',
   });
   const aboutCrashed = announcementsAbout(survivor.cluster, crashed.address);
   aboutCrashed.length = 0;
@@ -190,9 +204,7 @@ async function watchedPair(systemName: string, basePort: number, setup: LiveSetu
  * What the survivor must say when the slot's new run arrives: the old run down
  * and removed — under its own incarnation — before the new run is joined.
  */
-function expectOldRunEndedBeforeTheNewRunJoined(
-  aboutCrashed: ReadonlyArray<Announcement>, oldRun: string, newRun: string,
-): void {
+function expectOldRunEndedBeforeTheNewRunJoined(aboutCrashed: ReadonlyArray<Announcement>, oldRun: string, newRun: string): void {
   const indexOf = (event: string, incarnation: string): number =>
     aboutCrashed.findIndex((entry) => entry.event === event && entry.incarnation === incarnation);
   const down = indexOf('MemberDown', oldRun);
@@ -204,7 +216,7 @@ function expectOldRunEndedBeforeTheNewRunJoined(
 }
 
 describe('a same-address restart ends the old incarnation on the survivor (#1426)', () => {
-  test('under the shipped auto-down, a restart inside down-after: the old run\'s watchers get Terminated', async () => {
+  test("under the shipped auto-down, a restart inside down-after: the old run's watchers get Terminated", async () => {
     // down-after far beyond the test, so the restart lands while the old run
     // is still only unreachable — the window in which the detector would have
     // removed it, given time.
@@ -215,7 +227,8 @@ describe('a same-address restart ends the old incarnation on the survivor (#1426
 
     await crash(crashed);
     await awaitCondition(() => statusIn(survivor, crashed.address) === 'unreachable', {
-      timeoutMs: 2_000, label: 'the survivor saw the crashed node go unreachable',
+      timeoutMs: 2_000,
+      label: 'the survivor saw the crashed node go unreachable',
     });
     expect(terminations).toEqual([]);
 
@@ -226,29 +239,35 @@ describe('a same-address restart ends the old incarnation on the survivor (#1426
     expect(newRun).not.toBe(oldRun);
 
     await awaitCondition(() => terminations.length === 1, {
-      timeoutMs: 3_000, label: 'the watcher of the old run was told it is gone',
+      timeoutMs: 3_000,
+      label: 'the watcher of the old run was told it is gone',
     });
     expect(terminations[0]!.addressTerminated).toBe(true);
     await awaitCondition(
       () => statusIn(survivor, crashed.address) === 'up' && incarnationIn(survivor, crashed.address) === newRun,
-      { timeoutMs: 3_000, label: 'the new run is up in the survivor\'s view' },
+      { timeoutMs: 3_000, label: "the new run is up in the survivor's view" },
     );
     expectOldRunEndedBeforeTheNewRunJoined(aboutCrashed, oldRun, newRun);
   }, 15_000);
 
-  test('under auto-down = off, a parked peer that restarts: the old run\'s watchers get Terminated', async () => {
+  test("under auto-down = off, a parked peer that restarts: the old run's watchers get Terminated", async () => {
     // The opt-out parks the crashed run for good; its restart is the one event
     // that can end it without an operator, so the restart must say so.
     const { survivor, crashed, terminations, aboutCrashed } = await watchedPair('restart-parked', 47_311, {
-      downAfterMs: 400, autoDown: false,
+      downAfterMs: 400,
+      autoDown: false,
     });
     const oldRun = crashed.cluster.selfAddress.incarnation!;
 
     await crash(crashed);
     await awaitCondition(
-      () => survivor.log.records.some((record) =>
-        record.level === 'warn' && record.message.includes('parked at unreachable')
-        && record.message.includes(crashed.address.toString())),
+      () =>
+        survivor.log.records.some(
+          (record) =>
+            record.level === 'warn'
+            && record.message.includes('parked at unreachable')
+            && record.message.includes(crashed.address.toString()),
+        ),
       { timeoutMs: 3_000, label: 'the survivor parked the crashed node past down-after' },
     );
     expect(statusIn(survivor, crashed.address)).toBe('unreachable');
@@ -256,17 +275,19 @@ describe('a same-address restart ends the old incarnation on the survivor (#1426
     expect(aboutCrashed.map((entry) => entry.event)).toEqual(['MemberUnreachable']);
 
     const restarted = await startLiveNode('restart-parked', 47_312, [survivor.address.toString()], {
-      downAfterMs: 400, autoDown: false,
+      downAfterMs: 400,
+      autoDown: false,
     });
     const newRun = restarted.cluster.selfAddress.incarnation!;
 
     await awaitCondition(() => terminations.length === 1, {
-      timeoutMs: 3_000, label: 'the watcher of the parked run was told it is gone',
+      timeoutMs: 3_000,
+      label: 'the watcher of the parked run was told it is gone',
     });
     expect(terminations[0]!.addressTerminated).toBe(true);
     await awaitCondition(
       () => statusIn(survivor, crashed.address) === 'up' && incarnationIn(survivor, crashed.address) === newRun,
-      { timeoutMs: 3_000, label: 'the new run is up in the survivor\'s view' },
+      { timeoutMs: 3_000, label: "the new run is up in the survivor's view" },
     );
     expectOldRunEndedBeforeTheNewRunJoined(aboutCrashed, oldRun, newRun);
   }, 15_000);
@@ -298,8 +319,16 @@ let fed: FedNode[] = [];
 
 afterEach(async () => {
   for (const node of fed) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   fed = [];
 });
@@ -337,7 +366,10 @@ const nextSequence = (): number => {
 /** `sender` gossips the given records over its own connection. */
 function gossip(cluster: Cluster, sender: NodeAddress, members: MemberData[]): void {
   internals(cluster).handleWire(sender, {
-    kind: 'gossip', from: sender.toJSON(), sequence: nextSequence(), members,
+    kind: 'gossip',
+    from: sender.toJSON(),
+    sequence: nextSequence(),
+    members,
   });
 }
 
@@ -353,7 +385,8 @@ async function watchActorOn(node: FedNode, run: NodeAddress, name: string): Prom
   const remote = new RemoteActorRef<'stop'>(run, `actor-ts://${run.systemName}/user/subject`, node.cluster);
   watcher.tell({ kind: 'watch', subject: remote });
   await awaitCondition(() => outboundWatchesOn(node.cluster, run) === 1, {
-    timeoutMs: 2_000, label: 'the watch on the peer\'s actor is held',
+    timeoutMs: 2_000,
+    label: "the watch on the peer's actor is held",
   });
   return terminations;
 }
@@ -383,7 +416,8 @@ describe('what the merge announces when a record replaces one of the same addres
     expect(entry?.status).toBe('up');
     expect(entry?.address.incarnation).toBe('run-2');
     await awaitCondition(() => terminations.length === 1, {
-      timeoutMs: 2_000, label: 'the watcher of the old run was told it is gone',
+      timeoutMs: 2_000,
+      label: 'the watcher of the old run was told it is gone',
     });
     expect(terminations[0]!.addressTerminated).toBe(true);
   });
@@ -413,7 +447,8 @@ describe('what the merge announces when a record replaces one of the same addres
     // caused would be in front of it.
     announce(node.cluster, nextRun, 'joining', Date.now() + 1_000);
     await awaitCondition(() => terminations.length >= 1, {
-      timeoutMs: 2_000, label: 'the restart behind the reconnect terminated the watcher',
+      timeoutMs: 2_000,
+      label: 'the restart behind the reconnect terminated the watcher',
     });
     expect(terminations).toHaveLength(1);
   });
@@ -433,7 +468,10 @@ describe('what the merge announces when a record replaces one of the same addres
     gossip(node.cluster, standing, [{ address: secondRun.toJSON(), status: 'up', version: Date.now(), roles: [] }]);
 
     expect(about.map((entry) => `${entry.event}:${entry.incarnation}`)).toEqual([
-      'MemberDown:run-1', 'MemberRemoved:run-1', 'MemberJoined:run-2', 'MemberUp:run-2',
+      'MemberDown:run-1',
+      'MemberRemoved:run-1',
+      'MemberJoined:run-2',
+      'MemberUp:run-2',
     ]);
   });
 
@@ -456,7 +494,8 @@ describe('what the merge announces when a record replaces one of the same addres
     // down, after which exactly one `Terminated` exists.
     expect(node.cluster.down(bare)).toBe(true);
     await awaitCondition(() => terminations.length >= 1, {
-      timeoutMs: 2_000, label: 'the operator\'s down terminated the watcher',
+      timeoutMs: 2_000,
+      label: "the operator's down terminated the watcher",
     });
     expect(terminations).toHaveLength(1);
   });
@@ -538,7 +577,8 @@ describe('a terminal record ends the slot the same way whichever run it names (#
       expect(entry?.address.incarnation).toBe(terminal.run);
       expect(internals(node.cluster).acceptedGossipSequences.get(storedRun.toString())).toBe(markBefore);
       await awaitCondition(() => terminations.length === 1, {
-        timeoutMs: 2_000, label: 'the watcher of the stored run was told the slot is gone',
+        timeoutMs: 2_000,
+        label: 'the watcher of the stored run was told the slot is gone',
       });
       expect(terminations[0]!.addressTerminated).toBe(true);
     });

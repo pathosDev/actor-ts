@@ -38,7 +38,9 @@ class Echo extends Actor<EchoCommand> {
 }
 
 class Idle extends Actor<never> {
-  override onReceive(): void { /* nothing */ }
+  override onReceive(): void {
+    /* nothing */
+  }
 }
 
 /** What every worker's `setup` observed — readable because the workers are in-process. */
@@ -74,11 +76,7 @@ type Rig = {
   readonly hosted: Array<Promise<{ readonly system: ActorSystem; readonly cluster: Cluster }>>;
 };
 
-function rig(
-  modules: Record<string, Record<string, unknown>> = {},
-  systemName = 'mesh',
-  logger: Logger = new NoopLogger(),
-): Rig {
+function rig(modules: Record<string, Record<string, unknown>> = {}, systemName = 'mesh', logger: Logger = new NoopLogger()): Rig {
   const observed: Observed[] = [];
   const catalogue: Record<string, Record<string, unknown>> = { [MODULE_URL]: actorsModule(observed), ...modules };
   const importer: ModuleImporter = async (href) => {
@@ -87,7 +85,11 @@ function rig(
     return module;
   };
   const hosted: Rig['hosted'] = [];
-  const backend = new FakeWorkerBackend({ onSpawn: (worker) => { hosted.push(hostMeshNode(worker, importer).node); } });
+  const backend = new FakeWorkerBackend({
+    onSpawn: (worker) => {
+      hosted.push(hostMeshNode(worker, importer).node);
+    },
+  });
   // An explicit logger wins outright in `resolveLogger`, so the `Off` level
   // below gates nothing when a test hands in a recording one.
   const systemOptions = ActorSystemOptions.create()
@@ -101,11 +103,7 @@ function rig(
 }
 
 function meshOptions(r: Rig, workers = 2): WorkerMeshOptions {
-  return WorkerMeshOptions.create()
-    .withModule(MODULE_URL)
-    .withWorkers(workers)
-    .withBackend(r.backend)
-    .withReadyTimeoutMs(8_000);
+  return WorkerMeshOptions.create().withModule(MODULE_URL).withWorkers(workers).withBackend(r.backend).withReadyTimeoutMs(8_000);
 }
 
 describe('WorkerMesh — the main thread joins its own workers (#1562)', () => {
@@ -115,9 +113,16 @@ describe('WorkerMesh — the main thread joins its own workers (#1562)', () => {
     try {
       expect(mesh.selfAddress.toString()).toBe('mesh@main:1');
       expect(mesh.addresses.map((a) => a.toString())).toEqual(['mesh@worker:2', 'mesh@worker:3']);
-      expect(mesh.cluster.upMembers().map((m) => m.address.toString()).sort())
-        .toEqual(['mesh@main:1', 'mesh@worker:2', 'mesh@worker:3']);
-      expect(mesh.workers.map((w) => [...w.actors].sort())).toEqual([['Echo', 'Idle'], ['Echo', 'Idle']]);
+      expect(
+        mesh.cluster
+          .upMembers()
+          .map((m) => m.address.toString())
+          .sort(),
+      ).toEqual(['mesh@main:1', 'mesh@worker:2', 'mesh@worker:3']);
+      expect(mesh.workers.map((w) => [...w.actors].sort())).toEqual([
+        ['Echo', 'Idle'],
+        ['Echo', 'Idle'],
+      ]);
       expect(r.system.cluster.isSome()).toBe(true);
     } finally {
       await mesh.terminate();
@@ -144,7 +149,12 @@ describe('WorkerMesh — the main thread joins its own workers (#1562)', () => {
     const led = await WorkerMesh.start(other.system, options);
     try {
       expect(led.cluster.isLeader()).toBe(false);
-      expect(led.cluster.leader().map((m) => m.address.toString()).getOrElse('none')).toBe('mesh-led@core:2');
+      expect(
+        led.cluster
+          .leader()
+          .map((m) => m.address.toString())
+          .getOrElse('none'),
+      ).toBe('mesh-led@core:2');
     } finally {
       await led.terminate();
       await other.system.terminate();
@@ -184,8 +194,12 @@ describe('WorkerMesh — the main thread joins its own workers (#1562)', () => {
         expect(o.roles).toEqual(['compute', 'ingest']);
       }
       expect([...mesh.cluster.selfRoles]).toEqual(['frontend']);
-      expect(mesh.cluster.upMembersWithRole('compute').map((m) => m.address.toString()).sort())
-        .toEqual(['mesh@worker:2', 'mesh@worker:3']);
+      expect(
+        mesh.cluster
+          .upMembersWithRole('compute')
+          .map((m) => m.address.toString())
+          .sort(),
+      ).toEqual(['mesh@worker:2', 'mesh@worker:3']);
     } finally {
       await mesh.terminate();
       await r.system.terminate();
@@ -209,7 +223,13 @@ describe('WorkerMesh — the main thread joins its own workers (#1562)', () => {
   }, 20_000);
 
   test('two modules exporting the same actor name fail the bootstrap, and spawn names the worker', async () => {
-    const r = rig({ 'file:///mesh/other.js': { Echo: class extends Actor<never> { override onReceive(): void {} } } });
+    const r = rig({
+      'file:///mesh/other.js': {
+        Echo: class extends Actor<never> {
+          override onReceive(): void {}
+        },
+      },
+    });
     const options = WorkerMeshOptions.create()
       .withModule([MODULE_URL, 'file:///mesh/other.js'])
       .withWorkers(1)
@@ -278,9 +298,10 @@ describe('WorkerMesh — the main thread joins its own workers (#1562)', () => {
     const mesh = await WorkerMesh.start(r.system, options);
     const crashed = r.backend.spawned[0]!;
     try {
-      const workerLines = (): string[] => logger.records
-        .filter((record) => record.message.startsWith('[worker]'))
-        .map((record) => `${record.level}: ${record.message}`);
+      const workerLines = (): string[] =>
+        logger.records
+          .filter((record) => record.message.startsWith('[worker]'))
+          .map((record) => `${record.level}: ${record.message}`);
       expect(workerLines()).toEqual([]);
       expect(mesh.broker.dropped()).toEqual({ malformed: 0, 'unknown-destination': 0, unroutable: 0 });
 
@@ -293,9 +314,15 @@ describe('WorkerMesh — the main thread joins its own workers (#1562)', () => {
       expect(mesh.size).toBe(0);
 
       await awaitCondition(
-        () => logger.records.some((record) => record.level === 'debug'
-          && /^\[worker\] broker dropped \d+ frame\(s\), most recently from mesh@main:1 — no worker is registered/.test(record.message)),
-        { label: 'the main thread\'s gossip to the dead worker was reported as a broker drop', timeoutMs: 5_000 },
+        () =>
+          logger.records.some(
+            (record) =>
+              record.level === 'debug'
+              && /^\[worker\] broker dropped \d+ frame\(s\), most recently from mesh@main:1 — no worker is registered/.test(
+                record.message,
+              ),
+          ),
+        { label: "the main thread's gossip to the dead worker was reported as a broker drop", timeoutMs: 5_000 },
       );
       expect(mesh.broker.dropped()['unknown-destination']).toBeGreaterThan(0);
       expect(mesh.broker.dropped().malformed).toBe(0);
@@ -385,12 +412,16 @@ describe('WorkerMesh — worker metrics on the main thread (#1570)', () => {
       const hosted = await Promise.all(r.hosted);
       const workerZero = hosted.find((node) => node.cluster.selfAddress.port === 2)!;
       const ownRegistry = workerZero.system.extension(MetricsExtensionId).get();
-      const familiesOf = (samples: ReadonlyArray<MetricSample>): string => samples.map((s) => s.name).sort().join('\n');
+      const familiesOf = (samples: ReadonlyArray<MetricSample>): string =>
+        samples
+          .map((s) => s.name)
+          .sort()
+          .join('\n');
       const relayedFamilies = (): string => familiesOf(metrics.collectAll().filter((s) => s.labels.thread === 'worker-0'));
-      await awaitCondition(
-        () => relayedFamilies() === familiesOf(ownRegistry.collect()),
-        { timeoutMs: 5_000, label: 'a relayed snapshot caught up with worker-0’s own families' },
-      );
+      await awaitCondition(() => relayedFamilies() === familiesOf(ownRegistry.collect()), {
+        timeoutMs: 5_000,
+        label: 'a relayed snapshot caught up with worker-0’s own families',
+      });
       // Not vacuous: the set the two agree on is the worker's stock families.
       expect(relayedFamilies()).toContain('actor_messages_delivered_total');
     } finally {
@@ -423,12 +454,15 @@ describe('WorkerMesh — worker metrics on the main thread (#1570)', () => {
       expect(metrics.collectAll()).toEqual([]);
 
       metrics.enable();
-      await awaitCondition(() => worker.isEnabled(), { timeoutMs: 5_000, label: 'the worker’s registry was switched on by a request' });
+      await awaitCondition(() => worker.isEnabled(), {
+        timeoutMs: 5_000,
+        label: 'the worker’s registry was switched on by a request',
+      });
       await askEachWorker(mesh, 3);
-      await awaitCondition(
-        () => (delivered(metrics.collectAll(), 'worker-0') ?? 0) >= 3,
-        { timeoutMs: 5_000, label: 'the worker’s deliveries after enable reached the main thread' },
-      );
+      await awaitCondition(() => (delivered(metrics.collectAll(), 'worker-0') ?? 0) >= 3, {
+        timeoutMs: 5_000,
+        label: 'the worker’s deliveries after enable reached the main thread',
+      });
     } finally {
       await mesh.terminate();
       await r.system.terminate();
@@ -486,13 +520,15 @@ describe('WorkerMesh — worker metrics on the main thread (#1570)', () => {
       crashed.simulateCrash(1);
       expect(mesh.size).toBe(1);
 
-      await awaitCondition(
-        () => !threadsOf(metrics.collectAll()).has('worker-0'),
-        { timeoutMs: 5_000, label: 'the crashed slot’s series were retired' },
-      );
+      await awaitCondition(() => !threadsOf(metrics.collectAll()).has('worker-0'), {
+        timeoutMs: 5_000,
+        label: 'the crashed slot’s series were retired',
+      });
       const merged = metrics.collectAll();
       expect(threadsOf(merged)).toEqual(new Set(['main', 'worker-1']));
-      expect(merged.filter((s) => s.name === 'worker_mesh_snapshot_age_seconds').map((s) => s.labels.worker)).toEqual(['worker-1']);
+      expect(merged.filter((s) => s.name === 'worker_mesh_snapshot_age_seconds').map((s) => s.labels.worker)).toEqual([
+        'worker-1',
+      ]);
     } finally {
       await mesh.terminate();
       // The crashed slot's worker is spliced out of the pool and never
@@ -515,17 +551,16 @@ describe('WorkerMesh — worker metrics on the main thread (#1570)', () => {
     const mesh = await WorkerMesh.start(r.system, options);
     try {
       await askEachWorker(mesh, 2);
-      await awaitCondition(
-        () => (delivered(metrics.collectAll(), 'worker-0') ?? 0) >= 2,
-        { timeoutMs: 5_000, label: 'the worker was relayed' },
-      );
+      await awaitCondition(() => (delivered(metrics.collectAll(), 'worker-0') ?? 0) >= 2, {
+        timeoutMs: 5_000,
+        label: 'the worker was relayed',
+      });
       // Silence the worker the way a wedged one is silent: `_onWire` is one
       // handler per kind and the last registration wins, so a swallowing
       // handler on the hosted node's cluster eats every further request.
       const hosted = await r.hosted[0]!;
       hosted.cluster._onWire('worker-mesh-metrics-request', () => {});
-      const ageOf = (): number =>
-        metrics.collectAll().find((s) => s.name === 'worker_mesh_snapshot_age_seconds')?.value ?? -1;
+      const ageOf = (): number => metrics.collectAll().find((s) => s.name === 'worker_mesh_snapshot_age_seconds')?.value ?? -1;
       await awaitCondition(() => ageOf() >= 0.2, { timeoutMs: 5_000, label: 'the snapshot age climbed past 200 ms' });
       // Still there, flat, rather than gone — the #744 failure mode is a series that vanishes.
       expect(delivered(metrics.collectAll(), 'worker-0')).toBeGreaterThanOrEqual(2);
@@ -540,10 +575,7 @@ describe('WorkerMesh — refusals', () => {
   test('a system that already joined a cluster is refused before anything is spawned', async () => {
     const r = rig();
     const address = new NodeAddress('mesh', 'h', 4_711);
-    const clusterOptions = ClusterOptions.create()
-      .withHost('h')
-      .withPort(4_711)
-      .withTransport(new InMemoryTransport(address));
+    const clusterOptions = ClusterOptions.create().withHost('h').withPort(4_711).withTransport(new InMemoryTransport(address));
     const cluster = await Cluster.join(r.system, clusterOptions);
     try {
       await expect(WorkerMesh.start(r.system, meshOptions(r, 1))).rejects.toBeInstanceOf(OptionsError);
@@ -557,17 +589,28 @@ describe('WorkerMesh — refusals', () => {
   test('the validator refuses a missing module, equal hostnames and a remote module scheme', async () => {
     const r = rig();
     try {
-      await expect(WorkerMesh.start(r.system, WorkerMeshOptions.create().withBackend(r.backend)))
-        .rejects.toThrow(/module.*required/);
-      await expect(WorkerMesh.start(r.system, WorkerMeshOptions.create()
-        .withModule(MODULE_URL).withMainHostname('same').withWorkerHostname('same').withBackend(r.backend)))
-        .rejects.toThrow(/workerHostname.*must differ/);
-      await expect(WorkerMesh.start(r.system, WorkerMeshOptions.create()
-        .withModule('https://example.test/actors.js').withBackend(r.backend)))
-        .rejects.toThrow(/module.*file:/);
-      await expect(WorkerMesh.start(r.system, WorkerMeshOptions.create()
-        .withModule('./actors.js').withBackend(r.backend)))
-        .rejects.toThrow(/module.*absolute URL/);
+      await expect(WorkerMesh.start(r.system, WorkerMeshOptions.create().withBackend(r.backend))).rejects.toThrow(
+        /module.*required/,
+      );
+      await expect(
+        WorkerMesh.start(
+          r.system,
+          WorkerMeshOptions.create()
+            .withModule(MODULE_URL)
+            .withMainHostname('same')
+            .withWorkerHostname('same')
+            .withBackend(r.backend),
+        ),
+      ).rejects.toThrow(/workerHostname.*must differ/);
+      await expect(
+        WorkerMesh.start(
+          r.system,
+          WorkerMeshOptions.create().withModule('https://example.test/actors.js').withBackend(r.backend),
+        ),
+      ).rejects.toThrow(/module.*file:/);
+      await expect(
+        WorkerMesh.start(r.system, WorkerMeshOptions.create().withModule('./actors.js').withBackend(r.backend)),
+      ).rejects.toThrow(/module.*absolute URL/);
       expect(r.backend.spawned).toHaveLength(0);
     } finally {
       await r.system.terminate();

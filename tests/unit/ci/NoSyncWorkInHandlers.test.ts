@@ -105,12 +105,35 @@ const LEDGER_MEASURED_ON = '2026-09-18';
  * child processes, the filesystem, and `@grpc/proto-loader`'s `loadSync`.
  */
 const BLOCKING_SYNC_NAMES: readonly string[] = [
-  'gzip', 'gunzip', 'deflate', 'inflate', 'deflateRaw', 'inflateRaw', 'unzip',
-  'brotliCompress', 'brotliDecompress', 'zstdCompress', 'zstdDecompress',
-  'scrypt', 'pbkdf2', 'hkdf',
-  'exec', 'execFile', 'spawn',
-  'readFile', 'writeFile', 'appendFile', 'readdir', 'mkdir', 'stat', 'access', 'exists',
-  'copyFile', 'rename', 'unlink', 'rm',
+  'gzip',
+  'gunzip',
+  'deflate',
+  'inflate',
+  'deflateRaw',
+  'inflateRaw',
+  'unzip',
+  'brotliCompress',
+  'brotliDecompress',
+  'zstdCompress',
+  'zstdDecompress',
+  'scrypt',
+  'pbkdf2',
+  'hkdf',
+  'exec',
+  'execFile',
+  'spawn',
+  'readFile',
+  'writeFile',
+  'appendFile',
+  'readdir',
+  'mkdir',
+  'stat',
+  'access',
+  'exists',
+  'copyFile',
+  'rename',
+  'unlink',
+  'rm',
   'load',
 ];
 
@@ -135,7 +158,8 @@ const LEDGER: Ledger = {
   'src/config/Config.ts': {
     readFileSync: {
       mentions: 2,
-      reason: 'the HOCON config chain is resolved once at startup, before any actor exists, and the config '
+      reason:
+        'the HOCON config chain is resolved once at startup, before any actor exists, and the config '
         + 'files are read before the system that would run on them; `Config.parseFile` is a synchronous API by '
         + 'contract.  The existence check that stood in front of the read is gone (#1785): the read decides.',
     },
@@ -143,23 +167,25 @@ const LEDGER: Ledger = {
   'src/devtools/UiAssetRoutes.ts': {
     gunzipSync: {
       mentions: 2,
-      reason: 'the identity-encoding fallback for the rare client that sends no `Accept-Encoding: gzip`: '
+      reason:
+        'the identity-encoding fallback for the rare client that sends no `Accept-Encoding: gzip`: '
         + 'one asset decoded once per process and cached, never per request. Stays sync by decision (#1540).',
     },
   },
   'src/cluster/ClusterOptions.ts': {
     readFileSync: {
       mentions: 2,
-      reason: 'The cluster transport\'s TLS PEM material (actor-ts.remote.tls) is read once when the '
-        + 'cluster block is read, before the join, the HTTP listener\'s shape (#1854). Stays sync by '
+      reason:
+        "The cluster transport's TLS PEM material (actor-ts.remote.tls) is read once when the "
+        + "cluster block is read, before the join, the HTTP listener's shape (#1854). Stays sync by "
         + 'the same decision (#1540).',
     },
   },
   'src/http/HttpExtension.ts': {
     readFileSync: {
       mentions: 2,
-      reason: 'TLS PEM material is read once when the listener\'s config is read, at startup. '
-        + 'Stays sync by decision (#1540).',
+      reason:
+        "TLS PEM material is read once when the listener's config is read, at startup. " + 'Stays sync by decision (#1540).',
     },
   },
   'src/io/broker/GrpcClientActor.ts': {
@@ -197,15 +223,15 @@ const LEDGER: Ledger = {
     },
     existsSync: {
       mentions: 2,
-      reason: 'the same harness\'s filesystem set-up.',
+      reason: "the same harness's filesystem set-up.",
     },
     mkdirSync: {
       mentions: 2,
-      reason: 'the same harness\'s filesystem set-up.',
+      reason: "the same harness's filesystem set-up.",
     },
     rmSync: {
       mentions: 2,
-      reason: 'the same harness\'s filesystem set-up.',
+      reason: "the same harness's filesystem set-up.",
     },
   },
   'examples/io/grpc-sensor.ts': {
@@ -273,7 +299,10 @@ function blankNonCode(source: string): string {
   while (index < source.length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < source.length && source[index] !== '\n') { out[index] = ' '; index++; }
+      while (index < source.length && source[index] !== '\n') {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -281,7 +310,11 @@ function blankNonCode(source: string): string {
         if (source[index] !== '\n') out[index] = ' ';
         index++;
       }
-      if (index < source.length) { out[index] = ' '; out[index + 1] = ' '; index += 2; }
+      if (index < source.length) {
+        out[index] = ' ';
+        out[index + 1] = ' ';
+        index += 2;
+      }
       continue;
     }
     if (character === "'" || character === '"' || character === '`') {
@@ -304,7 +337,10 @@ function blankNonCode(source: string): string {
         }
         index++;
       }
-      if (index < source.length && source[index] === quote) { out[index] = ' '; index++; }
+      if (index < source.length && source[index] === quote) {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     index++;
@@ -351,7 +387,9 @@ function sourceFiles(directory: string, found: string[] = []): string[] {
 }
 
 const relativeToRoot = (absolutePath: string): string =>
-  absolutePath.split(BACKSLASH).join('/')
+  absolutePath
+    .split(BACKSLASH)
+    .join('/')
     .slice(REPOSITORY_ROOT.split(BACKSLASH).join('/').length + 1);
 
 type FileMentions = { readonly tree: string; readonly file: string; readonly mentions: ReadonlyMap<string, number> };
@@ -360,16 +398,19 @@ const scanned: readonly FileMentions[] = SCANNED_TREES.flatMap((tree) =>
   sourceFiles(join(REPOSITORY_ROOT, tree))
     .map(relativeToRoot)
     .sort()
-    .map((file) => ({ tree, file, mentions: blockingSyncMentionsIn(readFileSync(join(REPOSITORY_ROOT, file), 'utf8')) })));
+    .map((file) => ({ tree, file, mentions: blockingSyncMentionsIn(readFileSync(join(REPOSITORY_ROOT, file), 'utf8')) })),
+);
 
 type SiteMentions = { readonly file: string; readonly name: string; readonly mentions: number };
 
 /** One row per (file, name) the scanner found, which is the grain the ledger is kept at. */
 const sites: readonly SiteMentions[] = scanned.flatMap((entry) =>
-  [...entry.mentions.entries()].map(([name, mentions]) => ({ file: entry.file, name, mentions })));
+  [...entry.mentions.entries()].map(([name, mentions]) => ({ file: entry.file, name, mentions })),
+);
 
 const ledgerSites: readonly SiteMentions[] = Object.entries(LEDGER).flatMap(([file, names]) =>
-  Object.entries(names).map(([name, entry]) => ({ file, name, mentions: entry.mentions })));
+  Object.entries(names).map(([name, entry]) => ({ file, name, mentions: entry.mentions })),
+);
 
 describe('blocking *Sync calls are mentioned in fewer places over time', () => {
   test.each([...SCANNED_TREES])('the scanner reads %s/, the tree it claims to', (tree) => {
@@ -380,26 +421,23 @@ describe('blocking *Sync calls are mentioned in fewer places over time', () => {
     expect(
       total,
       `The scanner found almost no blocking *Sync mentions under ${tree}/, which is far more `
-      + 'likely to mean it stopped reading the tree than that every startup read and test harness '
-      + `moved. ${SCANNER_SANITY_FLOORS[tree]} or more are permanent there.`,
+        + 'likely to mean it stopped reading the tree than that every startup read and test harness '
+        + `moved. ${SCANNER_SANITY_FLOORS[tree]} or more are permanent there.`,
     ).toBeGreaterThanOrEqual(SCANNER_SANITY_FLOORS[tree] ?? Number.POSITIVE_INFINITY);
   });
 
-  test.each([...sites])(
-    '$file mentions $name no more often than the ledger records',
-    ({ file, name, mentions }) => {
-      const allowed = LEDGER[file]?.[name]?.mentions ?? 0;
-      expect(
-        mentions,
-        `${file} mentions ${name} ${mentions} time(s); the ledger allows ${allowed} `
+  test.each([...sites])('$file mentions $name no more often than the ledger records', ({ file, name, mentions }) => {
+    const allowed = LEDGER[file]?.[name]?.mentions ?? 0;
+    expect(
+      mentions,
+      `${file} mentions ${name} ${mentions} time(s); the ledger allows ${allowed} `
         + `(measured at ${LEDGER_REVISION}). A blocking call inside an actor's turn holds the one `
         + 'thread every actor in the process runs on. Use the async form the runtime already ships '
         + '(zlib.gzip, crypto.scrypt, fs.promises — tier 1), or move the work to the OffloadPool '
         + '(tier 2). If the call genuinely runs before any actor exists, once per process and cached, '
         + 'or in a test harness, add the entry with that reason written beside it.',
-      ).toBeLessThanOrEqual(allowed);
-    },
-  );
+    ).toBeLessThanOrEqual(allowed);
+  });
 
   test('the ledger names no file that has since gone', () => {
     // An entry for a deleted or renamed file is a budget nothing can spend,
@@ -408,7 +446,7 @@ describe('blocking *Sync calls are mentioned in fewer places over time', () => {
     expect(
       Object.keys(LEDGER).filter((file) => !present.has(file)),
       'These ledger entries name files that no longer exist. Remove them — an '
-      + 'entry nobody can spend makes the remaining work look larger than it is.',
+        + 'entry nobody can spend makes the remaining work look larger than it is.',
     ).toEqual([]);
   });
 
@@ -421,18 +459,19 @@ describe('blocking *Sync calls are mentioned in fewer places over time', () => {
         .filter((site) => (found.get(`${site.file} ${site.name}`) ?? 0) === 0)
         .map((site) => `${site.file}: ${site.name}`),
       'These files no longer mention the name their ledger entry allows, so the entry is spare '
-      + 'budget a later change could spend without anyone noticing. Delete it.',
+        + 'budget a later change could spend without anyone noticing. Delete it.',
     ).toEqual([]);
   });
 
-  test('every ledger entry says why its call is not inside an actor\'s turn', () => {
+  test("every ledger entry says why its call is not inside an actor's turn", () => {
     // The reason is the entry: a count without one is an allowance, not a
     // decision, and the header says which reasons count.
     expect(
       Object.entries(LEDGER).flatMap(([file, names]) =>
         Object.entries(names)
           .filter(([, entry]) => entry.reason.trim().length === 0 || entry.mentions <= 0)
-          .map(([name]) => `${file}: ${name}`)),
+          .map(([name]) => `${file}: ${name}`),
+      ),
     ).toEqual([]);
   });
 
@@ -466,7 +505,9 @@ describe('the guards on the guard', () => {
   });
 
   test('it counts each listed name separately', () => {
-    const mentions = blockingSyncMentionsIn("import { existsSync, readFileSync } from 'node:fs'; if (existsSync(p)) readFileSync(p);");
+    const mentions = blockingSyncMentionsIn(
+      "import { existsSync, readFileSync } from 'node:fs'; if (existsSync(p)) readFileSync(p);",
+    );
     expect(mentions.get('existsSync')).toBe(2);
     expect(mentions.get('readFileSync')).toBe(2);
   });

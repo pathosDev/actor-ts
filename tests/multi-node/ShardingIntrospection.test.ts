@@ -62,9 +62,7 @@ describe('multi-node shard introspection', () => {
     });
     try {
       await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3),
-      ]);
+      await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
       const shardingOptions = StartShardingOptions.create<Command>()
         .withTypeName(TYPE_NAME)
@@ -82,9 +80,7 @@ describe('multi-node shard introspection', () => {
       await sleep(300);
 
       // Touch every id so each one has a live entity somewhere.
-      const replies = await Promise.all(
-        ENTITY_IDS.map((id) => regions.a.ask<string>({ id, kind: 'ping' }, 5_000)),
-      );
+      const replies = await Promise.all(ENTITY_IDS.map((id) => regions.a.ask<string>({ id, kind: 'ping' }, 5_000)));
       expect(replies.every((reply) => reply === 'pong')).toBe(true);
 
       const [fromA, fromB, fromC] = await Promise.all([
@@ -108,7 +104,11 @@ describe('multi-node shard introspection', () => {
       expect(hosts.size).toBeGreaterThan(1);
 
       // Each node calls exactly its own shards local.
-      for (const [role, list] of [['a', fromA], ['b', fromB], ['c', fromC]] as const) {
+      for (const [role, list] of [
+        ['a', fromA],
+        ['b', fromB],
+        ['c', fromC],
+      ] as const) {
         const selfAddress = spec.addressFor(role).toString();
         for (const shard of list) {
           expect(shard.local).toBe(shard.node.toString() === selfAddress);
@@ -142,9 +142,7 @@ describe('multi-node shard introspection', () => {
 
       // And the surviving placement actually serves — re-touching every id
       // repopulates the shards that moved.
-      const afterCrash = await Promise.all(
-        ENTITY_IDS.map((id) => regions.b.ask<string>({ id, kind: 'ping' }, 5_000)),
-      );
+      const afterCrash = await Promise.all(ENTITY_IDS.map((id) => regions.b.ask<string>({ id, kind: 'ping' }, 5_000)));
       expect(afterCrash.every((reply) => reply === 'pong')).toBe(true);
     } finally {
       await spec.stop();

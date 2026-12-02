@@ -121,9 +121,9 @@ describe('host timers with an unbounded delay do not multiply', () => {
       expect(
         unclamped,
         `${file} passes a computed, unclamped delay to setTimeout/setInterval ${unclamped} time(s); `
-        + `the ledger measured ${allowed} at ${LEDGER_REVISION}. A delay past MAX_TIMER_DELAY_MS `
-        + '(about 24.9 days) fires after 1 ms. Use armChainedTimeout when it can exceed that, or clamp it '
-        + 'with MAX_TIMER_DELAY_MS at the call; if neither fits, raise the entry with the reason beside it.',
+          + `the ledger measured ${allowed} at ${LEDGER_REVISION}. A delay past MAX_TIMER_DELAY_MS `
+          + '(about 24.9 days) fires after 1 ms. Use armChainedTimeout when it can exceed that, or clamp it '
+          + 'with MAX_TIMER_DELAY_MS at the call; if neither fits, raise the entry with the reason beside it.',
       ).toBeLessThanOrEqual(allowed);
     },
   );

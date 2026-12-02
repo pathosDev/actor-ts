@@ -43,17 +43,19 @@ afterEach(async () => {
 
 /** Records everything it is told, so an arrival is assertable. */
 class Recorder extends Actor<unknown> {
-  constructor(private readonly seen: unknown[]) { super(); }
+  constructor(private readonly seen: unknown[]) {
+    super();
+  }
 
-  override onReceive(message: unknown): void { this.seen.push(message); }
+  override onReceive(message: unknown): void {
+    this.seen.push(message);
+  }
 }
 
 type Node = { readonly system: ActorSystem; readonly cluster: Cluster; readonly address: NodeAddress };
 
 async function startNode(systemName: string, port: number, seeds: readonly string[] = []): Promise<Node> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   systems.push(system);
   const address = new NodeAddress(systemName, 'h', port);
@@ -80,7 +82,12 @@ describe('ConsumerController — a replyTo written by a peer', () => {
 
     const handled: string[] = [];
     const consumer = consumerNode.system.spawn<Delivery<string>>(
-      () => new ConsumerController<string>({ handler: (body) => { handled.push(body); } }),
+      () =>
+        new ConsumerController<string>({
+          handler: (body) => {
+            handled.push(body);
+          },
+        }),
       'consumer',
     );
     // An actor on the consumer's own node that the peer never sends to: it
@@ -116,7 +123,7 @@ describe('ConsumerController — a replyTo written by a peer', () => {
     });
   });
 
-  test('a replyTo naming a /system actor on the consumer\'s node decodes to Nobody (#1572)', async () => {
+  test("a replyTo naming a /system actor on the consumer's node decodes to Nobody (#1572)", async () => {
     const consumerNode = await startNode('reply-to-system', 47_531);
     const peer = await startNode('reply-to-system', 47_532, ['reply-to-system@h:47531']);
     await awaitCondition(() => consumerNode.cluster.upMembers().length === 2, {
@@ -127,16 +134,17 @@ describe('ConsumerController — a replyTo written by a peer', () => {
 
     const handled: string[] = [];
     const consumer = consumerNode.system.spawn<Delivery<string>>(
-      () => new ConsumerController<string>({ handler: (body) => { handled.push(body); } }),
+      () =>
+        new ConsumerController<string>({
+          handler: (body) => {
+            handled.push(body);
+          },
+        }),
       'consumer',
     );
     // Where the framework's own actors live — a path no peer may name.
     const reached: unknown[] = [];
-    const framework = consumerNode.system._spawnSystemActor(
-      () => new Recorder(reached),
-      'delivery',
-      'pretend-producer',
-    );
+    const framework = consumerNode.system._spawnSystemActor(() => new Recorder(reached), 'delivery', 'pretend-producer');
 
     const consumerSeenFromPeer = new RemoteActorRef(consumerNode.address, consumer.path.toString(), peer.cluster);
     const frameworkSeenFromPeer = new RemoteActorRef(consumerNode.address, framework.path.toString(), peer.cluster);

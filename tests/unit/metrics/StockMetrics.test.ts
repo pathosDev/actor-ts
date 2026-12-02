@@ -22,7 +22,9 @@ import type { MetricSample, MetricsRegistry } from '../../../src/metrics/Metrics
 import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
 
 class Echo extends Actor<string> {
-  override onReceive(_m: string): void { /* tick */ }
+  override onReceive(_m: string): void {
+    /* tick */
+  }
 }
 
 function valueFor(reg: MetricsRegistry, name: string): number | undefined {
@@ -33,9 +35,7 @@ function valueFor(reg: MetricsRegistry, name: string): number | undefined {
 
 describe('Stock actor metrics', () => {
   test('actor_created_total ticks once per spawn (incl. system guardians)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-actors', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
@@ -68,29 +68,32 @@ describe('Stock actor metrics', () => {
     // deliberately, gated on a 10 000-message backlog, so "no dynamic labels"
     // is not the rule; the rule itself is asserted over the whole inventory
     // in `Stock metric label sets (#745)` further down this file.
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-drop-labels', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
       let release: () => void = () => {};
       let running: () => void = () => {};
-      const latch = new Promise<void>((resolve) => { release = resolve; });
-      const alive = new Promise<void>((resolve) => { running = resolve; });
+      const latch = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const alive = new Promise<void>((resolve) => {
+        running = resolve;
+      });
 
       class Wedged extends Actor<number> {
         override async onReceive(n: number): Promise<void> {
-          if (n === 0) { running(); await latch; }
+          if (n === 0) {
+            running();
+            await latch;
+          }
         }
       }
 
-      const options = ActorOptions.create<number>()
-        .withMailboxCapacity(4)
-        .withMailboxOverflow('drop-new');
+      const options = ActorOptions.create<number>().withMailboxCapacity(4).withMailboxOverflow('drop-new');
       const ref = sys.spawnAnonymous(Wedged, options);
       ref.tell(0);
-      await alive;             // the instance exists, so `class` has settled
+      await alive; // the instance exists, so `class` has settled
       for (let n = 1; n <= 32; n++) ref.tell(n);
       // Unwedged before asserting: the drops are already counted (`tell`
       // enqueues synchronously), and a latched actor would turn a failed
@@ -109,38 +112,38 @@ describe('Stock actor metrics', () => {
   test('actor_restarted_total names the class that restarted (#916)', async () => {
     // "Which actor is restarting" is the question the counter exists for, and
     // an unlabelled one could only say "something is".
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-restart-class', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
       let starts = 0;
       class Flaky extends Actor<string> {
-        override preStart(): void { starts++; }
-        override onReceive(): void { throw new Error('boom'); }
+        override preStart(): void {
+          starts++;
+        }
+        override onReceive(): void {
+          throw new Error('boom');
+        }
       }
       sys.spawn(Flaky, 'flaky').tell('fail');
       await awaitCondition(() => starts === 2, { label: 'the actor restarted' });
 
       const samples = reg.collect().filter((s) => s.name === 'actor_restarted_total');
-      expect(samples.map((s) => ({ labels: s.labels, value: s.value }))).toEqual([
-        { labels: { class: 'Flaky' }, value: 1 },
-      ]);
+      expect(samples.map((s) => ({ labels: s.labels, value: s.value }))).toEqual([{ labels: { class: 'Flaky' }, value: 1 }]);
     } finally {
       await sys.terminate();
     }
   });
 
   test('actor_messages_delivered_total ticks per onReceive call', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-msgs', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
       const actorRef = sys.spawn(Echo, 'a');
-      actorRef.tell('1'); actorRef.tell('2'); actorRef.tell('3');
+      actorRef.tell('1');
+      actorRef.tell('2');
+      actorRef.tell('3');
       await awaitCondition(() => (valueFor(reg, 'actor_messages_delivered_total') ?? 0) >= 3, {
         timeoutMs: 4_000,
         label: 'all three deliveries were counted',
@@ -157,17 +160,15 @@ describe('Stock actor metrics', () => {
     // and shape are pinned here, next to its siblings — which messages it
     // counts, and the stash population it deliberately omits, live in
     // `MailboxWaitHistogram.test.ts`.
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-wait', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
       const actorRef = sys.spawn(Echo, 'a');
-      actorRef.tell('1'); actorRef.tell('2');
+      actorRef.tell('1');
+      actorRef.tell('2');
       const countOf = (): number =>
-        reg.collect().find((s) => s.name === 'actor_mailbox_wait_seconds'
-          && s.count !== undefined)?.count ?? 0;
+        reg.collect().find((s) => s.name === 'actor_mailbox_wait_seconds' && s.count !== undefined)?.count ?? 0;
       await awaitCondition(() => countOf() >= 2, {
         timeoutMs: 4_000,
         label: 'both waits were observed',
@@ -184,21 +185,18 @@ describe('Stock actor metrics', () => {
     // one measures — and, for the delay family, why it is a delay rather than
     // the `dispatcher_saturation_ratio` the issue named — lives in
     // `MailboxDepthHistogram.test.ts` and `DispatcherQueueDelay.test.ts`.
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-saturation', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
       const actorRef = sys.spawn(Echo, 'a');
-      actorRef.tell('1'); actorRef.tell('2');
-      const totalsOf = (name: string): number =>
-        reg.collect().find((s) => s.name === name && s.count !== undefined)?.count ?? 0;
-      await awaitCondition(
-        () => totalsOf('actor_mailbox_depth') >= 2
-          && totalsOf('actor_dispatcher_queue_delay_seconds') >= 1,
-        { timeoutMs: 4_000, label: 'both new families recorded observations' },
-      );
+      actorRef.tell('1');
+      actorRef.tell('2');
+      const totalsOf = (name: string): number => reg.collect().find((s) => s.name === name && s.count !== undefined)?.count ?? 0;
+      await awaitCondition(() => totalsOf('actor_mailbox_depth') >= 2 && totalsOf('actor_dispatcher_queue_delay_seconds') >= 1, {
+        timeoutMs: 4_000,
+        label: 'both new families recorded observations',
+      });
 
       // One observation per delivery, so depth tracks
       // `actor_messages_delivered_total` exactly — unlike the wait histogram,
@@ -209,8 +207,7 @@ describe('Stock actor metrics', () => {
       // Per *turn*, not per message: the two tells may share one turn, so the
       // only sound relation is that turns never outnumber deliveries.
       expect(totalsOf('actor_dispatcher_queue_delay_seconds')).toBeGreaterThanOrEqual(1);
-      expect(totalsOf('actor_dispatcher_queue_delay_seconds'))
-        .toBeLessThanOrEqual(totalsOf('actor_mailbox_depth'));
+      expect(totalsOf('actor_dispatcher_queue_delay_seconds')).toBeLessThanOrEqual(totalsOf('actor_mailbox_depth'));
     } finally {
       await sys.terminate();
     }
@@ -223,16 +220,18 @@ describe('Stock actor metrics', () => {
     // than walking the extension chain, and this is the case that pins the
     // "per message" half — DevTools flips both extensions at runtime, with
     // cells already draining, whenever a panel opens.
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-midflight', sysOptions);
     try {
       let handled = 0;
       let release: () => void = () => {};
       let parked: () => void = () => {};
-      const gate = new Promise<void>((resolve) => { release = resolve; });
-      const firstParked = new Promise<void>((resolve) => { parked = resolve; });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const firstParked = new Promise<void>((resolve) => {
+        parked = resolve;
+      });
 
       // The gate makes the window deterministic: the actor is provably mid-way
       // through its backlog when metrics come on, rather than the test racing a
@@ -240,7 +239,10 @@ describe('Stock actor metrics', () => {
       class Counting extends Actor<string> {
         override async onReceive(message: string): Promise<void> {
           handled += 1;
-          if (message === 'm0') { parked(); await gate; }
+          if (message === 'm0') {
+            parked();
+            await gate;
+          }
         }
       }
       const actorRef = sys.spawn(Counting, 'a');
@@ -267,9 +269,7 @@ describe('Stock actor metrics', () => {
       // rather than re-read at each instrumentation point.  So a message is
       // either wholly instrumented or wholly not; a switch thrown mid-handler
       // cannot produce one that was counted but not timed.
-      const handlerSample = reg.collect().find(
-        (s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined,
-      );
+      const handlerSample = reg.collect().find((s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined);
       expect(handlerSample?.count).toBe(20);
     } finally {
       await sys.terminate();
@@ -277,21 +277,26 @@ describe('Stock actor metrics', () => {
   });
 
   test('disabling metrics mid-drain stops counting (#411)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-middisable', sysOptions);
     try {
       let handled = 0;
       let release: () => void = () => {};
       let parked: () => void = () => {};
-      const gate = new Promise<void>((resolve) => { release = resolve; });
-      const firstParked = new Promise<void>((resolve) => { parked = resolve; });
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const firstParked = new Promise<void>((resolve) => {
+        parked = resolve;
+      });
 
       class Counting extends Actor<string> {
         override async onReceive(message: string): Promise<void> {
           handled += 1;
-          if (message === 'm0') { parked(); await gate; }
+          if (message === 'm0') {
+            parked();
+            await gate;
+          }
         }
       }
       const extension = sys.extension(MetricsExtensionId);
@@ -318,9 +323,7 @@ describe('Stock actor metrics', () => {
   });
 
   test('actor_terminated_total ticks on stop', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-term', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
@@ -330,31 +333,27 @@ describe('Stock actor metrics', () => {
         timeoutMs: 4_000,
         label: 'the termination was counted',
       });
-      expect((valueFor(reg, 'actor_terminated_total') ?? 0)).toBeGreaterThanOrEqual(1);
+      expect(valueFor(reg, 'actor_terminated_total') ?? 0).toBeGreaterThanOrEqual(1);
     } finally {
       await sys.terminate();
     }
   });
 
   test('actor_message_handler_seconds histogram observes durations', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-hist', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
       const actorRef = sys.spawn(Echo, 'a');
-      actorRef.tell('1'); actorRef.tell('2');
-      const handlerSample = (): { count?: number } | undefined => reg.collect().find(
-        (s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined,
-      );
+      actorRef.tell('1');
+      actorRef.tell('2');
+      const handlerSample = (): { count?: number } | undefined =>
+        reg.collect().find((s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined);
       await awaitCondition(() => (handlerSample()?.count ?? 0) >= 2, {
         timeoutMs: 4_000,
         label: 'both handler runs were observed by the histogram',
       });
-      const sumSample = reg.collect().find(
-        (s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined,
-      );
+      const sumSample = reg.collect().find((s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined);
       expect(sumSample?.count).toBe(2);
     } finally {
       await sys.terminate();
@@ -362,17 +361,13 @@ describe('Stock actor metrics', () => {
   });
 
   test('actor_message_handler_seconds is labelled by class and resolves microseconds (#998, #999)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-hist-class', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     try {
       const actorRef = sys.spawn(Echo, 'a');
       actorRef.tell('1');
-      const handlerSample = () => reg.collect().find(
-        (s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined,
-      );
+      const handlerSample = () => reg.collect().find((s) => s.name === 'actor_message_handler_seconds' && s.sum !== undefined);
       await awaitCondition(() => (handlerSample()?.count ?? 0) >= 1, {
         timeoutMs: 4_000,
         label: 'the handler run was observed',
@@ -381,7 +376,8 @@ describe('Stock actor metrics', () => {
       expect(sample.labels).toEqual({ class: 'Echo' });
       // The ladder starts at 10 µs, not at the library default's 5 ms, so a
       // trivial handler is told apart from a 4 ms one.
-      const bounds = reg.collect()
+      const bounds = reg
+        .collect()
         .filter((s) => s.name === 'actor_message_handler_seconds' && s.bucket !== undefined)
         .map((s) => s.bucket!);
       expect(Math.min(...bounds)).toBe(0.00001);
@@ -393,9 +389,7 @@ describe('Stock actor metrics', () => {
 
 describe('Stock cluster metrics', () => {
   test('cluster_members_up gauge reflects the up-set; gossip rounds tick', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-cluster', sysOptions);
     const reg = sys.extension(MetricsExtensionId).enable();
     const clusterOptions = ClusterOptions.create()
@@ -403,10 +397,7 @@ describe('Stock cluster metrics', () => {
       .withPort(95_001)
       .withTransport(new InMemoryTransport(new NodeAddress('m-cluster', 'h', 95_001)))
       .withGossipIntervalMs(30);
-    const cluster = await Cluster.join(
-      sys,
-      clusterOptions,
-    );
+    const cluster = await Cluster.join(sys, clusterOptions);
     try {
       // Single-node cluster — self is up, gauge = 1.
       await awaitCondition(() => valueFor(reg, 'cluster_members_up') === 1, {
@@ -498,12 +489,18 @@ const STOCK_LABELS: Readonly<Record<string, ReadonlyArray<string>>> = {
  * family built only out of these can never be widened by traffic.
  */
 const PROGRAM_BOUNDED_LABELS: ReadonlySet<string> = new Set([
-  'class', 'reason', 'outcome', 'operation', 'frame', 'dispatcher',
+  'class',
+  'reason',
+  'outcome',
+  'operation',
+  'frame',
+  'dispatcher',
   // `MEMBER_STATUSES`, seven values (#1855).
   'status',
   // A literal per consuming broker actor — kafka, amqp, jetstream — and the
   // `BrokerDeadLetterAction` union, two values (#991).
-  'broker', 'action',
+  'broker',
+  'action',
 ]);
 
 /**
@@ -512,45 +509,54 @@ const PROGRAM_BOUNDED_LABELS: ReadonlySet<string> = new Set([
  * comment.
  */
 const PER_INSTANCE_LABELS: Readonly<Record<string, string>> = {
-  'actor_mailbox_size.path': 'gated on a 10 000-message backlog, so its width counts '
+  'actor_mailbox_size.path':
+    'gated on a 10 000-message backlog, so its width counts '
     + 'concurrent incidents rather than entities — and constitutive besides, since a '
     + 'depth gauge without it has every actor of a class overwriting its siblings',
-  'persistence_projection_events_skipped_total.projection': 'bounded by the projections '
-    + 'you declare; a per-pid fan-out is a cardinality the deployment opted into',
+  'persistence_projection_events_skipped_total.projection':
+    'bounded by the projections ' + 'you declare; a per-pid fan-out is a cardinality the deployment opted into',
   'persistence_projection_failures_total.projection': 'as above',
   'persistence_projection_stalled.projection': 'as above',
-  'persistence_breaker_state.breaker': 'a closed set — journal, snapshot: the store a '
+  'persistence_breaker_state.breaker':
+    'a closed set — journal, snapshot: the store a '
     + 'persistence breaker guards, never its configured id, so two series whatever '
     + 'journal-breaker and snapshot-breaker name. Deliberately not a program-bounded label '
     + 'name: a gauge over every breaker resolved by id would carry the same name bounded '
     + 'only by configuration, and has to justify itself here (#1478)',
-  'offload_tasks_total.task': 'the export name and module file of an offloaded task — '
+  'offload_tasks_total.task':
+    'the export name and module file of an offloaded task — '
     + 'bounded by the tasks the application defines with defineOffloadTask, never off the '
     + 'wire, and the label the metric exists to carry: which task is timing out or throwing '
     + 'is the whole of the alert (#1558)',
   'offload_tasks_total.outcome': 'a closed set — ok, threw, timeout, aborted, lost, invalid-arguments, unavailable',
   'offload_task_seconds.task': 'as offload_tasks_total.task',
-  'cluster_sharding_registrations_refused_total.type': 'the sharded type name, taken '
+  'cluster_sharding_registrations_refused_total.type':
+    'the sharded type name, taken '
     + 'from this node’s own StartShardingOptions and never off the wire, so it is '
     + 'bounded by the types the deployment starts — the same shape as the '
     + 'projection rows above, and the label the metric exists to carry, since which '
     + 'type is misconfigured is the whole of the alert',
-  'worker_mesh_snapshot_age_seconds.worker': 'the slot of a mesh worker, worker-<N>, '
+  'worker_mesh_snapshot_age_seconds.worker':
+    'the slot of a mesh worker, worker-<N>, '
     + 'minted by the main thread from its own WorkerHandle.id and never off the wire — '
     + 'bounded by worker-mesh.workers, and the label the metric exists to carry, since '
     + 'which worker went silent is the whole of the alert; the series is removed when '
     + 'the slot leaves the mesh (#1570)',
-  'http_server_requests_total.method': 'a closed set: the nine standard methods, and _OTHER '
+  'http_server_requests_total.method':
+    'a closed set: the nine standard methods, and _OTHER '
     + 'for any method a client sends to the fallback beyond them — normalised in the recorder, '
-    + 'so no runtime\'s request parser has to be trusted to bound it (#656)',
-  'http_server_requests_total.route': 'the compiled route pattern (/users/:id), never the '
+    + "so no runtime's request parser has to be trusted to bound it (#656)",
+  'http_server_requests_total.route':
+    'the compiled route pattern (/users/:id), never the '
     + 'request path, so bounded by the routes the application declares, plus one value for the '
     + 'fallback — the label RED metrics exist to carry (#656)',
-  'http_server_requests_total.status': 'the status the route answered: chosen by route code, '
+  'http_server_requests_total.status':
+    'the status the route answered: chosen by route code, '
     + 'never taken from the request, and a three-digit code at most (#656)',
   'http_server_request_duration_seconds.method': 'as http_server_requests_total.method',
   'http_server_request_duration_seconds.route': 'as http_server_requests_total.route',
-  'http_rate_limit_backend_errors_total.prefix': 'the keyPrefix of a rateLimit the '
+  'http_rate_limit_backend_errors_total.prefix':
+    'the keyPrefix of a rateLimit the '
     + 'application constructs in code — never the per-request key, which is client-derived — '
     + 'so bounded by the limiters the deployment declares, and the label that tells which '
     + 'limiter has stopped counting (#983)',
@@ -566,7 +572,8 @@ const PER_INSTANCE_LABELS: Readonly<Record<string, string>> = {
  * over the merged output is what checks this table, in both directions.
  */
 const EXPOSITION_LABELS: Readonly<Record<string, string>> = {
-  thread: 'main | worker-<slot> — which thread of a worker mesh produced the sample, '
+  thread:
+    'main | worker-<slot> — which thread of a worker mesh produced the sample, '
     + 'stamped by MetricsExtension.collectAll on the main thread’s own samples and by '
     + 'MetricsRelay on a worker’s, only while a relay is active; bounded by '
     + 'worker-mesh.workers + 1 and never written at a call site, so a single-threaded '
@@ -588,9 +595,7 @@ const LABELS_BUILT_OFF_THE_CALL: Readonly<Record<string, ReadonlyArray<string>>>
 };
 
 /** The registry implementations themselves — they define the accessors, not families. */
-const NOT_EMITTERS: ReadonlySet<string> = new Set([
-  'metrics/Metrics.ts', 'metrics/PromClientAdapter.ts',
-]);
+const NOT_EMITTERS: ReadonlySet<string> = new Set(['metrics/Metrics.ts', 'metrics/PromClientAdapter.ts']);
 
 const SOURCE_ROOT = join(import.meta.dir, '..', '..', '..', 'src');
 
@@ -608,7 +613,8 @@ function typescriptFilesUnder(directory: string, prefix = ''): string[] {
 function labelNamesOf(literal: string): string[] {
   const body = literal.slice(1, -1).trim();
   if (body === '') return [];
-  return body.split(',')
+  return body
+    .split(',')
     .map((part) => part.trim())
     .filter((part) => part !== '')
     .map((part) => (part.includes(':') ? part.slice(0, part.indexOf(':')) : part).trim());
@@ -646,7 +652,10 @@ function stockMetricSites(): ReadonlyArray<MetricSite> {
       if (/^\s*\*/.test(before) || before.includes('//')) continue;
       const rest = text.slice(at + match[0].length, at + match[0].length + 400);
       const named = /^\s*'([a-z0-9_]+)'\s*,\s*/.exec(rest);
-      if (named === null) { out.push({ file, family: '<unreadable>', labels: null }); continue; }
+      if (named === null) {
+        out.push({ file, family: '<unreadable>', labels: null });
+        continue;
+      }
       const literal = /^(\{[^{}]*\})/.exec(rest.slice(named[0].length));
       out.push({ file, family: named[1]!, labels: literal === null ? null : labelNamesOf(literal[1]!) });
     }
@@ -675,12 +684,8 @@ describe('Stock metric label sets (#745)', () => {
       found.set(key.slice(key.indexOf(':') + 1), [...labels].sort());
     }
 
-    const declared = Object.fromEntries(
-      Object.entries(STOCK_LABELS).map(([name, labels]) => [name, [...labels].sort()]),
-    );
-    expect(Object.fromEntries([...found].sort())).toEqual(
-      Object.fromEntries(Object.entries(declared).sort()),
-    );
+    const declared = Object.fromEntries(Object.entries(STOCK_LABELS).map(([name, labels]) => [name, [...labels].sort()]));
+    expect(Object.fromEntries([...found].sort())).toEqual(Object.fromEntries(Object.entries(declared).sort()));
   });
 
   test('a site whose labels the scan cannot read has to be declared', () => {
@@ -728,9 +733,7 @@ describe('Exposition-time labels (#1570)', () => {
   const STOCK_LABEL_NAMES: ReadonlySet<string> = new Set(Object.values(STOCK_LABELS).flat());
 
   async function withEnabledSystem(body: (sys: ActorSystem) => Promise<void>): Promise<void> {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-exposition', sysOptions);
     sys.extension(MetricsExtensionId).enable();
     try {
@@ -740,67 +743,73 @@ describe('Exposition-time labels (#1570)', () => {
     }
   }
 
-  test('with no source registered, collectAll() is collect() — the same array, no thread label anywhere', () => withEnabledSystem(async (sys) => {
-    const metrics = sys.extension(MetricsExtensionId);
-    sys.spawn(Echo, 'a');
-    await awaitCondition(() => metrics.get().collect().length > 0, { timeoutMs: 4_000, label: 'the stock families minted' });
-    const all = metrics.collectAll();
-    const own = metrics.get().collect();
-    expect(all).toEqual(own);
-    expect(all.some((s) => 'thread' in s.labels)).toBe(false);
-    // Not merely equal: the very array `collect()` built, so a single-threaded
-    // exposition costs nothing it did not cost before.  Pinned through a
-    // registry whose `collect()` hands out one known array.
-    const fixed: MetricSample[] = [{ name: 'fixed_total', help: '', kind: 'counter', labels: {}, value: 1 }];
-    const real = metrics.get();
-    metrics.useRegistry({
-      counter: (name, labels, options) => real.counter(name, labels, options),
-      gauge: (name, labels, options) => real.gauge(name, labels, options),
-      histogram: (name, labels, options) => real.histogram(name, labels, options),
-      collect: () => fixed,
-      remove: (name, labels) => real.remove(name, labels),
-      clear: () => real.clear(),
-    });
-    expect(metrics.collectAll()).toBe(fixed);
-  }));
-
-  test('with a source registered, every main sample is stamped thread=main, the source’s samples follow, and thread is the only label beyond the inventory', () => withEnabledSystem(async (sys) => {
-    const metrics = sys.extension(MetricsExtensionId);
-    sys.spawn(Echo, 'a');
-    await awaitCondition(() => metrics.get().collect().length > 0, { timeoutMs: 4_000, label: 'the stock families minted' });
-    const contributed: MetricSample = {
-      name: 'actor_messages_delivered_total', help: '', kind: 'counter', labels: { thread: 'worker-0' }, value: 9,
-    };
-    const remove = metrics._addSampleSource(() => [contributed]);
-    try {
+  test('with no source registered, collectAll() is collect() — the same array, no thread label anywhere', () =>
+    withEnabledSystem(async (sys) => {
+      const metrics = sys.extension(MetricsExtensionId);
+      sys.spawn(Echo, 'a');
+      await awaitCondition(() => metrics.get().collect().length > 0, { timeoutMs: 4_000, label: 'the stock families minted' });
       const all = metrics.collectAll();
       const own = metrics.get().collect();
-      expect(all).toHaveLength(own.length + 1);
-      for (const sample of all.slice(0, own.length)) expect(sample.labels.thread).toBe('main');
-      expect(all.at(-1)).toEqual(contributed);
-      // Stamped on copies: the registry's own label objects are untouched.
-      expect(own.some((s) => 'thread' in s.labels)).toBe(false);
+      expect(all).toEqual(own);
+      expect(all.some((s) => 'thread' in s.labels)).toBe(false);
+      // Not merely equal: the very array `collect()` built, so a single-threaded
+      // exposition costs nothing it did not cost before.  Pinned through a
+      // registry whose `collect()` hands out one known array.
+      const fixed: MetricSample[] = [{ name: 'fixed_total', help: '', kind: 'counter', labels: {}, value: 1 }];
+      const real = metrics.get();
+      metrics.useRegistry({
+        counter: (name, labels, options) => real.counter(name, labels, options),
+        gauge: (name, labels, options) => real.gauge(name, labels, options),
+        histogram: (name, labels, options) => real.histogram(name, labels, options),
+        collect: () => fixed,
+        remove: (name, labels) => real.remove(name, labels),
+        clear: () => real.clear(),
+      });
+      expect(metrics.collectAll()).toBe(fixed);
+    }));
 
-      const beyondInventory = new Set(
-        all.flatMap((s) => Object.keys(s.labels)).filter((label) => !STOCK_LABEL_NAMES.has(label)),
-      );
-      expect([...beyondInventory].sort()).toEqual(Object.keys(EXPOSITION_LABELS).sort());
-      expect(new Set(all.map((s) => s.labels.thread))).toEqual(new Set(['main', 'worker-0']));
-    } finally {
-      remove();
-    }
-    // Unsubscribed: back to collect(), bit for bit.
-    expect(metrics.collectAll()).toEqual(metrics.get().collect());
-  }));
+  test('with a source registered, every main sample is stamped thread=main, the source’s samples follow, and thread is the only label beyond the inventory', () =>
+    withEnabledSystem(async (sys) => {
+      const metrics = sys.extension(MetricsExtensionId);
+      sys.spawn(Echo, 'a');
+      await awaitCondition(() => metrics.get().collect().length > 0, { timeoutMs: 4_000, label: 'the stock families minted' });
+      const contributed: MetricSample = {
+        name: 'actor_messages_delivered_total',
+        help: '',
+        kind: 'counter',
+        labels: { thread: 'worker-0' },
+        value: 9,
+      };
+      const remove = metrics._addSampleSource(() => [contributed]);
+      try {
+        const all = metrics.collectAll();
+        const own = metrics.get().collect();
+        expect(all).toHaveLength(own.length + 1);
+        for (const sample of all.slice(0, own.length)) expect(sample.labels.thread).toBe('main');
+        expect(all.at(-1)).toEqual(contributed);
+        // Stamped on copies: the registry's own label objects are untouched.
+        expect(own.some((s) => 'thread' in s.labels)).toBe(false);
+
+        const beyondInventory = new Set(
+          all.flatMap((s) => Object.keys(s.labels)).filter((label) => !STOCK_LABEL_NAMES.has(label)),
+        );
+        expect([...beyondInventory].sort()).toEqual(Object.keys(EXPOSITION_LABELS).sort());
+        expect(new Set(all.map((s) => s.labels.thread))).toEqual(new Set(['main', 'worker-0']));
+      } finally {
+        remove();
+      }
+      // Unsubscribed: back to collect(), bit for bit.
+      expect(metrics.collectAll()).toEqual(metrics.get().collect());
+    }));
 
   test('the same source registered twice contributes once, and the main thread’s registry being the noop merges nothing', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-exposition-noop', sysOptions);
     try {
       const metrics = sys.extension(MetricsExtensionId);
-      const source = (): MetricSample[] => [{ name: 'x_total', help: '', kind: 'counter', labels: { thread: 'worker-0' }, value: 1 }];
+      const source = (): MetricSample[] => [
+        { name: 'x_total', help: '', kind: 'counter', labels: { thread: 'worker-0' }, value: 1 },
+      ];
       const removeFirst = metrics._addSampleSource(source);
       const removeSecond = metrics._addSampleSource(source);
       // Metrics off on the main thread: the relay is not active, so the
@@ -816,34 +825,35 @@ describe('Exposition-time labels (#1570)', () => {
     }
   });
 
-  test('a source that writes to the main registry is read back by the same collectAll() — the sources run before the registry is read', () => withEnabledSystem(async (sys) => {
-    const metrics = sys.extension(MetricsExtensionId);
-    // The relay's shape, reduced to the seam: on every export the source
-    // *sets* a gauge on the main registry (the snapshot age) and contributes
-    // no rows of its own.  What a scrape carries has to be the value that
-    // scrape's own run of the source wrote — with the order inverted, the
-    // first export has no such series and every later one carries the
-    // previous export's value, and nothing else in the tree notices.
-    let exports = 0;
-    const remove = metrics._addSampleSource(() => {
-      exports++;
-      metrics.get().gauge('source_written_at_export', {}, { help: 'set by the source, read by the same export' }).set(exports);
-      return [];
-    });
-    try {
-      const written = (samples: ReadonlyArray<MetricSample>): number | undefined =>
-        samples.find((s) => s.name === 'source_written_at_export')?.value;
-      // The first export: the series does not exist until the source runs, so
-      // an export that read the registry first would carry no such series at all.
-      expect(written(metrics.collectAll())).toBe(1);
-      // Every later export: the reading is this export's write, not the last one's.
-      expect(written(metrics.collectAll())).toBe(2);
-      expect(written(metrics.collectAll())).toBe(3);
-      expect(exports).toBe(3);
-    } finally {
-      remove();
-    }
-  }));
+  test('a source that writes to the main registry is read back by the same collectAll() — the sources run before the registry is read', () =>
+    withEnabledSystem(async (sys) => {
+      const metrics = sys.extension(MetricsExtensionId);
+      // The relay's shape, reduced to the seam: on every export the source
+      // *sets* a gauge on the main registry (the snapshot age) and contributes
+      // no rows of its own.  What a scrape carries has to be the value that
+      // scrape's own run of the source wrote — with the order inverted, the
+      // first export has no such series and every later one carries the
+      // previous export's value, and nothing else in the tree notices.
+      let exports = 0;
+      const remove = metrics._addSampleSource(() => {
+        exports++;
+        metrics.get().gauge('source_written_at_export', {}, { help: 'set by the source, read by the same export' }).set(exports);
+        return [];
+      });
+      try {
+        const written = (samples: ReadonlyArray<MetricSample>): number | undefined =>
+          samples.find((s) => s.name === 'source_written_at_export')?.value;
+        // The first export: the series does not exist until the source runs, so
+        // an export that read the registry first would carry no such series at all.
+        expect(written(metrics.collectAll())).toBe(1);
+        // Every later export: the reading is this export's write, not the last one's.
+        expect(written(metrics.collectAll())).toBe(2);
+        expect(written(metrics.collectAll())).toBe(3);
+        expect(exports).toBe(3);
+      } finally {
+        remove();
+      }
+    }));
 
   test('every exposition label is justified, and every justification names a label the merge really stamps', () => {
     for (const [label, why] of Object.entries(EXPOSITION_LABELS)) {
@@ -858,9 +868,7 @@ describe('Exposition-time labels (#1570)', () => {
 
 describe('MetricsExtension — opt-in', () => {
   test('without enable(), the registry is the noop and stock metrics produce no samples', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('m-noop', sysOptions);
     try {
       sys.spawn(Echo, 'a');

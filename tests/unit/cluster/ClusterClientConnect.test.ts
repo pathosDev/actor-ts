@@ -14,18 +14,11 @@ import { NoopLogger } from '../../../src/Logger.js';
 import type { HostTimers } from '../../../src/Scheduler.js';
 import { ClusterClient } from '../../../src/cluster/ClusterClient.js';
 import { ClusterClientOptions } from '../../../src/cluster/ClusterClientOptions.js';
-import type {
-  ClusterClientEnvelopeMessage,
-  ClusterClientReplyMessage,
-} from '../../../src/cluster/ClusterClientReceptionist.js';
+import type { ClusterClientEnvelopeMessage, ClusterClientReplyMessage } from '../../../src/cluster/ClusterClientReceptionist.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { encodeFrame, FrameDecoder, type WireMessage } from '../../../src/cluster/Protocol.js';
 import { Config } from '../../../src/config/Config.js';
-import type {
-  TcpSocketHandlers,
-  TcpSocketLike,
-  TlsTransportOptionsType,
-} from '../../../src/runtime/tcp/TcpBackend.js';
+import type { TcpSocketHandlers, TcpSocketLike, TlsTransportOptionsType } from '../../../src/runtime/tcp/TcpBackend.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { CLUSTER_WIRE_VERSION } from '../../../src/cluster/WireVersion.js';
 
@@ -36,9 +29,16 @@ class RecordingSocket implements TcpSocketLike {
   readonly writes: Uint8Array[] = [];
   ended = false;
   destroyed = false;
-  write(data: Uint8Array): boolean { this.writes.push(data); return true; }
-  end(): void { this.ended = true; }
-  destroy(): void { this.destroyed = true; }
+  write(data: Uint8Array): boolean {
+    this.writes.push(data);
+    return true;
+  }
+  end(): void {
+    this.ended = true;
+  }
+  destroy(): void {
+    this.destroyed = true;
+  }
 
   /** Every frame written so far, decoded. */
   frames(): readonly { readonly kind: string }[] {
@@ -51,7 +51,9 @@ class RecordingSocket implements TcpSocketLike {
   }
 
   /** Whether the client has let go of this socket, one way or the other. */
-  get closedByClient(): boolean { return this.ended || this.destroyed; }
+  get closedByClient(): boolean {
+    return this.ended || this.destroyed;
+  }
 }
 
 /** One `backend.connect` call, settled by the test. */
@@ -98,18 +100,26 @@ class FakeDial {
     this.rejectDial(error);
   }
 
-  receive(bytes: Uint8Array): void { this.handlers.onData(this.socket, bytes); }
+  receive(bytes: Uint8Array): void {
+    this.handlers.onData(this.socket, bytes);
+  }
 
-  acknowledgeHello(): void { this.receive(helloAcknowledgment(this.port)); }
+  acknowledgeHello(): void {
+    this.receive(helloAcknowledgment(this.port));
+  }
 
   reply(askId: string, body: unknown): void {
     const reply: ClusterClientReplyMessage = { kind: 'cluster-client-reply', askId, ok: true, body };
     this.receive(encodeFrame(reply as unknown as WireMessage));
   }
 
-  error(error: Error): void { this.handlers.onError(this.socket, error); }
+  error(error: Error): void {
+    this.handlers.onError(this.socket, error);
+  }
 
-  close(): void { this.handlers.onClose(this.socket); }
+  close(): void {
+    this.handlers.onClose(this.socket);
+  }
 }
 
 class FakeBackend {
@@ -128,7 +138,9 @@ class FakeBackend {
     return dial.promise;
   }
 
-  listen(): never { throw new Error('a ClusterClient never listens'); }
+  listen(): never {
+    throw new Error('a ClusterClient never listens');
+  }
 
   /** The dial to `port`, waiting for the client to make it. */
   async dialTo(port: number, nth = 1): Promise<FakeDial> {
@@ -153,14 +165,22 @@ class VirtualHostTimers implements HostTimers {
     return this.nextHandle;
   }
 
-  clearTimeout(handle: unknown): void { this.pending.delete(handle as number); }
+  clearTimeout(handle: unknown): void {
+    this.pending.delete(handle as number);
+  }
 
-  setInterval(): unknown { throw new Error('a ClusterClient arms no interval'); }
+  setInterval(): unknown {
+    throw new Error('a ClusterClient arms no interval');
+  }
 
-  clearInterval(): void { /* nothing armed */ }
+  clearInterval(): void {
+    /* nothing armed */
+  }
 
   /** How many timers are armed and not yet fired or cleared. */
-  get armed(): number { return this.pending.size; }
+  get armed(): number {
+    return this.pending.size;
+  }
 
   advance(ms: number): void {
     this.now += ms;
@@ -200,10 +220,21 @@ function drain(): Promise<void> {
 function track(promise: Promise<unknown>): { readonly settled: boolean; readonly outcome: Promise<string> } {
   const state = { settled: false };
   const outcome = promise.then(
-    () => { state.settled = true; return 'resolved'; },
-    (error: unknown) => { state.settled = true; return error instanceof Error ? error.message : String(error); },
+    () => {
+      state.settled = true;
+      return 'resolved';
+    },
+    (error: unknown) => {
+      state.settled = true;
+      return error instanceof Error ? error.message : String(error);
+    },
   );
-  return { get settled() { return state.settled; }, outcome };
+  return {
+    get settled() {
+      return state.settled;
+    },
+    outcome,
+  };
 }
 
 const clients: ClusterClient[] = [];
@@ -286,7 +317,7 @@ describe('every way out of a connect attempt settles it (#938)', () => {
     expect(await sent.outcome).toBe('resolved');
   });
 
-  test('a refused dial disarms the attempt\'s deadline', async () => {
+  test("a refused dial disarms the attempt's deadline", async () => {
     // `send` arms no timer of its own, so the connect deadline is the only
     // one there is; a failed attempt that left it armed would hold a host
     // timer for the whole connect-timeout over nothing.
@@ -303,7 +334,9 @@ describe('every way out of a connect attempt settles it (#938)', () => {
     const { client, backend } = clientOf([2551]);
     const sent = track(client.send('/user/service', { kind: 'ping' }));
     const dial = await backend.dialTo(2551);
-    dial.socket.write = (): boolean => { throw new Error('write EPIPE'); };
+    dial.socket.write = (): boolean => {
+      throw new Error('write EPIPE');
+    };
     dial.open();
     await drain();
     // No virtual time has passed.
@@ -347,8 +380,10 @@ describe('an attempt that has ended changes nothing (#1751)', () => {
     // A's hello-ack arrives on the connection the client gave up on.
     late.acknowledgeHello();
     await client.send('/user/service', { kind: 'after-the-late-ack' });
-    expect(prompt.socket.envelopes().map((envelope) => envelope.body))
-      .toEqual([{ kind: 'ping' }, { kind: 'after-the-late-ack' }]);
+    expect(prompt.socket.envelopes().map((envelope) => envelope.body)).toEqual([
+      { kind: 'ping' },
+      { kind: 'after-the-late-ack' },
+    ]);
     expect(late.socket.envelopes()).toEqual([]);
 
     // A closing its connection fails nothing in flight on B.
@@ -422,8 +457,7 @@ describe('ClusterClient.ask refuses a per-call timeoutMs outside its domain (#17
       }
       expect(refusal).toBeInstanceOf(OptionsError);
       expect((refusal as OptionsError).field).toBe('timeoutMs');
-      expect((refusal as Error).message)
-        .toContain('ClusterClient.ask: timeoutMs must be a positive finite number');
+      expect((refusal as Error).message).toContain('ClusterClient.ask: timeoutMs must be a positive finite number');
       await drain();
       expect(backend.dials).toHaveLength(0);
     });

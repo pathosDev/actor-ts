@@ -13,7 +13,6 @@ import type { NodeAddress } from '../../src/cluster/NodeAddress.js';
  * round has to admit it.
  */
 export function stageMember(cluster: Cluster, node: NodeAddress): NodeAddress {
-  (cluster as unknown as { readonly members: Map<string, Member> }).members
-    .set(node.toString(), new Member(node, 'up', 1));
+  (cluster as unknown as { readonly members: Map<string, Member> }).members.set(node.toString(), new Member(node, 'up', 1));
   return node;
 }

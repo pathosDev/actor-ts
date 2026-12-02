@@ -28,8 +28,7 @@ export interface CassandraRememberEntitiesStoreOptionsType extends CassandraConn
  * exposes its connection surface directly (same pattern as
  * `CassandraJournalOptions`).
  */
-export class CassandraRememberEntitiesStoreOptionsBuilder
-  extends OptionsBuilder<CassandraRememberEntitiesStoreOptionsType> {
+export class CassandraRememberEntitiesStoreOptionsBuilder extends OptionsBuilder<CassandraRememberEntitiesStoreOptionsType> {
   /** Start a fresh builder.  Equivalent to `new CassandraRememberEntitiesStoreOptionsBuilder()`. */
   static create(): CassandraRememberEntitiesStoreOptionsBuilder {
     return new CassandraRememberEntitiesStoreOptionsBuilder();

@@ -22,12 +22,7 @@ import {
   HttpServerOptionsValidator,
 } from './HttpServerOptions.js';
 import type { HttpServerOptions, HttpServerOptionsType, HttpTlsOptionsType } from './HttpServerOptions.js';
-import {
-  rememberRequestIdOfError,
-  requestIdOf,
-  requestIdOfError,
-  type RequestIdCorrelation,
-} from './middleware/RequestId.js';
+import { rememberRequestIdOfError, requestIdOf, requestIdOfError, type RequestIdCorrelation } from './middleware/RequestId.js';
 import { DEFAULT_REQUEST_ID_HEADER } from './middleware/RequestIdOptions.js';
 import { resolveSecurityHeaders } from './middleware/SecurityHeaders.js';
 import type { SecurityHeadersOptions } from './middleware/SecurityHeadersOptions.js';
@@ -174,11 +169,13 @@ export class HttpExtension implements Extension {
    * an integration that names a bound still wins over them.
    */
   newClient(options?: HttpClientOptions): HttpClient {
-    return new HttpClient(mergeOptions<HttpClientOptionsType>(
-      {},
-      readHttpClientOptionsFromConfig(this.system.config),
-      (options ?? {}) as Partial<HttpClientOptionsType>,
-    ));
+    return new HttpClient(
+      mergeOptions<HttpClientOptionsType>(
+        {},
+        readHttpClientOptionsFromConfig(this.system.config),
+        (options ?? {}) as Partial<HttpClientOptionsType>,
+      ),
+    );
   }
 
   /** Start building a new server scope.  Call `bind(routes)` to start it. */
@@ -239,11 +236,13 @@ export class HttpExtension implements Extension {
         // The native backend is the built-in default for an unset key (#413).
         // The config is not consulted at all when `useBackend` named one, so an
         // unknown name in a file the explicit layer overrides is never an error.
-        const active: HttpServerBackend = backend ?? await createHttpBackend(
-          readHttpBackendFromConfig(system.config) ?? 'native',
-          resolvedServerOptions,
-          system.config,
-        );
+        const active: HttpServerBackend =
+          backend
+          ?? (await createHttpBackend(
+            readHttpBackendFromConfig(system.config) ?? 'native',
+            resolvedServerOptions,
+            system.config,
+          ));
         // The one place a route tree and an ActorSystem are both in scope, so
         // the one place a directive with a HOCON layer can be resolved (#878),
         // and a config-aware middleware with it (#1462).
@@ -260,9 +259,7 @@ export class HttpExtension implements Extension {
         }
 
         if (wsRoutes.length > 0 && typeof active.registerWebSocket !== 'function') {
-          throw new Error(
-            `HTTP backend "${active.name}" does not support websocket() routes.`,
-          );
+          throw new Error(`HTTP backend "${active.name}" does not support websocket() routes.`);
         }
 
         // Reject duplicate / conflicting patterns up front — clearer than
@@ -287,16 +284,14 @@ export class HttpExtension implements Extension {
         const httpEndpoints = new Set<string>();
         for (const route of httpRoutes) {
           if (route.method === 'GET' && wsPatterns.has(route.pattern)) {
-            throw new Error(
-              `Route conflict: GET ${route.pattern} collides with a websocket() route on the same path.`,
-            );
+            throw new Error(`Route conflict: GET ${route.pattern} collides with a websocket() route on the same path.`);
           }
           const endpoint = `${route.method} ${route.pattern}`;
           if (httpEndpoints.has(endpoint)) {
             throw new Error(
               `Route conflict: ${endpoint} is declared more than once — a duplicate `
-              + 'would resolve by declaration order, so one route would silently '
-              + 'shadow the other.',
+                + 'would resolve by declaration order, so one route would silently '
+                + 'shadow the other.',
             );
           }
           httpEndpoints.add(endpoint);
@@ -318,12 +313,10 @@ export class HttpExtension implements Extension {
                 // A refused redirect is the answer the client gets, so it is
                 // decided inside the instrumented call and is what the
                 // route's metrics and span record (#656).
-                const out = await instrumentRequest(system, request, route.pattern, () => answerGuarded(
-                  system.log, request, redirectPolicy, () => route.handler(request),
-                ));
-                system.log.debug(
-                  `[http] ${request.method} ${request.path} → ${out.status} (${Date.now() - start} ms)`,
+                const out = await instrumentRequest(system, request, route.pattern, () =>
+                  answerGuarded(system.log, request, redirectPolicy, () => route.handler(request)),
                 );
+                system.log.debug(`[http] ${request.method} ${request.path} → ${out.status} (${Date.now() - start} ms)`);
                 return out;
               } catch (err) {
                 // Records the id against `err` too: rethrown untouched, so an
@@ -384,24 +377,20 @@ export class HttpExtension implements Extension {
         // method-agnostic not-found hook.  Wrap it like the per-route
         // handlers (debug log + default error mapping on throw).
         if (fallbacks.length > 1) {
-          throw new Error(
-            'Multiple fallback() routes registered — a server has exactly one not-found handler.',
-          );
+          throw new Error('Multiple fallback() routes registered — a server has exactly one not-found handler.');
         }
         if (fallbacks.length === 1) {
           if (typeof active.setNotFound !== 'function') {
-            throw new Error(
-              `HTTP backend "${active.name}" does not support fallback() routes (no setNotFound hook).`,
-            );
+            throw new Error(`HTTP backend "${active.name}" does not support fallback() routes (no setNotFound hook).`);
           }
           const fb = fallbacks[0]!;
           active.setNotFound(async (request: HttpRequest): Promise<HttpResponse> => {
             const start = Date.now();
             system.log.debug(`[http] (fallback) ${request.method} ${request.path}`);
             try {
-              return await instrumentRequest(system, request, FALLBACK_ROUTE_LABEL, () => answerGuarded(
-                system.log, request, redirectPolicy, async () => fb.handler(request),
-              ));
+              return await instrumentRequest(system, request, FALLBACK_ROUTE_LABEL, () =>
+                answerGuarded(system.log, request, redirectPolicy, async () => fb.handler(request)),
+              );
             } catch (err) {
               // This branch answers with `defaultErrorResponse` instead of
               // re-throwing, so nothing downstream ever sees the error — the
@@ -429,9 +418,7 @@ export class HttpExtension implements Extension {
         // default mapping and fall back to that mapping if it throws.
         if (errorHandler) {
           if (typeof active.setErrorHandler !== 'function') {
-            throw new Error(
-              `HTTP backend "${active.name}" does not support withErrorHandler (no setErrorHandler hook).`,
-            );
+            throw new Error(`HTTP backend "${active.name}" does not support withErrorHandler (no setErrorHandler hook).`);
           }
           active.setErrorHandler(errorHandler);
         }
@@ -439,7 +426,10 @@ export class HttpExtension implements Extension {
         // longer be answered by anyone; the log line is all that is left of it.
         active.setStreamFailureHandler?.((err, request) => {
           const where = request ? `${request.method} ${request.path}` : 'a response';
-          system.log.error(`[http] ${where}: the response body stream failed after the response was committed; the connection was closed`, err);
+          system.log.error(
+            `[http] ${where}: the response body stream failed after the response was committed; the connection was closed`,
+            err,
+          );
         });
 
         // The longest a handler on this server may take before the framework
@@ -466,8 +456,8 @@ export class HttpExtension implements Extension {
         // being reachable while the system is already tearing down.
         // An unset key — a config built without the reference layer — drains
         // for the built-in window, never for none (#997).
-        const configuredGracePeriodMs = readHttpShutdownGracePeriodFromConfig(system.config)
-          ?? DEFAULT_HTTP_SHUTDOWN_GRACE_PERIOD_MS;
+        const configuredGracePeriodMs =
+          readHttpShutdownGracePeriodFromConfig(system.config) ?? DEFAULT_HTTP_SHUTDOWN_GRACE_PERIOD_MS;
         const drainTaskName = `http-drain-${raw.host}:${raw.port}`;
         const binding: ServerBinding = {
           host: raw.host,
@@ -477,10 +467,12 @@ export class HttpExtension implements Extension {
             // A grace past what a host timer holds would end the drain after
             // about 1 ms and force-close every connection (#1764).
             if (gracePeriodMs !== undefined && gracePeriodMs > MAX_TIMER_DELAY_MS) {
-              return Promise.reject(new RangeError(
-                `unbind(gracePeriodMs): ${gracePeriodMs} ms is more than MAX_TIMER_DELAY_MS `
-                + `(${MAX_TIMER_DELAY_MS} ms), which a host timer cannot hold`,
-              ));
+              return Promise.reject(
+                new RangeError(
+                  `unbind(gracePeriodMs): ${gracePeriodMs} ms is more than MAX_TIMER_DELAY_MS `
+                    + `(${MAX_TIMER_DELAY_MS} ms), which a host timer cannot hold`,
+                ),
+              );
             }
             if (!unbindOnce) {
               unbindOnce = (async () => {
@@ -513,7 +505,9 @@ export class HttpExtension implements Extension {
         shutdown.addFrameworkTask(Phases.ServiceUnbind, shutdownTaskName, () => {
           // The rejection is reported by the drain task, which awaits the
           // same promise.
-          binding.unbind().catch(() => { /* reported in service-requests-done */ });
+          binding.unbind().catch(() => {
+            /* reported in service-requests-done */
+          });
         });
         shutdown.addFrameworkTask(Phases.ServiceRequestsDone, drainTaskName, () => binding.unbind());
         // And with the system, whatever form its end takes (#1897).  The two
@@ -528,9 +522,7 @@ export class HttpExtension implements Extension {
         // joins the unbind its tasks already started.
         system._beforeTerminate(() => binding.unbind());
         system.log.info(`HTTP server bound on ${binding.host}:${binding.port} (${active.name})`);
-        system.log.debug(
-          `[http] ${httpRoutes.length} route(s) + ${wsRoutes.length} websocket route(s) registered`,
-        );
+        system.log.debug(`[http] ${httpRoutes.length} route(s) + ${wsRoutes.length} websocket route(s) registered`);
         // After the bound line, so the warning names the port actually taken.
         for (const warning of unreadConfiguration) system.log.warn(`[http] ${binding.host}:${binding.port}: ${warning}`);
         // The same place and prefix for the other kind of "configured but not
@@ -544,7 +536,11 @@ export class HttpExtension implements Extension {
         if (inertServerOptions !== undefined) {
           system.log.warn(`[http] ${binding.host}:${binding.port}: ${inertServerOptions}`);
         }
-        const idleTimeoutShortOfDeadline = idleTimeoutHeldAtCeilingWarning(active.name, raw.serverOptionsReport, requestDeadlineMs);
+        const idleTimeoutShortOfDeadline = idleTimeoutHeldAtCeilingWarning(
+          active.name,
+          raw.serverOptionsReport,
+          requestDeadlineMs,
+        );
         if (idleTimeoutShortOfDeadline !== undefined) {
           system.log.warn(`[http] ${binding.host}:${binding.port}: ${idleTimeoutShortOfDeadline}`);
         }
@@ -591,12 +587,7 @@ export class HttpExtension implements Extension {
  * Returns that id for a non-`HttpError` throw, and `undefined` for an
  * `HttpError`, whose response is the handler's own.
  */
-function logRouteFailure(
-  log: Logger,
-  request: HttpRequest,
-  err: unknown,
-  elapsedMs: number,
-): RequestIdCorrelation | undefined {
+function logRouteFailure(log: Logger, request: HttpRequest, err: unknown, elapsedMs: number): RequestIdCorrelation | undefined {
   if (err instanceof HttpError) {
     log.debug(`[http] ${request.method} ${request.path} → ${err.status} (${elapsedMs} ms)`);
     return undefined;
@@ -634,7 +625,11 @@ function redirectPolicyOf(origins: ReadonlyArray<string>): RedirectPolicy {
   const normalised = new Set<string>();
   for (const entry of origins) {
     let parsed: URL | null = null;
-    try { parsed = new URL(entry); } catch { /* reported below */ }
+    try {
+      parsed = new URL(entry);
+    } catch {
+      /* reported below */
+    }
     if (
       parsed === null
       || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
@@ -642,7 +637,7 @@ function redirectPolicyOf(origins: ReadonlyArray<string>): RedirectPolicy {
     ) {
       throw new Error(
         `withAllowedRedirectOrigins: "${entry}" is not an origin — give scheme://host[:port] with no path, `
-        + 'for example "https://payments.example", or "*" to admit every target.',
+          + 'for example "https://payments.example", or "*" to admit every target.',
       );
     }
     normalised.add(parsed.origin);
@@ -700,7 +695,7 @@ function refusesRedirect(
   if (target !== null && (target.host === requestHost || policy.origins.has(target.origin))) return false;
   log.error(
     `[http] ${request.method} ${request.path} → 500: refused a ${response.status} off-origin redirect `
-    + '— build it with redirectExternal() or name its origin in withAllowedRedirectOrigins(...) if it is intended',
+      + '— build it with redirectExternal() or name its origin in withAllowedRedirectOrigins(...) if it is intended',
   );
   return true;
 }
@@ -803,20 +798,28 @@ function inertServerOptionsWarning(
   const sentences: string[] = [];
   if (inert.length > 0) {
     const one = inert.length === 1;
-    sentences.push(`${namedLeaves(inert)} ${one ? 'is' : 'are'} set, but the "${backendName}" backend reports ${one ? 'it' : 'them'} `
-      + `not in effect on this server, so ${one ? 'it bounds' : 'they bound'} nothing here.`);
+    sentences.push(
+      `${namedLeaves(inert)} ${one ? 'is' : 'are'} set, but the "${backendName}" backend reports ${one ? 'it' : 'them'} `
+        + `not in effect on this server, so ${one ? 'it bounds' : 'they bound'} nothing here.`,
+    );
   }
   if (http2Only.length > 0) {
     const one = http2Only.length === 1;
-    sentences.push(`${namedLeaves(http2Only)} ${one ? 'is' : 'are'} set, but the "${backendName}" backend holds ${one ? 'it' : 'them'} `
-      + `for HTTP/2 only on this server: a connection that negotiates HTTP/1.1 on the same port is not bounded by ${one ? 'it' : 'them'}.`);
+    sentences.push(
+      `${namedLeaves(http2Only)} ${one ? 'is' : 'are'} set, but the "${backendName}" backend holds ${one ? 'it' : 'them'} `
+        + `for HTTP/2 only on this server: a connection that negotiates HTTP/1.1 on the same port is not bounded by ${one ? 'it' : 'them'}.`,
+    );
   }
   if (http1Only.length > 0) {
     const one = http1Only.length === 1;
-    sentences.push(`${namedLeaves(http1Only)} ${one ? 'is' : 'are'} set, but the "${backendName}" backend holds ${one ? 'it' : 'them'} `
-      + `for HTTP/1.1 only on this server: a request that arrives over HTTP/2 on the same port is not bounded by ${one ? 'it' : 'them'}.`);
+    sentences.push(
+      `${namedLeaves(http1Only)} ${one ? 'is' : 'are'} set, but the "${backendName}" backend holds ${one ? 'it' : 'them'} `
+        + `for HTTP/1.1 only on this server: a request that arrives over HTTP/2 on the same port is not bounded by ${one ? 'it' : 'them'}.`,
+    );
   }
-  sentences.push(`The ${ConfigKeys.http.server.root} table in the configuration reference says which backend and runtime can hold each.`);
+  sentences.push(
+    `The ${ConfigKeys.http.server.root} table in the configuration reference says which backend and runtime can hold each.`,
+  );
   return sentences.join(' ');
 }
 
@@ -850,10 +853,12 @@ function idleTimeoutHeldAtCeilingWarning(
   const heldAtMs = report?.idleTimeoutHeldAtCeilingMs;
   if (heldAtMs === undefined) return undefined;
   const key = ConfigKeys.http.server.idleTimeout;
-  return `${key} is unset, so the "${backendName}" backend derived the idle timeout from this server's request deadline, `
+  return (
+    `${key} is unset, so the "${backendName}" backend derived the idle timeout from this server's request deadline, `
     + `${requestDeadlineMs} ms — and holds it at ${heldAtMs} ms, the most this runtime can hold, which is too short to cover it: `
     + `a handler that writes nothing for about that long is cut with no response before its 503. `
-    + `Shorten the deadline, or have such a handler write sooner; or set ${key} (withIdleTimeoutMs in code) to choose the bound yourself.`;
+    + `Shorten the deadline, or have such a handler write sooner; or set ${key} (withIdleTimeoutMs in code) to choose the bound yourself.`
+  );
 }
 
 /**
@@ -879,10 +884,12 @@ function idleTimeoutEarliestCutWarning(
   const earliestCutMs = report?.idleTimeoutEarliestCutMs;
   if (earliestCutMs === undefined || idleTimeoutMs === undefined) return undefined;
   const key = ConfigKeys.http.server.idleTimeout;
-  return `${key} is ${idleTimeoutMs} ms, and the "${backendName}" backend holds it as whole-connection inactivity on this runtime: `
+  return (
+    `${key} is ${idleTimeoutMs} ms, and the "${backendName}" backend holds it as whole-connection inactivity on this runtime: `
     + `a handler that writes nothing can be cut from ${earliestCutMs} ms on, before this server's request deadline, `
     + `${requestDeadlineMs} ms, has its 503 written — the client gets no response at all. `
-    + `Raise ${key} (withIdleTimeoutMs in code), leave it unset to have it derived from the deadline, or shorten the deadline.`;
+    + `Raise ${key} (withIdleTimeoutMs in code), leave it unset to have it derived from the deadline, or shorten the deadline.`
+  );
 }
 
 /**
@@ -924,8 +931,8 @@ export function readHttpBackendFromConfig(config: Config): HttpBackendName | und
     .otherwise(() => {
       throw new ConfigError(
         `${key} = "${name}" is not a known backend — `
-        + 'expected "native", "fastify", "express" or "hono".  For a backend of your own, '
-        + 'pass it to newServerAt(...).useBackend(...) instead.',
+          + 'expected "native", "fastify", "express" or "hono".  For a backend of your own, '
+          + 'pass it to newServerAt(...).useBackend(...) instead.',
       );
     });
 }
@@ -949,7 +956,11 @@ async function createHttpBackend(
   config: Config,
 ): Promise<HttpServerBackend> {
   return await match(name)
-    .with('native', async () => new (await import('./backend/NativeHttpBackend.js')).NativeHttpBackend(readNativeHttpBackendOptionsFromConfig(config)))
+    .with(
+      'native',
+      async () =>
+        new (await import('./backend/NativeHttpBackend.js')).NativeHttpBackend(readNativeHttpBackendOptionsFromConfig(config)),
+    )
     // Fastify alone takes TLS and HTTP/2 at construction — `Fastify({ https,
     // http2 })` — so the framework-built instance is handed the resolved
     // answer here.  A `useBackend(new FastifyBackend(…))` never reaches this
@@ -1111,7 +1122,4 @@ function httpTlsFromConfig(config: Config): HttpTlsOptionsType | undefined {
   });
 }
 
-export const HttpExtensionId: ExtensionId<HttpExtension> = extensionId(
-  'HttpExtension',
-  (system) => new HttpExtension(system),
-);
+export const HttpExtensionId: ExtensionId<HttpExtension> = extensionId('HttpExtension', (system) => new HttpExtension(system));

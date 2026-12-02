@@ -29,10 +29,7 @@ import { match, P } from 'ts-pattern';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import {
   InMemoryJournal,
   OBJECT_STORAGE_SNAPSHOT_PLUGIN_ID,
@@ -57,19 +54,25 @@ type Event = { kind: 'deposited' | 'withdrew'; amount: number };
 type State = { balance: number };
 
 class Account extends PersistentActor<Command, Event, State> {
-  constructor(readonly persistenceId: string) { super(); }
-  initialState(): State { return { balance: 0 }; }
+  constructor(readonly persistenceId: string) {
+    super();
+  }
+  initialState(): State {
+    return { balance: 0 };
+  }
   onEvent(s: State, e: Event): State {
-    return e.kind === 'deposited'
-      ? { balance: s.balance + e.amount }
-      : { balance: s.balance - e.amount };
+    return e.kind === 'deposited' ? { balance: s.balance + e.amount } : { balance: s.balance - e.amount };
   }
   // Snapshot every 3 events so we can see the object-storage writes
   // happen even on a short script.
-  snapshotPolicy() { return everyNEvents<State, Event>(3); }
+  snapshotPolicy() {
+    return everyNEvents<State, Event>(3);
+  }
   // Per-actor compression — overrides the plugin default.  Each actor
   // gets to pick its own algorithm without touching plugin registration.
-  override compression(): CompressionConfig { return { algorithm: 'zstd' }; }
+  override compression(): CompressionConfig {
+    return { algorithm: 'zstd' };
+  }
   // To enable client-side AES encryption per actor, return the override
   // below.  It encrypts this actor's snapshots and nothing else (#1430).
   // `encryption()` and `integrity()` on a `PersistentActor` protect its
@@ -89,7 +92,9 @@ class Account extends PersistentActor<Command, Event, State> {
   //     };
   //   }
   // Marker just to silence the unused-import lint for the type below.
-  protected _enc(): EncryptionConfig | undefined { return undefined; }
+  protected _enc(): EncryptionConfig | undefined {
+    return undefined;
+  }
   async onCommand(s: State, command: Command): Promise<void> {
     await match(command)
       .with({ kind: 'deposit', amount: P.number.gt(0) }, (c) => this.onDeposit(c))
@@ -103,14 +108,15 @@ class Account extends PersistentActor<Command, Event, State> {
   }
 
   private async onDeposit(c: DepositCommand): Promise<void> {
-    await this.persist({ kind: 'deposited', amount: c.amount },
-      (st) => this.reply({ balance: st.balance }));
+    await this.persist({ kind: 'deposited', amount: c.amount }, (st) => this.reply({ balance: st.balance }));
   }
 
   private async onWithdraw(s: State, c: WithdrawCommand): Promise<void> {
-    if (c.amount > s.balance) { this.reply(new Error('rejected')); return; }
-    await this.persist({ kind: 'withdrew', amount: c.amount },
-      (st) => this.reply({ balance: st.balance }));
+    if (c.amount > s.balance) {
+      this.reply(new Error('rejected'));
+      return;
+    }
+    await this.persist({ kind: 'withdrew', amount: c.amount }, (st) => this.reply({ balance: st.balance }));
   }
 
   private async onBalance(s: State): Promise<void> {
@@ -137,7 +143,9 @@ function pickBackend(): { spec: ObjectStorageBackendSpec; cleanup: () => void } 
           secretAccessKey: process.env.S3_SECRET_KEY ?? 'minioadmin',
         },
       },
-      cleanup: () => { /* MinIO bucket cleanup is up to the operator. */ },
+      cleanup: () => {
+        /* MinIO bucket cleanup is up to the operator. */
+      },
     };
   }
   if (mode === 's3') {
@@ -151,14 +159,22 @@ function pickBackend(): { spec: ObjectStorageBackendSpec; cleanup: () => void } 
         region: process.env.AWS_REGION ?? 'us-east-1',
         // No credentials → SDK default chain (env, profile, IAM role).
       },
-      cleanup: () => { /* live bucket — never auto-clean. */ },
+      cleanup: () => {
+        /* live bucket — never auto-clean. */
+      },
     };
   }
   // Default: ephemeral filesystem.
   const dir = mkdtempSync(join(tmpdir(), 'actor-ts-s3-example-'));
   return {
     spec: { kind: 'filesystem', dir },
-    cleanup: () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } },
+    cleanup: () => {
+      try {
+        rmSync(dir, { recursive: true, force: true });
+      } catch {
+        /* ignore */
+      }
+    },
   };
 }
 
@@ -173,10 +189,12 @@ async function main(): Promise<void> {
     // keeping its keys disjoint from the durable-state store's (#716).
     .withPrefix('env-prod/')
     .withKeepN(2)
-    .withCompression(compressionByPrefix({
-      default: { algorithm: 'gzip' },
-      'large/': { algorithm: 'zstd' },
-    }));
+    .withCompression(
+      compressionByPrefix({
+        default: { algorithm: 'gzip' },
+        'large/': { algorithm: 'zstd' },
+      }),
+    );
   // To enable client-side encryption, add to the chain above.  It covers
   // the snapshots, never the journal's events — see the note on `Account`:
   //   .withEncryption({
@@ -198,9 +216,11 @@ async function main(): Promise<void> {
     })
     .withPersistence({
       journal,
-      plugins: [async (persistence) => {
-        firstSnapshotStorage = await registerObjectStoragePlugins(persistence, snapshotPluginOptions);
-      }],
+      plugins: [
+        async (persistence) => {
+          firstSnapshotStorage = await registerObjectStoragePlugins(persistence, snapshotPluginOptions);
+        },
+      ],
     });
   const sys1 = ActorSystem.create('bank-s3', sys1Options);
   await sys1.whenReady();
@@ -217,9 +237,7 @@ async function main(): Promise<void> {
   await firstSnapshotStorage?.close();
 
   // --- second incarnation: recover from the same journal + snapshot bucket ---
-  const restartSnapshotPluginOptions = ObjectStoragePluginOptions.create()
-    .withBackend(spec)
-    .withPrefix('env-prod/');
+  const restartSnapshotPluginOptions = ObjectStoragePluginOptions.create().withBackend(spec).withPrefix('env-prod/');
   let restartSnapshotStorage: ObjectStoragePluginHandles | undefined;
   const sys2Options = ActorSystemOptions.create()
     .withConfig({
@@ -231,9 +249,11 @@ async function main(): Promise<void> {
     })
     .withPersistence({
       journal,
-      plugins: [async (persistence) => {
-        restartSnapshotStorage = await registerObjectStoragePlugins(persistence, restartSnapshotPluginOptions);
-      }],
+      plugins: [
+        async (persistence) => {
+          restartSnapshotStorage = await registerObjectStoragePlugins(persistence, restartSnapshotPluginOptions);
+        },
+      ],
     });
   const sys2 = ActorSystem.create('bank-s3-restart', sys2Options);
   await sys2.whenReady();

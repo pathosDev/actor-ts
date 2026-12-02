@@ -51,9 +51,9 @@ export class NewClusterRefusedError extends Error {
   ) {
     super(
       `bootstrap: this node has been a member of cluster "${systemName}" (formed by ${remembered.formedBy}, `
-      + `last up ${new Date(remembered.lastMembershipAt).toISOString()}) and found nobody to join — refusing to `
-      + 'form a new cluster beside it.  If the old cluster is really gone and a new one is wanted, start this '
-      + `node once with ${allowKey} = on.`,
+        + `last up ${new Date(remembered.lastMembershipAt).toISOString()}) and found nobody to join — refusing to `
+        + 'form a new cluster beside it.  If the old cluster is really gone and a new one is wanted, start this '
+        + `node once with ${allowKey} = on.`,
     );
     this.name = 'NewClusterRefusedError';
   }
@@ -68,7 +68,10 @@ export function formationPersistenceId(systemName: string): string {
 export class FormationMemory {
   private revision = 0;
 
-  constructor(private readonly store: DurableStateStore, private readonly systemName: string) {}
+  constructor(
+    private readonly store: DurableStateStore,
+    private readonly systemName: string,
+  ) {}
 
   /** The record, or `null` when this node has never been a member. */
   async read(): Promise<FormationRecord | null> {
@@ -98,12 +101,12 @@ export class FormationMemory {
     const record: FormationRecord = selfElected
       ? { epoch: (previous?.epoch ?? 0) + 1, formedAt: now, formedBy: args.selfAddress, lastMembershipAt: now }
       : {
-        epoch: previous?.epoch ?? 0,
-        // A rejoin of the cluster it already knew keeps that cluster's formation.
-        formedAt: previous !== null && previous.formedBy === args.formedBy ? previous.formedAt : now,
-        formedBy: args.formedBy,
-        lastMembershipAt: now,
-      };
+          epoch: previous?.epoch ?? 0,
+          // A rejoin of the cluster it already knew keeps that cluster's formation.
+          formedAt: previous !== null && previous.formedBy === args.formedBy ? previous.formedAt : now,
+          formedBy: args.formedBy,
+          lastMembershipAt: now,
+        };
     const written = await this.store.upsert(formationPersistenceId(this.systemName), this.revision, record);
     this.revision = written.revision;
     return record;

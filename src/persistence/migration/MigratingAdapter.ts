@@ -38,8 +38,7 @@ export function migratingAdapter<E>(
   }
   if (writeVersion > chain.currentVersion) {
     throw new Error(
-      `migratingAdapter writeVersion ${writeVersion} cannot exceed `
-      + `chain.currentVersion ${chain.currentVersion}`,
+      `migratingAdapter writeVersion ${writeVersion} cannot exceed ` + `chain.currentVersion ${chain.currentVersion}`,
     );
   }
   return {
@@ -66,8 +65,7 @@ export function migratingSnapshotAdapter<S>(
   }
   if (writeVersion > chain.currentVersion) {
     throw new Error(
-      `migratingSnapshotAdapter writeVersion ${writeVersion} cannot exceed `
-      + `chain.currentVersion ${chain.currentVersion}`,
+      `migratingSnapshotAdapter writeVersion ${writeVersion} cannot exceed ` + `chain.currentVersion ${chain.currentVersion}`,
     );
   }
   return {

@@ -26,15 +26,23 @@ describe('restart regressions', () => {
   test('terminate() settles when it races a parked restart — #1029', async () => {
     const kidStarted = { value: false };
     class Kid extends Actor<string> {
-      override preStart(): void { kidStarted.value = true; }
+      override preStart(): void {
+        kidStarted.value = true;
+      }
       override onReceive(): void {}
-      // The 60 ms is the fixture for the whole case: a child that stops slowly
-      // is what makes the parent's restart park long enough to race `terminate`.
-      override async postStop(): Promise<void> { await sleep(60); }
+      override async postStop(): Promise<void> {
+        // The 60 ms is the fixture for the whole case: a child that stops slowly
+        // is what makes the parent's restart park long enough to race `terminate`.
+        await sleep(60);
+      }
     }
     class Parent extends Actor<string> {
-      override preStart(): void { this.context.spawn(Kid, 'kid'); }
-      override onReceive(): void { throw new Error('boom'); }
+      override preStart(): void {
+        this.context.spawn(Kid, 'kid');
+      }
+      override onReceive(): void {
+        throw new Error('boom');
+      }
     }
 
     const system = ActorSystem.create('parked-restart-terminate', quiet());
@@ -63,11 +71,17 @@ describe('restart regressions', () => {
     // restart is complete.
     let routeeStarts = 0;
     class Routee extends Actor<string> {
-      override preStart(): void { routeeStarts++; }
-      override onReceive(): void { delivered++; }
+      override preStart(): void {
+        routeeStarts++;
+      }
+      override onReceive(): void {
+        delivered++;
+      }
     }
     class Failing extends Actor<string> {
-      override onReceive(): void { throw new Error('boom'); }
+      override onReceive(): void {
+        throw new Error('boom');
+      }
     }
     class Holder extends Actor<string> {
       private pool!: ActorRef<string>;
@@ -81,7 +95,10 @@ describe('restart regressions', () => {
         this.failing = this.context.spawn(Failing, 'failing');
       }
       override onReceive(message: string): void {
-        if (message === 'crash') { this.failing.tell('go'); return; }
+        if (message === 'crash') {
+          this.failing.tell('go');
+          return;
+        }
         this.pool.tell(message);
       }
     }
@@ -122,16 +139,19 @@ describe('restart regressions', () => {
   test('a retained child is resumed when its parent restarts — #1032', async () => {
     let delivered = 0;
     class Kid extends Actor<string> {
-      override onReceive(): void { delivered++; }
+      override onReceive(): void {
+        delivered++;
+      }
     }
     let parentStarts = 0;
     class Parent extends Actor<string> {
       private kid!: ActorRef<string>;
-      override stopChildrenOnRestart(): boolean { return false; }
+      override stopChildrenOnRestart(): boolean {
+        return false;
+      }
       override preStart(): void {
         parentStarts++;
-        this.kid = (this.context.child('kid').toNullable() as ActorRef<string> | null)
-          ?? this.context.spawn(Kid, 'kid');
+        this.kid = (this.context.child('kid').toNullable() as ActorRef<string> | null) ?? this.context.spawn(Kid, 'kid');
       }
       override onReceive(message: string): void {
         if (message === 'crash') throw new Error('boom');
@@ -174,15 +194,19 @@ describe('restart regressions', () => {
     }
     class Holder extends Actor<string> {
       private worker!: ActorRef<string>;
-      override stopChildrenOnRestart(): boolean { return false; }
+      override stopChildrenOnRestart(): boolean {
+        return false;
+      }
       override preStart(): void {
         starts++;
         // The recipe as published: adopt the survivor from the cell, never
         // from an instance field — `preStart` runs on a fresh instance.
-        this.worker = (this.context.child('worker').toNullable() as ActorRef<string> | null)
-          ?? this.context.spawn(Worker, 'worker');
+        this.worker =
+          (this.context.child('worker').toNullable() as ActorRef<string> | null) ?? this.context.spawn(Worker, 'worker');
       }
-      override onReceive(): void { throw new Error('boom'); }
+      override onReceive(): void {
+        throw new Error('boom');
+      }
     }
 
     const system = ActorSystem.create('optout-recipe', quiet());

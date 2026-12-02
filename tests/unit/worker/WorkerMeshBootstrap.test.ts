@@ -25,14 +25,18 @@ describe('runWorkerMeshNode', () => {
 });
 
 describe('isActorClass', () => {
-  class Plain extends Actor<never> { override onReceive(): void {} }
+  class Plain extends Actor<never> {
+    override onReceive(): void {}
+  }
 
   test('accepts a class that extends Actor, by inheritance', () => {
     expect(isActorClass(Plain)).toBe(true);
   });
 
   test('accepts a class with an onReceive on its prototype chain — a second copy of Actor from another bundle', () => {
-    class LooksLikeAnActorBase { onReceive(): void {} }
+    class LooksLikeAnActorBase {
+      onReceive(): void {}
+    }
     class FromAnotherBundle extends LooksLikeAnActorBase {}
     expect(isActorClass(FromAnotherBundle)).toBe(true);
   });

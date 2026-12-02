@@ -14,7 +14,7 @@ import {
  */
 export class D1SnapshotStore extends RelationalSnapshotStore {
   constructor(options: D1SnapshotStoreOptions = {}) {
-    const resolvedOptions = (options as D1SnapshotStoreOptionsType);
+    const resolvedOptions = options as D1SnapshotStoreOptionsType;
     new D1SnapshotStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'D1SnapshotStore',

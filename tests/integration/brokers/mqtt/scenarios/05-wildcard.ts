@@ -25,12 +25,12 @@ export const scenario: BrokerScenario<MqttContext> = {
       await new Promise((r) => setTimeout(r, 200));
 
       const publishes = [
-        `${base}/a/leaf`,       // matches +/leaf
-        `${base}/b/leaf`,       // matches +/leaf
-        `${base}/c/x/leaf`,     // does NOT match +/leaf (too deep)
-        `${base}/sensor/temp`,  // matches sensor/#
-        `${base}/sensor/x/y`,   // matches sensor/#
-        `${base}/other/x`,      // matches neither
+        `${base}/a/leaf`, // matches +/leaf
+        `${base}/b/leaf`, // matches +/leaf
+        `${base}/c/x/leaf`, // does NOT match +/leaf (too deep)
+        `${base}/sensor/temp`, // matches sensor/#
+        `${base}/sensor/x/y`, // matches sensor/#
+        `${base}/other/x`, // matches neither
       ];
       for (const t of publishes) {
         mqtt.tell({
@@ -40,8 +40,7 @@ export const scenario: BrokerScenario<MqttContext> = {
       }
       await new Promise((r) => setTimeout(r, 500));
 
-      await waitFor('+ inbox saw both /leaf publishes',
-        () => plusInbox.received.length >= 2, 5_000);
+      await waitFor('+ inbox saw both /leaf publishes', () => plusInbox.received.length >= 2, 5_000);
       const plusTopics = new Set(plusInbox.received.map((m) => m.topic));
       if (!plusTopics.has(`${base}/a/leaf`) || !plusTopics.has(`${base}/b/leaf`)) {
         throw new Error(`+ inbox missing expected topics: got ${[...plusTopics].join(', ')}`);
@@ -51,8 +50,7 @@ export const scenario: BrokerScenario<MqttContext> = {
         throw new Error(`+ inbox got the too-deep ${base}/c/x/leaf — wildcard scoping broken`);
       }
 
-      await waitFor('# inbox saw both sensor publishes',
-        () => hashInbox.received.length >= 2, 5_000);
+      await waitFor('# inbox saw both sensor publishes', () => hashInbox.received.length >= 2, 5_000);
       const hashTopics = new Set(hashInbox.received.map((m) => m.topic));
       if (!hashTopics.has(`${base}/sensor/temp`) || !hashTopics.has(`${base}/sensor/x/y`)) {
         throw new Error(`# inbox missing expected topics: got ${[...hashTopics].join(', ')}`);

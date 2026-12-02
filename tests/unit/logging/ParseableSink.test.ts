@@ -1,10 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { LogLevel } from '../../../src/Logger.js';
 import { ParseableSink, requestBodiesFor } from '../../../src/logging/ParseableSink.js';
-import {
-  PARSEABLE_MAX_REQUEST_BYTES,
-  ParseableSinkOptions,
-} from '../../../src/logging/ParseableSinkOptions.js';
+import { PARSEABLE_MAX_REQUEST_BYTES, ParseableSinkOptions } from '../../../src/logging/ParseableSinkOptions.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import type { FetchLike } from '../../../src/logging/HttpDelivery.js';
 import type { LogRecord } from '../../../src/logging/LogRecord.js';
@@ -35,9 +32,13 @@ const fetchFn: FetchLike = async (url, init) => {
 beforeEach(() => {
   captured = [];
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
 });
-afterEach(() => { console.error = originalError; });
+afterEach(() => {
+  console.error = originalError;
+});
 
 const baseOptions = { url: 'https://parseable.internal', stream: 'app-logs', fetchFn };
 
@@ -68,10 +69,12 @@ describe('ParseableSink request', () => {
 
   it('sends flat records with an RFC 3339 timestamp', async () => {
     const sink = new ParseableSink(baseOptions);
-    sink.write(record({
-      source: 'actor-ts://app/user/order',
-      fields: { tenant: 'acme', attempts: 3 },
-    }));
+    sink.write(
+      record({
+        source: 'actor-ts://app/user/order',
+        fields: { tenant: 'acme', attempts: 3 },
+      }),
+    );
     await sink.flush();
 
     expect(JSON.parse(captured[0]!.body)[0]).toEqual({
@@ -177,16 +180,20 @@ describe('ParseableSinkOptions', () => {
   });
 
   it('rejects an API key combined with basic auth', () => {
-    expect(() => new ParseableSink({
-      ...baseOptions, username: 'admin', password: 'secret', apiKey: 'key',
-    })).toThrow(/cannot be combined with basic-auth/);
+    expect(
+      () =>
+        new ParseableSink({
+          ...baseOptions,
+          username: 'admin',
+          password: 'secret',
+          apiKey: 'key',
+        }),
+    ).toThrow(/cannot be combined with basic-auth/);
   });
 
   it('rejects half a credential pair', () => {
-    expect(() => new ParseableSink({ ...baseOptions, username: 'admin' }))
-      .toThrow(/must be set together/);
-    expect(() => new ParseableSink({ ...baseOptions, password: 'secret' }))
-      .toThrow(/must be set together/);
+    expect(() => new ParseableSink({ ...baseOptions, username: 'admin' })).toThrow(/must be set together/);
+    expect(() => new ParseableSink({ ...baseOptions, password: 'secret' })).toThrow(/must be set together/);
   });
 
   // #1789: the rejected value of these two cross-field rules is a credential,
@@ -205,9 +212,15 @@ describe('ParseableSinkOptions', () => {
     expect(halfPair).toMatch(/must be set together/);
     expect(halfPair).not.toContain('hunter2');
 
-    const combined = messageOf(() => new ParseableSink({
-      ...baseOptions, username: 'admin', password: 'hunter2', apiKey: 'sk-live-1',
-    }));
+    const combined = messageOf(
+      () =>
+        new ParseableSink({
+          ...baseOptions,
+          username: 'admin',
+          password: 'hunter2',
+          apiKey: 'sk-live-1',
+        }),
+    );
     expect(combined).toMatch(/cannot be combined with basic-auth/);
     expect(combined).not.toContain('sk-live-1');
     expect(combined).not.toContain('hunter2');

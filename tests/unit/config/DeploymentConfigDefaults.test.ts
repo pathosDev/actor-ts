@@ -34,7 +34,9 @@ import { expectExactOptions } from '../../util/ExactOptions.js';
 
 /** An actor path built the way a cell builds one: a nameless root, then one name per level. */
 function actorPathOf(address: string): ActorPath {
-  return address.split('/').filter((name) => name !== '')
+  return address
+    .split('/')
+    .filter((name) => name !== '')
     .reduce((parent, name) => parent.child(name), new ActorPath('', null, 'deployment-test'));
 }
 
@@ -54,7 +56,11 @@ async function refusalOf(deployment: ConfigObject): Promise<ConfigError> {
     .withConfig({ 'actor-ts': { deployment } });
   let caught: unknown = null;
   let started: ActorSystem | null = null;
-  try { started = ActorSystem.create('deployment-refusal', options); } catch (error) { caught = error; }
+  try {
+    started = ActorSystem.create('deployment-refusal', options);
+  } catch (error) {
+    caught = error;
+  }
   // A system that started is the failure asserted below; it must not hold the runner open.
   await started?.terminate();
   expect(caught).toBeInstanceOf(ConfigError);
@@ -117,12 +123,15 @@ describe('readDeploymentFromConfig', () => {
     const directory = mkdtempSync(join(tmpdir(), 'actor-ts-deployment-'));
     try {
       const applicationConf = join(directory, 'application.conf');
-      writeFileSync(applicationConf, [
-        'actor-ts.deployment {',
-        '  "/user/x" { throughput = 4, mailbox-overflow = "reject" }',
-        '  "/user/file-only" { mailbox-capacity = 7 }',
-        '}',
-      ].join('\n'));
+      writeFileSync(
+        applicationConf,
+        [
+          'actor-ts.deployment {',
+          '  "/user/x" { throughput = 4, mailbox-overflow = "reject" }',
+          '  "/user/file-only" { mailbox-capacity = 7 }',
+          '}',
+        ].join('\n'),
+      );
       const config = Config.load({
         appConfPath: applicationConf,
         secretsConfPath: join(directory, 'no-secrets.conf'),
@@ -141,8 +150,7 @@ describe('readDeploymentFromConfig', () => {
   });
 
   test('a block that is not an object is refused, naming the key', () => {
-    expect(() => readDeploymentFromConfig(Config.parseString('actor-ts.deployment = 5')))
-      .toThrow(/actor-ts\.deployment/);
+    expect(() => readDeploymentFromConfig(Config.parseString('actor-ts.deployment = 5'))).toThrow(/actor-ts\.deployment/);
   });
 });
 

@@ -26,10 +26,7 @@
  * ourselves.
  */
 
-import {
-  type Logger as FrameworkLogger,
-  LogLevel,
-} from '../Logger.js';
+import { type Logger as FrameworkLogger, LogLevel } from '../Logger.js';
 import { LogContext, type LogContextData } from '../LogContext.js';
 import type { OtelLogsAdapterOptions, OtelLogsAdapterOptionsType } from './OtelLogsAdapterOptions.js';
 import { DEFAULT_OTEL_LOGGER_NAME } from './OtelLogsAdapterOptions.js';
@@ -54,13 +51,13 @@ export type OtelSeverityNumber = {
 };
 
 export type OtelLogRecord = {
-  readonly timestamp?: number;          // unix nanos OR ms (SDK normalises)
+  readonly timestamp?: number; // unix nanos OR ms (SDK normalises)
   readonly observedTimestamp?: number;
   readonly severityNumber?: number;
   readonly severityText?: string;
-  readonly body?: unknown;              // typically the log message string
+  readonly body?: unknown; // typically the log message string
   readonly attributes?: Record<string, unknown>;
-  readonly context?: unknown;           // OTel Context (optional — SDK extracts active span)
+  readonly context?: unknown; // OTel Context (optional — SDK extracts active span)
 };
 
 export interface OtelLoggerLike {
@@ -99,8 +96,7 @@ export type OtelLogsApiLike = {
 export function otelLogger(options: OtelLogsAdapterOptions): FrameworkLogger {
   const settings = options as OtelLogsAdapterOptionsType;
   const provider = settings.api.logs.getLoggerProvider();
-  const otelLog = settings.logger
-    ?? provider.getLogger(settings.loggerName ?? DEFAULT_OTEL_LOGGER_NAME, settings.loggerVersion);
+  const otelLog = settings.logger ?? provider.getLogger(settings.loggerName ?? DEFAULT_OTEL_LOGGER_NAME, settings.loggerVersion);
   const level = settings.level ?? LogLevel.Info;
   return new OtelLoggerImplementation(otelLog, settings.api.SeverityNumber, level, '', {});
 }
@@ -128,11 +124,16 @@ class OtelLoggerImplementation implements FrameworkLogger {
 
   private severityFor(level: LogLevel): { number: number; text: string } {
     switch (level) {
-      case LogLevel.Debug: return { number: this.severityNumber.DEBUG, text: 'DEBUG' };
-      case LogLevel.Info:  return { number: this.severityNumber.INFO,  text: 'INFO' };
-      case LogLevel.Warn:  return { number: this.severityNumber.WARN,  text: 'WARN' };
-      case LogLevel.Error: return { number: this.severityNumber.ERROR, text: 'ERROR' };
-      default:             return { number: this.severityNumber.INFO,  text: 'INFO' };
+      case LogLevel.Debug:
+        return { number: this.severityNumber.DEBUG, text: 'DEBUG' };
+      case LogLevel.Info:
+        return { number: this.severityNumber.INFO, text: 'INFO' };
+      case LogLevel.Warn:
+        return { number: this.severityNumber.WARN, text: 'WARN' };
+      case LogLevel.Error:
+        return { number: this.severityNumber.ERROR, text: 'ERROR' };
+      default:
+        return { number: this.severityNumber.INFO, text: 'INFO' };
     }
   }
 
@@ -172,19 +173,27 @@ class OtelLoggerImplementation implements FrameworkLogger {
     });
   }
 
-  debug(message: string, ...args: unknown[]): void { this.emit(LogLevel.Debug, message, args); }
-  info(message: string, ...args: unknown[]): void { this.emit(LogLevel.Info, message, args); }
-  warn(message: string, ...args: unknown[]): void { this.emit(LogLevel.Warn, message, args); }
-  error(message: string, ...args: unknown[]): void { this.emit(LogLevel.Error, message, args); }
+  debug(message: string, ...args: unknown[]): void {
+    this.emit(LogLevel.Debug, message, args);
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.emit(LogLevel.Info, message, args);
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.emit(LogLevel.Warn, message, args);
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.emit(LogLevel.Error, message, args);
+  }
 
   withSource(source: string): FrameworkLogger {
     return new OtelLoggerImplementation(this.otel, this.severityNumber, this.level, source, this.staticFields);
   }
 
   withFields(fields: LogContextData): FrameworkLogger {
-    return new OtelLoggerImplementation(
-      this.otel, this.severityNumber, this.level, this.source,
-      { ...this.staticFields, ...fields },
-    );
+    return new OtelLoggerImplementation(this.otel, this.severityNumber, this.level, this.source, {
+      ...this.staticFields,
+      ...fields,
+    });
   }
 }

@@ -26,14 +26,11 @@ import { systemGroupPath, type SystemGroup } from '../../internal/SystemPaths.js
  * except re-attaching before the previous attachment has finished going
  * away — so the actor tree normally reads `hub`, not `hub-2`.
  */
-export function freeActorName(
-  system: ActorSystem,
-  group: SystemGroup,
-  base: string,
-): string {
+export function freeActorName(system: ActorSystem, group: SystemGroup, base: string): string {
   const parentPath = systemGroupPath(system.name, group);
   const taken = new Set(
-    system._inspectTree()
+    system
+      ._inspectTree()
       .filter((cell) => cell.parentPath === parentPath)
       .map((cell) => cell.name),
   );

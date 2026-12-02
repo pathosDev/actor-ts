@@ -60,11 +60,14 @@ export const hostileEnvelopes: ReadonlyArray<HostileFrame> = [
   ['`to` null', { from: address(1).toJSON(), to: null, payload: { kind: 'ping' } }],
   // The regression #571 introduced: before `fromJSON` validated, this
   // constructed an address and was routed or dropped as unknown — never fatal.
-  ['`to.port` a string', {
-    from: address(1).toJSON(),
-    to: { systemName: 'sys', host: 'host', port: '2' },
-    payload: { kind: 'ping' },
-  }],
+  [
+    '`to.port` a string',
+    {
+      from: address(1).toJSON(),
+      to: { systemName: 'sys', host: 'host', port: '2' },
+      payload: { kind: 'ping' },
+    },
+  ],
   // `from` is what a broker's `withChannelSource` reads before the frame is
   // re-posted, and what the receiving `MessageChannelTransport` dereferences
   // after, so it is checked here too.
@@ -72,11 +75,14 @@ export const hostileEnvelopes: ReadonlyArray<HostileFrame> = [
   ['`from` null', { from: null, to: address(2).toJSON(), payload: { kind: 'ping' } }],
   // The mirror of the `to.port` row above, and the only entry no downstream
   // backstop absorbs — see the note on this table.
-  ['`from.port` a string', {
-    from: { systemName: 'sys', host: 'host', port: '1' },
-    to: address(2).toJSON(),
-    payload: { kind: 'ping' },
-  }],
+  [
+    '`from.port` a string',
+    {
+      from: { systemName: 'sys', host: 'host', port: '1' },
+      to: address(2).toJSON(),
+      payload: { kind: 'ping' },
+    },
+  ],
   // The row that is not a type confusion: `1e21` is a number, an integer and
   // positive, so the old rule admitted it — and `(1e21).toString()` is
   // `'1e+21'`, which `NodeAddress.parse` reads back with `parseInt` as port
@@ -85,11 +91,14 @@ export const hostileEnvelopes: ReadonlyArray<HostileFrame> = [
   // string `transportReachesCluster` compares against a member (#1515).
   // Appended rather than inserted: `tests/unit/worker/WorkerBroker.test.ts`
   // indexes three of the rows above by position.
-  ['`from.port` beyond the safe-integer range (#1515)', {
-    from: { systemName: 'sys', host: 'host', port: 1e21 },
-    to: address(2).toJSON(),
-    payload: { kind: 'ping' },
-  }],
+  [
+    '`from.port` beyond the safe-integer range (#1515)',
+    {
+      from: { systemName: 'sys', host: 'host', port: 1e21 },
+      to: address(2).toJSON(),
+      payload: { kind: 'ping' },
+    },
+  ],
 ];
 
 /**
@@ -116,20 +125,39 @@ export const hostileWirePayloads: ReadonlyArray<HostileFrame> = [
   ['a non-string `kind`', { kind: 42 }],
   ['`hello` without `self`', { kind: 'hello' }],
   ['`heartbeat` with a null `from`', { kind: 'heartbeat', from: null, seq: 1, ts: 0 }],
-  ['`heartbeat` with a non-numeric `seq`', {
-    kind: 'heartbeat', from: address(2).toJSON(), seq: 'soon', ts: 0,
-  }],
-  ['`gossip` with a member status outside the legal set (#563)', {
-    kind: 'gossip',
-    from: address(2).toJSON(),
-    sequence: 1,
-    members: [{ address: address(3).toJSON(), status: 'pwned', version: 1 }],
-  }],
-  ['`gossip` whose `members` is not an array', {
-    kind: 'gossip', from: address(2).toJSON(), sequence: 1, members: 'all of them',
-  }],
+  [
+    '`heartbeat` with a non-numeric `seq`',
+    {
+      kind: 'heartbeat',
+      from: address(2).toJSON(),
+      seq: 'soon',
+      ts: 0,
+    },
+  ],
+  [
+    '`gossip` with a member status outside the legal set (#563)',
+    {
+      kind: 'gossip',
+      from: address(2).toJSON(),
+      sequence: 1,
+      members: [{ address: address(3).toJSON(), status: 'pwned', version: 1 }],
+    },
+  ],
+  [
+    '`gossip` whose `members` is not an array',
+    {
+      kind: 'gossip',
+      from: address(2).toJSON(),
+      sequence: 1,
+      members: 'all of them',
+    },
+  ],
   ['`envelope` without a `to` path', { kind: 'envelope', to: null, from: null }],
-  ['`leave` whose `node.port` is a string', {
-    kind: 'leave', node: { systemName: 'sys', host: 'host', port: '3' },
-  }],
+  [
+    '`leave` whose `node.port` is a string',
+    {
+      kind: 'leave',
+      node: { systemName: 'sys', host: 'host', port: '3' },
+    },
+  ],
 ];

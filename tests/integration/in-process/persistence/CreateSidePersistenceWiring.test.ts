@@ -64,9 +64,7 @@ type Deferred = {
 };
 
 function quietOptions(): ActorSystemOptionsBuilder {
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 }
 
 const SELECTING_ALL_THREE: ConfigObject = {
@@ -100,7 +98,9 @@ function registerAll(persistence: PersistenceExtension, stores: Stores): void {
 
 function deferred(): Deferred {
   let resolve: () => void = () => {};
-  const promise = new Promise<void>((resolvePromise) => { resolve = resolvePromise; });
+  const promise = new Promise<void>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
   return { promise, resolve };
 }
 
@@ -240,7 +240,13 @@ describe('plug-ins passed through withPersistence', () => {
 
   test('a plug-in is handed the extension the system answers with', async () => {
     let handed: PersistenceExtension | undefined;
-    const systemOptions = quietOptions().withPersistence({ plugins: [(persistence) => { handed = persistence; }] });
+    const systemOptions = quietOptions().withPersistence({
+      plugins: [
+        (persistence) => {
+          handed = persistence;
+        },
+      ],
+    });
     const system = ActorSystem.create('create-side-handed', systemOptions);
     try {
       expect(handed).toBe(system.extension(PersistenceExtensionId));
@@ -255,9 +261,17 @@ describe('plug-ins passed through withPersistence', () => {
     const second = new InMemoryJournal();
     const systemOptions = selectingAllThree().withPersistence({
       plugins: [
-        (persistence) => { calls.push('first'); persistence.registerJournal(JOURNAL_ID, () => first); },
-        (persistence) => { calls.push('second'); persistence.registerJournal(JOURNAL_ID, () => second); },
-        () => { calls.push('third'); },
+        (persistence) => {
+          calls.push('first');
+          persistence.registerJournal(JOURNAL_ID, () => first);
+        },
+        (persistence) => {
+          calls.push('second');
+          persistence.registerJournal(JOURNAL_ID, () => second);
+        },
+        () => {
+          calls.push('third');
+        },
       ],
     });
     const system = ActorSystem.create('create-side-order', systemOptions);
@@ -341,7 +355,14 @@ describe('a plug-in that fails', () => {
     const cause = new Error('the connection string names no host');
     let laterRan = false;
     const systemOptions = quietOptions().withPersistence({
-      plugins: [() => { throw cause; }, () => { laterRan = true; }],
+      plugins: [
+        () => {
+          throw cause;
+        },
+        () => {
+          laterRan = true;
+        },
+      ],
     });
 
     expect(await thrownByCreate('create-side-throws', systemOptions)).toBe(cause);
@@ -350,17 +371,26 @@ describe('a plug-in that fails', () => {
 
   test('a promise an earlier plug-in returned is not reported unhandled when a later one throws', async () => {
     const unhandled: unknown[] = [];
-    const onUnhandled = (reason: unknown): void => { unhandled.push(reason); };
+    const onUnhandled = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
     process.on('unhandledRejection', onUnhandled);
     try {
       const cause = new Error('the second plug-in is misconfigured');
       const systemOptions = quietOptions().withPersistence({
-        plugins: [() => Promise.reject(new Error('the first plug-in failed its probe')), () => { throw cause; }],
+        plugins: [
+          () => Promise.reject(new Error('the first plug-in failed its probe')),
+          () => {
+            throw cause;
+          },
+        ],
       });
       expect(await thrownByCreate('create-side-throws-after-promise', systemOptions)).toBe(cause);
       // One macrotask turn, because the rejection tracker reports once the
       // microtask queue has drained — not a wait for anything to happen.
-      await new Promise<void>((resolve) => { setImmediate(resolve); });
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
     } finally {
       process.off('unhandledRejection', onUnhandled);
     }
@@ -369,7 +399,13 @@ describe('a plug-in that fails', () => {
 
   test('one whose promise rejects fails the startup: whenReady rejects and the system goes down', async () => {
     const cause = new Error('zstd is not installed');
-    const systemOptions = quietOptions().withPersistence({ plugins: [async () => { throw cause; }] });
+    const systemOptions = quietOptions().withPersistence({
+      plugins: [
+        async () => {
+          throw cause;
+        },
+      ],
+    });
     const system = ActorSystem.create('create-side-rejects', systemOptions);
     try {
       // Registered before the first phase has had a chance to run: `create`
@@ -523,7 +559,11 @@ describe('a store set in code over one the selected plug-in built', () => {
   test('stays through a later registration of the selected id, on every axis', async () => {
     const built = freshStores();
     const systemOptions = selectingAllThree().withPersistence({
-      plugins: [(persistence) => { registerAll(persistence, built); }],
+      plugins: [
+        (persistence) => {
+          registerAll(persistence, built);
+        },
+      ],
     });
     const system = ActorSystem.create('create-side-set-over-built', systemOptions);
     try {
@@ -552,7 +592,11 @@ describe('a store set in code over one the selected plug-in built', () => {
   test('configure() keeps its stores the same way', async () => {
     const built = freshStores();
     const systemOptions = selectingAllThree().withPersistence({
-      plugins: [(persistence) => { registerAll(persistence, built); }],
+      plugins: [
+        (persistence) => {
+          registerAll(persistence, built);
+        },
+      ],
     });
     const system = ActorSystem.create('create-side-configured-over-built', systemOptions);
     try {
@@ -577,7 +621,11 @@ describe('a store set in code over one the selected plug-in built', () => {
   test('the selected snapshot store, wrapped in a CachedSnapshotStore and set back, stays the wrapper', async () => {
     const built = freshStores();
     const systemOptions = selectingAllThree().withPersistence({
-      plugins: [(persistence) => { registerAll(persistence, built); }],
+      plugins: [
+        (persistence) => {
+          registerAll(persistence, built);
+        },
+      ],
     });
     const system = ActorSystem.create('create-side-wrapped-over-built', systemOptions);
     const cache = new InMemoryCache();

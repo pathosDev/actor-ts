@@ -15,7 +15,14 @@ import { Status, type HttpRequest, type HttpResponse } from '../../../../src/htt
  * now says exactly that instead of running the handler twice.
  */
 
-const request: HttpRequest = { method: 'POST', path: '/exports', headers: { 'idempotency-key': 'k1' }, query: {}, params: {}, body: null };
+const request: HttpRequest = {
+  method: 'POST',
+  path: '/exports',
+  headers: { 'idempotency-key': 'k1' },
+  query: {},
+  params: {},
+  body: null,
+};
 
 function streamOf(text: string): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -32,8 +39,7 @@ function serialisingCache(): Cache {
   return new Proxy(inner, {
     get(target, property, receiver) {
       if (property === 'set') {
-        return (key: string, value: unknown, ttlMs?: number) =>
-          target.set(key, JSON.parse(JSON.stringify(value)), ttlMs);
+        return (key: string, value: unknown, ttlMs?: number) => target.set(key, JSON.parse(JSON.stringify(value)), ttlMs);
       }
       const member = Reflect.get(target, property, receiver);
       return typeof member === 'function' ? member.bind(target) : member;
@@ -41,7 +47,10 @@ function serialisingCache(): Cache {
   }) as Cache;
 }
 
-for (const [label, makeCache] of [['InMemoryCache', () => new InMemoryCache()], ['a serialising cache', serialisingCache]] as const) {
+for (const [label, makeCache] of [
+  ['InMemoryCache', () => new InMemoryCache()],
+  ['a serialising cache', serialisingCache],
+] as const) {
   describe(`idempotent over ${label}: a streamed response is never replayed as a success (#1308)`, () => {
     test('the first answer is the stream, untouched', async () => {
       const handler = idempotent({ cache: makeCache() })(

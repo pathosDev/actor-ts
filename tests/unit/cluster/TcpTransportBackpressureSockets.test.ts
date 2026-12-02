@@ -83,7 +83,9 @@ async function connectedPair(outboundQueueSize: number): Promise<{
   await acceptor.start();
   dialler.send(acceptorAddress, envelope(-1));
   await awaitCondition(() => acceptor.peers().some((peer) => peer.equals(diallerAddress)), {
-    timeoutMs: 5_000, intervalMs: 10, label: 'the acceptor holds the dialler as a peer',
+    timeoutMs: 5_000,
+    intervalMs: 10,
+    label: 'the acceptor holds the dialler as a peer',
   });
   return { dialler, acceptor, diallerAddress, received, acceptorLog, diallerLog };
 }
@@ -96,7 +98,9 @@ describe('TcpTransport under back-pressure on real sockets (#931)', () => {
     for (let seq = 0; seq < count; seq++) acceptor.send(diallerAddress, envelope(seq));
 
     await awaitCondition(() => received.length === count, {
-      timeoutMs: 20_000, intervalMs: 20, label: `all ${count} frames arrived`,
+      timeoutMs: 20_000,
+      intervalMs: 20,
+      label: `all ${count} frames arrived`,
     });
     expect(received.map((frame) => frame.seq)).toEqual(Array.from({ length: count }, (_, i) => i));
     expect(received.every((frame) => frame.intact)).toBe(true);
@@ -110,13 +114,16 @@ describe('TcpTransport under back-pressure on real sockets (#931)', () => {
     for (let seq = 0; seq < count; seq++) acceptor.send(diallerAddress, envelope(seq));
 
     // Wait for the drain to report the episode, then prove the link still works.
-    await awaitCondition(
-      () => acceptorLog.records.some((record) => record.message.includes('drained;')),
-      { timeoutMs: 20_000, intervalMs: 20, label: 'the send buffer drained' },
-    );
+    await awaitCondition(() => acceptorLog.records.some((record) => record.message.includes('drained;')), {
+      timeoutMs: 20_000,
+      intervalMs: 20,
+      label: 'the send buffer drained',
+    });
     acceptor.send(diallerAddress, envelope(count));
     await awaitCondition(() => received.at(-1)?.seq === count, {
-      timeoutMs: 10_000, intervalMs: 20, label: 'a frame sent after the drain arrived',
+      timeoutMs: 10_000,
+      intervalMs: 20,
+      label: 'a frame sent after the drain arrived',
     });
 
     const sequences = received.map((frame) => frame.seq);

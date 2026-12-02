@@ -56,9 +56,13 @@ class SimpleCancellable implements Cancellable {
    * false, `cancel()` claims to have cancelled something that already ran,
    * and per-actor timer maps keyed on these never shed an entry (#642).
    */
-  _settle(): void { this._settled = true; }
+  _settle(): void {
+    this._settled = true;
+  }
 
-  get isCancelled(): boolean { return this._settled; }
+  get isCancelled(): boolean {
+    return this._settled;
+  }
 }
 
 /**
@@ -87,9 +91,13 @@ export interface HostTimers {
  */
 const runtimeHostTimers: HostTimers = {
   setTimeout: (callback, delayMs) => setTimeout(callback, delayMs),
-  clearTimeout: (handle) => { clearTimeout(handle as ReturnType<typeof setTimeout>); },
+  clearTimeout: (handle) => {
+    clearTimeout(handle as ReturnType<typeof setTimeout>);
+  },
   setInterval: (callback, intervalMs) => setInterval(callback, intervalMs),
-  clearInterval: (handle) => { clearInterval(handle as ReturnType<typeof setInterval>); },
+  clearInterval: (handle) => {
+    clearInterval(handle as ReturnType<typeof setInterval>);
+  },
 };
 
 /** `handle`, after asking the runtime not to stay alive for it alone. */
@@ -110,9 +118,13 @@ function unreferenced<T>(handle: T): T {
  */
 export const unreferencedHostTimers: HostTimers = {
   setTimeout: (callback, delayMs) => unreferenced(setTimeout(callback, delayMs)),
-  clearTimeout: (handle) => { clearTimeout(handle as ReturnType<typeof setTimeout>); },
+  clearTimeout: (handle) => {
+    clearTimeout(handle as ReturnType<typeof setTimeout>);
+  },
   setInterval: (callback, intervalMs) => unreferenced(setInterval(callback, intervalMs)),
-  clearInterval: (handle) => { clearInterval(handle as ReturnType<typeof setInterval>); },
+  clearInterval: (handle) => {
+    clearInterval(handle as ReturnType<typeof setInterval>);
+  },
 };
 
 /**
@@ -155,7 +167,9 @@ class ChainedTimeout implements Cancellable {
     return true;
   }
 
-  get isCancelled(): boolean { return this.settled; }
+  get isCancelled(): boolean {
+    return this.settled;
+  }
 
   private armNextLink(): void {
     const linkMs = Math.min(this.remainingMs, MAX_TIMER_DELAY_MS);
@@ -237,7 +251,9 @@ export class Scheduler implements Clock {
    * The wall clock.  `ManualScheduler` overrides it with virtual time, which is
    * what makes handing a component `system.clock` enough to make it testable.
    */
-  now(): number { return Date.now(); }
+  now(): number {
+    return Date.now();
+  }
 
   /**
    * Does time here move only when someone advances it?
@@ -255,7 +271,9 @@ export class Scheduler implements Clock {
    * bypassing the scheduler restores the figure exactly, which is what isolates
    * the cost to this path rather than to the lookup that reaches it.
    */
-  get isVirtual(): boolean { return false; }
+  get isVirtual(): boolean {
+    return false;
+  }
 
   /**
    * Where a scheduled task that threw is reported.  Optional so that a
@@ -286,12 +304,7 @@ export class Scheduler implements Clock {
    * function task: a ref whose `tell` throws is reported through {@link onError},
    * not thrown out of the timer callback (#1212).
    */
-  scheduleOnce<T>(
-    delayMs: number,
-    target: ActorRef<T>,
-    message: T,
-    sender: ActorRef | null = null,
-  ): Cancellable {
+  scheduleOnce<T>(delayMs: number, target: ActorRef<T>, message: T, sender: ActorRef | null = null): Cancellable {
     return this.oneShot(delayMs, () => this.runGuarded(() => target.tell(message, sender)));
   }
 
@@ -315,11 +328,7 @@ export class Scheduler implements Clock {
     return this.fixedRate(initialDelayMs, intervalMs, () => this.runGuarded(() => target.tell(message, sender)));
   }
 
-  scheduleAtFixedRateFunction(
-    initialDelayMs: number,
-    intervalMs: number,
-    task: () => void,
-  ): Cancellable {
+  scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     return this.fixedRate(initialDelayMs, intervalMs, () => this.runGuarded(task));
   }
 
@@ -437,7 +446,10 @@ export class Scheduler implements Clock {
     if (delayMs > MAX_TIMER_DELAY_MS) return this.chainedOneShot(delayMs, run);
     let handle: ReturnType<typeof setTimeout> | null = null;
     const cancellable = this.track(() => {
-      if (handle !== null) { clearTimeout(handle); handle = null; }
+      if (handle !== null) {
+        clearTimeout(handle);
+        handle = null;
+      }
     });
     handle = setTimeout(() => {
       handle = null;
@@ -456,8 +468,14 @@ export class Scheduler implements Clock {
     let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
     let intervalHandle: ReturnType<typeof setInterval> | null = null;
     const cancellable = this.track(() => {
-      if (timeoutHandle !== null) { clearTimeout(timeoutHandle); timeoutHandle = null; }
-      if (intervalHandle !== null) { clearInterval(intervalHandle); intervalHandle = null; }
+      if (timeoutHandle !== null) {
+        clearTimeout(timeoutHandle);
+        timeoutHandle = null;
+      }
+      if (intervalHandle !== null) {
+        clearInterval(intervalHandle);
+        intervalHandle = null;
+      }
     });
     timeoutHandle = setTimeout(() => {
       timeoutHandle = null;
@@ -491,13 +509,20 @@ export class Scheduler implements Clock {
   private chainedOneShot(delayMs: number, run: () => void): Cancellable {
     let chain: Cancellable | null = null;
     const cancellable = this.track(() => {
-      if (chain !== null) { chain.cancel(); chain = null; }
+      if (chain !== null) {
+        chain.cancel();
+        chain = null;
+      }
     });
-    chain = armChainedTimeout(() => {
-      chain = null;
-      this.settle(cancellable);
-      if (!this._cancelled) this.fireCleared(run);
-    }, delayMs, this.hostTimers);
+    chain = armChainedTimeout(
+      () => {
+        chain = null;
+        this.settle(cancellable);
+        if (!this._cancelled) this.fireCleared(run);
+      },
+      delayMs,
+      this.hostTimers,
+    );
     return cancellable;
   }
 
@@ -519,8 +544,14 @@ export class Scheduler implements Clock {
     let chain: Cancellable | null = null;
     let intervalHandle: unknown = null;
     const cancellable = this.track(() => {
-      if (chain !== null) { chain.cancel(); chain = null; }
-      if (intervalHandle !== null) { hostTimers.clearInterval(intervalHandle); intervalHandle = null; }
+      if (chain !== null) {
+        chain.cancel();
+        chain = null;
+      }
+      if (intervalHandle !== null) {
+        hostTimers.clearInterval(intervalHandle);
+        intervalHandle = null;
+      }
     });
     const tick = (): void => {
       chain = null;

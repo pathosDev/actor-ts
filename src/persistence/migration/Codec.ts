@@ -121,11 +121,7 @@ export function zodCodec<T>(schema: ParserLike<T>, name = 'zod'): Codec<T> {
  * Handy when you want validation on top of a structural transform
  * (e.g. `composeCodecs(camelCaseCodec, zodCodec(schema))`).
  */
-export function composeCodecs<A, B>(
-  first: Codec<A>,
-  second: Codec<B>,
-  name?: string,
-): Codec<A> {
+export function composeCodecs<A, B>(first: Codec<A>, second: Codec<B>, name?: string): Codec<A> {
   return {
     name: name ?? `${first.name ?? 'a'}>>${second.name ?? 'b'}`,
     encode: (a: A): unknown => second.encode(first.encode(a) as B),
@@ -167,18 +163,19 @@ export function serializerCodec<T>(serializer: Serializer<T>, name?: string): Co
   const codecName = name ?? `serializer:${serializer.name}`;
   return {
     name: codecName,
-    encode: (value: T): unknown => ({
-      serializerId: serializer.id,
-      manifest: serializer.manifest(value),
-      bytes: serializer.toBinary(value),
-    } satisfies SerializedValue),
+    encode: (value: T): unknown =>
+      ({
+        serializerId: serializer.id,
+        manifest: serializer.manifest(value),
+        bytes: serializer.toBinary(value),
+      }) satisfies SerializedValue,
     decode: (wire: unknown): T => {
       const frame = serializedValue(wire, codecName);
       if (frame.serializerId !== serializer.id) {
         throw new SerializationError(
           `${codecName}: payload was written by serializer id ${frame.serializerId}`
-          + `${frame.manifest ? ` (manifest '${frame.manifest}')` : ''}, but this codec holds`
-          + ` '${serializer.name}' (id ${serializer.id})`,
+            + `${frame.manifest ? ` (manifest '${frame.manifest}')` : ''}, but this codec holds`
+            + ` '${serializer.name}' (id ${serializer.id})`,
         );
       }
       return serializer.fromBinary(frame.bytes, frame.manifest);
@@ -198,9 +195,7 @@ function serializedValue(wire: unknown, codecName: string): SerializedValue {
   }
   const candidate = wire as Record<string, unknown>;
   if (typeof candidate['serializerId'] !== 'number' || !(candidate['bytes'] instanceof Uint8Array)) {
-    throw new SerializationError(
-      `${codecName}: payload is not a serialized frame — expected {serializerId, manifest, bytes}`,
-    );
+    throw new SerializationError(`${codecName}: payload is not a serialized frame — expected {serializerId, manifest, bytes}`);
   }
   return {
     serializerId: candidate['serializerId'],

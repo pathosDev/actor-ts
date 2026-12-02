@@ -1,11 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { DEFAULT_WEBSOCKET_MAX_FRAME_BYTES } from '../../../../src/http/Constants.js';
-import {
-  frameByteLength,
-  normalizeInbound,
-  utf8ByteLength,
-  type WebsocketFrame,
-} from '../../../../src/http/websocket/Types.js';
+import { frameByteLength, normalizeInbound, utf8ByteLength, type WebsocketFrame } from '../../../../src/http/websocket/Types.js';
 
 describe('utf8ByteLength', () => {
   test('ASCII is one byte per char', () => {

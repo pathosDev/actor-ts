@@ -24,10 +24,7 @@ import { Actor } from '../../../src/Actor.js';
 import type { ActorRef } from '../../../src/ActorRef.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
-import {
-  MAX_LOGGED_WIRE_KIND_LENGTH,
-  MAX_REPORTED_UNCLAIMED_WIRE_KINDS,
-} from '../../../src/cluster/Constants.js';
+import { MAX_LOGGED_WIRE_KIND_LENGTH, MAX_REPORTED_UNCLAIMED_WIRE_KINDS } from '../../../src/cluster/Constants.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
 import { DistributedPubSubId } from '../../../src/cluster/pubsub/index.js';
@@ -90,14 +87,14 @@ async function bystanderPeer(name: string, port: number): Promise<InMemoryTransp
 }
 
 function countFor(registry: MetricsRegistry, className: string): number {
-  return registry.collect()
+  return registry
+    .collect()
     .filter((s) => s.name === 'actor_unhandled_total' && s.labels['class'] === className)
     .reduce((total, sample) => total + sample.value, 0);
 }
 
 const warningsMentioning = (node: Node, needle: string): string[] =>
-  node.log.records.filter((r) => r.level === 'warn' && r.message.includes(needle))
-    .map((r) => r.message);
+  node.log.records.filter((r) => r.level === 'warn' && r.message.includes(needle)).map((r) => r.message);
 
 describe('Cluster — a wire frame no handler claimed (#1178)', () => {
   test('every frame is counted, and the kind is named once', async () => {
@@ -157,11 +154,9 @@ describe('Cluster — a wire frame no handler claimed (#1178)', () => {
     // The counter is deliberately not capped with the log — suppressing the
     // rate signal is #1179's business, not this one's.
     expect(countFor(receiver.registry, 'Cluster')).toBe(sent);
-    expect(warningsMentioning(receiver, 'no handler for wire frame'))
-      .toHaveLength(MAX_REPORTED_UNCLAIMED_WIRE_KINDS);
+    expect(warningsMentioning(receiver, 'no handler for wire frame')).toHaveLength(MAX_REPORTED_UNCLAIMED_WIRE_KINDS);
     // And the last line it does emit says it is the last one.
-    expect(warningsMentioning(receiver, 'further ones are counted but not named'))
-      .toHaveLength(1);
+    expect(warningsMentioning(receiver, 'further ones are counted but not named')).toHaveLength(1);
   });
 
   test('the kind is escaped and clipped before it is logged or remembered', async () => {
@@ -189,10 +184,8 @@ describe('Cluster — a wire frame no handler claimed (#1178)', () => {
     expect(lines.some((line) => line.includes('\n'))).toBe(false);
     expect(lines.some((line) => line.includes('benign\\u000a'))).toBe(true);
     // And the long one is clipped rather than printed whole.
-    expect(lines.some((line) => line.includes(`${'x'.repeat(MAX_LOGGED_WIRE_KIND_LENGTH)}…'`)))
-      .toBe(true);
-    expect(lines.some((line) => line.includes('x'.repeat(MAX_LOGGED_WIRE_KIND_LENGTH + 1))))
-      .toBe(false);
+    expect(lines.some((line) => line.includes(`${'x'.repeat(MAX_LOGGED_WIRE_KIND_LENGTH)}…'`))).toBe(true);
+    expect(lines.some((line) => line.includes('x'.repeat(MAX_LOGGED_WIRE_KIND_LENGTH + 1)))).toBe(false);
   });
 
   test('a registered handler still runs, and is neither counted nor warned about', async () => {
@@ -203,7 +196,9 @@ describe('Cluster — a wire frame no handler claimed (#1178)', () => {
     const to = address('wire-registered', 53_931);
 
     const seen: string[] = [];
-    receiver.cluster._onWire('an-extensions-frame', (message) => { seen.push(message.kind); });
+    receiver.cluster._onWire('an-extensions-frame', (message) => {
+      seen.push(message.kind);
+    });
     sender.send(to, { kind: 'an-extensions-frame' } as never);
 
     await awaitCondition(() => seen.length === 1, {
@@ -227,7 +222,7 @@ describe('cluster actors that used to drop in silence (#1178)', () => {
 
     mediator.tell({ kind: 'pubsub-from-the-future' } as never);
 
-    const letter = await node.probe.receiveOne(1_000) as DeadLetter;
+    const letter = (await node.probe.receiveOne(1_000)) as DeadLetter;
     expect(letter.message).toEqual({ kind: 'pubsub-from-the-future' });
     expect(letter.recipient.path.toString()).toBe(mediator.path.toString());
     expect(warningsMentioning(node, 'pubsub-from-the-future')).toHaveLength(1);
@@ -236,9 +231,7 @@ describe('cluster actors that used to drop in silence (#1178)', () => {
 
   test('the singleton manager keeps its warn and now dead-letters the message too', async () => {
     const node = await startNode('singleton-unhandled', 53_951);
-    const singletonOptions = StartSingletonOptions.create<string>()
-      .withTypeName('echo')
-      .withActor(Echo);
+    const singletonOptions = StartSingletonOptions.create<string>().withTypeName('echo').withActor(Echo);
     node.cluster.singleton.start(singletonOptions);
     const manager = node.cluster.singleton.managerFor('echo').toNullable() as ActorRef;
     expect(manager).not.toBeNull();
@@ -246,7 +239,7 @@ describe('cluster actors that used to drop in silence (#1178)', () => {
 
     manager.tell({ kind: 'singleton.FromTheFuture' } as never);
 
-    const letter = await node.probe.receiveOne(1_000) as DeadLetter;
+    const letter = (await node.probe.receiveOne(1_000)) as DeadLetter;
     expect(letter.message).toEqual({ kind: 'singleton.FromTheFuture' });
     expect(letter.recipient.path.toString()).toBe(manager.path.toString());
     expect(warningsMentioning(node, 'singleton manager: dropping')).toHaveLength(1);
@@ -255,5 +248,7 @@ describe('cluster actors that used to drop in silence (#1178)', () => {
 });
 
 class Echo extends Actor<string> {
-  override onReceive(_message: string): void { /* the singleton needs a body, not a behaviour */ }
+  override onReceive(_message: string): void {
+    /* the singleton needs a body, not a behaviour */
+  }
 }

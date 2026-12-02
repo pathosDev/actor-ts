@@ -139,13 +139,15 @@ type StoredEntry = CachedResponse | ClaimToken | LegacyInFlightMarker;
  * handler to run — is exactly what it will try first.
  */
 const HANDLER_FAILED_BODY = {
-  error: 'an earlier request with this idempotency-key failed after it may have applied side effects; '
+  error:
+    'an earlier request with this idempotency-key failed after it may have applied side effects; '
     + 'it is not run again — reconcile, then retry with a new key',
 } as const;
 
 /** The body a retry gets when the original response was a stream (#1308). */
 const STREAMED_RESPONSE_BODY = {
-  error: 'an earlier request with this idempotency-key succeeded, but its response was a stream, '
+  error:
+    'an earlier request with this idempotency-key succeeded, but its response was a stream, '
     + 'which cannot be replayed; it is not run again — fetch the result another way, or retry with a new key',
 } as const;
 
@@ -346,7 +348,7 @@ function keyRejectionReason(value: string, maxLength: number): string | undefine
   }
   for (let i = 0; i < value.length; i++) {
     const charCode = value.charCodeAt(i);
-    if (charCode <= 0x20 || charCode === 0x7F) {
+    if (charCode <= 0x20 || charCode === 0x7f) {
       return `contains a control character or space at index ${i} (charCode=${charCode})`;
     }
   }

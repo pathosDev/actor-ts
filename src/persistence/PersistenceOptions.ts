@@ -128,12 +128,14 @@ export type EncryptionConfig =
   | { readonly mode: 'none' }
   | { readonly mode: 'sse-s3' }
   | { readonly mode: 'sse-kms'; readonly kmsKeyId: string }
-  | { readonly mode: 'client-aes256-gcm';
-      readonly masterKey: Uint8Array;       // 32 bytes — single-key shorthand (version 0)
-      readonly info: string;                // HKDF "info" string — deployment-specific, see above
+  | {
+      readonly mode: 'client-aes256-gcm';
+      readonly masterKey: Uint8Array; // 32 bytes — single-key shorthand (version 0)
+      readonly info: string; // HKDF "info" string — deployment-specific, see above
     }
-  | { readonly mode: 'client-aes256-gcm';
-      readonly masterKeys: MasterKeyRing;   // multi-version (rotation)
+  | {
+      readonly mode: 'client-aes256-gcm';
+      readonly masterKeys: MasterKeyRing; // multi-version (rotation)
       readonly info: string;
     };
 

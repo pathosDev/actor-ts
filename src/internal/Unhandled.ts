@@ -33,10 +33,13 @@ import { classNameOf } from '../util/ClassName.js';
 export function countUnhandled(system: ActorSystem, className: string): void {
   const metrics = system._metricsRegistry;
   if (metrics === null) return;
-  metrics.counter(
-    'actor_unhandled_total', { class: className },
-    { help: 'Cumulative count of messages an actor was handed and declined.' },
-  ).inc();
+  metrics
+    .counter(
+      'actor_unhandled_total',
+      { class: className },
+      { help: 'Cumulative count of messages an actor was handed and declined.' },
+    )
+    .inc();
 }
 
 /**
@@ -111,7 +114,7 @@ export function recordUnhandled(
     // expensive half of this function, and the switch is off by default.
     system.log.debug(
       `unhandled message at ${recipient.path.toString()}: ${classNameOf(message)}`
-      + (sender === null ? '' : ` from ${sender.path.toString()}`),
+        + (sender === null ? '' : ` from ${sender.path.toString()}`),
     );
   }
   system.deadLetters.tell(new DeadLetter(message, sender, recipient));

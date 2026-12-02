@@ -26,21 +26,25 @@ import type {
 } from '../../../../src/persistence/journals/MsSqlClient.js';
 import { pagePersistenceIds } from './PersistenceIdPaging.js';
 
-type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number; };
-type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number; };
-type SnapshotRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number; };
-type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number; };
+type EventRow = { persistence_id: string; sequence_nr: number; payload: string; tags: string | null; timestamp: number };
+type TagRow = { persistence_id: string; sequence_nr: number; tag: string; timestamp: number };
+type SnapshotRow = { persistence_id: string; sequence_nr: number; payload: string; timestamp: number };
+type StateRow = { persistence_id: string; revision: number; payload: string; timestamp: number };
 
 class MsSqlUniqueViolation extends Error {
   /** 2627 — violation of PRIMARY KEY / UNIQUE constraint. */
   readonly number = 2627;
-  constructor(message: string) { super(message); this.name = 'RequestError'; }
+  constructor(message: string) {
+    super(message);
+    this.name = 'RequestError';
+  }
 }
 
 const norm = (sql: string): string => sql.replace(/\s+/g, ' ').trim();
 /** Bracket-quoted identifiers are how the T-SQL dialect writes table names. */
 const tableAfter = (sql: string, keyword: string): string => {
-  const match = new RegExp(`${keyword}\\s+\\[([A-Za-z_][A-Za-z0-9_]*)\\]`, 'i').exec(sql)
+  const match =
+    new RegExp(`${keyword}\\s+\\[([A-Za-z_][A-Za-z0-9_]*)\\]`, 'i').exec(sql)
     ?? new RegExp(`${keyword}\\s+([A-Za-z_][A-Za-z0-9_]*)`, 'i').exec(sql);
   if (!match) throw new Error(`FakeMsSqlPool: cannot parse table after ${keyword} in: ${sql}`);
   return match[1]!;
@@ -84,7 +88,9 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
     const pool = this;
     let state: 'open' | 'settled' = 'open';
     return {
-      async begin() { pool.transactionLog.push('begin'); },
+      async begin() {
+        pool.transactionLog.push('begin');
+      },
       async commit() {
         if (state === 'settled') throw new Error('FakeMsSqlPool: transaction already settled');
         state = 'settled';
@@ -95,11 +101,15 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
         state = 'settled';
         pool.transactionLog.push('rollback');
       },
-      request() { return new FakeMsSqlRequest(pool); },
+      request() {
+        return new FakeMsSqlRequest(pool);
+      },
     };
   }
 
-  async close(): Promise<void> { this.closed = true; }
+  async close(): Promise<void> {
+    this.closed = true;
+  }
 
   /** Run one statement with its named parameters already collected. */
   execute(rawSql: string, params: ReadonlyMap<string, unknown>): MsSqlResult {
@@ -154,12 +164,11 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
       const persistence_id = argument('p1') as string;
       const sequence_nr = argument('p2') as number;
       if (rows.some((row) => row.persistence_id === persistence_id && row.sequence_nr === sequence_nr)) {
-        throw new MsSqlUniqueViolation(
-          `Violation of PRIMARY KEY constraint 'PK_${table}'. Cannot insert duplicate key.`,
-        );
+        throw new MsSqlUniqueViolation(`Violation of PRIMARY KEY constraint 'PK_${table}'. Cannot insert duplicate key.`);
       }
       rows.push({
-        persistence_id, sequence_nr,
+        persistence_id,
+        sequence_nr,
         payload: argument('p3') as string,
         tags: argument('p4') as string | null,
         timestamp: argument('p5') as number,
@@ -177,8 +186,13 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
         tag: argument('p3') as string,
         timestamp: argument('p4') as number,
       };
-      const exists = rows.some((existing) => existing.tag === row.tag && existing.timestamp === row.timestamp
-        && existing.persistence_id === row.persistence_id && existing.sequence_nr === row.sequence_nr);
+      const exists = rows.some(
+        (existing) =>
+          existing.tag === row.tag
+          && existing.timestamp === row.timestamp
+          && existing.persistence_id === row.persistence_id
+          && existing.sequence_nr === row.sequence_nr,
+      );
       if (!exists) rows.push(row);
       return affected(exists ? 0 : 1);
     }
@@ -190,9 +204,12 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
       const fromSeq = argument('p2') as number;
       const toSeq = argument('p3') as number | undefined;
       const rows = (this.events.get(table) ?? [])
-        .filter((row) => row.persistence_id === persistenceId
-          && row.sequence_nr >= fromSeq
-          && (!bounded || row.sequence_nr <= (toSeq as number)))
+        .filter(
+          (row) =>
+            row.persistence_id === persistenceId
+            && row.sequence_nr >= fromSeq
+            && (!bounded || row.sequence_nr <= (toSeq as number)),
+        )
         .sort((a, b) => a.sequence_nr - b.sequence_nr);
       return rowsOnly(rows.map((row) => ({ ...row })));
     }
@@ -214,8 +231,10 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
       const payload = argument('p3') as string;
       const timestamp = argument('p4') as number;
       const existing = rows.find((row) => row.persistence_id === persistence_id && row.sequence_nr === sequence_nr);
-      if (existing) { existing.payload = payload; existing.timestamp = timestamp; }
-      else rows.push({ persistence_id, sequence_nr, payload, timestamp });
+      if (existing) {
+        existing.payload = payload;
+        existing.timestamp = timestamp;
+      } else rows.push({ persistence_id, sequence_nr, payload, timestamp });
       return affected(1);
     }
 
@@ -225,8 +244,7 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
       const persistenceId = argument('p1') as string;
       const seq = argument('p2') as number | undefined;
       const rows = (this.snapshots.get(table) ?? [])
-        .filter((row) => row.persistence_id === persistenceId
-          && (!strictlyBelow || row.sequence_nr < (seq as number)))
+        .filter((row) => row.persistence_id === persistenceId && (!strictlyBelow || row.sequence_nr < (seq as number)))
         .sort((a, b) => b.sequence_nr - a.sequence_nr);
       const row = rows[0];
       return rowsOnly(row ? [{ ...row }] : []);
@@ -239,9 +257,7 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
       const records = this.states.get(table) ?? this.states.set(table, new Map()).get(table)!;
       const persistence_id = argument('p1') as string;
       if (records.has(persistence_id)) {
-        throw new MsSqlUniqueViolation(
-          `Violation of PRIMARY KEY constraint 'PK_${table}'. Cannot insert duplicate key.`,
-        );
+        throw new MsSqlUniqueViolation(`Violation of PRIMARY KEY constraint 'PK_${table}'. Cannot insert duplicate key.`);
       }
       records.set(persistence_id, {
         persistence_id,
@@ -271,9 +287,7 @@ export class FakeMsSqlPool implements MsSqlPoolLike {
     if (/^SELECT revision, payload, timestamp FROM/i.test(sql)) {
       const table = tableAfter(sql, 'FROM');
       const current = this.states.get(table)?.get(argument('p1') as string);
-      return rowsOnly(current
-        ? [{ revision: current.revision, payload: current.payload, timestamp: current.timestamp }]
-        : []);
+      return rowsOnly(current ? [{ revision: current.revision, payload: current.payload, timestamp: current.timestamp }] : []);
     }
 
     if (/^SELECT revision FROM/i.test(sql)) {

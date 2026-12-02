@@ -106,9 +106,7 @@ export class CoordinatedStartupOptionsBuilder extends OptionsBuilder<Coordinated
  * {@link CoordinatedStartupOptionsBuilder} OR a plain
  * {@link CoordinatedStartupOptionsType} object.
  */
-export type CoordinatedStartupOptions =
-  | CoordinatedStartupOptionsBuilder
-  | Partial<CoordinatedStartupOptionsType>;
+export type CoordinatedStartupOptions = CoordinatedStartupOptionsBuilder | Partial<CoordinatedStartupOptionsType>;
 /** Value alias so `CoordinatedStartupOptions.create()` resolves to the builder. */
 export const CoordinatedStartupOptions = CoordinatedStartupOptionsBuilder;
 
@@ -163,7 +161,7 @@ export class CoordinatedStartupOptionsValidator extends OptionsValidator<Coordin
         this.fail(
           `${field}.dependsOn`,
           'must name the phase it runs after: an entry with a new name declares a phase, and one '
-          + `with no dependencies would sort to the front and run before "${StartupPhases.PersistenceStart}"`,
+            + `with no dependencies would sort to the front and run before "${StartupPhases.PersistenceStart}"`,
           phase.dependsOn,
         );
       }
@@ -176,7 +174,7 @@ export class CoordinatedStartupOptionsValidator extends OptionsValidator<Coordin
           this.fail(
             `phases[${index}].dependsOn`,
             `names "${dependency}", which is neither a startup phase nor one declared here or in `
-            + ConfigKeys.coordinatedStartup.phases,
+              + ConfigKeys.coordinatedStartup.phases,
             phase.dependsOn,
           );
         }
@@ -262,7 +260,7 @@ export type CoordinatedStartupConfiguration = {
 export function readCoordinatedStartupOptionsFromConfig(config: Config): CoordinatedStartupConfiguration {
   const keys = ConfigKeys.coordinatedStartup;
   const out: {
-    -readonly [K in keyof CoordinatedStartupConfiguration]?: CoordinatedStartupConfiguration[K]
+    -readonly [K in keyof CoordinatedStartupConfiguration]?: CoordinatedStartupConfiguration[K];
   } = {};
   if (config.hasPath(keys.defaultPhaseTimeout)) {
     out.defaultPhaseTimeoutMs = config.getDuration(keys.defaultPhaseTimeout);

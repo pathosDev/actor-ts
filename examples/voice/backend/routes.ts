@@ -123,9 +123,7 @@ export function buildRoutes(ingress: ActorRef<WebsocketServerMessage<WebsocketFr
   // `.withAllowedOrigins([...])`, or `.withRequireSameOrigin(false)` to opt out.
   const wsRouteOptions = WebsocketRouteOptions.create().withCodec(rawCodec());
   return concat(
-    get(() =>
-      complete(Status.OK, SELECTOR_HTML, { 'content-type': 'text/html; charset=utf-8' }),
-    ),
+    get(() => complete(Status.OK, SELECTOR_HTML, { 'content-type': 'text/html; charset=utf-8' })),
     websocket('/ws', ingress, wsRouteOptions),
   );
 }

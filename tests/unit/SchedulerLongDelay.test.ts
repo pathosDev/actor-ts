@@ -73,17 +73,23 @@ class VirtualHostTimers implements HostTimers {
     return this.arm(callback, delayMs, null);
   }
 
-  clearTimeout(handle: unknown): void { this.clear(handle); }
+  clearTimeout(handle: unknown): void {
+    this.clear(handle);
+  }
 
   setInterval(callback: () => void, intervalMs: number): number {
     this.intervalDelays.push(intervalMs);
     return this.arm(callback, intervalMs, intervalMs);
   }
 
-  clearInterval(handle: unknown): void { this.clear(handle); }
+  clearInterval(handle: unknown): void {
+    this.clear(handle);
+  }
 
   /** The handles still armed, oldest first. */
-  get pendingHandles(): number[] { return [...this.armed.keys()]; }
+  get pendingHandles(): number[] {
+    return [...this.armed.keys()];
+  }
 
   elapse(ms: number): void {
     const target = this.now + ms;
@@ -177,14 +183,18 @@ function recordingRuntimeClears(act: () => void): readonly unknown[] {
 function elapseByHand(timeout: RuntimeTimeout | undefined): readonly RuntimeTimeout[] {
   if (timeout === undefined) throw new Error('no runtime timer was armed to elapse');
   clearTimeout(timeout.handle);
-  return recordingRuntimeTimeouts(() => { (timeout.callback as () => void)(); }).timeouts;
+  return recordingRuntimeTimeouts(() => {
+    (timeout.callback as () => void)();
+  }).timeouts;
 }
 
 /** Captures `tell` calls into an array for verification. */
 class RecordingRef<T = unknown> extends ActorRef<T> {
   readonly path = new ActorPath('recording');
   readonly received: T[] = [];
-  tell(message: T): void { this.received.push(message); }
+  tell(message: T): void {
+    this.received.push(message);
+  }
 }
 
 describe('a one-shot past the host timer ceiling', () => {
@@ -192,7 +202,9 @@ describe('a one-shot past the host timer ceiling', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
     let fired = 0;
-    const handle = scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => { fired++; });
+    const handle = scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => {
+      fired++;
+    });
     try {
       expect(host.timeoutDelays).toEqual([MAX_TIMER_DELAY_MS]);
 
@@ -217,7 +229,9 @@ describe('a one-shot past the host timer ceiling', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
     let fired = 0;
-    scheduler.scheduleOnceFunction(THIRTY_DAYS_MS, () => { fired++; });
+    scheduler.scheduleOnceFunction(THIRTY_DAYS_MS, () => {
+      fired++;
+    });
     try {
       host.elapse(THIRTY_DAYS_MS - 1);
       expect(fired).toBe(0);
@@ -251,7 +265,9 @@ describe('a one-shot past the host timer ceiling', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
     let fired = 0;
-    const handle = scheduler.scheduleOnceFunction(Number.POSITIVE_INFINITY, () => { fired++; });
+    const handle = scheduler.scheduleOnceFunction(Number.POSITIVE_INFINITY, () => {
+      fired++;
+    });
     try {
       host.elapse(MAX_TIMER_DELAY_MS * 3);
       expect(fired).toBe(0);
@@ -269,8 +285,12 @@ describe('a one-shot past the host timer ceiling', () => {
     // window only has to outlast that overflow by a wide margin.
     const scheduler = new Scheduler();
     let markFired: () => void = () => {};
-    const fired = new Promise<void>((resolve) => { markFired = resolve; });
-    const handle = scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => { markFired(); });
+    const fired = new Promise<void>((resolve) => {
+      markFired = resolve;
+    });
+    const handle = scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => {
+      markFired();
+    });
     try {
       await assertDoesNotCompleteWithin(fired, 150, 'a one-shot armed for 2^31 ms');
     } finally {
@@ -285,7 +305,9 @@ describe('a fixed-rate schedule past the host timer ceiling', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
     let ticks = 0;
-    scheduler.scheduleAtFixedRateFunction(1, CEILING_PLUS_ONE_MS, () => { ticks++; });
+    scheduler.scheduleAtFixedRateFunction(1, CEILING_PLUS_ONE_MS, () => {
+      ticks++;
+    });
     try {
       host.elapse(1);
       expect(ticks).toBe(1);
@@ -308,7 +330,9 @@ describe('a fixed-rate schedule past the host timer ceiling', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
     let ticks = 0;
-    scheduler.scheduleAtFixedRateFunction(CEILING_PLUS_ONE_MS, 10, () => { ticks++; });
+    scheduler.scheduleAtFixedRateFunction(CEILING_PLUS_ONE_MS, 10, () => {
+      ticks++;
+    });
     try {
       host.elapse(MAX_TIMER_DELAY_MS);
       expect(ticks).toBe(0);
@@ -328,7 +352,10 @@ describe('a fixed-rate schedule past the host timer ceiling', () => {
     // The chained path re-arms after the tick exactly where `fixedRate` arms
     // its interval, so it needs the same re-check: a link armed after the task
     // cancelled its own handle is one no `cancel()` or `shutdown()` can reach.
-    for (const [initialDelayMs, intervalMs] of [[1, CEILING_PLUS_ONE_MS], [CEILING_PLUS_ONE_MS, 10]] as const) {
+    for (const [initialDelayMs, intervalMs] of [
+      [1, CEILING_PLUS_ONE_MS],
+      [CEILING_PLUS_ONE_MS, 10],
+    ] as const) {
       const host = new VirtualHostTimers();
       const scheduler = new Scheduler(host);
       let ticks = 0;
@@ -355,7 +382,9 @@ describe('a fixed-rate schedule past the host timer ceiling', () => {
     const scheduler = new Scheduler();
     let ticks = 0;
     let markSecondTick: () => void = () => {};
-    const secondTick = new Promise<void>((resolve) => { markSecondTick = resolve; });
+    const secondTick = new Promise<void>((resolve) => {
+      markSecondTick = resolve;
+    });
     const handle = scheduler.scheduleAtFixedRateFunction(1, CEILING_PLUS_ONE_MS, () => {
       ticks++;
       if (ticks === 2) markSecondTick();
@@ -376,7 +405,9 @@ describe('cancel and shutdown reach the link that is armed', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
     let fired = 0;
-    const handle = scheduler.scheduleOnceFunction(THIRTY_DAYS_MS, () => { fired++; });
+    const handle = scheduler.scheduleOnceFunction(THIRTY_DAYS_MS, () => {
+      fired++;
+    });
     try {
       host.elapse(MAX_TIMER_DELAY_MS);
       const [secondLink] = host.pendingHandles;
@@ -416,8 +447,12 @@ describe('cancel and shutdown reach the link that is armed', () => {
     const scheduler = new Scheduler(host);
     let fired = 0;
     let ticks = 0;
-    const once = scheduler.scheduleOnceFunction(THIRTY_DAYS_MS, () => { fired++; });
-    const repeating = scheduler.scheduleAtFixedRateFunction(1, CEILING_PLUS_ONE_MS, () => { ticks++; });
+    const once = scheduler.scheduleOnceFunction(THIRTY_DAYS_MS, () => {
+      fired++;
+    });
+    const repeating = scheduler.scheduleAtFixedRateFunction(1, CEILING_PLUS_ONE_MS, () => {
+      ticks++;
+    });
     // Midway: the one-shot is on its second link, the fixed-rate schedule has
     // ticked once and is on the first link of its next period.
     host.elapse(MAX_TIMER_DELAY_MS);
@@ -446,7 +481,9 @@ describe('cancel and shutdown reach the link that is armed', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
     let ticks = 0;
-    const handle = scheduler.scheduleAtFixedRateFunction(CEILING_PLUS_ONE_MS, 10, () => { ticks++; });
+    const handle = scheduler.scheduleAtFixedRateFunction(CEILING_PLUS_ONE_MS, 10, () => {
+      ticks++;
+    });
     try {
       host.elapse(CEILING_PLUS_ONE_MS + 25);
       expect(ticks).toBe(3);
@@ -468,7 +505,9 @@ describe('cancel and shutdown reach the link that is armed', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
     let ticks = 0;
-    const handle = scheduler.scheduleAtFixedRateFunction(CEILING_PLUS_ONE_MS, 10, () => { ticks++; });
+    const handle = scheduler.scheduleAtFixedRateFunction(CEILING_PLUS_ONE_MS, 10, () => {
+      ticks++;
+    });
     host.elapse(CEILING_PLUS_ONE_MS + 25);
     expect(ticks).toBe(3);
     const [interval] = host.pendingHandles;
@@ -487,8 +526,8 @@ describe('at and below the ceiling nothing changes', () => {
   test('a delay at the ceiling arms one runtime timer directly, as it always did', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
-    const { result: handle, timeouts } = recordingRuntimeTimeouts(
-      () => scheduler.scheduleOnceFunction(MAX_TIMER_DELAY_MS, () => {}),
+    const { result: handle, timeouts } = recordingRuntimeTimeouts(() =>
+      scheduler.scheduleOnceFunction(MAX_TIMER_DELAY_MS, () => {}),
     );
     try {
       expect(delaysOf(timeouts)).toEqual([MAX_TIMER_DELAY_MS]);
@@ -502,8 +541,8 @@ describe('at and below the ceiling nothing changes', () => {
   test('a fixed-rate schedule at the ceiling arms its first runtime timer directly', () => {
     const host = new VirtualHostTimers();
     const scheduler = new Scheduler(host);
-    const { result: handle, timeouts } = recordingRuntimeTimeouts(
-      () => scheduler.scheduleAtFixedRateFunction(MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_MS, () => {}),
+    const { result: handle, timeouts } = recordingRuntimeTimeouts(() =>
+      scheduler.scheduleAtFixedRateFunction(MAX_TIMER_DELAY_MS, MAX_TIMER_DELAY_MS, () => {}),
     );
     try {
       expect(delaysOf(timeouts)).toEqual([MAX_TIMER_DELAY_MS]);
@@ -522,15 +561,19 @@ describe('at and below the ceiling nothing changes', () => {
     // is the remaining millisecond — not the task, which a clamp would run.
     const scheduler = new Scheduler();
     let fired = 0;
-    const first = recordingRuntimeTimeouts(
-      () => scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => { fired++; }),
+    const first = recordingRuntimeTimeouts(() =>
+      scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => {
+        fired++;
+      }),
     );
     const handle = first.result;
     try {
       expect(delaysOf(first.timeouts)).toEqual([MAX_TIMER_DELAY_MS]);
       const [firstLink] = first.timeouts;
       clearTimeout(firstLink!.handle);
-      const second = recordingRuntimeTimeouts(() => { (firstLink!.callback as () => void)(); });
+      const second = recordingRuntimeTimeouts(() => {
+        (firstLink!.callback as () => void)();
+      });
       expect(fired).toBe(0);
       expect(delaysOf(second.timeouts)).toEqual([1]);
       expect(handle.isCancelled).toBe(false);
@@ -546,7 +589,9 @@ describe('at and below the ceiling nothing changes', () => {
     // so a delay past the ceiling is one virtual deadline, as it always was.
     const scheduler = new ManualScheduler();
     let fired = 0;
-    scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => { fired++; });
+    scheduler.scheduleOnceFunction(CEILING_PLUS_ONE_MS, () => {
+      fired++;
+    });
     scheduler.advance(MAX_TIMER_DELAY_MS);
     expect(fired).toBe(0);
     scheduler.advance(1);
@@ -569,7 +614,9 @@ describe('everything armed on the scheduler inherits the chain', () => {
       override preStart(): void {
         this.context.timers.startSingleTimer('wake', 'wake', CEILING_PLUS_ONE_MS);
       }
-      override onReceive(message: string): void { woke.push(message); }
+      override onReceive(message: string): void {
+        woke.push(message);
+      }
     }
     try {
       system.spawn(Sleeper, 'sleeper');
@@ -601,8 +648,12 @@ describe('everything armed on the scheduler inherits the chain', () => {
     const reply = new AskResponseRef<string>('long-ask', 'askResp-longdeadline', CEILING_PLUS_ONE_MS, 'target', scheduler);
     let outcome = 'pending';
     const settled = reply.promise.then(
-      () => { outcome = 'replied'; },
-      (error: unknown) => { outcome = error instanceof AskTimeoutError ? 'timed out' : 'rejected'; },
+      () => {
+        outcome = 'replied';
+      },
+      (error: unknown) => {
+        outcome = error instanceof AskTimeoutError ? 'timed out' : 'rejected';
+      },
     );
     try {
       host.elapse(MAX_TIMER_DELAY_MS);
@@ -632,7 +683,9 @@ describe('a reply clears an ask deadline chained on the runtime timers', () => {
     );
     try {
       expect(delaysOf(firstLinks)).toEqual([MAX_TIMER_DELAY_MS]);
-      const cleared = recordingRuntimeClears(() => { reply.tell('answer'); });
+      const cleared = recordingRuntimeClears(() => {
+        reply.tell('answer');
+      });
       expect(cleared).toEqual([firstLinks[0]?.handle]);
       expect(await reply.promise).toBe('answer');
     } finally {
@@ -647,7 +700,9 @@ describe('a reply clears an ask deadline chained on the runtime timers', () => {
     const secondLinks = elapseByHand(firstLinks[0]);
     try {
       expect(delaysOf(secondLinks)).toEqual([THIRTY_DAYS_MS - MAX_TIMER_DELAY_MS]);
-      const cleared = recordingRuntimeClears(() => { reply.tell('answer'); });
+      const cleared = recordingRuntimeClears(() => {
+        reply.tell('answer');
+      });
       expect(cleared).toEqual([secondLinks[0]?.handle]);
       expect(await reply.promise).toBe('answer');
     } finally {

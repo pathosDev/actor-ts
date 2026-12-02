@@ -58,7 +58,9 @@ class MockSocket implements WebsocketSocketAdapter {
   private listeners: WebsocketListeners | null = null;
   private readonly pending: Array<(l: WebsocketListeners) => void> = [];
 
-  send(): void { /* nothing under test writes outbound */ }
+  send(): void {
+    /* nothing under test writes outbound */
+  }
   close(code?: number, reason?: string): void {
     if (this.readyState === 3) return;
     this.readyState = 3;
@@ -94,7 +96,10 @@ type HubRecord = {
 };
 
 class RecordingHub extends WebsocketServerActor<PongMessage, PingMessage> {
-  constructor(private readonly record: HubRecord, private readonly throttled: boolean) {
+  constructor(
+    private readonly record: HubRecord,
+    private readonly throttled: boolean,
+  ) {
     super();
   }
 
@@ -103,10 +108,7 @@ class RecordingHub extends WebsocketServerActor<PongMessage, PingMessage> {
     if (this.throttled) {
       // One token, and a refill nobody waits for: everything past the first
       // user message is dropped.
-      const throttleOptions = ThrottleOptions.create()
-        .withQps(0.001)
-        .withBurst(1)
-        .withOnExcess('drop');
+      const throttleOptions = ThrottleOptions.create().withQps(0.001).withBurst(1).withOnExcess('drop');
       this.context.throttle(throttleOptions);
     }
   }
@@ -185,7 +187,12 @@ afterEach(async () => {
 const POLICY: ResolvedWebsocketPolicy = { ...DEFAULT_WEBSOCKET_POLICY, heartbeatIntervalMs: 0 };
 
 const request: HttpRequest = {
-  method: 'GET', path: '/ws', headers: {}, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/ws',
+  headers: {},
+  query: {},
+  params: {},
+  body: null,
 };
 
 type HubHarness = {
@@ -198,16 +205,23 @@ type HubHarness = {
 
 function spawnHub(name: string, options?: ActorOptions<HubMessage>, throttled = false): HubHarness {
   const logger = new RecordingLogger(LogLevel.Debug);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
-  let openGate = (): void => { /* replaced below */ };
-  const opened = new Promise<void>((resolve) => { openGate = () => resolve(); });
+  let openGate = (): void => {
+    /* replaced below */
+  };
+  const opened = new Promise<void>((resolve) => {
+    openGate = () => resolve();
+  });
   openGates.push(openGate);
   const record: HubRecord = {
-    events: [], disconnectInfo: new Map(), parkNext: false, parked: false, gate: opened, clients: () => [],
+    events: [],
+    disconnectInfo: new Map(),
+    parkNext: false,
+    parked: false,
+    gate: opened,
+    clients: () => [],
   };
   const hub = system.spawn(() => new RecordingHub(record, throttled), 'hub', options);
   return { system, hub, record, logger, openGate };
@@ -215,19 +229,17 @@ function spawnHub(name: string, options?: ActorOptions<HubMessage>, throttled = 
 
 function wire(h: HubHarness): MockSocket {
   const socket = new MockSocket();
-  wireConnection<PongMessage, PingMessage>(
-    h.system, h.hub, request, socket, jsonCodec<PongMessage, PingMessage>(), POLICY,
-  );
+  wireConnection<PongMessage, PingMessage>(h.system, h.hub, request, socket, jsonCodec<PongMessage, PingMessage>(), POLICY);
   return socket;
 }
 
 async function connect(h: HubHarness): Promise<{ socket: MockSocket; id: string }> {
   const before = h.record.events.filter((event) => event.startsWith('connected:')).length;
   const socket = wire(h);
-  await awaitCondition(
-    () => h.record.events.filter((event) => event.startsWith('connected:')).length > before,
-    { timeoutMs: 4_000, label: 'the hub announced the new connection' },
-  );
+  await awaitCondition(() => h.record.events.filter((event) => event.startsWith('connected:')).length > before, {
+    timeoutMs: 4_000,
+    label: 'the hub announced the new connection',
+  });
   const connected = h.record.events.filter((event) => event.startsWith('connected:'));
   return { socket, id: connected[connected.length - 1]!.slice('connected:'.length) };
 }
@@ -292,7 +304,10 @@ describe('a client that went away leaves the hub, whatever its queue sheds (#986
   });
 
   test('a disconnected lost anyway is reaped once the connection actor has stopped', async () => {
-    const h = spawnHub('hub-lifecycle-reaper', ActorOptions.create<HubMessage>().withMailbox(() => new LosingMailbox()));
+    const h = spawnHub(
+      'hub-lifecycle-reaper',
+      ActorOptions.create<HubMessage>().withMailbox(() => new LosingMailbox()),
+    );
     const x = await connect(h);
     const victim = await connect(h);
     victim.socket.hangUp();
@@ -336,18 +351,14 @@ describe('a client that went away leaves the hub, whatever its queue sheds (#986
 
   test('after a restart, the new instance hears no disconnect for a client it never connected', async () => {
     const logger = new RecordingLogger(LogLevel.Debug);
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('hub-lifecycle-restart', systemOptions);
     systems.push(system);
     const record: RestartRecord = { instances: 0, events: [] };
     const hub: WebsocketServerRef<PongMessage, PingMessage> = system.spawn(() => new RestartingHub(record), 'hub');
     const wireOne = (): MockSocket => {
       const socket = new MockSocket();
-      wireConnection<PongMessage, PingMessage>(
-        system, hub, request, socket, jsonCodec<PongMessage, PingMessage>(), POLICY,
-      );
+      wireConnection<PongMessage, PingMessage>(system, hub, request, socket, jsonCodec<PongMessage, PingMessage>(), POLICY);
       return socket;
     };
     const connectedCount = (): number => record.events.filter((event) => event.includes(':connected:')).length;
@@ -408,21 +419,23 @@ class RecordingRemoteHubRef extends ActorRef<unknown> {
 
 describe('a hub that is not hosted locally still hears the lifecycle (#986)', () => {
   test('connected, then disconnected, reach it through its plain tell, each from the connection', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new RecordingLogger(LogLevel.Warn))
-      .withLogLevel(LogLevel.Warn);
+    const systemOptions = ActorSystemOptions.create().withLogger(new RecordingLogger(LogLevel.Warn)).withLogLevel(LogLevel.Warn);
     const system = ActorSystem.create('hub-lifecycle-remote', systemOptions);
     systems.push(system);
     const hub = new RecordingRemoteHubRef();
     const socket = new MockSocket();
-    system.spawn(() => new WebsocketConnectionActor<PongMessage, PingMessage>({
-      socket,
-      codec: jsonCodec<PongMessage, PingMessage>(),
-      policy: POLICY,
-      hub: hub as unknown as WebsocketServerRef<PongMessage, PingMessage>,
-      id: 'remote-connection',
-      upgrade: { path: '/ws', params: {}, query: {}, headers: {} },
-    }), 'connection');
+    system.spawn(
+      () =>
+        new WebsocketConnectionActor<PongMessage, PingMessage>({
+          socket,
+          codec: jsonCodec<PongMessage, PingMessage>(),
+          policy: POLICY,
+          hub: hub as unknown as WebsocketServerRef<PongMessage, PingMessage>,
+          id: 'remote-connection',
+          upgrade: { path: '/ws', params: {}, query: {}, headers: {} },
+        }),
+      'connection',
+    );
 
     await awaitCondition(() => hub.told.length === 1, { timeoutMs: 4_000, label: 'the hub heard connected' });
     socket.hangUp();

@@ -41,8 +41,7 @@ afterAll(async () => {
   await system.terminate();
 });
 
-const refTo = (node: NodeAddress, path: string): RemoteActorRef =>
-  new RemoteActorRef(node, path, cluster);
+const refTo = (node: NodeAddress, path: string): RemoteActorRef => new RemoteActorRef(node, path, cluster);
 
 describe('RemoteActorRef.path (#515)', () => {
   test('renders the target actor path, not a bare system root', () => {
@@ -155,8 +154,7 @@ describe('decoded wire refs carry an honest path (#515)', () => {
     const decoded = decodeRefs(wire, cluster) as RemoteActorRef;
     expect(decoded).toBeInstanceOf(RemoteActorRef);
     expect(decoded.path.name).toBe('$anonymous-1-3f9c1a0d7b42');
-    expect(decoded.path.toString())
-      .toBe('actor-ts://remote-path-sys/user/$anonymous-1-3f9c1a0d7b42');
+    expect(decoded.path.toString()).toBe('actor-ts://remote-path-sys/user/$anonymous-1-3f9c1a0d7b42');
   });
 });
 

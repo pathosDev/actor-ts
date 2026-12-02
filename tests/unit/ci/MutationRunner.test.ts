@@ -44,9 +44,16 @@ import {
 const transpiler = new Bun.Transpiler({ loader: 'ts' });
 const transpile = (code: string): string => transpiler.transformSync(code);
 
-function mutantsOf(source: string, operators?: readonly Operator[]): Array<Pick<Mutant, 'operator' | 'original' | 'replacement' | 'line'>> {
-  return findMutants(source, operators === undefined ? {} : { operators })
-    .map(({ operator, original, replacement, line }) => ({ operator, original, replacement, line }));
+function mutantsOf(
+  source: string,
+  operators?: readonly Operator[],
+): Array<Pick<Mutant, 'operator' | 'original' | 'replacement' | 'line'>> {
+  return findMutants(source, operators === undefined ? {} : { operators }).map(({ operator, original, replacement, line }) => ({
+    operator,
+    original,
+    replacement,
+    line,
+  }));
 }
 
 function codeOf(source: string): string {
@@ -56,7 +63,7 @@ function codeOf(source: string): string {
 
 describe('the lexer only calls code code', () => {
   test('comments, strings, templates and regular expressions are not code', () => {
-    const source = "a // x < y\n/* p && q */ b 'c === d' \"e || f\" `g ${h > i}`; const r = /j < k/g;";
+    const source = 'a // x < y\n/* p && q */ b \'c === d\' "e || f" `g ${h > i}`; const r = /j < k/g;';
     const code = codeOf(source);
     for (const fragment of ['x < y', 'p && q', 'c === d', 'e || f', 'h > i', 'j < k']) {
       expect(code).not.toContain(fragment);
@@ -92,15 +99,22 @@ describe('each operator', () => {
   });
 
   test('equality and logical swap their partners, and compound assignments are left alone', () => {
-    expect(mutantsOf('a === b; a !== b; a == b; a != b;', ['equality']).map((m) => `${m.original}>${m.replacement}`))
-      .toEqual(['===>!==', '!==>===', '==>!=', '!=>==']);
-    expect(mutantsOf('p && q || r; s &&= t; u ||= v; w ?? x;', ['logical']).map((m) => `${m.original}>${m.replacement}`))
-      .toEqual(['&&>||', '||>&&']);
+    expect(mutantsOf('a === b; a !== b; a == b; a != b;', ['equality']).map((m) => `${m.original}>${m.replacement}`)).toEqual([
+      '===>!==',
+      '!==>===',
+      '==>!=',
+      '!=>==',
+    ]);
+    expect(mutantsOf('p && q || r; s &&= t; u ||= v; w ?? x;', ['logical']).map((m) => `${m.original}>${m.replacement}`)).toEqual(
+      ['&&>||', '||>&&'],
+    );
   });
 
   test('a boolean literal flips, a property named like one does not', () => {
-    expect(mutantsOf('let a = true; let b = false; options.true;', ['boolean-literal']).map((m) => m.replacement))
-      .toEqual(['false', 'true']);
+    expect(mutantsOf('let a = true; let b = false; options.true;', ['boolean-literal']).map((m) => m.replacement)).toEqual([
+      'false',
+      'true',
+    ]);
   });
 
   test('a one-line call statement and a one-line return are removed', () => {
@@ -148,7 +162,13 @@ describe('noise filtering', () => {
 
   test('the shipped config parses, and its patterns match the log calls the tree makes', () => {
     const config = JSON.parse(readFileSync(join(import.meta.dir, '..', '..', '..', 'scripts', 'mutation-config.json'), 'utf8'));
-    const source = ['function f() {', "  this.system.log.warn('a');", "  console.error('b');", "  this.cluster.leave('c');", '}'].join('\n');
+    const source = [
+      'function f() {',
+      "  this.system.log.warn('a');",
+      "  console.error('b');",
+      "  this.cluster.leave('c');",
+      '}',
+    ].join('\n');
     expect(findMutants(source, { ignore: config.ignore }).map((m) => m.original)).toEqual(["this.cluster.leave('c');"]);
     expect(Object.keys(config.sets)).toContain('nightly');
   });
@@ -187,7 +207,10 @@ describe('mapping and coverage', () => {
 
   test('lcov line hits are read for the right file, whatever the separator', () => {
     const lcov = ['SF:src\\a.ts', 'DA:1,0', 'end_of_record', 'SF:src\\b\\c.ts', 'DA:3,5', 'DA:4,0', 'end_of_record'].join('\r\n');
-    expect([...lineHits(lcov, 'src/b/c.ts')]).toEqual([[3, 5], [4, 0]]);
+    expect([...lineHits(lcov, 'src/b/c.ts')]).toEqual([
+      [3, 5],
+      [4, 0],
+    ]);
     expect(lineHits(lcov, 'src/missing.ts').size).toBe(0);
   });
 
@@ -204,22 +227,24 @@ describe('changed lines', () => {
   const diff = (...lines: string[]): string => lines.join('\n');
 
   test('every hunk of a file adds its new-side lines; a count of 0 is a pure deletion and adds none', () => {
-    const lines = changedLinesFromDiff(diff(
-      'diff --git a/src/a.ts b/src/a.ts',
-      'index 1111111..2222222 100644',
-      '--- a/src/a.ts',
-      '+++ b/src/a.ts',
-      '@@ -3 +3 @@ export function f() {',
-      '-  return 1;',
-      '+  return 2;',
-      '@@ -10,2 +9,0 @@ const x = 1;',
-      '-  gone();',
-      '-  gone();',
-      '@@ -20,0 +19,3 @@ class C {',
-      '+  a();',
-      '+  b();',
-      '+  c();',
-    ));
+    const lines = changedLinesFromDiff(
+      diff(
+        'diff --git a/src/a.ts b/src/a.ts',
+        'index 1111111..2222222 100644',
+        '--- a/src/a.ts',
+        '+++ b/src/a.ts',
+        '@@ -3 +3 @@ export function f() {',
+        '-  return 1;',
+        '+  return 2;',
+        '@@ -10,2 +9,0 @@ const x = 1;',
+        '-  gone();',
+        '-  gone();',
+        '@@ -20,0 +19,3 @@ class C {',
+        '+  a();',
+        '+  b();',
+        '+  c();',
+      ),
+    );
     expect([...lines.get('src/a.ts')!].sort((a, b) => a - b)).toEqual([3, 19, 20, 21]);
   });
 
@@ -251,17 +276,19 @@ describe('changed lines', () => {
   });
 
   test('a hunk body line that reads like a header is content, not a new file', () => {
-    const lines = changedLinesFromDiff(diff(
-      '--- a/src/a.ts',
-      '+++ b/src/a.ts',
-      '@@ -1,0 +1,2 @@',
-      '+++ counter;',
-      '+@@ -1 +40 @@',
-      '@@ -9 +11 @@',
-      '-old',
-      '+new',
-      '\\ No newline at end of file',
-    ));
+    const lines = changedLinesFromDiff(
+      diff(
+        '--- a/src/a.ts',
+        '+++ b/src/a.ts',
+        '@@ -1,0 +1,2 @@',
+        '+++ counter;',
+        '+@@ -1 +40 @@',
+        '@@ -9 +11 @@',
+        '-old',
+        '+new',
+        '\\ No newline at end of file',
+      ),
+    );
     expect([...lines.keys()]).toEqual(['src/a.ts']);
     expect([...lines.get('src/a.ts')!]).toEqual([1, 2, 11]);
   });
@@ -300,7 +327,10 @@ describe('test mapping past a barrel, and its cap', () => {
 
   test('a file nothing reaches maps to none', () => {
     expect(mapTests('src/Lonely.ts', { testPaths, sourcePaths, importsOf })).toEqual({
-      tests: [], via: 'none', candidates: 0, dropped: [],
+      tests: [],
+      via: 'none',
+      candidates: 0,
+      dropped: [],
     });
   });
 
@@ -313,7 +343,10 @@ describe('test mapping past a barrel, and its cap', () => {
   test('so does a same-name test, even one that reaches the file only through a barrel', () => {
     const withSameName = [...testPaths, 'tests/unit/cluster/sharding/ShardCoordinator.test.ts'];
     expect(mapTests('src/cluster/sharding/ShardCoordinator.ts', { testPaths: withSameName, sourcePaths, importsOf })).toEqual({
-      tests: ['tests/unit/cluster/sharding/ShardCoordinator.test.ts'], via: 'direct', candidates: 1, dropped: [],
+      tests: ['tests/unit/cluster/sharding/ShardCoordinator.test.ts'],
+      via: 'direct',
+      candidates: 1,
+      dropped: [],
     });
   });
 
@@ -332,14 +365,16 @@ describe('test mapping past a barrel, and its cap', () => {
     expect(sharedDirectoryDepth('src/cluster/sharding/S.ts', 'tests/unit/cluster/sharding/X.test.ts')).toBe(2);
     expect(sharedDirectoryDepth('src/cluster/sharding/S.ts', 'tests/integration/in-process/cluster/Y.test.ts')).toBe(1);
     expect(sharedDirectoryDepth('src/cluster/S.ts', 'tests/unit/X.test.ts')).toBe(0);
-    expect(rankTests('src/cluster/sharding/S.ts', [
-      { test: 'tests/unit/a/A.test.ts', distance: 1 },
-      { test: 'tests/unit/cluster/Z.test.ts', distance: 2 },
-      { test: 'tests/unit/cluster/B.test.ts', distance: 2 },
-      { test: 'tests/unit/cluster/sharding/Y.test.ts', distance: 2 },
-      { test: 'tests/unit/cluster/C.test.ts', distance: 1 },
-      { test: 'tests/unit/S.test.ts', distance: 0 },
-    ])).toEqual([
+    expect(
+      rankTests('src/cluster/sharding/S.ts', [
+        { test: 'tests/unit/a/A.test.ts', distance: 1 },
+        { test: 'tests/unit/cluster/Z.test.ts', distance: 2 },
+        { test: 'tests/unit/cluster/B.test.ts', distance: 2 },
+        { test: 'tests/unit/cluster/sharding/Y.test.ts', distance: 2 },
+        { test: 'tests/unit/cluster/C.test.ts', distance: 1 },
+        { test: 'tests/unit/S.test.ts', distance: 0 },
+      ]),
+    ).toEqual([
       'tests/unit/S.test.ts',
       'tests/unit/cluster/sharding/Y.test.ts',
       'tests/unit/cluster/C.test.ts',
@@ -352,7 +387,10 @@ describe('test mapping past a barrel, and its cap', () => {
   test('an override wins over the derived list and is never capped', () => {
     const overrides = { 'src/cluster/Cluster.ts': ['tests/x.test.ts', 'tests/y.test.ts', 'tests/z.test.ts'] };
     expect(mapTests('src/cluster/Cluster.ts', { testPaths, sourcePaths, importsOf, overrides, maximum: 1 })).toEqual({
-      tests: ['tests/x.test.ts', 'tests/y.test.ts', 'tests/z.test.ts'], via: 'override', candidates: 3, dropped: [],
+      tests: ['tests/x.test.ts', 'tests/y.test.ts', 'tests/z.test.ts'],
+      via: 'override',
+      candidates: 3,
+      dropped: [],
     });
   });
 
@@ -365,7 +403,8 @@ describe('test mapping past a barrel, and its cap', () => {
     expect(Number.isInteger(config.maxTestsPerFile)).toBe(true);
     const entries = Object.entries(config.testMap).filter(([key]) => !key.startsWith('$'));
     expect(entries.length).toBeGreaterThan(0);
-    const missing = entries.flatMap(([source, tests]) => [source, ...(tests as string[])])
+    const missing = entries
+      .flatMap(([source, tests]) => [source, ...(tests as string[])])
       .filter((path) => !existsSync(join(repositoryRoot, path)));
     expect(missing).toEqual([]);
   });
@@ -380,11 +419,21 @@ describe('the budget', () => {
 
   test('the report says per file how its tests were chosen and how many mutants the diff filtered', () => {
     const markdown = renderMarkdown({
-      startedAt: 'now', bunVersion: '1.4.2', commit: 'abc',
-      files: [{
-        path: 'src/x.ts', tests: ['a', 'b'], testMapping: { via: 'one-hop', candidates: 5, dropped: ['c', 'd', 'e'] },
-        changedLines: { kept: 4, filtered: 17 }, invalid: 0, equivalent: 0, mutants: [], counts: countStatuses([]),
-      }],
+      startedAt: 'now',
+      bunVersion: '1.4.2',
+      commit: 'abc',
+      files: [
+        {
+          path: 'src/x.ts',
+          tests: ['a', 'b'],
+          testMapping: { via: 'one-hop', candidates: 5, dropped: ['c', 'd', 'e'] },
+          changedLines: { kept: 4, filtered: 17 },
+          invalid: 0,
+          equivalent: 0,
+          mutants: [],
+          counts: countStatuses([]),
+        },
+      ],
       totals: countStatuses([]),
     });
     expect(markdown).toContain('| `src/x.ts` | one-hop | 2 | 3 | 4 | 17 |');
@@ -402,8 +451,12 @@ describe('classification and the report', () => {
 
   test('the score counts a timeout as detected and leaves no-coverage and not-run out', () => {
     const counts = countStatuses([
-      { status: 'killed' }, { status: 'killed' }, { status: 'timed-out' }, { status: 'survived' },
-      { status: 'no-coverage' }, { status: 'not-run' },
+      { status: 'killed' },
+      { status: 'killed' },
+      { status: 'timed-out' },
+      { status: 'survived' },
+      { status: 'no-coverage' },
+      { status: 'not-run' },
     ]);
     expect(counts.score).toBe(0.75);
     expect(counts.total).toBe(6);
@@ -418,11 +471,20 @@ describe('classification and the report', () => {
 
   test('the markdown report lists every survivor and every timeout with its location', () => {
     const mutant = (status: 'survived' | 'timed-out' | 'killed', line: number) => ({
-      id: line, operator: 'equality' as const, original: '===', replacement: '!==', line, column: 3, lineText: 'a === b', status,
+      id: line,
+      operator: 'equality' as const,
+      original: '===',
+      replacement: '!==',
+      line,
+      column: 3,
+      lineText: 'a === b',
+      status,
     });
     const mutants = [mutant('survived', 4), mutant('timed-out', 9), mutant('killed', 12)];
     const markdown = renderMarkdown({
-      startedAt: 'now', bunVersion: '1.4.2', commit: 'abc',
+      startedAt: 'now',
+      bunVersion: '1.4.2',
+      commit: 'abc',
       files: [{ path: 'src/x.ts', tests: ['t'], invalid: 0, equivalent: 0, mutants, counts: countStatuses(mutants) }],
       totals: countStatuses(mutants),
     });
@@ -434,11 +496,26 @@ describe('classification and the report', () => {
 
   test('the baseline records finished files only, and the report prints it beside today', () => {
     const mutant = (status: 'survived' | 'killed' | 'not-run') => ({
-      id: 1, operator: 'equality' as const, original: '===', replacement: '!==', line: 1, column: 1, lineText: '', status,
+      id: 1,
+      operator: 'equality' as const,
+      original: '===',
+      replacement: '!==',
+      line: 1,
+      column: 1,
+      lineText: '',
+      status,
     });
     const file = (path: string, statuses: Array<'survived' | 'killed' | 'not-run'>, skipped?: string) => {
       const mutants = statuses.map(mutant);
-      return { path, tests: ['t'], invalid: 0, equivalent: 0, mutants, counts: countStatuses(mutants), ...(skipped ? { skipped } : {}) };
+      return {
+        path,
+        tests: ['t'],
+        invalid: 0,
+        equivalent: 0,
+        mutants,
+        counts: countStatuses(mutants),
+        ...(skipped ? { skipped } : {}),
+      };
     };
     const files = [
       file('src/done.ts', ['killed', 'survived', 'survived']),
@@ -448,7 +525,10 @@ describe('classification and the report', () => {
     const report = { startedAt: 'now', bunVersion: '1.4.2', commit: 'abc', files, totals: countStatuses([]) };
     expect(baselineDocument(report).files).toEqual({ 'src/done.ts': { killed: 1, timedOut: 0, survived: 2, noCoverage: 0 } });
 
-    const withBaseline = renderMarkdown({ ...report, baseline: { 'src/done.ts': { killed: 0, timedOut: 0, survived: 5, noCoverage: 0 } } });
+    const withBaseline = renderMarkdown({
+      ...report,
+      baseline: { 'src/done.ts': { killed: 0, timedOut: 0, survived: 5, noCoverage: 0 } },
+    });
     expect(withBaseline).toMatch(/\| `src\/done\.ts` \| 1 \| 33\.3 % \| 1 \| 0 \| 2 \| 5 \|/);
     expect(withBaseline).toMatch(/\| `src\/partial\.ts` \| 1 \| 100\.0 % \| 1 \| 0 \| 0 \| — \|/);
   });
@@ -507,7 +587,12 @@ describe('the tree is never left mutated', () => {
     const { directory, file, original } = scratch();
     try {
       const guard = createFileGuard({ journalDirectory: join(directory, 'journal'), root: directory });
-      const target = Object.assign(new EventEmitter(), { exitCodes: [] as number[], exit(code: number) { this.exitCodes.push(code); } });
+      const target = Object.assign(new EventEmitter(), {
+        exitCodes: [] as number[],
+        exit(code: number) {
+          this.exitCodes.push(code);
+        },
+      });
       const dispose = installRestoreHandlers(guard, { target });
 
       guard.mutate('Subject.ts', original, 'mutant');
@@ -533,7 +618,12 @@ describe('the tree is never left mutated', () => {
       const original = Buffer.from('export const a = 1 === 1;\n');
       writeFileSync(file, original);
       const guard = createFileGuard({ journalDirectory: join(directory, 'journal'), root: directory });
-      const target = Object.assign(new EventEmitter(), { exitCodes: [] as number[], exit(code: number) { this.exitCodes.push(code); } });
+      const target = Object.assign(new EventEmitter(), {
+        exitCodes: [] as number[],
+        exit(code: number) {
+          this.exitCodes.push(code);
+        },
+      });
       const seenByReport: Array<[string, boolean]> = [];
       const dispose = installRestoreHandlers(guard, {
         target,
@@ -547,10 +637,17 @@ describe('the tree is never left mutated', () => {
       dispose();
 
       const logged: string[] = [];
-      const failing = Object.assign(new EventEmitter(), { exitCodes: [] as number[], exit(code: number) { this.exitCodes.push(code); } });
+      const failing = Object.assign(new EventEmitter(), {
+        exitCodes: [] as number[],
+        exit(code: number) {
+          this.exitCodes.push(code);
+        },
+      });
       const disposeFailing = installRestoreHandlers(guard, {
         target: failing,
-        onInterrupted: () => { throw new Error('disk full'); },
+        onInterrupted: () => {
+          throw new Error('disk full');
+        },
         log: (line) => logged.push(line),
       });
       guard.mutate('Subject.ts', original, 'mutant');
@@ -595,22 +692,34 @@ describe('the tree is never left mutated', () => {
       ].join('\n');
       writeFileSync(join(project, 'src', 'Fixture.ts'), source);
       const testImport = `import { both, clamp, same } from ${"'"}../src/Fixture.ts';`;
-      writeFileSync(join(project, 'tests', 'Fixture.test.ts'), [
-        "import { expect, test } from 'bun:test';",
-        testImport,
-        // Slow enough that the stop file lands while mutants remain.
-        'test("fixture", async () => {',
-        '  await Bun.sleep(300);',
-        '  expect(clamp(5, 0, 10)).toBe(5); expect(clamp(-1, 0, 10)).toBe(0); expect(clamp(11, 0, 10)).toBe(10);',
-        '  expect(both(true, false)).toBe(false); expect(same(1, 2)).toBe(false);',
-        '});',
-        '',
-      ].join('\n'));
+      writeFileSync(
+        join(project, 'tests', 'Fixture.test.ts'),
+        [
+          "import { expect, test } from 'bun:test';",
+          testImport,
+          // Slow enough that the stop file lands while mutants remain.
+          'test("fixture", async () => {',
+          '  await Bun.sleep(300);',
+          '  expect(clamp(5, 0, 10)).toBe(5); expect(clamp(-1, 0, 10)).toBe(0); expect(clamp(11, 0, 10)).toBe(10);',
+          '  expect(both(true, false)).toBe(false); expect(same(1, 2)).toBe(false);',
+          '});',
+          '',
+        ].join('\n'),
+      );
       const stopFile = join(project, 'STOP');
       const reportDirectory = join(project, 'report');
       const run = Bun.spawn(
-        [process.execPath, script, 'src/Fixture.ts', '--config', join(repositoryRoot, 'scripts', 'mutation-config.json'),
-          '--report-dir', reportDirectory, '--stop-file', stopFile],
+        [
+          process.execPath,
+          script,
+          'src/Fixture.ts',
+          '--config',
+          join(repositoryRoot, 'scripts', 'mutation-config.json'),
+          '--report-dir',
+          reportDirectory,
+          '--stop-file',
+          stopFile,
+        ],
         { cwd: project, stdout: 'pipe', stderr: 'pipe' },
       );
       let output = '';
@@ -733,7 +842,13 @@ describe('the command line', () => {
       expect(run.stderr.toString()).toBe('');
       expect(run.exitCode).toBe(0);
       const report = JSON.parse(readFileSync(join(reportDirectory, 'report.json'), 'utf8')) as {
-        files: Array<{ path: string; skipped?: string; tests: string[]; testMapping: { via: string }; counts: Record<string, number> }>;
+        files: Array<{
+          path: string;
+          skipped?: string;
+          tests: string[];
+          testMapping: { via: string };
+          counts: Record<string, number>;
+        }>;
       };
       const [file] = report.files;
       expect(file!.path).toBe('src/util/OptionsMerge.ts');

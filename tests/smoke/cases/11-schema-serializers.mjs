@@ -23,7 +23,8 @@ export const name = 'schema serializers';
 export const description = 'Avro + Protobuf round-trip and byte hygiene on this runtime';
 
 export async function run({ actorTs, loadEntry }) {
-  const { AvroSerializer, AvroSerializerOptions, ProtobufSerializer, ProtobufSerializerOptions } = await loadEntry('serialization');
+  const { AvroSerializer, AvroSerializerOptions, ProtobufSerializer, ProtobufSerializerOptions } =
+    await loadEntry('serialization');
 
   const avscModule = await import('avsc');
   const avsc = avscModule.default ?? avscModule;
@@ -40,9 +41,7 @@ export async function run({ actorTs, loadEntry }) {
       { name: 'currency', type: 'string' },
     ],
   });
-  const avroOptions = AvroSerializerOptions.create()
-    .withAvroType(avroType)
-    .withId(100);
+  const avroOptions = AvroSerializerOptions.create().withAvroType(avroType).withId(100);
   const avroSerializer = new AvroSerializer(avroOptions);
 
   const deposit = { amount: 150, currency: 'EUR' };
@@ -94,9 +93,7 @@ export async function run({ actorTs, loadEntry }) {
     package shop;
     message Order { string id = 1; int32 amount = 2; string note = 3; }
   `).root;
-  const protobufOptions = ProtobufSerializerOptions.create()
-    .withMessageType(root.lookupType('shop.Order'))
-    .withId(101);
+  const protobufOptions = ProtobufSerializerOptions.create().withMessageType(root.lookupType('shop.Order')).withId(101);
   const protobufSerializer = new ProtobufSerializer(protobufOptions);
 
   const order = { id: 'ord-1', amount: 3, note: 'gift wrap' };
@@ -104,7 +101,7 @@ export async function run({ actorTs, loadEntry }) {
   if (protobufBytes.byteOffset !== 0 || protobufBytes.buffer.byteLength !== protobufBytes.byteLength) {
     throw new Error(
       'protobuf bytes still point into the shared write pool: '
-      + `byteOffset=${protobufBytes.byteOffset} of ${protobufBytes.buffer.byteLength}`,
+        + `byteOffset=${protobufBytes.byteOffset} of ${protobufBytes.buffer.byteLength}`,
     );
   }
   if (protobufBytes.constructor !== Uint8Array) {

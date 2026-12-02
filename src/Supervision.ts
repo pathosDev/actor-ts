@@ -35,7 +35,10 @@ export class OneForOneStrategy implements SupervisorStrategy {
   readonly scope = 'one-for-one' as const;
   readonly maxRetries: number;
   readonly withinTimeRangeMs: number;
-  constructor(public readonly decider: Decider, options: StrategyOptions = {}) {
+  constructor(
+    public readonly decider: Decider,
+    options: StrategyOptions = {},
+  ) {
     this.maxRetries = options.maxRetries ?? -1;
     this.withinTimeRangeMs = options.withinTimeRangeMs ?? 0;
   }
@@ -46,7 +49,10 @@ export class AllForOneStrategy implements SupervisorStrategy {
   readonly scope = 'all-for-one' as const;
   readonly maxRetries: number;
   readonly withinTimeRangeMs: number;
-  constructor(public readonly decider: Decider, options: StrategyOptions = {}) {
+  constructor(
+    public readonly decider: Decider,
+    options: StrategyOptions = {},
+  ) {
     this.maxRetries = options.maxRetries ?? -1;
     this.withinTimeRangeMs = options.withinTimeRangeMs ?? 0;
   }
@@ -120,7 +126,9 @@ export class RestartBudget {
   }
 
   /** Whether the tally has a window at all — without one it never empties by itself. */
-  get windowed(): boolean { return this.strategy.withinTimeRangeMs > 0; }
+  get windowed(): boolean {
+    return this.strategy.withinTimeRangeMs > 0;
+  }
 
   private pruneExpired(now: number): void {
     if (this.strategy.withinTimeRangeMs <= 0) return;
@@ -139,29 +147,26 @@ export class RestartBudget {
    * allowance really changed still gets a fresh tally.
    */
   hasAllowanceOf(strategy: Pick<SupervisorStrategy, 'maxRetries' | 'withinTimeRangeMs'>): boolean {
-    return this.strategy.maxRetries === strategy.maxRetries
-      && this.strategy.withinTimeRangeMs === strategy.withinTimeRangeMs;
+    return this.strategy.maxRetries === strategy.maxRetries && this.strategy.withinTimeRangeMs === strategy.withinTimeRangeMs;
   }
 
   /** How many restarts are currently on record — for diagnostics and tests. */
-  get recordedRestarts(): number { return this.failureTimes.length; }
+  get recordedRestarts(): number {
+    return this.failureTimes.length;
+  }
 }
 
 /** Default: restart failing child, up to 10 times per minute. */
-export const defaultStrategy: SupervisorStrategy = new OneForOneStrategy(
-  () => Directive.Restart,
-  { maxRetries: 10, withinTimeRangeMs: 60_000 },
-);
+export const defaultStrategy: SupervisorStrategy = new OneForOneStrategy(() => Directive.Restart, {
+  maxRetries: 10,
+  withinTimeRangeMs: 60_000,
+});
 
 /** Always stop failing children. Useful for "let it crash" setups where a parent replaces children lazily. */
-export const stoppingStrategy: SupervisorStrategy = new OneForOneStrategy(
-  () => Directive.Stop,
-);
+export const stoppingStrategy: SupervisorStrategy = new OneForOneStrategy(() => Directive.Stop);
 
 /** Always escalate. */
-export const escalatingStrategy: SupervisorStrategy = new OneForOneStrategy(
-  () => Directive.Escalate,
-);
+export const escalatingStrategy: SupervisorStrategy = new OneForOneStrategy(() => Directive.Escalate);
 
 /**
  * Build a decider from a list of {errorType, directive} mappings, falling back
@@ -183,7 +188,10 @@ export function decideBy(
 
 /** Raised when preStart / actor construction fails. */
 export class ActorInitializationError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  constructor(
+    message: string,
+    public readonly cause?: unknown,
+  ) {
     super(message);
     this.name = 'ActorInitializationError';
   }

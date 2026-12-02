@@ -58,11 +58,20 @@ class RecordingSink implements LogSink {
   readonly contexts: LogSinkContext[] = [];
   closes = 0;
 
-  constructor(readonly name = 'recording', readonly minLevel: LogLevel = LogLevel.Debug) {}
+  constructor(
+    readonly name = 'recording',
+    readonly minLevel: LogLevel = LogLevel.Debug,
+  ) {}
 
-  write(record: LogRecord): void { this.records.push(record); }
-  attach(context: LogSinkContext): void { this.contexts.push(context); }
-  async close(): Promise<void> { this.closes += 1; }
+  write(record: LogRecord): void {
+    this.records.push(record);
+  }
+  attach(context: LogSinkContext): void {
+    this.contexts.push(context);
+  }
+  async close(): Promise<void> {
+    this.closes += 1;
+  }
 }
 
 /** One `getLogger(name, version)` call, as the OTel logger provider received it. */
@@ -87,7 +96,11 @@ function fakeOtelLogs(): FakeOtelLogs {
       getLoggerProvider: () => ({
         getLogger(name, version) {
           getLoggerCalls.push([name, version]);
-          return { emit(record) { emitted.push(record); } };
+          return {
+            emit(record) {
+              emitted.push(record);
+            },
+          };
         },
       }),
     },
@@ -104,9 +117,13 @@ const originalError = console.error;
 
 beforeEach(() => {
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
 });
-afterEach(() => { console.error = originalError; });
+afterEach(() => {
+  console.error = originalError;
+});
 
 describe('logger construction precedence', () => {
   it('keeps the single ConsoleLogger when nothing asks for sinks', async () => {
@@ -129,9 +146,7 @@ describe('logger construction precedence', () => {
 
   it('lets an explicit logger win over logSinks', async () => {
     const sink = new RecordingSink();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogSinks([sink]);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogSinks([sink]);
     const system = ActorSystem.create('logging-explicit', systemOptions);
 
     expect(system.log).toBeInstanceOf(NoopLogger);
@@ -141,8 +156,9 @@ describe('logger construction precedence', () => {
   });
 
   it('builds a MultiSinkLogger from an enabled HOCON sink', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withConfig({ 'actor-ts': { logger: { sinks: { console: { enabled: true } } } } });
+    const systemOptions = ActorSystemOptions.create().withConfig({
+      'actor-ts': { logger: { sinks: { console: { enabled: true } } } },
+    });
     const system = ActorSystem.create('logging-hocon', systemOptions);
 
     expect(system.log).toBeInstanceOf(MultiSinkLogger);
@@ -221,9 +237,7 @@ describe('logger construction precedence', () => {
 
   it('lets an explicit loggerName win over the HOCON one, and keeps the HOCON version', async () => {
     const otel = fakeOtelLogs();
-    const otelLogsOptions = OtelLogsAdapterOptions.create()
-      .withApi(otel.api)
-      .withLoggerName('checkout');
+    const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(otel.api).withLoggerName('checkout');
     const systemOptions = ActorSystemOptions.create()
       .withOtelLogs(otelLogsOptions)
       .withConfig(Config.parseString('actor-ts.tracing { logger-name = "billing", logger-version = "2.4.0" }'));
@@ -277,9 +291,7 @@ describe('logger construction precedence', () => {
   it('lets an explicit logger win over the otelLogs slot', async () => {
     const otel = fakeOtelLogs();
     const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(otel.api);
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withOtelLogs(otelLogsOptions);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withOtelLogs(otelLogsOptions);
     const system = ActorSystem.create('logging-otel-explicit', systemOptions);
     try {
       expect(system.log).toBeInstanceOf(NoopLogger);
@@ -296,9 +308,7 @@ describe('logger construction precedence', () => {
     const otel = fakeOtelLogs();
     const sink = new RecordingSink();
     const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(otel.api);
-    const systemOptions = ActorSystemOptions.create()
-      .withOtelLogs(otelLogsOptions)
-      .withLogSinks([sink]);
+    const systemOptions = ActorSystemOptions.create().withOtelLogs(otelLogsOptions).withLogSinks([sink]);
     const system = ActorSystem.create('logging-otel-over-sinks', systemOptions);
     try {
       expect(system.log).not.toBeInstanceOf(MultiSinkLogger);
@@ -341,9 +351,7 @@ describe('logger construction precedence', () => {
       const otel = fakeOtelLogs();
       const otelLogsOptions = OtelLogsAdapterOptions.create().withApi(otel.api);
       if (levelCase.withLevel !== undefined) otelLogsOptions.withLevel(levelCase.withLevel);
-      const systemOptions = ActorSystemOptions.create()
-        .withOtelLogs(otelLogsOptions)
-        .withConfig(hoconWarn);
+      const systemOptions = ActorSystemOptions.create().withOtelLogs(otelLogsOptions).withConfig(hoconWarn);
       if (levelCase.logLevel !== undefined) systemOptions.withLogLevel(levelCase.logLevel);
       const system = ActorSystem.create(`logging-otel-level-${levelCase.name}`, systemOptions);
       try {
@@ -355,14 +363,14 @@ describe('logger construction precedence', () => {
   });
 
   it('rejects a sink block with an unusable min-level instead of guessing', () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withConfig({
-        'actor-ts': { logger: { sinks: { console: { enabled: true, 'min-level': 'warning' } } } },
-      });
+    const systemOptions = ActorSystemOptions.create().withConfig({
+      'actor-ts': { logger: { sinks: { console: { enabled: true, 'min-level': 'warning' } } } },
+    });
     // The message names the accepted spellings, not the numeric enum
     // values — the reader of it wrote a word in a config file.
-    expect(() => ActorSystem.create('logging-bad-level', systemOptions))
-      .toThrow(/minLevel must be one of debug, info, warn, error, off/);
+    expect(() => ActorSystem.create('logging-bad-level', systemOptions)).toThrow(
+      /minLevel must be one of debug, info, warn, error, off/,
+    );
   });
 });
 
@@ -404,7 +412,9 @@ describe('sink lifecycle', () => {
       name: 'hanging',
       minLevel: LogLevel.Debug,
       write() {},
-      close() { return new Promise<void>(() => {}); },
+      close() {
+        return new Promise<void>(() => {});
+      },
     };
     const systemOptions = ActorSystemOptions.create()
       .withLogSinks([hanging])
@@ -432,7 +442,9 @@ describe('sink lifecycle', () => {
       name: 'failing',
       minLevel: LogLevel.Debug,
       write() {},
-      async close() { throw new Error('drain failed'); },
+      async close() {
+        throw new Error('drain failed');
+      },
     };
     const system = ActorSystem.create('logging-reject', ActorSystemOptions.create().withLogSinks([failing]));
 
@@ -484,9 +496,12 @@ function recordPosts(): void {
   globalThis.fetch = (async (url: string | URL, init: RequestInit = {}) => {
     const headers = init.headers as Record<string, string>;
     const raw = init.body as string | Uint8Array;
-    const text = headers['content-encoding'] === 'gzip'
-      ? gunzipSync(raw as Uint8Array).toString('utf8')
-      : typeof raw === 'string' ? raw : new TextDecoder().decode(raw);
+    const text =
+      headers['content-encoding'] === 'gzip'
+        ? gunzipSync(raw as Uint8Array).toString('utf8')
+        : typeof raw === 'string'
+          ? raw
+          : new TextDecoder().decode(raw);
     posted.push({
       url: String(url),
       contentEncoding: headers['content-encoding'],
@@ -498,15 +513,22 @@ function recordPosts(): void {
 
 /** `service.name` of every resource in every request, deduplicated. */
 function serviceNamesPosted(): string[] {
-  const names = posted.flatMap((request) => request.body.resourceLogs.map((resourceLog) =>
-    resourceLog.resource.attributes.find((attribute) => attribute.key === 'service.name')?.value.stringValue
-      ?? '(no service.name)'));
+  const names = posted.flatMap((request) =>
+    request.body.resourceLogs.map(
+      (resourceLog) =>
+        resourceLog.resource.attributes.find((attribute) => attribute.key === 'service.name')?.value.stringValue
+        ?? '(no service.name)',
+    ),
+  );
   return [...new Set(names)];
 }
 
 function messagesPosted(): string[] {
-  return posted.flatMap((request) => request.body.resourceLogs.flatMap((resourceLog) =>
-    resourceLog.scopeLogs.flatMap((scopeLog) => scopeLog.logRecords.map((logRecord) => logRecord.body.stringValue))));
+  return posted.flatMap((request) =>
+    request.body.resourceLogs.flatMap((resourceLog) =>
+      resourceLog.scopeLogs.flatMap((scopeLog) => scopeLog.logRecords.map((logRecord) => logRecord.body.stringValue)),
+    ),
+  );
 }
 
 /** Log one line, deliver it, and stop the system whatever happens. */
@@ -540,14 +562,15 @@ function otlpHoconSampleOf(page: string): string {
 
 describe('the OTLP sink enabled from HOCON alone', () => {
   beforeEach(recordPosts);
-  afterEach(() => { globalThis.fetch = realFetch; });
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
 
   it('starts with nothing but enabled = true, and sends the system name as service.name', async () => {
     // The whole user config.  reference.conf ships `service-name = ""` as the
     // key's placeholder; read as a value, it made this one line throw at
     // ActorSystem.create, before any record could be sent.
-    const systemOptions = ActorSystemOptions.create()
-      .withConfig(Config.parseString('actor-ts.logger.sinks.otlp.enabled = true'));
+    const systemOptions = ActorSystemOptions.create().withConfig(Config.parseString('actor-ts.logger.sinks.otlp.enabled = true'));
     const system = ActorSystem.create('checkout', systemOptions);
 
     await logAndTerminate(system, 'placing order');
@@ -558,8 +581,9 @@ describe('the OTLP sink enabled from HOCON alone', () => {
   });
 
   it('keeps a service-name set in HOCON', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withConfig(Config.parseString('actor-ts.logger.sinks.otlp { enabled = true, service-name = "checkout-api" }'));
+    const systemOptions = ActorSystemOptions.create().withConfig(
+      Config.parseString('actor-ts.logger.sinks.otlp { enabled = true, service-name = "checkout-api" }'),
+    );
     const system = ActorSystem.create('checkout', systemOptions);
 
     await logAndTerminate(system, 'placing order');
@@ -664,8 +688,9 @@ describe('every sink block builds its sink from HOCON alone', () => {
       const leaves = ['enabled = true', 'min-level = "error"', sinkCase.requiredLeaves(directory)]
         .filter((leaf) => leaf !== '')
         .join(', ');
-      const systemOptions = ActorSystemOptions.create()
-        .withConfig(Config.parseString(`actor-ts.logger.sinks.${sinkCase.block} { ${leaves} }`));
+      const systemOptions = ActorSystemOptions.create().withConfig(
+        Config.parseString(`actor-ts.logger.sinks.${sinkCase.block} { ${leaves} }`),
+      );
       const system = ActorSystem.create(`wiring-${sinkCase.block}`, systemOptions);
       try {
         const sinks = sinksOf(system.log);
@@ -714,57 +739,107 @@ const NETWORK_DELIVERY = `${DELIVERY_TEMPLATE}\ndelivery.overflow = "drop-head"`
 
 const SINK_WIRING_CASES: readonly SinkWiringCase[] = [
   {
-    block: 'console', readerModule: ConsoleSinkOptionsModule, readerName: 'readConsoleSinkOptionsFromConfig',
-    sinkModule: ConsoleSinkModule, sinkClass: ConsoleSink, everyLeaf: '',
+    block: 'console',
+    readerModule: ConsoleSinkOptionsModule,
+    readerName: 'readConsoleSinkOptionsFromConfig',
+    sinkModule: ConsoleSinkModule,
+    sinkClass: ConsoleSink,
+    everyLeaf: '',
     answerFields: ['format', 'minLevel', 'stream'],
   },
   {
-    block: 'file', readerModule: FileSinkOptionsModule, readerName: 'readFileSinkOptionsFromConfig',
-    sinkModule: FileSinkModule, sinkClass: FileSink, everyLeaf: DELIVERY_TEMPLATE,
-    answerFields: ['compressRotated', 'delivery', 'directory', 'extension', 'format', 'maxAgeMs', 'maxFileBytes',
-      'maxFiles', 'minLevel', 'prefix', 'rotateInterval'],
+    block: 'file',
+    readerModule: FileSinkOptionsModule,
+    readerName: 'readFileSinkOptionsFromConfig',
+    sinkModule: FileSinkModule,
+    sinkClass: FileSink,
+    everyLeaf: DELIVERY_TEMPLATE,
+    answerFields: [
+      'compressRotated',
+      'delivery',
+      'directory',
+      'extension',
+      'format',
+      'maxAgeMs',
+      'maxFileBytes',
+      'maxFiles',
+      'minLevel',
+      'prefix',
+      'rotateInterval',
+    ],
   },
   {
-    block: 'gelf', readerModule: GelfSinkOptionsModule, readerName: 'readGelfSinkOptionsFromConfig',
-    sinkModule: GelfSinkModule, sinkClass: GelfSink,
+    block: 'gelf',
+    readerModule: GelfSinkOptionsModule,
+    readerName: 'readGelfSinkOptionsFromConfig',
+    sinkModule: GelfSinkModule,
+    sinkClass: GelfSink,
     everyLeaf: `url = "http://127.0.0.1:12201/gelf"\nhost-name = "wiring-host"\n${NETWORK_DELIVERY}`,
-    answerFields: ['compression', 'delivery', 'host', 'hostName', 'maxChunkBytes', 'minLevel', 'port', 'protocol',
-      'requestTimeoutMs', 'url'],
+    answerFields: [
+      'compression',
+      'delivery',
+      'host',
+      'hostName',
+      'maxChunkBytes',
+      'minLevel',
+      'port',
+      'protocol',
+      'requestTimeoutMs',
+      'url',
+    ],
   },
   {
-    block: 'loki', readerModule: LokiSinkOptionsModule, readerName: 'readLokiSinkOptionsFromConfig',
-    sinkModule: LokiSinkModule, sinkClass: LokiSink,
+    block: 'loki',
+    readerModule: LokiSinkOptionsModule,
+    readerName: 'readLokiSinkOptionsFromConfig',
+    sinkModule: LokiSinkModule,
+    sinkClass: LokiSink,
     everyLeaf: `tenant-id = "wiring-tenant"\nlabels.service = "wiring"\n${NETWORK_DELIVERY}`,
     answerFields: ['delivery', 'format', 'labels', 'minLevel', 'requestTimeoutMs', 'structuredMetadata', 'tenantId', 'url'],
   },
   {
-    block: 'otlp', readerModule: OtlpHttpSinkOptionsModule, readerName: 'readOtlpSinkOptionsFromConfig',
-    sinkModule: OtlpHttpSinkModule, sinkClass: OtlpHttpSink,
+    block: 'otlp',
+    readerModule: OtlpHttpSinkOptionsModule,
+    readerName: 'readOtlpSinkOptionsFromConfig',
+    sinkModule: OtlpHttpSinkModule,
+    sinkClass: OtlpHttpSink,
     everyLeaf: `service-name = "wiring-service"\n${NETWORK_DELIVERY}`,
     answerFields: ['delivery', 'gzip', 'minLevel', 'requestTimeoutMs', 'scopeName', 'serviceName', 'url'],
   },
   {
-    block: 'parseable', readerModule: ParseableSinkOptionsModule, readerName: 'readParseableSinkOptionsFromConfig',
-    sinkModule: ParseableSinkModule, sinkClass: ParseableSink,
+    block: 'parseable',
+    readerModule: ParseableSinkOptionsModule,
+    readerName: 'readParseableSinkOptionsFromConfig',
+    sinkModule: ParseableSinkModule,
+    sinkClass: ParseableSink,
     // Basic auth rather than api-key: the two are refused together.
     everyLeaf: `stream = "wiring"\nusername = "wiring"\npassword = "wiring-secret"\n${NETWORK_DELIVERY}`,
     answerFields: ['delivery', 'minLevel', 'password', 'requestTimeoutMs', 'stream', 'url', 'username'],
   },
   {
-    block: 'seq', readerModule: SeqSinkOptionsModule, readerName: 'readSeqSinkOptionsFromConfig',
-    sinkModule: SeqSinkModule, sinkClass: SeqSink,
+    block: 'seq',
+    readerModule: SeqSinkOptionsModule,
+    readerName: 'readSeqSinkOptionsFromConfig',
+    sinkModule: SeqSinkModule,
+    sinkClass: SeqSink,
     everyLeaf: `api-key = "wiring-key"\n${NETWORK_DELIVERY}`,
     answerFields: ['apiKey', 'delivery', 'minLevel', 'requestTimeoutMs', 'url'],
   },
   {
-    block: 'splunk', readerModule: SplunkSinkOptionsModule, readerName: 'readSplunkSinkOptionsFromConfig',
-    sinkModule: SplunkSinkModule, sinkClass: SplunkSink,
+    block: 'splunk',
+    readerModule: SplunkSinkOptionsModule,
+    readerName: 'readSplunkSinkOptionsFromConfig',
+    sinkModule: SplunkSinkModule,
+    sinkClass: SplunkSink,
     everyLeaf: `index = "wiring"\nhost-name = "wiring-host"\n${NETWORK_DELIVERY}`,
     answerFields: ['delivery', 'hostName', 'index', 'minLevel', 'requestTimeoutMs', 'source', 'sourcetype', 'token', 'url'],
   },
   {
-    block: 'syslog', readerModule: SyslogSinkOptionsModule, readerName: 'readSyslogSinkOptionsFromConfig',
-    sinkModule: SyslogSinkModule, sinkClass: SyslogSink,
+    block: 'syslog',
+    readerModule: SyslogSinkOptionsModule,
+    readerName: 'readSyslogSinkOptionsFromConfig',
+    sinkModule: SyslogSinkModule,
+    sinkClass: SyslogSink,
     everyLeaf: `app-name = "wiring-app"\nhost-name = "wiring-host"\n${NETWORK_DELIVERY}`,
     answerFields: ['appName', 'delivery', 'facility', 'framing', 'host', 'hostName', 'minLevel', 'port', 'transport'],
   },
@@ -796,8 +871,9 @@ describe('every sink branch hands its sink everything its reader returned', () =
   });
 
   it('covers every sink block the reference ships', () => {
-    expect(SINK_WIRING_CASES.map((wiring) => wiring.block).sort())
-      .toEqual(SINK_BLOCK_CASES.map((sinkCase) => sinkCase.block).sort());
+    expect(SINK_WIRING_CASES.map((wiring) => wiring.block).sort()).toEqual(
+      SINK_BLOCK_CASES.map((sinkCase) => sinkCase.block).sort(),
+    );
   });
 
   for (const wiring of SINK_WIRING_CASES) {
@@ -806,8 +882,9 @@ describe('every sink branch hands its sink everything its reader returned', () =
       const leaves = ['enabled = true', 'min-level = "error"', blockCase.requiredLeaves(directory), wiring.everyLeaf]
         .filter((leaf) => leaf !== '')
         .join('\n');
-      const systemOptions = ActorSystemOptions.create()
-        .withConfig(Config.parseString(`actor-ts.logger.sinks.${wiring.block} {\n${leaves}\n}`));
+      const systemOptions = ActorSystemOptions.create().withConfig(
+        Config.parseString(`actor-ts.logger.sinks.${wiring.block} {\n${leaves}\n}`),
+      );
       const reader = spyOn(wiring.readerModule as Record<string, (config: Config) => object>, wiring.readerName);
       const construction = spyOnConstruction(wiring.sinkModule, wiring.sinkClass.name, wiring.sinkClass);
       let system: ActorSystem | undefined;

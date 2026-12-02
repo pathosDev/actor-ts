@@ -57,13 +57,13 @@ type ResolvedLiveOptions = { readonly liveOptions: ResolvedTickCadence };
 type ResolvedTickCadence = Required<Pick<LiveQueryOptions, 'pollIntervalMs'>>;
 
 /** Projection settings after the recovery defaults have been merged in. */
-type ResolvedProjectionOptions<E> =
-  ProjectionOptionsType<E> & ProjectionRecoveryOptionsType & ResolvedLiveOptions;
-type ResolvedByPersistenceIdOptions<E> =
-  ByPersistenceIdProjectionOptionsType<E> & ProjectionRecoveryOptionsType & ResolvedLiveOptions;
-type ResolvedByTagOptions<E> =
-  ByTagProjectionOptionsType<E> & ProjectionRecoveryOptionsType & ResolvedLiveOptions
-  & { readonly lookbackWindowMs: number };
+type ResolvedProjectionOptions<E> = ProjectionOptionsType<E> & ProjectionRecoveryOptionsType & ResolvedLiveOptions;
+type ResolvedByPersistenceIdOptions<E> = ByPersistenceIdProjectionOptionsType<E> &
+  ProjectionRecoveryOptionsType &
+  ResolvedLiveOptions;
+type ResolvedByTagOptions<E> = ByTagProjectionOptionsType<E> &
+  ProjectionRecoveryOptionsType &
+  ResolvedLiveOptions & { readonly lookbackWindowMs: number };
 
 /** Which side of a projection tick failed — the `reason` label of the failure counter. */
 type ProjectionFailureReason = 'handler' | 'poll';
@@ -155,9 +155,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
     this.offsetStore = options.offsetStore ?? new InMemoryOffsetStore();
     const handler = projectionHandlerOf(options);
     this.handler = handler;
-    this.handleOne = handler.kind === 'group'
-      ? (event) => handler.handleGroup([event])
-      : handler.handle;
+    this.handleOne = handler.kind === 'group' ? (event) => handler.handleGroup([event]) : handler.handle;
   }
 
   override async preStart(): Promise<void> {
@@ -207,10 +205,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
   private onCursorLoadFailure(error: unknown): void {
     this.countFailure('poll');
     this.setStalled(true);
-    this.log.error(
-      `projection ${this.options.name} could not load its offset cursor and did not start`,
-      error,
-    );
+    this.log.error(`projection ${this.options.name} could not load its offset cursor and did not start`, error);
   }
 
   override async postStop(): Promise<void> {
@@ -236,9 +231,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
   }
 
   protected scheduleNextTick(): void {
-    const delay = this.tickFailures > 0
-      ? this.retryDelayMs()
-      : this.options.liveOptions.pollIntervalMs;
+    const delay = this.tickFailures > 0 ? this.retryDelayMs() : this.options.liveOptions.pollIntervalMs;
     this.pollTimer?.cancel();
     this.pollTimer = this.system.scheduler.scheduleOnceFunction(delay, () => {
       this.self.tell(TICK);
@@ -253,10 +246,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
    * special case.
    */
   private retryDelayMs(): number {
-    return Math.min(
-      this.options.maxRetryBackoffMs,
-      this.options.retryBackoffMs * 2 ** (this.tickFailures - 1),
-    );
+    return Math.min(this.options.maxRetryBackoffMs, this.options.retryBackoffMs * 2 ** (this.tickFailures - 1));
   }
 
   /* ------------------------- handler dispatch ------------------------- */
@@ -310,10 +300,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
    * make a tick spin: the split group is walked by index, not found again by
    * comparing positions.
    */
-  protected async deliverGroups(
-    envelopes: ReadonlyArray<ProjectionEnvelope<E, P>>,
-    handler: GroupHandler<E>,
-  ): Promise<void> {
+  protected async deliverGroups(envelopes: ReadonlyArray<ProjectionEnvelope<E, P>>, handler: GroupHandler<E>): Promise<void> {
     let index = 0;
     while (index < envelopes.length) {
       const envelope = envelopes[index]!;
@@ -321,23 +308,24 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
       // and for a group of one, which already is one event per call: a
       // failed group attempt there would only be split into the very call
       // it just made.
-      const end = this.isSplit(envelope.offset)
-        ? index + 1
-        : Math.min(index + handler.groupAfterEnvelopes, envelopes.length);
+      const end = this.isSplit(envelope.offset) ? index + 1 : Math.min(index + handler.groupAfterEnvelopes, envelopes.length);
       if (end - index === 1) {
-        if (!await this.deliverAlone(envelope)) return;
+        if (!(await this.deliverAlone(envelope))) return;
         index++;
         continue;
       }
       const group = envelopes.slice(index, end);
       const last = group[group.length - 1]!;
-      const outcome = await this.deliverGroup(group.map((each) => each.event), handler);
+      const outcome = await this.deliverGroup(
+        group.map((each) => each.event),
+        handler,
+      );
       if (outcome === 'split') {
         // Recorded before the walk, because a per-event retry inside it ends
         // the tick and the next one has to find the range still open.
         this.splitThrough = last.offset;
         for (const each of group) {
-          if (!await this.deliverAlone(each)) return;
+          if (!(await this.deliverAlone(each))) return;
         }
         index = end;
         continue;
@@ -358,7 +346,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
   private async deliverAlone(envelope: ProjectionEnvelope<E, P>): Promise<boolean> {
     // A false directive leaves the cursor before this event, so the next
     // tick reads it again — still inside the split range, if it was in one.
-    if (!await this.deliver(envelope.event)) return false;
+    if (!(await this.deliver(envelope.event))) return false;
     await this.commit([envelope]);
     if (this.splitThrough !== null && this.comparePositions(envelope.offset, this.splitThrough) >= 0) {
       // The range is behind the cursor; delivery is grouped again from here.
@@ -376,10 +364,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
    * throws — the group counterpart of {@link deliver}: one call, one attempt
    * against the same handler-failure budget.
    */
-  private async deliverGroup(
-    group: ReadonlyArray<PersistentEvent<E>>,
-    handler: GroupHandler<E>,
-  ): Promise<GroupOutcome> {
+  private async deliverGroup(group: ReadonlyArray<PersistentEvent<E>>, handler: GroupHandler<E>): Promise<GroupOutcome> {
     try {
       const handled = Promise.resolve(handler.handleGroup(group));
       this.currentHandle = handled;
@@ -395,9 +380,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
 
   private onHandlerSuccess(): void {
     if (this.handlerFailures === 0) return;
-    this.log.info(
-      `projection ${this.options.name} recovered after ${this.handlerFailures} failed attempt(s)`,
-    );
+    this.log.info(`projection ${this.options.name} recovered after ${this.handlerFailures} failed attempt(s)`);
     this.handlerFailures = 0;
   }
 
@@ -512,9 +495,7 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
     if (this.tickFailures === 1) {
       this.log.error(`projection ${this.options.name} tick failed`, error);
     } else {
-      this.log.debug(
-        `projection ${this.options.name} tick failed (attempt ${this.tickFailures})`, error,
-      );
+      this.log.debug(`projection ${this.options.name} tick failed (attempt ${this.tickFailures})`, error);
     }
   }
 
@@ -542,40 +523,35 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
    * that fails and is then split shows two streaks: the group's, which a
    * warning closes when it splits, and the failing event's own.
    */
-  private logHandlerFailure(
-    where: string,
-    error: unknown,
-    outcome: HandlerFailureOutcome,
-  ): void {
+  private logHandlerFailure(where: string, error: unknown, outcome: HandlerFailureOutcome): void {
     if (outcome === 'stop') {
       this.log.error(
-        `projection ${this.options.name} stopped at ${where} after `
-        + `${this.handlerFailures} failed attempt(s)`, error,
+        `projection ${this.options.name} stopped at ${where} after ` + `${this.handlerFailures} failed attempt(s)`,
+        error,
       );
       return;
     }
     if (outcome === 'skip') {
       this.log.warn(
         `projection ${this.options.name} skipped ${where} after `
-        + `${this.handlerFailures} failed attempt(s) — published as a dead letter`, error,
+          + `${this.handlerFailures} failed attempt(s) — published as a dead letter`,
+        error,
       );
       return;
     }
     if (outcome === 'split') {
       this.log.warn(
         `projection ${this.options.name} split ${where} after `
-        + `${this.handlerFailures} failed attempt(s) — delivering its events one per call, `
-        + 'so that only the one that fails is skipped', error,
+          + `${this.handlerFailures} failed attempt(s) — delivering its events one per call, `
+          + 'so that only the one that fails is skipped',
+        error,
       );
       return;
     }
     if (this.handlerFailures === 1) {
       this.log.error(`projection ${this.options.name} handler failed at ${where}`, error);
     } else {
-      this.log.debug(
-        `projection ${this.options.name} handler failed at ${where} `
-        + `(attempt ${this.handlerFailures})`, error,
-      );
+      this.log.debug(`projection ${this.options.name} handler failed at ${where} ` + `(attempt ${this.handlerFailures})`, error);
     }
   }
 
@@ -590,10 +566,13 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
    * one a per-recipient filter or counter keys on (#433).
    */
   private reportSkipped(event: PersistentEvent<E>): void {
-    metricsOf(this.system).counter(
-      'persistence_projection_events_skipped_total', { projection: this.options.name },
-      { help: 'Events a projection gave up on and stepped past, published as dead letters.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'persistence_projection_events_skipped_total',
+        { projection: this.options.name },
+        { help: 'Events a projection gave up on and stepped past, published as dead letters.' },
+      )
+      .inc();
     this.system.deadLetters.tell(new DeadLetter(event, null, this.self));
   }
 
@@ -609,10 +588,13 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
   }
 
   private countFailure(reason: ProjectionFailureReason): void {
-    metricsOf(this.system).counter(
-      'persistence_projection_failures_total', { projection: this.options.name, reason },
-      { help: 'Projection ticks that failed, split by whether the handler or the query threw.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'persistence_projection_failures_total',
+        { projection: this.options.name, reason },
+        { help: 'Projection ticks that failed, split by whether the handler or the query threw.' },
+      )
+      .inc();
   }
 
   /**
@@ -622,10 +604,13 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
   private setStalled(stalled: boolean): void {
     if (this.stalled === stalled) return;
     this.stalled = stalled;
-    metricsOf(this.system).gauge(
-      'persistence_projection_stalled', { projection: this.options.name },
-      { help: 'Set to 1 while a projection is blocked on an event whose handler failed.' },
-    ).set(stalled ? 1 : 0);
+    metricsOf(this.system)
+      .gauge(
+        'persistence_projection_stalled',
+        { projection: this.options.name },
+        { help: 'Set to 1 while a projection is blocked on an event whose handler failed.' },
+      )
+      .set(stalled ? 1 : 0);
   }
 
   /* ----- subclass contract ----- */
@@ -646,25 +631,28 @@ abstract class BaseProjectionActor<E, P> extends Actor<InternalTickMessage> {
 
 class ByPersistenceIdProjectionActor<E> extends BaseProjectionActor<E, number> {
   private cursor = 0;
-  constructor(private readonly config: ResolvedByPersistenceIdOptions<E>) { super(config); }
+  constructor(private readonly config: ResolvedByPersistenceIdOptions<E>) {
+    super(config);
+  }
 
   protected async loadCursor(): Promise<void> {
     this.cursor = await this.offsetStore.loadSequence(this.config.name, this.config.persistenceId);
   }
 
   protected async runOnce(): Promise<void> {
-    const events = await this.config.query.currentEventsByPersistenceId<E>(
-      this.config.persistenceId, this.cursor + 1,
-    );
+    const events = await this.config.query.currentEventsByPersistenceId<E>(this.config.persistenceId, this.cursor + 1);
     const handler = this.handler;
     if (handler.kind === 'group') {
-      await this.deliverGroups(events.map((event) => ({ event, offset: event.sequenceNr })), handler);
+      await this.deliverGroups(
+        events.map((event) => ({ event, offset: event.sequenceNr })),
+        handler,
+      );
       return;
     }
     for (const ev of events) {
       // A false directive leaves the cursor where it is, so the next tick
       // re-reads this same event — the retry, and the stop, both need that.
-      if (!await this.deliver(ev)) return;
+      if (!(await this.deliver(ev))) return;
       await this.commit([{ event: ev, offset: ev.sequenceNr }]);
       if (this.stopped) return;
     }
@@ -715,9 +703,7 @@ class ByTagProjectionActor<E> extends BaseProjectionActor<E, Offset> {
   }
 
   protected async runOnce(): Promise<void> {
-    const read: TaggedEvent<E>[] = await this.config.query.currentEventsByTag<E>(
-      this.config.tag, this.window.readFrom(),
-    );
+    const read: TaggedEvent<E>[] = await this.config.query.currentEventsByTag<E>(this.config.tag, this.window.readFrom());
     // Dropped before the events are cut into groups: delivered again, or
     // merely counted into a group's size, an event already handled would
     // shift every group boundary behind it.
@@ -730,7 +716,7 @@ class ByTagProjectionActor<E> extends BaseProjectionActor<E, Offset> {
     for (const te of events) {
       // A false directive leaves the event undelivered, so the next tick
       // reads it again — the retry, and the stop, both need that.
-      if (!await this.deliver(te.event)) return;
+      if (!(await this.deliver(te.event))) return;
       await this.commit([te]);
       if (this.stopped) return;
     }
@@ -823,10 +809,7 @@ import type { ActorSystem } from '../../ActorSystem.js';
  */
 export class ProjectionActor {
   /** Spawn a per-persistenceId projection.  Returns the actor ref. */
-  static byPersistenceId<E>(
-    system: ActorSystem,
-    options: ByPersistenceIdProjectionOptions<E>,
-  ): ActorRef<unknown> {
+  static byPersistenceId<E>(system: ActorSystem, options: ByPersistenceIdProjectionOptions<E>): ActorRef<unknown> {
     const given = options as ByPersistenceIdProjectionOptionsType<E>;
     const fromConfig = readProjectionOptionsFromConfig(system.config, handlerFieldOf(given));
     const resolvedOptions: ResolvedByPersistenceIdOptions<E> = {
@@ -844,10 +827,7 @@ export class ProjectionActor {
   }
 
   /** Spawn a per-tag projection.  Returns the actor ref. */
-  static byTag<E>(
-    system: ActorSystem,
-    options: ByTagProjectionOptions<E>,
-  ): ActorRef<unknown> {
+  static byTag<E>(system: ActorSystem, options: ByTagProjectionOptions<E>): ActorRef<unknown> {
     const given = options as ByTagProjectionOptionsType<E>;
     const fromConfig = readProjectionOptionsFromConfig(system.config, handlerFieldOf(given));
     const resolvedOptions: ResolvedByTagOptions<E> = {
@@ -855,9 +835,7 @@ export class ProjectionActor {
       ...recoveryDefaultsFor(given, fromConfig),
       liveOptions: liveOptionsFor(given, fromConfig),
       groupAfterEnvelopes: groupAfterEnvelopesFor(given, fromConfig),
-      lookbackWindowMs: given.lookbackWindowMs
-        ?? fromConfig.lookbackWindowMs
-        ?? DEFAULT_TAG_LOOKBACK_WINDOW_MS,
+      lookbackWindowMs: given.lookbackWindowMs ?? fromConfig.lookbackWindowMs ?? DEFAULT_TAG_LOOKBACK_WINDOW_MS,
     };
     validateProjectionOptions(resolvedOptions, 'tag');
     return system._spawnSystemActor(
@@ -882,12 +860,10 @@ function recoveryDefaultsFor<E>(
 ): ProjectionRecoveryOptionsType {
   const builtIn = defaultProjectionRecoveryOptions;
   return {
-    recoveryStrategy:
-      options.recoveryStrategy ?? fromConfig.recoveryStrategy ?? builtIn.recoveryStrategy,
+    recoveryStrategy: options.recoveryStrategy ?? fromConfig.recoveryStrategy ?? builtIn.recoveryStrategy,
     maxRetries: options.maxRetries ?? fromConfig.maxRetries ?? builtIn.maxRetries,
     retryBackoffMs: options.retryBackoffMs ?? fromConfig.retryBackoffMs ?? builtIn.retryBackoffMs,
-    maxRetryBackoffMs:
-      options.maxRetryBackoffMs ?? fromConfig.maxRetryBackoffMs ?? builtIn.maxRetryBackoffMs,
+    maxRetryBackoffMs: options.maxRetryBackoffMs ?? fromConfig.maxRetryBackoffMs ?? builtIn.maxRetryBackoffMs,
   };
 }
 
@@ -908,14 +884,9 @@ function recoveryDefaultsFor<E>(
  * `runOnce` calls `currentEventsByPersistenceId` / `currentEventsByTag`
  * without an options argument, so nothing here ever reaches a live query.
  */
-function liveOptionsFor<E>(
-  options: ProjectionOptionsType<E>,
-  fromConfig: ProjectionConfigDefaults,
-): ResolvedTickCadence {
+function liveOptionsFor<E>(options: ProjectionOptionsType<E>, fromConfig: ProjectionConfigDefaults): ResolvedTickCadence {
   return {
-    pollIntervalMs: options.liveOptions?.pollIntervalMs
-      ?? fromConfig.pollIntervalMs
-      ?? DEFAULT_LIVE_QUERY_POLL_INTERVAL_MS,
+    pollIntervalMs: options.liveOptions?.pollIntervalMs ?? fromConfig.pollIntervalMs ?? DEFAULT_LIVE_QUERY_POLL_INTERVAL_MS,
   };
 }
 
@@ -937,14 +908,9 @@ function handlerFieldOf<E>(options: ProjectionOptionsType<E>): 'handle' | 'handl
  * there and never one that came from a config file every projection in the
  * process reads.
  */
-function groupAfterEnvelopesFor<E>(
-  options: ProjectionOptionsType<E>,
-  fromConfig: ProjectionConfigDefaults,
-): number | undefined {
+function groupAfterEnvelopesFor<E>(options: ProjectionOptionsType<E>, fromConfig: ProjectionConfigDefaults): number | undefined {
   if (options.handleGroup === undefined) return options.groupAfterEnvelopes;
-  return options.groupAfterEnvelopes
-    ?? fromConfig.groupAfterEnvelopes
-    ?? DEFAULT_PROJECTION_GROUP_AFTER_ENVELOPES;
+  return options.groupAfterEnvelopes ?? fromConfig.groupAfterEnvelopes ?? DEFAULT_PROJECTION_GROUP_AFTER_ENVELOPES;
 }
 
 /**
@@ -977,8 +943,9 @@ function projectionHandlerOf<E>(options: ProjectionOptionsType<E>): ProjectionHa
 function describeGroup<E>(group: ReadonlyArray<PersistentEvent<E>>): string {
   const first = group[0]!;
   const last = group[group.length - 1]!;
-  return `group ${first.persistenceId}#${first.sequenceNr}..${last.persistenceId}#${last.sequenceNr} `
-    + `(${group.length} events)`;
+  return (
+    `group ${first.persistenceId}#${first.sequenceNr}..${last.persistenceId}#${last.sequenceNr} ` + `(${group.length} events)`
+  );
 }
 
 /**
@@ -995,10 +962,7 @@ function describeGroup<E>(group: ReadonlyArray<PersistentEvent<E>>): string {
  * is computed from `persistenceId` / `tag`, so a missing one is refused by name
  * rather than surfacing as a `TypeError` out of `sanitize`.
  */
-function validateProjectionOptions<E>(
-  options: ProjectionOptionsType<E>,
-  cursorField: 'persistenceId' | 'tag',
-): void {
+function validateProjectionOptions<E>(options: ProjectionOptionsType<E>, cursorField: 'persistenceId' | 'tag'): void {
   new ProjectionOptionsValidator<E>(cursorField).validate(options);
 }
 

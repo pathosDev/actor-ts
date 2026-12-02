@@ -25,13 +25,23 @@
  * used to hedge "untested on Deno"; this is where that hedge went.
  */
 export const name = 'offload pool';
-export const description = 'pure functions run on real worker threads; a SharedArrayBuffer is shared, a result is cloned; errors, deadlines and terminate() behave';
+export const description =
+  'pure functions run on real worker threads; a SharedArrayBuffer is shared, a result is cloned; errors, deadlines and terminate() behave';
 
 /** Large enough to be the "however large" the docs promise rather than a few inline bytes; small enough for a smoke case. */
 const RESULT_BYTES = 4 * 1024 * 1024;
 
 export async function run({ actorTs, loadEntry }) {
-  const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, defineOffloadTask, OffloadArgumentsError, OffloadTaskError, OffloadTimeoutError } = actorTs;
+  const {
+    ActorSystem,
+    ActorSystemOptions,
+    LogLevel,
+    NoopLogger,
+    defineOffloadTask,
+    OffloadArgumentsError,
+    OffloadTaskError,
+    OffloadTimeoutError,
+  } = actorTs;
   const { OffloadPool, OffloadPoolOptions } = await loadEntry('worker');
 
   const tasks = new URL('../fixtures/offload-tasks.mjs', import.meta.url);
@@ -55,14 +65,23 @@ export async function run({ actorTs, loadEntry }) {
     const echoed = await pool.run(storeShared, [counters, 2, 42], { timeoutMs: 30_000 });
     if (echoed !== 42) throw new Error(`storeShared read back ${echoed} on the worker, expected 42`);
     const seen = Atomics.load(counters, 2);
-    if (seen !== 42) throw new Error(`the worker's Atomics.store is invisible here (slot 2 reads ${seen}, expected 42): the SharedArrayBuffer was copied, not shared`);
+    if (seen !== 42)
+      throw new Error(
+        `the worker's Atomics.store is invisible here (slot 2 reads ${seen}, expected 42): the SharedArrayBuffer was copied, not shared`,
+      );
 
     // Not movable either: a SharedArrayBuffer in the transfer list is the
     // caller's mistake, refused on this side before any worker sees it.
     let refused = null;
-    try { await pool.run(storeShared, [counters, 3, 1], { transfer: [counters.buffer] }); } catch (error) { refused = error; }
+    try {
+      await pool.run(storeShared, [counters, 3, 1], { transfer: [counters.buffer] });
+    } catch (error) {
+      refused = error;
+    }
     if (!(refused instanceof OffloadArgumentsError) || refused.cause?.name !== 'DataCloneError') {
-      throw new Error(`a SharedArrayBuffer in the transfer list rejected with ${refused?.name} (cause ${refused?.cause?.name}), expected OffloadArgumentsError over a DataCloneError`);
+      throw new Error(
+        `a SharedArrayBuffer in the transfer list rejected with ${refused?.name} (cause ${refused?.cause?.name}), expected OffloadArgumentsError over a DataCloneError`,
+      );
     }
     if (Atomics.load(counters, 3) !== 0) throw new Error('a refused run reached a worker: slot 3 was written');
 
@@ -81,23 +100,39 @@ export async function run({ actorTs, loadEntry }) {
     if (!(bytes instanceof Uint8Array) || bytes.byteLength !== RESULT_BYTES) {
       throw new Error(`bytesResult(${RESULT_BYTES}) came back as ${bytes?.constructor?.name} of ${bytes?.byteLength} bytes`);
     }
-    if (bytes[0] !== 7 || bytes[RESULT_BYTES - 1] !== 7) throw new Error(`the result's bytes did not survive the clone: first ${bytes[0]}, last ${bytes[RESULT_BYTES - 1]}, expected 7`);
-    const replies = await Promise.all(Array.from({ length: pool.workerCount }, () => pool.run(heldByteLength, [], { timeoutMs: 30_000 })));
+    if (bytes[0] !== 7 || bytes[RESULT_BYTES - 1] !== 7)
+      throw new Error(
+        `the result's bytes did not survive the clone: first ${bytes[0]}, last ${bytes[RESULT_BYTES - 1]}, expected 7`,
+      );
+    const replies = await Promise.all(
+      Array.from({ length: pool.workerCount }, () => pool.run(heldByteLength, [], { timeoutMs: 30_000 })),
+    );
     const heldByWorker = new Map(replies.map((reply) => [reply.worker, reply.held]));
     const held = [...heldByWorker.values()];
     if (held.filter((length) => length === RESULT_BYTES).length !== 1 || held.includes(0)) {
-      throw new Error(`after the reply the ${heldByWorker.size} worker(s) that answered hold ${JSON.stringify(held)} bytes of the result, expected exactly one to hold ${RESULT_BYTES}: a 0 means the buffer was moved out of its worker rather than cloned`);
+      throw new Error(
+        `after the reply the ${heldByWorker.size} worker(s) that answered hold ${JSON.stringify(held)} bytes of the result, expected exactly one to hold ${RESULT_BYTES}: a 0 means the buffer was moved out of its worker rather than cloned`,
+      );
     }
 
     let thrown = null;
-    try { await pool.run(boom, ['smoke boom']); } catch (error) { thrown = error; }
+    try {
+      await pool.run(boom, ['smoke boom']);
+    } catch (error) {
+      thrown = error;
+    }
     if (!(thrown instanceof OffloadTaskError) || !thrown.message.includes('smoke boom')) {
       throw new Error(`a throwing task rejected with ${thrown?.name}: ${thrown?.message}`);
     }
 
     let overran = null;
-    try { await pool.run(busyWait, [10_000], { timeoutMs: 200 }); } catch (error) { overran = error; }
-    if (!(overran instanceof OffloadTimeoutError)) throw new Error(`a busy task rejected with ${overran?.name}, expected OffloadTimeoutError`);
+    try {
+      await pool.run(busyWait, [10_000], { timeoutMs: 200 });
+    } catch (error) {
+      overran = error;
+    }
+    if (!(overran instanceof OffloadTimeoutError))
+      throw new Error(`a busy task rejected with ${overran?.name}, expected OffloadTimeoutError`);
 
     const afterwards = await pool.run(fibonacci, [10], { timeoutMs: 30_000 });
     if (afterwards !== 55) throw new Error(`fibonacci(10) after the deadline answered ${afterwards}`);

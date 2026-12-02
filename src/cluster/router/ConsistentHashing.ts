@@ -24,11 +24,7 @@
  *
  * Throws if `candidates` is empty — callers should check beforehand.
  */
-export function pickRendezvous<T>(
-  key: string,
-  candidates: ReadonlyArray<T>,
-  identityOf: (candidate: T) => string,
-): T {
+export function pickRendezvous<T>(key: string, candidates: ReadonlyArray<T>, identityOf: (candidate: T) => string): T {
   if (candidates.length === 0) {
     throw new Error('pickRendezvous: candidates list is empty');
   }
@@ -36,7 +32,10 @@ export function pickRendezvous<T>(
   let best: T = candidates[0]!;
   for (const candidate of candidates) {
     const hash = hashCombine(key, identityOf(candidate));
-    if (hash > bestHash) { bestHash = hash; best = candidate; }
+    if (hash > bestHash) {
+      bestHash = hash;
+      best = candidate;
+    }
   }
   return best;
 }

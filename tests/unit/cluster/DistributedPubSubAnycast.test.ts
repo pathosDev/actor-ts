@@ -5,12 +5,7 @@ import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import type { WireMessage } from '../../../src/cluster/Protocol.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
-import {
-  Publish,
-  Subscribe,
-  SubscribeAcknowledgment,
-  SubscribeRejected,
-} from '../../../src/cluster/pubsub/index.js';
+import { Publish, Subscribe, SubscribeAcknowledgment, SubscribeRejected } from '../../../src/cluster/pubsub/index.js';
 import { DistributedPubSubMediator } from '../../../src/cluster/pubsub/DistributedPubSubMediator.js';
 import {
   DistributedPubSubOptions,
@@ -91,18 +86,15 @@ async function stopNode(node: Node): Promise<void> {
 }
 
 /** Spawn a mediator we hold the instance of, exactly as the cap suite does. */
-async function spawnMediator(
-  node: Node,
-  name: string,
-  mediatorOptions: DistributedPubSubOptionsBuilder,
-): Promise<Mediator> {
+async function spawnMediator(node: Node, name: string, mediatorOptions: DistributedPubSubOptionsBuilder): Promise<Mediator> {
   let captured: DistributedPubSubMediator | null = null;
   const ref = node.kit.system.spawn(() => {
     captured = new DistributedPubSubMediator(mediatorOptions);
     return captured;
   }, name);
   await awaitCondition(() => captured !== null, {
-    timeoutMs: 4_000, label: `the ${name} instance was captured`,
+    timeoutMs: 4_000,
+    label: `the ${name} instance was captured`,
   });
   return { ref: ref as ActorRef<unknown>, internals: captured! as unknown as MediatorInternals };
 }
@@ -121,10 +113,7 @@ async function subscribed(mediator: Mediator, topic: string, probe: TestProbe): 
  * arrive eventually.
  */
 function claimsTopics(mediator: Mediator, peer: NodeAddress, topics: string[]): void {
-  mediator.internals.handleGossip(
-    { kind: 'pubsub-gossip', from: peer.toJSON(), entries: topics, version: 1 },
-    peer,
-  );
+  mediator.internals.handleGossip({ kind: 'pubsub-gossip', from: peer.toJSON(), entries: topics, version: 1 }, peer);
 }
 
 /** The transports {@link listeningPeer} started, shut down after each test. */
@@ -180,9 +169,7 @@ function recordAnycastFrames(transport: InMemoryTransport): RecordedAnycast[] {
 describe('DistributedPubSub — anycast among local subscribers (#155)', () => {
   test('one subscriber of the topic receives the message, not all of them', async () => {
     const node = await startNode('ps-anycast-one', 51501);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-one', mediatorOptions);
 
     const first = node.kit.createTestProbe();
@@ -203,16 +190,10 @@ describe('DistributedPubSub — anycast among local subscribers (#155)', () => {
 
   test('consecutive anycasts rotate through the subscribers in registration order', async () => {
     const node = await startNode('ps-anycast-rotate', 51502);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-rotate', mediatorOptions);
 
-    const workers = [
-      node.kit.createTestProbe(),
-      node.kit.createTestProbe(),
-      node.kit.createTestProbe(),
-    ];
+    const workers = [node.kit.createTestProbe(), node.kit.createTestProbe(), node.kit.createTestProbe()];
     for (const worker of workers) await subscribed(mediator, 'queue', worker);
 
     // Two full turns of the rotation: worker i owns tasks i and i + 3.
@@ -232,9 +213,7 @@ describe('DistributedPubSub — anycast among local subscribers (#155)', () => {
   test('a broadcast on the same topic still reaches everybody', async () => {
     // The two modes share one subscriber set; only the selection differs.
     const node = await startNode('ps-anycast-mixed', 51503);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-mixed', mediatorOptions);
 
     const first = node.kit.createTestProbe();
@@ -255,9 +234,7 @@ describe('DistributedPubSub — anycast among local subscribers (#155)', () => {
 
   test('an anycast with no candidate anywhere goes to dead letters', async () => {
     const node = await startNode('ps-anycast-orphan', 51504);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-orphan', mediatorOptions);
     const deadLetters = watchDeadLetters(node);
 
@@ -273,9 +250,7 @@ describe('DistributedPubSub — anycast among local subscribers (#155)', () => {
 describe('DistributedPubSub — anycast across nodes (#155)', () => {
   test('a remote claimant is one candidate in the rotation and receives a frame', async () => {
     const node = await startNode('ps-anycast-remote', 51505);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-remote', mediatorOptions);
     const frames = recordAnycastFrames(node.transport);
 
@@ -284,10 +259,7 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
 
     // One peer claims the topic: candidates are now [local subscriber, peer].
     const peer = await listeningPeer('ps-anycast-remote', 51599);
-    mediator.internals.handleGossip(
-      { kind: 'pubsub-gossip', from: peer.toJSON(), entries: ['work'], version: 1 },
-      peer,
-    );
+    mediator.internals.handleGossip({ kind: 'pubsub-gossip', from: peer.toJSON(), entries: ['work'], version: 1 }, peer);
     expect(mediator.internals.topics.get('work')?.remoteNodes.size).toBe(1);
 
     mediator.ref.tell(new Publish('work', 'stays-here', 'one-subscriber'));
@@ -300,13 +272,11 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
     await stopNode(node);
   });
 
-  test('an anycast that crossed a hop picks one of the receiving node\'s subscribers', async () => {
+  test("an anycast that crossed a hop picks one of the receiving node's subscribers", async () => {
     // The inbound frame is what a peer's mediator sends: the sender already
     // chose this node, so the only decision left is which local subscriber.
     const node = await startNode('ps-anycast-inbound', 51506);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-inbound', mediatorOptions);
     const deadLetters = watchDeadLetters(node);
 
@@ -343,9 +313,7 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
     // back to back never lets the inbound path reset the cursor and stays
     // green with the defect in place.
     const node = await startNode('ps-anycast-interleaved', 51507);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-interleaved', mediatorOptions);
     const frames = recordAnycastFrames(node.transport);
 
@@ -365,7 +333,8 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
     }
 
     await awaitCondition(() => frames.length >= 2, {
-      timeoutMs: 4_000, label: 'two of the four own anycasts crossed to the remote claimant',
+      timeoutMs: 4_000,
+      label: 'two of the four own anycasts crossed to the remote claimant',
     });
     expect(frames).toEqual([
       { to: peer.toString(), body: 'own-1' },
@@ -373,9 +342,7 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
     ]);
     // The worker keeps the other two own publishes and every hop — six, not
     // the eight a starved remote half would leave it with.
-    expect(await worker.receiveN(6, 1_000)).toEqual([
-      'own-0', 'hop-0', 'hop-1', 'own-2', 'hop-2', 'hop-3',
-    ]);
+    expect(await worker.receiveN(6, 1_000)).toEqual(['own-0', 'hop-0', 'hop-1', 'own-2', 'hop-2', 'hop-3']);
     await worker.expectNoMessage(60);
 
     await stopNode(node);
@@ -388,9 +355,7 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
     // order is not the rotation the docs promise: a peer can be served twice
     // in a row or skipped entirely, purely because gossip arrived.
     const node = await startNode('ps-anycast-order', 51508);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-order', mediatorOptions);
     const frames = recordAnycastFrames(node.transport);
 
@@ -406,11 +371,10 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
     }
 
     await awaitCondition(() => frames.length >= 3, {
-      timeoutMs: 4_000, label: 'every remote claimant received one anycast',
+      timeoutMs: 4_000,
+      label: 'every remote claimant received one anycast',
     });
-    expect(frames.map(f => f.to)).toEqual([
-      first.toString(), second.toString(), third.toString(),
-    ]);
+    expect(frames.map((f) => f.to)).toEqual([first.toString(), second.toString(), third.toString()]);
 
     await stopNode(node);
   });
@@ -424,9 +388,7 @@ describe('DistributedPubSub — a frame the mediator cannot route (#155)', () =>
     // The half this node can fix is its own — anything it cannot route is
     // made observable here.
     const node = await startNode('ps-anycast-unknown', 51509);
-    const mediatorOptions = DistributedPubSubOptions.create()
-      .withCluster(node.cluster)
-      .withGossipIntervalMs(100);
+    const mediatorOptions = DistributedPubSubOptions.create().withCluster(node.cluster).withGossipIntervalMs(100);
     const mediator = await spawnMediator(node, 'anycast-unknown', mediatorOptions);
     const deadLetters = watchDeadLetters(node);
 

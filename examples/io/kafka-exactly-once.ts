@@ -22,23 +22,17 @@
  *      exactly-once at the application level (assuming idempotent
  *      DB writes or transactional producer for downstream effects).
  */
-import {
-  Actor,
-  ActorSystem,
-} from '../../src/index.js';
-import {
-  KafkaActor,
-  KafkaOptions,
-  type KafkaCommand,
-  type KafkaRecord,
-} from '../../src/io/index.js';
+import { Actor, ActorSystem } from '../../src/index.js';
+import { KafkaActor, KafkaOptions, type KafkaCommand, type KafkaRecord } from '../../src/io/index.js';
 import type { ActorRef } from '../../src/index.js';
 import { attachDevTools } from '../devtools.js';
 
 type Order = { orderId: string; userId: string; amount: number };
 
 class OrderProcessor extends Actor<KafkaRecord> {
-  constructor(private readonly kafka: ActorRef<KafkaCommand>) { super(); }
+  constructor(private readonly kafka: ActorRef<KafkaCommand>) {
+    super();
+  }
 
   override async onReceive(rec: KafkaRecord): Promise<void> {
     const text = new TextDecoder().decode(rec.value!);
@@ -48,7 +42,10 @@ class OrderProcessor extends Actor<KafkaRecord> {
     } catch (e) {
       console.error(`bad payload at offset ${rec.offset}, nacking:`, e);
       this.kafka.tell({
-        kind: 'negativeAcknowledgment', topic: rec.topic, partition: rec.partition, offset: rec.offset,
+        kind: 'negativeAcknowledgment',
+        topic: rec.topic,
+        partition: rec.partition,
+        offset: rec.offset,
         reason: 'malformed JSON',
       });
       return;
@@ -62,12 +59,18 @@ class OrderProcessor extends Actor<KafkaRecord> {
       // guarantee airtight — even if a re-delivery sneaks past, the
       // second insert is a no-op.
       this.kafka.tell({
-        kind: 'commit', topic: rec.topic, partition: rec.partition, offset: rec.offset,
+        kind: 'commit',
+        topic: rec.topic,
+        partition: rec.partition,
+        offset: rec.offset,
       });
     } catch (e) {
       console.error(`db error at offset ${rec.offset}, nacking:`, e);
       this.kafka.tell({
-        kind: 'negativeAcknowledgment', topic: rec.topic, partition: rec.partition, offset: rec.offset,
+        kind: 'negativeAcknowledgment',
+        topic: rec.topic,
+        partition: rec.partition,
+        offset: rec.offset,
         reason: (e as Error).message,
       });
     }
@@ -89,10 +92,7 @@ async function main(): Promise<void> {
   // Forward decl so the processor can refer to the kafka actor.
   let kafka!: ActorRef<KafkaCommand>;
 
-  const processor = system.spawn(
-    () => new OrderProcessor(kafka),
-    'processor',
-  );
+  const processor = system.spawn(() => new OrderProcessor(kafka), 'processor');
 
   const kafkaOptions = KafkaOptions.create()
     .withBrokers(['localhost:9092'])
@@ -108,10 +108,7 @@ async function main(): Promise<void> {
     // Idempotent producer keeps any downstream emits exactly-once
     // on the producer side too.
     .withProducer({ idempotent: true, allowAutoTopicCreation: false });
-  kafka = system.spawn(
-    () => new KafkaActor(kafkaOptions),
-    'kafka',
-  );
+  kafka = system.spawn(() => new KafkaActor(kafkaOptions), 'kafka');
 
   console.log('listening for orders on `orders` topic — press Ctrl+C to stop');
   // This *is* the shutdown path a real app wants: the Kafka actor closes its

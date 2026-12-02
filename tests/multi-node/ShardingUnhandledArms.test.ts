@@ -70,9 +70,13 @@ const running = (prefix: string): number => {
 };
 
 class Entity extends Actor<Command> {
-  override preStart(): void { bump(starts, this.entityId); }
+  override preStart(): void {
+    bump(starts, this.entityId);
+  }
 
-  override postStop(): void { bump(stops, this.entityId); }
+  override postStop(): void {
+    bump(stops, this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -82,23 +86,30 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onPing(): void { this.sender.forEach((sender) => sender.tell('pong')); }
+  private onPing(): void {
+    this.sender.forEach((sender) => sender.tell('pong'));
+  }
 
   private onBye(): void {
     const stopCommand: StopCommand = { kind: 'stop', id: this.entityId };
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
     this.sender.forEach((sender) => sender.tell('bye-ack'));
   }
 
-  private onStop(): void { this.context.stopSelf(); }
+  private onStop(): void {
+    this.context.stopSelf();
+  }
 }
 
 /** Asks for a passivation and then ignores its stop-message, so the stop timeout has to act. */
 class StubbornEntity extends Actor<Command> {
-  override preStart(): void { bump(starts, this.entityId); }
+  override preStart(): void {
+    bump(starts, this.entityId);
+  }
 
-  override postStop(): void { bump(stops, this.entityId); }
+  override postStop(): void {
+    bump(stops, this.entityId);
+  }
 
   override onReceive(message: Command): void {
     match(message)
@@ -108,26 +119,29 @@ class StubbornEntity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onPing(): void { this.sender.forEach((sender) => sender.tell('pong')); }
+  private onPing(): void {
+    this.sender.forEach((sender) => sender.tell('pong'));
+  }
 
   private onBye(): void {
     const stopCommand: StopCommand = { kind: 'stop', id: this.entityId };
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(stopCommand, this.self) as never, this.self));
     this.sender.forEach((sender) => sender.tell('bye-ack'));
   }
 
-  private onStop(): void { /* deliberately never acts on it */ }
+  private onStop(): void {
+    /* deliberately never acts on it */
+  }
 }
 
 const ROLES = ['a', 'b', 'c', 'd'] as const;
 
-type Role = typeof ROLES[number];
+type Role = (typeof ROLES)[number];
 
 /** The classes whose `.otherwise` arm this test watches. */
 const DECLINING_CLASSES = ['Shard', 'ShardRegion', 'ShardCoordinator'] as const;
 
-type DecliningClass = typeof DECLINING_CLASSES[number];
+type DecliningClass = (typeof DECLINING_CLASSES)[number];
 
 /** Long enough for a first placement, short enough to name a stalled phase. */
 const ASK_TIMEOUT_MS = 4_000;
@@ -148,11 +162,7 @@ function idOnShard(prefix: string, shardId: number, numShards: number): string {
 }
 
 /** Answers that came back as `expected`, out of an ask per id. */
-async function answered(
-  ids: readonly string[],
-  ask: (id: string) => Promise<unknown>,
-  expected = 'pong',
-): Promise<number> {
+async function answered(ids: readonly string[], ask: (id: string) => Promise<unknown>, expected = 'pong'): Promise<number> {
   const results = await Promise.allSettled(ids.map(ask));
   return results.filter((result) => result.status === 'fulfilled' && result.value === expected).length;
 }
@@ -192,16 +202,19 @@ function registeredRegions(spec: MultiNodeSpec, role: Role, typeName: string): n
   const system = spec.systemFor(role);
   const resolved = system._resolvePath(coordinatorSegments(system.name, typeName));
   if (resolved.isNone()) return -1;
-  const cell = (resolved.value as unknown as {
-    getCell?: () => { actor?: { regions: Map<string, unknown> } };
-  }).getCell?.();
+  const cell = (
+    resolved.value as unknown as {
+      getCell?: () => { actor?: { regions: Map<string, unknown> } };
+    }
+  ).getCell?.();
   return cell?.actor?.regions.size ?? -1;
 }
 
 function declinedBy(registries: ReadonlyMap<Role, MetricsRegistry>, className: DecliningClass): number {
   let total = 0;
   for (const registry of registries.values()) {
-    total += registry.collect()
+    total += registry
+      .collect()
       .filter((s) => s.name === 'actor_unhandled_total' && s.labels['class'] === className)
       .reduce((sum, sample) => sum + sample.value, 0);
   }
@@ -293,19 +306,21 @@ describe('sharding actors under healthy traffic (#1441)', () => {
       const routedIds = ids('e', 0, 36);
       // Every node asks for every third id, so most asks cross a node; the cap
       // of six entities per node evicts as they arrive.
-      expect(await answered(routedIds, (id) => {
-        const role = (['a', 'b', 'c'] as const)[hashShardId(id, 3)]!;
-        return entity.get(role)!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS);
-      })).toBe(routedIds.length);
-      expect(await answered(ids('x', 0, 6), (id) =>
-        spec.clusterFor('c').sharding.entityRefFor<Command>('entity', id).ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS),
-      )).toBe(6);
-      expect(await answered(ids('r', 0, 9), (id) =>
-        remembered.get('d')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS),
-      )).toBe(9);
-      expect(await answered(ids('s', 0, 4), (id) =>
-        stubbornA.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS),
-      )).toBe(4);
+      expect(
+        await answered(routedIds, (id) => {
+          const role = (['a', 'b', 'c'] as const)[hashShardId(id, 3)]!;
+          return entity.get(role)!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS);
+        }),
+      ).toBe(routedIds.length);
+      expect(
+        await answered(ids('x', 0, 6), (id) =>
+          spec.clusterFor('c').sharding.entityRefFor<Command>('entity', id).ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS),
+        ),
+      ).toBe(6);
+      expect(await answered(ids('r', 0, 9), (id) => remembered.get('d')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS))).toBe(
+        9,
+      );
+      expect(await answered(ids('s', 0, 4), (id) => stubbornA.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS))).toBe(4);
       checkpoint('spawn and cross-node routing');
 
       // ---- Shard refs and introspection -----------------------------------
@@ -366,18 +381,20 @@ describe('sharding actors under healthy traffic (#1441)', () => {
         timeoutMs: 15_000,
         label: 'the coordinator rebalanced shards onto the joining region',
       });
-      expect(await answered(routedIds, (id) =>
-        entity.get('d')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS))).toBeGreaterThan(0);
+      expect(
+        await answered(routedIds, (id) => entity.get('d')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS)),
+      ).toBeGreaterThan(0);
       checkpoint('rebalance onto a joining region');
 
       // ---- A region stops while its node stays up -------------------------
       stubbornB.stop();
       await awaitCondition(() => registeredRegions(spec, 'a', 'stubborn') === 1, {
         timeoutMs: 4_000,
-        label: "the coordinator dropped the stopped region from its registry",
+        label: 'the coordinator dropped the stopped region from its registry',
       });
-      expect(await answered(ids('s', 0, 8), (id) =>
-        stubbornA.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS))).toBeGreaterThan(0);
+      expect(await answered(ids('s', 0, 8), (id) => stubbornA.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS))).toBeGreaterThan(
+        0,
+      );
       checkpoint('region stop');
 
       // ---- A member leaves gracefully -------------------------------------
@@ -388,8 +405,9 @@ describe('sharding actors under healthy traffic (#1441)', () => {
         timeoutMs: 10_000,
         label: 'the surviving regions dropped every shard home on the member that left',
       });
-      expect(await answered(routedIds, (id) =>
-        entity.get('b')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS))).toBeGreaterThan(0);
+      expect(
+        await answered(routedIds, (id) => entity.get('b')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS)),
+      ).toBeGreaterThan(0);
       checkpoint('graceful leave');
 
       // ---- The leader crashes, and the coordinators fail over -------------
@@ -404,10 +422,12 @@ describe('sharding actors under healthy traffic (#1441)', () => {
         timeoutMs: 10_000,
         label: 'the surviving regions dropped every shard home on the crashed leader',
       });
-      expect(await answered(routedIds, (id) =>
-        entity.get('d')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS))).toBeGreaterThan(0);
-      expect(await answered(ids('r', 1, 9), (id) =>
-        remembered.get('d')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS))).toBeGreaterThan(0);
+      expect(
+        await answered(routedIds, (id) => entity.get('d')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS)),
+      ).toBeGreaterThan(0);
+      expect(
+        await answered(ids('r', 1, 9), (id) => remembered.get('d')!.ask<string>({ id, kind: 'ping' }, ASK_TIMEOUT_MS)),
+      ).toBeGreaterThan(0);
       checkpoint('leader crash and coordinator failover');
 
       // Shard: every kind a shard is sent above has an arm of its own — the

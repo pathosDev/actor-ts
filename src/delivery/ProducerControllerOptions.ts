@@ -98,11 +98,7 @@ export class ProducerControllerOptionsValidator<T> extends OptionsValidator<Prod
     // here would turn every delivery into a silent dead letter.  A cap is
     // only useful where it fails loudly, and that is at construction.
     if (s.producerId !== undefined && s.producerId.length > MAX_DELIVERY_IDENTIFIER_LENGTH) {
-      this.fail(
-        'producerId',
-        `must be at most ${MAX_DELIVERY_IDENTIFIER_LENGTH} characters`,
-        s.producerId.length,
-      );
+      this.fail('producerId', `must be at most ${MAX_DELIVERY_IDENTIFIER_LENGTH} characters`, s.producerId.length);
     }
   }
 }
@@ -137,8 +133,6 @@ export function readProducerControllerOptionsFromConfig(
  * {@link ProducerControllerOptionsBuilder} OR a plain
  * {@link ProducerControllerOptionsType} object.
  */
-export type ProducerControllerOptions<T> =
-  | ProducerControllerOptionsBuilder<T>
-  | Partial<ProducerControllerOptionsType<T>>;
+export type ProducerControllerOptions<T> = ProducerControllerOptionsBuilder<T> | Partial<ProducerControllerOptionsType<T>>;
 /** Value alias so `ProducerControllerOptions.create()` / `new ProducerControllerOptions()` resolve to the builder. */
 export const ProducerControllerOptions = ProducerControllerOptionsBuilder;

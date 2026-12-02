@@ -58,18 +58,14 @@ export class LWWMap<K, V> implements Crdt<LWWMap<K, V>> {
   ) {}
 
   static empty<K, V>(options: LWWMapOptions<K> = {}): LWWMap<K, V> {
-    return new LWWMap<K, V>(
-      new Map(),
-      options.identity ?? (defaultIdentity as (k: K) => string),
-    );
+    return new LWWMap<K, V>(new Map(), options.identity ?? (defaultIdentity as (k: K) => string));
   }
 
   /** Set `key` to `value` on behalf of `replica`, stamped at `timestamp`. */
   put(replica: ReplicaId, key: K, value: V, timestamp: number = Date.now()): LWWMap<K, V> {
     const id = this.identity(key);
     const existing = this.entries.get(id);
-    const register = (existing?.register ?? LWWRegister.empty<V>())
-      .assign(replica, value, timestamp);
+    const register = (existing?.register ?? LWWRegister.empty<V>()).assign(replica, value, timestamp);
     const next = new Map(this.entries);
     next.set(id, { key: existing?.key ?? key, register });
     return new LWWMap<K, V>(next, this.identity);
@@ -86,8 +82,7 @@ export class LWWMap<K, V> implements Crdt<LWWMap<K, V>> {
     // The register's internal value-type allows null already (its
     // empty state), so we lean on that.  A tombstone is just a register
     // whose value is null but whose timestamp says "I happened later".
-    const register = (existing?.register ?? LWWRegister.empty<V>())
-      .assign(replica, null as unknown as V, timestamp);
+    const register = (existing?.register ?? LWWRegister.empty<V>()).assign(replica, null as unknown as V, timestamp);
     const next = new Map(this.entries);
     next.set(id, { key: existing?.key ?? key, register });
     return new LWWMap<K, V>(next, this.identity);
@@ -103,7 +98,9 @@ export class LWWMap<K, V> implements Crdt<LWWMap<K, V>> {
     return value === null ? undefined : value;
   }
 
-  has(key: K): boolean { return this.get(key) !== undefined; }
+  has(key: K): boolean {
+    return this.get(key) !== undefined;
+  }
 
   /** @see {@link Crdt.customIdentity} */
   customIdentity(): CrdtIdentityFunction | undefined {
@@ -140,7 +137,10 @@ export class LWWMap<K, V> implements Crdt<LWWMap<K, V>> {
     const next = new Map(this.entries);
     for (const [id, entry] of other.entries) {
       const ours = next.get(id);
-      if (!ours) { next.set(id, entry); continue; }
+      if (!ours) {
+        next.set(id, entry);
+        continue;
+      }
       next.set(id, {
         key: ours.key,
         register: ours.register.merge(entry.register),
@@ -156,12 +156,8 @@ export class LWWMap<K, V> implements Crdt<LWWMap<K, V>> {
     // every frame and every snapshot with nothing logged (#767).
     return {
       kind: 'LWWMap',
-      registers: Object.fromEntries(
-        Array.from(this.entries, ([id, entry]) => [id, entry.register.toJSON()] as const),
-      ),
-      keyValues: Object.fromEntries(
-        Array.from(this.entries, ([id, entry]) => [id, JSON.stringify(entry.key)] as const),
-      ),
+      registers: Object.fromEntries(Array.from(this.entries, ([id, entry]) => [id, entry.register.toJSON()] as const)),
+      keyValues: Object.fromEntries(Array.from(this.entries, ([id, entry]) => [id, JSON.stringify(entry.key)] as const)),
     };
   }
 
@@ -172,9 +168,7 @@ export class LWWMap<K, V> implements Crdt<LWWMap<K, V>> {
    * their registers, so the later write wins exactly as it would have if the
    * two had arrived as separate frames.
    */
-  static fromJSON<K, V>(
-    json: LWWMapJson<V>, options: LWWMapOptions<K> = {},
-  ): LWWMap<K, V> {
+  static fromJSON<K, V>(json: LWWMapJson<V>, options: LWWMapOptions<K> = {}): LWWMap<K, V> {
     if (json.kind !== 'LWWMap') {
       throw new Error(`LWWMap.fromJSON: unexpected kind ${json.kind}`);
     }
@@ -194,9 +188,10 @@ export class LWWMap<K, V> implements Crdt<LWWMap<K, V>> {
       const register = LWWRegister.fromJSON<V>(registerJson as unknown as LWWRegisterJson<V>);
       const id = custom === undefined ? wireId : custom(key);
       const existing = entries.get(id);
-      entries.set(id, existing === undefined
-        ? { key, register }
-        : { key: existing.key, register: existing.register.merge(register) });
+      entries.set(
+        id,
+        existing === undefined ? { key, register } : { key: existing.key, register: existing.register.merge(register) },
+      );
     }
     return new LWWMap<K, V>(entries, identity);
   }

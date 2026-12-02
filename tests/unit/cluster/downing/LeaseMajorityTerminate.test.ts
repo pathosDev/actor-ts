@@ -68,15 +68,17 @@ let systems: ActorSystem[] = [];
 
 afterEach(async () => {
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   systems = [];
 });
 
 async function startNode(port: number, downing: DowningProvider): Promise<{ system: ActorSystem; cluster: Cluster }> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(SYSTEM, systemOptions);
   systems.push(system);
   const clusterOptions = ClusterOptions.create()
@@ -106,12 +108,13 @@ describe('a bare terminate gives back what the downing provider holds (#1753)', 
     expect(child.status).toBe(0);
   }, 25_000);
 
-  test('a bare terminate calls the provider\'s hook once, and nothing asks it to decide afterwards', async () => {
+  test("a bare terminate calls the provider's hook once, and nothing asks it to decide afterwards", async () => {
     // Ten detector ticks long, so a tick the prelude left armed would decide again.
     const provider = new CountingProvider(200);
     const node = await startNode(64_771, provider);
     await awaitCondition(() => provider.calls.includes('decide'), {
-      timeoutMs: 2_000, label: 'the failure-detector tick asked the provider',
+      timeoutMs: 2_000,
+      label: 'the failure-detector tick asked the provider',
     });
 
     await node.system.terminate();

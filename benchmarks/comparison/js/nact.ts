@@ -40,7 +40,7 @@ const LIFECYCLE_TIMEOUT_MS = 60_000;
 
 const SINGLE_THREAD_NOTE =
   'nact runs every actor on the one JavaScript thread: the sixty-four actors take turns, so this row is '
-  + 'the single-threaded figure for the same work — the scenario\'s finding, not a skip.';
+  + "the single-threaded figure for the same work — the scenario's finding, not a skip.";
 
 type WorkMessage = { readonly seed: number; readonly rounds: number; readonly sender: Ref<number> };
 
@@ -52,17 +52,23 @@ class ParallelWorkload {
   private messageIndex = 0;
   private total = 0;
 
-  constructor(readonly workload: WorkloadCase, private readonly workers: ReadonlyArray<Ref<WorkMessage>>) {}
+  constructor(
+    readonly workload: WorkloadCase,
+    private readonly workers: ReadonlyArray<Ref<WorkMessage>>,
+  ) {}
 
   async run(): Promise<number> {
     const rounds = this.workload.workIterationsPerMessage ?? 0;
     const message = this.messageIndex++;
-    const replies = await Promise.all(this.workers.map((ref, actor) =>
-      query<WorkMessage, (sender: Ref<number>) => WorkMessage>(
-        ref,
-        (sender) => ({ seed: workSeed(actor, message), rounds, sender }),
-        REPLY_TIMEOUT_MS,
-      )));
+    const replies = await Promise.all(
+      this.workers.map((ref, actor) =>
+        query<WorkMessage, (sender: Ref<number>) => WorkMessage>(
+          ref,
+          (sender) => ({ seed: workSeed(actor, message), rounds, sender }),
+          REPLY_TIMEOUT_MS,
+        ),
+      ),
+    );
     let correct = 0;
     for (let actor = 0; actor < replies.length; actor++) {
       if (replies[actor] === workRounds(workSeed(actor, message), rounds)) correct++;
@@ -71,7 +77,9 @@ class ParallelWorkload {
     return correct;
   }
 
-  checksum(): number { return this.total; }
+  checksum(): number {
+    return this.total;
+  }
 }
 
 /* ------------------------------ message shapes --------------------------- */
@@ -167,9 +175,15 @@ async function main(): Promise<void> {
   // One set of sixty-four stateless workers serves both rows.
   const parallelWorkers: Ref<WorkMessage>[] = [];
   for (let i = 0; i < (workloadCase('parallel-workload', 'load=light').actorCount ?? 0); i++) {
-    parallelWorkers.push(spawnStateless(system, (message: WorkMessage): void => {
-      dispatch(message.sender, workRounds(message.seed, message.rounds));
-    }, `parallel-${i}`));
+    parallelWorkers.push(
+      spawnStateless(
+        system,
+        (message: WorkMessage): void => {
+          dispatch(message.sender, workRounds(message.seed, message.rounds));
+        },
+        `parallel-${i}`,
+      ),
+    );
   }
   const parallelLight = new ParallelWorkload(workloadCase('parallel-workload', 'load=light'), parallelWorkers);
   const parallelHeavy = new ParallelWorkload(workloadCase('parallel-workload', 'load=heavy'), parallelWorkers);
@@ -178,19 +192,23 @@ async function main(): Promise<void> {
     let startedCount = 0;
     let stoppedCount = 0;
     let onAllStopped!: () => void;
-    const allStopped = new Promise<void>((resolve) => { onAllStopped = resolve; });
+    const allStopped = new Promise<void>((resolve) => {
+      onAllStopped = resolve;
+    });
 
     const refs: Ref<unknown>[] = [];
     for (let i = 0; i < batch; i++) {
-      refs.push(spawn(
-        system,
-        (state: number): number => state,
-        undefined,
-        {
-          initialStateFunc: (): number => { startedCount++; return 0; },
-          afterStop: (): void => { if (++stoppedCount === batch) onAllStopped(); },
-        },
-      ));
+      refs.push(
+        spawn(system, (state: number): number => state, undefined, {
+          initialStateFunc: (): number => {
+            startedCount++;
+            return 0;
+          },
+          afterStop: (): void => {
+            if (++stoppedCount === batch) onAllStopped();
+          },
+        }),
+      );
     }
 
     for (const ref of refs) stop(ref);
@@ -211,7 +229,8 @@ async function main(): Promise<void> {
   const cases: ArmCase[] = [
     {
       workload: spawnWorkload,
-      notes: 'nact creates actors synchronously — `initialStateFunc` has run for the whole '
+      notes:
+        'nact creates actors synchronously — `initialStateFunc` has run for the whole '
         + 'batch when the spawn loop returns — so only the stops are awaited.',
       run: () => spawnBatch(spawnWorkload.opsPerIteration),
     },
@@ -230,18 +249,21 @@ async function main(): Promise<void> {
     },
     {
       workload: pingPongWorkload,
-      run: () => query<VolleyMessage, (sender: Ref<number>) => StartVolleyMessage>(
-        pingRef,
-        (sender) => ({ kind: 'startVolley', exchanges: pingPongWorkload.opsPerIteration, sender }),
-        REPLY_TIMEOUT_MS,
-      ),
+      run: () =>
+        query<VolleyMessage, (sender: Ref<number>) => StartVolleyMessage>(
+          pingRef,
+          (sender) => ({ kind: 'startVolley', exchanges: pingPongWorkload.opsPerIteration, sender }),
+          REPLY_TIMEOUT_MS,
+        ),
     },
-    ...[parallelLight, parallelHeavy].map((parallel): ArmCase => ({
-      workload: parallel.workload,
-      notes: SINGLE_THREAD_NOTE,
-      run: () => parallel.run(),
-      checksum: () => parallel.checksum(),
-    })),
+    ...[parallelLight, parallelHeavy].map(
+      (parallel): ArmCase => ({
+        workload: parallel.workload,
+        notes: SINGLE_THREAD_NOTE,
+        run: () => parallel.run(),
+        checksum: () => parallel.checksum(),
+      }),
+    ),
   ];
 
   await runArm({
@@ -252,7 +274,9 @@ async function main(): Promise<void> {
       license: 'Apache-2.0',
     },
     cases,
-    shutdown: () => { stop(system); },
+    shutdown: () => {
+      stop(system);
+    },
   });
 }
 

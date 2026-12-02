@@ -24,7 +24,9 @@ const fetchFn: FetchLike = async (url, init) => {
   return { status: 201, ok: true, headers: { get: () => null }, text: async () => '' };
 };
 
-beforeEach(() => { captured = []; });
+beforeEach(() => {
+  captured = [];
+});
 
 const baseOptions = { url: 'http://seq:5341', fetchFn };
 
@@ -52,11 +54,15 @@ describe('CLEF documents', () => {
   });
 
   it('sends source, display name and fields as top-level properties', () => {
-    const document = JSON.parse(clefDocumentFor(record({
-      source: 'actor-ts://app/user/order',
-      displayName: 'Order 42',
-      fields: { tenant: 'acme', attempts: 3 },
-    })));
+    const document = JSON.parse(
+      clefDocumentFor(
+        record({
+          source: 'actor-ts://app/user/order',
+          displayName: 'Order 42',
+          fields: { tenant: 'acme', attempts: 3 },
+        }),
+      ),
+    );
 
     expect(document['source']).toBe('actor-ts://app/user/order');
     expect(document['displayName']).toBe('Order 42');
@@ -66,9 +72,13 @@ describe('CLEF documents', () => {
 
   it('cannot let a field forge a reserved key', () => {
     // A `@t` arriving over the cluster wire must not become the timestamp.
-    const document = JSON.parse(clefDocumentFor(record({
-      fields: { '@t': 'spoofed', '@l': 'Fatal' },
-    })));
+    const document = JSON.parse(
+      clefDocumentFor(
+        record({
+          fields: { '@t': 'spoofed', '@l': 'Fatal' },
+        }),
+      ),
+    );
 
     expect(document['@t']).toBe('2026-08-12T09:41:02.113Z');
     expect(document['@l']).toBe('Information');
@@ -127,9 +137,7 @@ describe('SeqSink request', () => {
 
 describe('SeqSinkOptions', () => {
   it('accepts the fluent builder', () => {
-    const options = SeqSinkOptions.create()
-      .withUrl('http://seq:5341')
-      .withApiKey('secret');
+    const options = SeqSinkOptions.create().withUrl('http://seq:5341').withApiKey('secret');
 
     expect(new SeqSink(options).name).toBe('seq');
   });
@@ -143,7 +151,6 @@ describe('SeqSinkOptions', () => {
   });
 
   it('validates the nested delivery block', () => {
-    expect(() => new SeqSink({ ...baseOptions, delivery: { maxRetries: -1 } }))
-      .toThrow(/delivery\.maxRetries/);
+    expect(() => new SeqSink({ ...baseOptions, delivery: { maxRetries: -1 } })).toThrow(/delivery\.maxRetries/);
   });
 });

@@ -59,7 +59,8 @@ const cborInput = fc.oneof(
   { arbitrary: fc.uint8Array({ maxLength: 48 }), weight: 1 },
   { arbitrary: richValueArbitrary().map((value) => new CborEncoder().encode(value)), weight: 3 },
   {
-    arbitrary: fc.tuple(richValueArbitrary(), byteReplacementsArbitrary(2))
+    arbitrary: fc
+      .tuple(richValueArbitrary(), byteReplacementsArbitrary(2))
       .map(([value, replacements]) => withBytesReplaced(new CborEncoder().encode(value), replacements)),
     weight: 2,
   },
@@ -67,26 +68,31 @@ const cborInput = fc.oneof(
 
 describe('CBOR and the JSON tree agree on what they accept', () => {
   test('property: whatever CBOR accepts under a list, the JSON tree accepts under it too, as the same value', () => {
-    fc.assert(fc.property(cborInput, admittedTagsArbitrary(), (bytes, tags) => {
-      const fromCbor = outcomeOf(() => new CborDecoder({}, { tags }).decode(bytes));
-      if (fromCbor.kind === 'threw' || containsNode(fromCbor.value, isInvalidDate)) return;
-      const asJson = outcomeOf(() => new JsonSerializer().toBinary(fromCbor.value));
-      if (asJson.kind === 'threw') return;
-      const fromJson = outcomeOf(() => new JsonSerializer({}, { tags }).fromBinary(asJson.value as Uint8Array, ''));
-      expect(fromJson.kind).toBe('decoded');
-      expect(canonical((fromJson as { value: unknown }).value)).toEqual(canonical(fromCbor.value));
-    }));
+    fc.assert(
+      fc.property(cborInput, admittedTagsArbitrary(), (bytes, tags) => {
+        const fromCbor = outcomeOf(() => new CborDecoder({}, { tags }).decode(bytes));
+        if (fromCbor.kind === 'threw' || containsNode(fromCbor.value, isInvalidDate)) return;
+        const asJson = outcomeOf(() => new JsonSerializer().toBinary(fromCbor.value));
+        if (asJson.kind === 'threw') return;
+        const fromJson = outcomeOf(() => new JsonSerializer({}, { tags }).fromBinary(asJson.value as Uint8Array, ''));
+        expect(fromJson.kind).toBe('decoded');
+        expect(canonical((fromJson as { value: unknown }).value)).toEqual(canonical(fromCbor.value));
+      }),
+    );
   });
 
   test('property: whatever the JSON tree accepts under a list, CBOR accepts under it too, as the same value', () => {
-    fc.assert(fc.property(jsonTreeDocumentArbitrary(), admittedTagsArbitrary(), (document, tags) => {
-      const fromJson = outcomeOf(() =>
-        new JsonSerializer({}, { tags }).fromBinary(new TextEncoder().encode(JSON.stringify(document)), ''));
-      if (fromJson.kind === 'threw' || containsNode(fromJson.value, isInvalidDate)) return;
-      const asCbor = new CborSerializer().toBinary(fromJson.value);
-      const fromCbor = outcomeOf(() => new CborSerializer({}, { tags }).fromBinary(asCbor, ''));
-      expect(fromCbor.kind).toBe('decoded');
-      expect(canonical((fromCbor as { value: unknown }).value)).toEqual(canonical(fromJson.value));
-    }));
+    fc.assert(
+      fc.property(jsonTreeDocumentArbitrary(), admittedTagsArbitrary(), (document, tags) => {
+        const fromJson = outcomeOf(() =>
+          new JsonSerializer({}, { tags }).fromBinary(new TextEncoder().encode(JSON.stringify(document)), ''),
+        );
+        if (fromJson.kind === 'threw' || containsNode(fromJson.value, isInvalidDate)) return;
+        const asCbor = new CborSerializer().toBinary(fromJson.value);
+        const fromCbor = outcomeOf(() => new CborSerializer({}, { tags }).fromBinary(asCbor, ''));
+        expect(fromCbor.kind).toBe('decoded');
+        expect(canonical((fromCbor as { value: unknown }).value)).toEqual(canonical(fromJson.value));
+      }),
+    );
   });
 });

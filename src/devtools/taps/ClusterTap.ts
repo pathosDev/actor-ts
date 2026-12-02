@@ -95,20 +95,13 @@ export class ClusterTap implements DevToolsTap {
 
   install(emit: (payload: DevToolsStreamPayload) => void): void {
     this.emit = emit;
-    this.sweeper = this.system.scheduler.scheduleAtFixedRateFunction(
-      SWEEP_INTERVAL_MS,
-      SWEEP_INTERVAL_MS,
-      () => this.sweep(),
-    );
+    this.sweeper = this.system.scheduler.scheduleAtFixedRateFunction(SWEEP_INTERVAL_MS, SWEEP_INTERVAL_MS, () => this.sweep());
     // Snapshot replay, so the current membership arrives as one event this tap
     // discards rather than as a burst of member events it would forward to
     // every client (#161).  This used to be a `replaying` flag around the
     // subscribe call — correct only because the replay happens to be
     // synchronous, and silently wrong the day it stops being.
-    this.unsubscribe = this.cluster.subscribe(
-      (event) => this.onClusterEvent(event),
-      { replayMode: 'snapshot' },
-    );
+    this.unsubscribe = this.cluster.subscribe((event) => this.onClusterEvent(event), { replayMode: 'snapshot' });
   }
 
   uninstall(): void {
@@ -129,7 +122,10 @@ export class ClusterTap implements DevToolsTap {
     return clusterSnapshotPayload(
       now,
       this.cluster.selfAddress.toString(),
-      this.cluster.leader().fold(() => null as string | null, (m) => m.address.toString()),
+      this.cluster.leader().fold(
+        () => null as string | null,
+        (m) => m.address.toString(),
+      ),
       this.membership.members(now),
       [...this.shardMaps.values()],
     );
@@ -148,12 +144,8 @@ export class ClusterTap implements DevToolsTap {
       .with(P.instanceOf(ShardMapChanged), (e) => this.onShardMapChanged(e))
       .with(P.instanceOf(CurrentClusterState), () => this.onCurrentClusterState())
       .with(P.instanceOf(ReachabilityChanged), (e) => this.onReachabilityChanged(e))
-      .with(
-        P.union(
-          P.instanceOf(ShardRegionRegistered),
-          P.instanceOf(ShardRegionRegistrationRefused),
-        ),
-        () => this.onShardRegistrationEvent(),
+      .with(P.union(P.instanceOf(ShardRegionRegistered), P.instanceOf(ShardRegionRegistrationRefused)), () =>
+        this.onShardRegistrationEvent(),
       )
       .with(P.instanceOf(MemberConfigurationMismatch), () => this.onConfigurationMismatch())
       .with(P.instanceOf(ClusterStatsPublished), () => this.onStatsPublished())
@@ -193,7 +185,9 @@ export class ClusterTap implements DevToolsTap {
    * ({@link MemberConfigurationMismatch}) or a `leader: Option<Member>` (this
    * one, and {@link CurrentClusterState}) always does.
    */
-  private onStatsPublished(): void { /* not a membership change */ }
+  private onStatsPublished(): void {
+    /* not a membership change */
+  }
 
   /**
    * A founding is recorded by the node's own formation memory and carries no
@@ -201,7 +195,9 @@ export class ClusterTap implements DevToolsTap {
    * already arrived as a member event.  An explicit arm for the reason
    * {@link onShardRegistrationEvent} gives (#1549).
    */
-  private onClusterFormed(): void { /* not a membership change */ }
+  private onClusterFormed(): void {
+    /* not a membership change */
+  }
 
   /**
    * A configuration divergence carries a `member`, so without this arm it
@@ -214,7 +210,9 @@ export class ClusterTap implements DevToolsTap {
    * what diverged is what the two nodes are configured for, and there is no
    * configuration panel to say so in.
    */
-  private onConfigurationMismatch(): void { /* not a membership change */ }
+  private onConfigurationMismatch(): void {
+    /* not a membership change */
+  }
 
   /**
    * The cluster panel renders membership, and a region's registration — taken
@@ -229,7 +227,9 @@ export class ClusterTap implements DevToolsTap {
    * they simply have no panel — and it would have typed `event.member` on
    * something that has none.
    */
-  private onShardRegistrationEvent(): void { /* not a membership change */ }
+  private onShardRegistrationEvent(): void {
+    /* not a membership change */
+  }
 
   /**
    * The ten member events are structurally identical — every one is
@@ -240,9 +240,15 @@ export class ClusterTap implements DevToolsTap {
   private onMemberEvent(
     event: Exclude<
       ClusterEvent,
-      LeaderChanged | ShardMapChanged | CurrentClusterState | ReachabilityChanged
-      | ShardRegionRegistered | ShardRegionRegistrationRefused
-      | MemberConfigurationMismatch | ClusterStatsPublished | ClusterFormed
+      | LeaderChanged
+      | ShardMapChanged
+      | CurrentClusterState
+      | ReachabilityChanged
+      | ShardRegionRegistered
+      | ShardRegionRegistrationRefused
+      | MemberConfigurationMismatch
+      | ClusterStatsPublished
+      | ClusterFormed
     >,
   ): void {
     const name = MEMBER_EVENT_NAMES.get(event.constructor as MemberEventClass);
@@ -258,7 +264,10 @@ export class ClusterTap implements DevToolsTap {
   }
 
   private onLeaderChanged(event: LeaderChanged): void {
-    const leader = event.leader.fold(() => null as string | null, (m) => m.address.toString());
+    const leader = event.leader.fold(
+      () => null as string | null,
+      (m) => m.address.toString(),
+    );
     this.emit?.(clusterEventPayload(Date.now(), 'leader-changed', undefined, leader));
   }
 
@@ -279,22 +288,25 @@ export class ClusterTap implements DevToolsTap {
    * from inside one.
    */
   private onReachabilityChanged(event: ReachabilityChanged): void {
-    const member = this.cluster
-      .getMembers()
-      .find((candidate) => candidate.address.equals(event.address));
-    this.emit?.(clusterEventPayload(
-      Date.now(),
-      'reachability-changed',
-      member === undefined ? undefined : this.toMemberInfo(member),
-      undefined,
-      event.reachable,
-    ));
+    const member = this.cluster.getMembers().find((candidate) => candidate.address.equals(event.address));
+    this.emit?.(
+      clusterEventPayload(
+        Date.now(),
+        'reachability-changed',
+        member === undefined ? undefined : this.toMemberInfo(member),
+        undefined,
+        event.reachable,
+      ),
+    );
   }
 
   private onShardMapChanged(event: ShardMapChanged): void {
     const shardMap: ShardMapInfo = {
       typeName: event.type,
-      leader: this.cluster.leader().fold(() => '', (m) => m.address.toString()),
+      leader: this.cluster.leader().fold(
+        () => '',
+        (m) => m.address.toString(),
+      ),
       takenAtMs: Date.now(),
       regions: event.regions.map((region) => ({
         key: region.key,
@@ -322,8 +334,7 @@ export class ClusterTap implements DevToolsTap {
    */
   private onUnknownEvent(event: ClusterEvent): void {
     this.system.log.debug(
-      `[devtools] the cluster tap has no arm for ${event.constructor.name},`
-      + ' so the cluster panel never saw it',
+      `[devtools] the cluster tap has no arm for ${event.constructor.name},` + ' so the cluster panel never saw it',
     );
   }
 

@@ -43,7 +43,11 @@ import {
   type ServerOptionsReport,
   type WebsocketRouteRegistration,
 } from './HttpServerBackend.js';
-import { DEFAULT_NATIVE_HTTP_LISTENER, NativeHttpBackendOptionsValidator, type NativeHttpListener } from './NativeHttpBackendOptions.js';
+import {
+  DEFAULT_NATIVE_HTTP_LISTENER,
+  NativeHttpBackendOptionsValidator,
+  type NativeHttpListener,
+} from './NativeHttpBackendOptions.js';
 import type { NativeHttpBackendOptions, NativeHttpBackendOptionsType } from './NativeHttpBackendOptions.js';
 import { NativeRouter } from './NativeRouter.js';
 import {
@@ -208,7 +212,9 @@ function queryOf(raw: string): Record<string, string | string[] | undefined> {
 /** A Web `Headers` as the lower-case record a request carries. */
 function headersOfFetch(headers: Headers): Record<string, string> {
   const out: Record<string, string> = {};
-  headers.forEach((value, key) => { out[key] = value; });
+  headers.forEach((value, key) => {
+    out[key] = value;
+  });
   return out;
 }
 
@@ -271,7 +277,9 @@ function memoryBodySource(body: Uint8Array | undefined): RequestBodySource {
       pending = null;
       return chunk;
     },
-    stop: () => { pending = null; },
+    stop: () => {
+      pending = null;
+    },
   };
 }
 
@@ -303,7 +311,10 @@ type WebsocketServerConstructor = new (options: { noServer: boolean; maxPayload?
 const websocketServerConstructorLazy: Lazy<Promise<WebsocketServerConstructor>> = Lazy.of(async () => {
   try {
     const name = 'ws';
-    const module = (await import(name)) as { WebSocketServer?: WebsocketServerConstructor; default?: { WebSocketServer?: WebsocketServerConstructor } };
+    const module = (await import(name)) as {
+      WebSocketServer?: WebsocketServerConstructor;
+      default?: { WebSocketServer?: WebsocketServerConstructor };
+    };
     const Constructor = module.WebSocketServer ?? module.default?.WebSocketServer;
     if (!Constructor) throw new Error('ws: WebSocketServer not exported');
     return Constructor;
@@ -399,8 +410,8 @@ async function nodeServerFor(
     const module = await import('node:http2');
     if (typeof module.createSecureServer !== 'function') {
       throw new Error(
-        'NativeHttpBackend: HttpServerOptions.http2 needs node:http2.createSecureServer, which this runtime\'s node '
-        + 'listener does not implement.  Use the runtime listener, or leave http2 off.',
+        "NativeHttpBackend: HttpServerOptions.http2 needs node:http2.createSecureServer, which this runtime's node "
+          + 'listener does not implement.  Use the runtime listener, or leave http2 off.',
       );
     }
     return module.createSecureServer({ ...secure, allowHTTP1: true } as object, listener as never) as unknown as Server;
@@ -523,7 +534,9 @@ export class NativeHttpBackend implements HttpServerBackend {
       host,
       port,
       dispatch: (request) => this.dispatchInProcess(request),
-      unbind: async () => { /* no socket to close */ },
+      unbind: async () => {
+        /* no socket to close */
+      },
     };
   }
 
@@ -538,7 +551,8 @@ export class NativeHttpBackend implements HttpServerBackend {
   /** Answer one exchange: the route it matches, or the not-found handler, through the error mapping. */
   private async answer(exchange: NativeExchange): Promise<NativeAnswer> {
     const { path, query } = splitTarget(exchange.target);
-    const found = this.routes.match(exchange.method, path)
+    const found =
+      this.routes.match(exchange.method, path)
       // Fastify and Express answer HEAD from a GET route; with no HEAD route
       // of its own this does too, and the listener strips the body.
       ?? (exchange.method === 'HEAD' ? this.routes.match('GET', path) : undefined);
@@ -558,7 +572,10 @@ export class NativeHttpBackend implements HttpServerBackend {
    * before a byte is read; a body that announced nothing is counted as it
    * arrives and abandoned at the cap (#357).
    */
-  private async serveBuffered(state: ExchangeState, handler: (request: HttpRequest) => Promise<HttpResponse> | HttpResponse): Promise<NativeAnswer> {
+  private async serveBuffered(
+    state: ExchangeState,
+    handler: (request: HttpRequest) => Promise<HttpResponse> | HttpResponse,
+  ): Promise<NativeAnswer> {
     const { exchange } = state;
     const declared = exchange.headers['content-length'];
     if (contentLengthExceeds(declared, this.bodyCapBytes)) {
@@ -584,7 +601,8 @@ export class NativeHttpBackend implements HttpServerBackend {
    */
   private async readBodyWithinCap(state: ExchangeState): Promise<CappedBodyRead> {
     const { exchange } = state;
-    if (exchange.method === 'GET' || exchange.method === 'HEAD' || exchange.method === 'OPTIONS') return { kind: 'within-cap', body: null };
+    if (exchange.method === 'GET' || exchange.method === 'HEAD' || exchange.method === 'OPTIONS')
+      return { kind: 'within-cap', body: null };
     // The body is about to be read: a deferred 100 Continue goes out now (#1868).
     exchange.continueBody?.();
     const source = exchange.body(false);
@@ -661,7 +679,12 @@ export class NativeHttpBackend implements HttpServerBackend {
     headers.set('content-type', 'application/json; charset=utf-8');
     if (err instanceof HttpError) {
       if (err.headers) for (const [key, value] of Object.entries(err.headers)) headers.set(key, value);
-      return this.answerOf(state, responseStatusOrServerError(err.status), headers, JSON.stringify({ error: err.message, ...err.extra }));
+      return this.answerOf(
+        state,
+        responseStatusOrServerError(err.status),
+        headers,
+        JSON.stringify({ error: err.message, ...err.extra }),
+      );
     }
     // No `message` field — see the note on FastifyBackend.writeError.
     for (const [key, value] of Object.entries(requestIdHeadersOfError(err))) headers.set(key, value);
@@ -729,7 +752,9 @@ export class NativeHttpBackend implements HttpServerBackend {
     }
     const first = await readFirstChunk(reader, state.exchange.signal);
     if (first.done) return this.answerOf(state, status, headers, null);
-    const report = (err: unknown): void => { this.streamFailureHandler?.(err, request); };
+    const report = (err: unknown): void => {
+      this.streamFailureHandler?.(err, request);
+    };
     return this.answerOf(state, status, headers, reportingSourceFailure(reader, report, first.value));
   }
 
@@ -758,7 +783,8 @@ export class NativeHttpBackend implements HttpServerBackend {
   private async dispatchInProcess(request: InProcessRequest): Promise<InProcessResponse> {
     const headers: Record<string, string> = {};
     for (const [key, value] of Object.entries(request.headers)) headers[key.toLowerCase()] = value;
-    if (request.body !== undefined && headers['content-length'] === undefined) headers['content-length'] = String(request.body.byteLength);
+    if (request.body !== undefined && headers['content-length'] === undefined)
+      headers['content-length'] = String(request.body.byteLength);
     const exchange: NativeExchange = {
       method: request.method.toUpperCase(),
       target: request.target,
@@ -789,7 +815,12 @@ export class NativeHttpBackend implements HttpServerBackend {
    * same runtime: the fetch handler is this backend's, everything about the
    * socket is the runner's.
    */
-  private async listenOnRuntime(kind: 'bun' | 'deno', host: string, port: number, serverOptions: ServerListenOptions | undefined): Promise<ServerBinding> {
+  private async listenOnRuntime(
+    kind: 'bun' | 'deno',
+    host: string,
+    port: number,
+    serverOptions: ServerListenOptions | undefined,
+  ): Promise<ServerBinding> {
     const runner: HonoServerRunner = kind === 'bun' ? new BunHonoRunner() : new DenoHonoRunner();
     refuseIdleTimeoutPastCeiling(runner, serverOptions?.idleTimeoutMs, 'the native backend');
     refuseIdleTimeoutOff(runner, serverOptions?.idleTimeoutMs, 'the native backend');
@@ -800,16 +831,29 @@ export class NativeHttpBackend implements HttpServerBackend {
       host,
       port,
       fetch,
-      ...(kind === 'bun' && this.registeredWebsockets.length > 0 ? { serveOptions: { websocket: bunWebsocketHandlers(frameCap) } } : {}),
+      ...(kind === 'bun' && this.registeredWebsockets.length > 0
+        ? { serveOptions: { websocket: bunWebsocketHandlers(frameCap) } }
+        : {}),
       // `Deno.serve` prints "Listening on …" to stdout unless told otherwise; a
       // library has no business writing there — the bind line is the log's.
-      ...(kind === 'deno' ? { serveOptions: { onListen: () => { /* silent */ } } } : {}),
+      ...(kind === 'deno'
+        ? {
+            serveOptions: {
+              onListen: () => {
+                /* silent */
+              },
+            },
+          }
+        : {}),
       tls: serverOptions?.tls,
       http2: serverOptions?.http2,
       maxHeaderBytes: serverOptions?.maxHeaderBytes,
       idleTimeoutMs: serverOptions?.idleTimeoutMs,
       requestDeadlineMs: serverOptions?.requestDeadlineMs,
-      maxRequestBodyBytes: Math.max(this.bodyCapBytes, ...this.registeredRoutes.map((route) => route.streamedBody?.maxBytes ?? 0)),
+      maxRequestBodyBytes: Math.max(
+        this.bodyCapBytes,
+        ...this.registeredRoutes.map((route) => route.streamedBody?.maxBytes ?? 0),
+      ),
     });
     // `Bun.serve` and `Deno.serve` hand back no `node:http` server, so the
     // policy has nowhere to be written: every bound `applyServerOptions` owns
@@ -817,12 +861,20 @@ export class NativeHttpBackend implements HttpServerBackend {
     // names each set field that holds nothing — the Hono backend's report on
     // the same runtime, word for word.
     const applied = server.appliedServeOptions;
-    const serverOptionsReport: ServerOptionsReport = serverOptionsReportOf(applyServerOptions(undefined, serverOptions), serverOptions, {
-      maxHeaderBytes: applied?.maxHeaderBytes === true,
-      idleTimeoutMs: applied?.idleTimeoutMs === true,
-      ...(applied?.idleTimeoutHeldAtCeilingMs !== undefined ? { idleTimeoutHeldAtCeilingMs: applied.idleTimeoutHeldAtCeilingMs } : {}),
-      ...(applied?.idleTimeoutEarliestCutMs !== undefined ? { idleTimeoutEarliestCutMs: applied.idleTimeoutEarliestCutMs } : {}),
-    });
+    const serverOptionsReport: ServerOptionsReport = serverOptionsReportOf(
+      applyServerOptions(undefined, serverOptions),
+      serverOptions,
+      {
+        maxHeaderBytes: applied?.maxHeaderBytes === true,
+        idleTimeoutMs: applied?.idleTimeoutMs === true,
+        ...(applied?.idleTimeoutHeldAtCeilingMs !== undefined
+          ? { idleTimeoutHeldAtCeilingMs: applied.idleTimeoutHeldAtCeilingMs }
+          : {}),
+        ...(applied?.idleTimeoutEarliestCutMs !== undefined
+          ? { idleTimeoutEarliestCutMs: applied.idleTimeoutEarliestCutMs }
+          : {}),
+      },
+    );
     let running: HonoServerHandle | null = server;
     return {
       host: server.host,
@@ -866,8 +918,14 @@ export class NativeHttpBackend implements HttpServerBackend {
       ...remoteAddressOfFetch(kind, request, runtimeExtra),
       http2: false,
       signal: request.signal,
-      body: (streamed) => kind === 'deno' && streamed ? claimDenoBody() : webRequestBodySource(() => bodyStreamOf(request)),
-      ...(kind === 'deno' ? { claimBody: () => { claimDenoBody(); } } : {}),
+      body: (streamed) => (kind === 'deno' && streamed ? claimDenoBody() : webRequestBodySource(() => bodyStreamOf(request))),
+      ...(kind === 'deno'
+        ? {
+            claimBody: () => {
+              claimDenoBody();
+            },
+          }
+        : {}),
     };
     if (this.registeredWebsockets.length > 0 && asksForWebsocket(method, headers)) {
       const { path } = splitTarget(exchange.target);
@@ -932,15 +990,19 @@ export class NativeHttpBackend implements HttpServerBackend {
       refuseClientCertificateDemand(
         serverOptions.tls,
         'NativeHttpBackend: tls.requestClientCert is not supported by the node listener on Deno — its node:https '
-        + 'accepts requestCert and enforces nothing, so the demand could only be ignored.  Terminate TLS in front of '
-        + 'the process, or run on Node or Bun, where it is enforced.',
+          + 'accepts requestCert and enforces nothing, so the demand could only be ignored.  Terminate TLS in front of '
+          + 'the process, or run on Node or Bun, where it is enforced.',
       );
     }
     const http2 = serverOptions?.http2 === true;
     const headerCap = serverOptions?.maxHeaderBytes;
-    const wss = this.registeredWebsockets.length > 0
-      ? new (await websocketServerConstructorLazy.get())({ noServer: true, maxPayload: transportFrameCapOf(this.registeredWebsockets) })
-      : null;
+    const wss =
+      this.registeredWebsockets.length > 0
+        ? new (await websocketServerConstructorLazy.get())({
+            noServer: true,
+            maxPayload: transportFrameCapOf(this.registeredWebsockets),
+          })
+        : null;
     this.websocketServer = wss;
     const server = await nodeServerFor(serverOptions?.tls, http2, headerCap, (request, response) => {
       this.serveNode(request as unknown as NodeRequest, response as unknown as NodeResponse);
@@ -955,7 +1017,9 @@ export class NativeHttpBackend implements HttpServerBackend {
       socket.once('close', () => connections.delete(socket));
     });
     if (wss !== null) {
-      server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => this.upgradeNode(wss, request, socket, head));
+      server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) =>
+        this.upgradeNode(wss, request, socket, head),
+      );
     }
     const actualPort = await new Promise<number>((resolve, reject) => {
       server.once('error', reject);
@@ -988,22 +1052,47 @@ export class NativeHttpBackend implements HttpServerBackend {
         running = null;
         // Live WebSockets first: `close()` would otherwise wait on them for ever.
         for (const client of wss?.clients ?? []) {
-          try { client.terminate?.(); } catch { /* already gone */ }
+          try {
+            client.terminate?.();
+          } catch {
+            /* already gone */
+          }
         }
         await new Promise<void>((resolve) => {
           let done = false;
-          const finish = (): void => { if (!done) { done = true; resolve(); } };
+          const finish = (): void => {
+            if (!done) {
+              done = true;
+              resolve();
+            }
+          };
           const grace = drainWindowOf(gracePeriodMs);
-          const stopSweep = grace > 0 ? closeIdleConnectionsWhileDraining(closing) : () => { /* forced at once */ };
+          const stopSweep =
+            grace > 0
+              ? closeIdleConnectionsWhileDraining(closing)
+              : () => {
+                  /* forced at once */
+                };
           // Deliberately not unreferenced: it must fire for `unbind()` to settle,
           // and it clears itself once `close()` or the window wins.
-          const hard = setTimeout(() => {
+          const hard = setTimeout(
+            () => {
+              stopSweep();
+              try {
+                (closing as { closeAllConnections?: () => void }).closeAllConnections?.();
+              } catch {
+                /* best-effort */
+              }
+              for (const socket of connections) socket.destroy();
+              finish();
+            },
+            Math.min(grace, MAX_TIMER_DELAY_MS),
+          );
+          closing.close(() => {
+            clearTimeout(hard);
             stopSweep();
-            try { (closing as { closeAllConnections?: () => void }).closeAllConnections?.(); } catch { /* best-effort */ }
-            for (const socket of connections) socket.destroy();
             finish();
-          }, Math.min(grace, MAX_TIMER_DELAY_MS));
-          closing.close(() => { clearTimeout(hard); stopSweep(); finish(); });
+          });
         });
       },
     };
@@ -1012,12 +1101,18 @@ export class NativeHttpBackend implements HttpServerBackend {
   /** The `node` listener's request handler. */
   private serveNode(request: NodeRequest, response: NodeResponse): void {
     const aborter = new AbortController();
-    response.once('close', () => { if (response.writableFinished !== true) aborter.abort(); });
+    response.once('close', () => {
+      if (response.writableFinished !== true) aborter.abort();
+    });
     const exchange = nodeExchangeOf(request, aborter.signal);
     this.answer(exchange)
       .then((answer) => writeNodeAnswer(request, response, answer))
       .catch(() => {
-        try { response.destroy(); } catch { /* already gone */ }
+        try {
+          response.destroy();
+        } catch {
+          /* already gone */
+        }
       });
   }
 
@@ -1030,14 +1125,24 @@ export class NativeHttpBackend implements HttpServerBackend {
   private upgradeNode(wss: WebsocketServerLike, request: IncomingMessage, socket: Duplex, head: Buffer): void {
     // Before anything else: a peer that vanishes mid-handshake must never
     // surface as an unhandled 'error', which would end the process.
-    socket.on('error', () => { /* ignored */ });
+    socket.on('error', () => {
+      /* ignored */
+    });
     const response = new ServerResponse(request);
     let settled = false;
     const release = (): void => {
       if (settled) return;
       settled = true;
-      try { response.detachSocket(socket as Socket); } catch { /* the runtime already did */ }
-      try { socket.destroy(); } catch { /* already gone */ }
+      try {
+        response.detachSocket(socket as Socket);
+      } catch {
+        /* the runtime already did */
+      }
+      try {
+        socket.destroy();
+      } catch {
+        /* already gone */
+      }
     };
     response.on('finish', release);
     response.on('close', release);
@@ -1072,10 +1177,13 @@ export class NativeHttpBackend implements HttpServerBackend {
       wss.handleUpgrade(request, socket, head, (ws) => {
         // Keeps `wss.clients` populated, which `unbind()` terminates.
         wss.emit('connection', ws, request);
-        found.value.onConnection(adapted, websocketPackageAdapter(ws, {
-          remoteAddress: adapted.remoteAddress,
-          preAttachBuffer: found.value.preAttachBuffer,
-        }));
+        found.value.onConnection(
+          adapted,
+          websocketPackageAdapter(ws, {
+            remoteAddress: adapted.remoteAddress,
+            preAttachBuffer: found.value.preAttachBuffer,
+          }),
+        );
       });
     })().catch(release);
   }
@@ -1089,7 +1197,9 @@ function remoteAddressOfFetch(kind: 'bun' | 'deno', request: Request, runtimeExt
   if (kind === 'bun') {
     try {
       address = (runtimeExtra as BunServerLike | undefined)?.requestIP?.(request)?.address;
-    } catch { /* the runtime refused the request shape */ }
+    } catch {
+      /* the runtime refused the request shape */
+    }
   } else {
     address = (runtimeExtra as DenoServeInfo | undefined)?.remoteAddr?.hostname;
   }
@@ -1132,7 +1242,9 @@ async function writeNodeAnswer(request: NodeRequest, response: NodeResponse, ans
     return;
   }
   const reader = body.getReader();
-  const cancel = (): void => { reader.cancel().catch(() => undefined); };
+  const cancel = (): void => {
+    reader.cancel().catch(() => undefined);
+  };
   response.once('close', cancel);
   try {
     for (;;) {
@@ -1189,13 +1301,21 @@ function bunConnectionOf(registration: WebsocketRouteRegistration, adapted: Http
   // Bounded on the route's own numbers (#717): nothing drains this until the
   // connection actor attaches.
   const events = bufferWebsocketEvents(registration.preAttachBuffer, () => {
-    try { socket?.close(1013, 'connection setup buffer overflow'); } catch { /* already closing */ }
+    try {
+      socket?.close(1013, 'connection setup buffer overflow');
+    } catch {
+      /* already closing */
+    }
   });
   const adapter: WebsocketSocketAdapter = {
-    send: (data) => { socket?.send(data); },
+    send: (data) => {
+      socket?.send(data);
+    },
     close: (code, reason) => socket?.close(code, reason),
     terminate: () => socket?.terminate?.(),
-    ping: () => { socket?.ping?.(); },
+    ping: () => {
+      socket?.ping?.();
+    },
     setListeners: (listeners) => events.attach(listeners),
     get readyState() {
       return (socket?.readyState ?? WebsocketReadyState.OPEN) as 0 | 1 | 2 | 3;
@@ -1208,7 +1328,8 @@ function bunConnectionOf(registration: WebsocketRouteRegistration, adapted: Http
       socket = ws;
       registration.onConnection(adapted, adapter);
     },
-    message: (data) => events.onMessage(typeof data === 'string' ? data : data instanceof Uint8Array ? data : new Uint8Array(data)),
+    message: (data) =>
+      events.onMessage(typeof data === 'string' ? data : data instanceof Uint8Array ? data : new Uint8Array(data)),
     close: (code, reason) => events.onClose(code ?? 1005, reason ?? ''),
     pong: () => events.onPong(),
   };
@@ -1223,7 +1344,11 @@ function bunConnectionOf(registration: WebsocketRouteRegistration, adapted: Http
 function wireDenoWebsocket(socket: WebSocket, registration: WebsocketRouteRegistration, adapted: HttpRequest): void {
   socket.binaryType = 'arraybuffer';
   const events = bufferWebsocketEvents(registration.preAttachBuffer, () => {
-    try { socket.close(1013, 'connection setup buffer overflow'); } catch { /* already closing */ }
+    try {
+      socket.close(1013, 'connection setup buffer overflow');
+    } catch {
+      /* already closing */
+    }
   });
   const adapter: WebsocketSocketAdapter = {
     send: (data) => socket.send(data as string | ArrayBufferView<ArrayBuffer>),

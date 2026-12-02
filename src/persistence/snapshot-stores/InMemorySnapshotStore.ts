@@ -5,10 +5,7 @@ import type { SnapshotStore } from '../SnapshotStore.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import type { StorageLocality } from '../StorageLocality.js';
 import { none, some, type Option } from '../../util/Option.js';
-import type {
-  InMemorySnapshotStoreOptions,
-  InMemorySnapshotStoreOptionsType,
-} from './InMemorySnapshotStoreOptions.js';
+import type { InMemorySnapshotStoreOptions, InMemorySnapshotStoreOptionsType } from './InMemorySnapshotStoreOptions.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
 
 /**
@@ -53,7 +50,9 @@ export class InMemorySnapshotStore implements SnapshotStore {
   /** See `InMemoryJournal.mintedStorageIdentity` — one instance, one identity (#1358). */
   private readonly mintedStorageIdentity: string = crypto.randomUUID();
 
-  async storageIdentity(): Promise<string> { return this.mintedStorageIdentity; }
+  async storageIdentity(): Promise<string> {
+    return this.mintedStorageIdentity;
+  }
 
   constructor(options: InMemorySnapshotStoreOptions = {}) {
     this.keepN = (options as InMemorySnapshotStoreOptionsType).keepN ?? 0;
@@ -66,7 +65,7 @@ export class InMemorySnapshotStore implements SnapshotStore {
     const list = this.store.get(persistenceId) ?? [];
     const snap: Snapshot<S> = { persistenceId, sequenceNr: seq, state, timestamp: Date.now() };
     const row = { ...snap, state: stored } as Snapshot<unknown>;
-    const sameSeq = list.findIndex(s => s.sequenceNr === seq);
+    const sameSeq = list.findIndex((s) => s.sequenceNr === seq);
     if (sameSeq >= 0) {
       // Upsert in place — the list is already sorted and the position is
       // unchanged, so no re-sort is needed.
@@ -101,8 +100,13 @@ export class InMemorySnapshotStore implements SnapshotStore {
   async delete(persistenceId: string, toSeq: number): Promise<void> {
     const list = this.store.get(persistenceId);
     if (!list) return;
-    this.store.set(persistenceId, list.filter(s => s.sequenceNr > toSeq));
+    this.store.set(
+      persistenceId,
+      list.filter((s) => s.sequenceNr > toSeq),
+    );
   }
 
-  async close(): Promise<void> { this.store.clear(); }
+  async close(): Promise<void> {
+    this.store.clear();
+  }
 }

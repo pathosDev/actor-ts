@@ -103,9 +103,7 @@ export class ShardedDaemonProcessOptionsValidator<T> extends OptionsValidator<Sh
  * {@link ShardedDaemonProcessOptionsBuilder} OR a plain (partial)
  * {@link ShardedDaemonProcessOptionsType} object.
  */
-export type ShardedDaemonProcessOptions<T> =
-  | ShardedDaemonProcessOptionsBuilder<T>
-  | Partial<ShardedDaemonProcessOptionsType<T>>;
+export type ShardedDaemonProcessOptions<T> = ShardedDaemonProcessOptionsBuilder<T> | Partial<ShardedDaemonProcessOptionsType<T>>;
 /** Value alias so `ShardedDaemonProcessOptions.create()` / `new ShardedDaemonProcessOptions()` resolve to the builder. */
 export const ShardedDaemonProcessOptions = ShardedDaemonProcessOptionsBuilder;
 
@@ -116,10 +114,7 @@ export const ShardedDaemonProcessOptions = ShardedDaemonProcessOptionsBuilder;
  * file is read once per node without knowing which daemon type it will be
  * layered under.
  */
-export type ShardedDaemonProcessConfigDefaults = Pick<
-  ShardedDaemonProcessOptionsType<unknown>,
-  'role' | 'livenessIntervalMs'
->;
+export type ShardedDaemonProcessConfigDefaults = Pick<ShardedDaemonProcessOptionsType<unknown>, 'role' | 'livenessIntervalMs'>;
 
 /**
  * Read the `actor-ts.sharded-daemon-process.*` block into the shape
@@ -129,13 +124,11 @@ export type ShardedDaemonProcessConfigDefaults = Pick<
  * buy: a key read unconditionally would return `undefined` and, once spread,
  * shadow the built-in default it was meant to fall through to.
  */
-export function readShardedDaemonProcessOptionsFromConfig(
-  config: Config,
-): ShardedDaemonProcessConfigDefaults {
+export function readShardedDaemonProcessOptionsFromConfig(config: Config): ShardedDaemonProcessConfigDefaults {
   const keys = ConfigKeys.shardedDaemonProcess;
   // Mutable while being filled; consumers see the readonly shape.
   const out: {
-    -readonly [K in keyof ShardedDaemonProcessConfigDefaults]: ShardedDaemonProcessConfigDefaults[K]
+    -readonly [K in keyof ShardedDaemonProcessConfigDefaults]: ShardedDaemonProcessConfigDefaults[K];
   } = {};
   if (config.hasPath(keys.livenessInterval)) {
     out.livenessIntervalMs = config.getDuration(keys.livenessInterval);

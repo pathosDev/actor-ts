@@ -50,8 +50,9 @@ describe('NodeAddress', () => {
   // never equals the `my-app` a `Cluster` derives from `system.name`, and the
   // cluster then never converges.  Refusing it makes that trap loud.
   test('parse refuses an actor-path scheme prefix instead of folding it into the system name', () => {
-    expect(() => NodeAddress.parse('actor-ts://my-app@10.0.0.5:2552'))
-      .toThrow(/actor-ts:\/\/.*system@host:port.*my-app@10\.0\.0\.5:2552/s);
+    expect(() => NodeAddress.parse('actor-ts://my-app@10.0.0.5:2552')).toThrow(
+      /actor-ts:\/\/.*system@host:port.*my-app@10\.0\.0\.5:2552/s,
+    );
   });
 
   test('parse refuses any URI scheme in the system name', () => {
@@ -67,8 +68,9 @@ describe('NodeAddress', () => {
   // an actor path pasted where a node address belongs read as port 2552 and
   // the rest was dropped without a word.
   test('parse refuses anything after the port instead of dropping it', () => {
-    expect(() => NodeAddress.parse('my-app@10.0.0.5:2552/system/cluster/receptionist'))
-      .toThrow(/Invalid port.*system@host:port.*'\/system\/cluster\/receptionist'/s);
+    expect(() => NodeAddress.parse('my-app@10.0.0.5:2552/system/cluster/receptionist')).toThrow(
+      /Invalid port.*system@host:port.*'\/system\/cluster\/receptionist'/s,
+    );
     expect(() => NodeAddress.parse('my-app@10.0.0.5:2552 ')).toThrow(/Invalid port/);
     expect(() => NodeAddress.parse('my-app@10.0.0.5:25e2')).toThrow(/Invalid port/);
     expect(() => NodeAddress.parse('my-app@10.0.0.5:')).toThrow(/Invalid port/);
@@ -93,15 +95,9 @@ describe('NodeAddress', () => {
   });
 
   test('compareTo is consistent with toString', () => {
-    const xs = [
-      new NodeAddress('z', 'a', 1),
-      new NodeAddress('a', 'b', 2),
-      new NodeAddress('a', 'b', 1),
-    ];
+    const xs = [new NodeAddress('z', 'a', 1), new NodeAddress('a', 'b', 2), new NodeAddress('a', 'b', 1)];
     const sorted = [...xs].sort((x, y) => x.compareTo(y));
-    expect(sorted.map(s => s.toString())).toEqual([
-      'a@b:1', 'a@b:2', 'z@a:1',
-    ]);
+    expect(sorted.map((s) => s.toString())).toEqual(['a@b:1', 'a@b:2', 'z@a:1']);
   });
 
   test('toJSON + fromJSON round-trip', () => {
@@ -119,8 +115,9 @@ describe('NodeAddress.fromJSON — the wire cannot keep the declared type (#571)
     // the good one — but `equals()` compares `===` and never matches. A node
     // that merges its own address back in this shape stops recognising itself,
     // and nothing ever repairs it.
-    expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port: '2552' as unknown as number }))
-      .toThrow(/Invalid node address/);
+    expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port: '2552' as unknown as number })).toThrow(
+      /Invalid node address/,
+    );
   });
 
   test('rejects missing, empty and non-string identity fields', () => {
@@ -131,8 +128,7 @@ describe('NodeAddress.fromJSON — the wire cannot keep the declared type (#571)
 
   test('rejects non-integer and non-positive ports', () => {
     for (const port of [0, -1, 1.5, NaN, Infinity]) {
-      expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port }))
-        .toThrow(/Invalid node address/);
+      expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port })).toThrow(/Invalid node address/);
     }
   });
 
@@ -170,8 +166,7 @@ describe('NodeAddress.isPort — one rule for the wire and the string form (#151
     // envelope guard passes, `fromJSON` cannot throw" — as an assertion.  Two
     // copies of a rule are a rule that can drift; this is the test that notices.
     for (const port of [1, 89_001, 65_535, 0, -1, 1.5, NaN, Infinity, 1e21, 2 ** 53, -0]) {
-      expect(isNodeAddressData({ systemName: 'app', host: 'h', port }))
-        .toBe(NodeAddress.isPort(port));
+      expect(isNodeAddressData({ systemName: 'app', host: 'h', port })).toBe(NodeAddress.isPort(port));
     }
   });
 
@@ -182,8 +177,7 @@ describe('NodeAddress.isPort — one rule for the wire and the string form (#151
     // listed by `peers()` as `sys@host:1`.
     expect(NodeAddress.isPort(1e21)).toBe(false);
     expect(isNodeAddressData({ systemName: 'app', host: 'h', port: 1e21 })).toBe(false);
-    expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port: 1e21 }))
-      .toThrow(/Invalid node address/);
+    expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port: 1e21 })).toThrow(/Invalid node address/);
   });
 
   test('refuses a port past the safe-integer range', () => {
@@ -193,8 +187,7 @@ describe('NodeAddress.isPort — one rule for the wire and the string form (#151
     // wrote different ports would compare `equals`.
     expect(NodeAddress.isPort(2 ** 53)).toBe(false);
     expect(isNodeAddressData({ systemName: 'app', host: 'h', port: 2 ** 53 })).toBe(false);
-    expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port: 2 ** 53 }))
-      .toThrow(/Invalid node address/);
+    expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port: 2 ** 53 })).toThrow(/Invalid node address/);
   });
 
   test('still admits the synthetic ports the framework itself mints', () => {
@@ -210,8 +203,7 @@ describe('NodeAddress.isPort — one rule for the wire and the string form (#151
     // because the property explores a pinned seed and this case is the one that
     // actually happened — see `tests/setup/property-seed.ts`.
     expect(NodeAddress.isPort(6.96e23)).toBe(false);
-    expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port: 6.96e23 }))
-      .toThrow(/Invalid node address/);
+    expect(() => NodeAddress.fromJSON({ systemName: 'app', host: 'h', port: 6.96e23 })).toThrow(/Invalid node address/);
     // `parse` no longer reads `6.96e+23` as port 6: what follows the digits is
     // refused rather than dropped (#941).
     expect(() => NodeAddress.parse(new NodeAddress('app', 'h', 6.96e23).toString())).toThrow(/Invalid port/);
@@ -232,14 +224,16 @@ describe('NodeAddress.isPort — one rule for the wire and the string form (#151
       fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }),
       fc.integer({ min: 1, max: 1_000 }).map((n) => n * 1e21),
     );
-    fc.assert(fc.property(portCandidate, (port) => {
-      let address: NodeAddress;
-      try {
-        address = NodeAddress.fromJSON({ systemName: 'app', host: 'h', port });
-      } catch {
-        return true; // refused off the wire — the law says nothing about it
-      }
-      return NodeAddress.parse(address.toString()).equals(address);
-    }));
+    fc.assert(
+      fc.property(portCandidate, (port) => {
+        let address: NodeAddress;
+        try {
+          address = NodeAddress.fromJSON({ systemName: 'app', host: 'h', port });
+        } catch {
+          return true; // refused off the wire — the law says nothing about it
+        }
+        return NodeAddress.parse(address.toString()).equals(address);
+      }),
+    );
   });
 });

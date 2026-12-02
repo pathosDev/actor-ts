@@ -33,41 +33,55 @@ const state: fc.Arbitrary<PruningState> = fc.oneof(
   fc.record({ kind: fc.constant('performed' as const), at: fc.integer({ min: 0, max: 5 }) }),
 );
 
-const markers: fc.Arbitrary<PruningMarkers> = fc.array(fc.tuple(fc.constantFrom('gone-1', 'gone-2'), state), { maxLength: 3 })
+const markers: fc.Arbitrary<PruningMarkers> = fc
+  .array(fc.tuple(fc.constantFrom('gone-1', 'gone-2'), state), { maxLength: 3 })
   .map((pairs) => new Map(pairs));
 
 function encoded(value: PruningMarkers): string {
   const json = pruningMarkersToJSON(value);
-  const canonical = Object.fromEntries(Object.entries(json).sort(([left], [right]) => left.localeCompare(right)).map(
-    ([id, marker]) => [id, marker.kind === 'initialized' ? { ...marker, seen: [...marker.seen].sort() } : marker],
-  ));
+  const canonical = Object.fromEntries(
+    Object.entries(json)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([id, marker]) => [id, marker.kind === 'initialized' ? { ...marker, seen: [...marker.seen].sort() } : marker]),
+  );
   return JSON.stringify(canonical);
 }
 
 describe('pruning markers merge like a CRDT', () => {
   test('commutative', () => {
-    fc.assert(fc.property(markers, markers, (left, right) => {
-      expect(encoded(mergePruningMarkers(left, right))).toBe(encoded(mergePruningMarkers(right, left)));
-    }));
+    fc.assert(
+      fc.property(markers, markers, (left, right) => {
+        expect(encoded(mergePruningMarkers(left, right))).toBe(encoded(mergePruningMarkers(right, left)));
+      }),
+    );
   });
 
   test('associative', () => {
-    fc.assert(fc.property(markers, markers, markers, (first, second, third) => {
-      expect(encoded(mergePruningMarkers(mergePruningMarkers(first, second), third)))
-        .toBe(encoded(mergePruningMarkers(first, mergePruningMarkers(second, third))));
-    }));
+    fc.assert(
+      fc.property(markers, markers, markers, (first, second, third) => {
+        expect(encoded(mergePruningMarkers(mergePruningMarkers(first, second), third))).toBe(
+          encoded(mergePruningMarkers(first, mergePruningMarkers(second, third))),
+        );
+      }),
+    );
   });
 
   test('idempotent', () => {
-    fc.assert(fc.property(markers, (value) => {
-      expect(encoded(mergePruningMarkers(value, value))).toBe(encoded(value));
-    }));
+    fc.assert(
+      fc.property(markers, (value) => {
+        expect(encoded(mergePruningMarkers(value, value))).toBe(encoded(value));
+      }),
+    );
   });
 });
 
 describe('mergePruningState', () => {
-  const initialized = (owner: string, epoch: number, seen: string[]): PruningState =>
-    ({ kind: 'initialized', owner, epoch, seen: new Set(seen) });
+  const initialized = (owner: string, epoch: number, seen: string[]): PruningState => ({
+    kind: 'initialized',
+    owner,
+    epoch,
+    seen: new Set(seen),
+  });
 
   test('a fold beats a marker still gathering', () => {
     expect(mergePruningState(initialized('a', 9, ['a']), { kind: 'performed', at: 1 }).kind).toBe('performed');
@@ -81,9 +95,10 @@ describe('mergePruningState', () => {
     expect(mergePruningState(initialized('a', 0, ['a', 'b']), initialized('z', 1, ['z']))).toEqual(initialized('z', 1, ['z']));
   });
 
-  test('one owner\'s seen lists union', () => {
-    expect(mergePruningState(initialized('a', 0, ['a', 'b']), initialized('a', 0, ['a', 'c'])))
-      .toEqual(initialized('a', 0, ['a', 'b', 'c']));
+  test("one owner's seen lists union", () => {
+    expect(mergePruningState(initialized('a', 0, ['a', 'b']), initialized('a', 0, ['a', 'c']))).toEqual(
+      initialized('a', 0, ['a', 'b', 'c']),
+    );
   });
 });
 
@@ -109,7 +124,10 @@ describe('the helpers the replicator merges with', () => {
   });
 
   test('withoutLiveReplicas leaves out a marker naming a member', () => {
-    const value: PruningMarkers = new Map([['alive', { kind: 'performed', at: 0 }], ['gone', { kind: 'performed', at: 0 }]]);
+    const value: PruningMarkers = new Map([
+      ['alive', { kind: 'performed', at: 0 }],
+      ['gone', { kind: 'performed', at: 0 }],
+    ]);
     expect([...withoutLiveReplicas(value, new Set(['alive'])).keys()]).toEqual(['gone']);
   });
 });
@@ -132,8 +150,23 @@ describe('decodePruningMarkers', () => {
 
   test.each([
     ['not an object', [] as unknown],
-    ['too many markers', Object.fromEntries(Array.from({ length: MAX_PRUNING_MARKERS + 1 }, (_unused, index) => [`r${index}`, { kind: 'performed', at: 0 }]))],
-    ['a seen list over the bound', { gone: { kind: 'initialized', owner: 'a', epoch: 0, seen: Array.from({ length: MAX_PRUNING_SEEN + 1 }, (_unused, index) => `r${index}`) } }],
+    [
+      'too many markers',
+      Object.fromEntries(
+        Array.from({ length: MAX_PRUNING_MARKERS + 1 }, (_unused, index) => [`r${index}`, { kind: 'performed', at: 0 }]),
+      ),
+    ],
+    [
+      'a seen list over the bound',
+      {
+        gone: {
+          kind: 'initialized',
+          owner: 'a',
+          epoch: 0,
+          seen: Array.from({ length: MAX_PRUNING_SEEN + 1 }, (_unused, index) => `r${index}`),
+        },
+      },
+    ],
     ['a fold time past the skew allowance', { gone: { kind: 'performed', at: now + MAX_TIMESTAMP_SKEW_MS + 1 } }],
     ['a negative fold time', { gone: { kind: 'performed', at: -1 } }],
     ['a fractional epoch', { gone: { kind: 'initialized', owner: 'a', epoch: 0.5, seen: [] } }],

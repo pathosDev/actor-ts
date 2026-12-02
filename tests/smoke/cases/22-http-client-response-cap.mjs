@@ -27,16 +27,26 @@ const TINY_CAP_BYTES = 4096;
 
 export async function run({ actorTs, loadEntry }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
-  const { HttpExtensionId, HttpClient, HttpResponseTooLargeError, complete, completeText, concat, get, path } = await loadEntry('http');
+  const { HttpExtensionId, HttpClient, HttpResponseTooLargeError, complete, completeText, concat, get, path } =
+    await loadEntry('http');
 
   const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-http-client-cap', systemOptions);
   let binding;
   try {
     const routes = concat(
-      path('big', get(() => completeText(200, BIG_BODY))),
-      path('small', get(() => completeText(200, 'hello'))),
-      path('empty', get(() => complete(204))),
+      path(
+        'big',
+        get(() => completeText(200, BIG_BODY)),
+      ),
+      path(
+        'small',
+        get(() => completeText(200, 'hello')),
+      ),
+      path(
+        'empty',
+        get(() => complete(204)),
+      ),
     );
     try {
       binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
@@ -53,10 +63,7 @@ export async function run({ actorTs, loadEntry }) {
       refused instanceof HttpResponseTooLargeError,
       `an over-cap body failed with the wrong error: ${refused && refused.message}`,
     );
-    assert(
-      refused.maxResponseBytes === TINY_CAP_BYTES,
-      `the cap failure names the wrong bound: ${refused.maxResponseBytes}`,
-    );
+    assert(refused.maxResponseBytes === TINY_CAP_BYTES, `the cap failure names the wrong bound: ${refused.maxResponseBytes}`);
 
     // The cap is a bound, not a blanket refusal — the same body reads back
     // whole, byte for byte, once the bound admits it.

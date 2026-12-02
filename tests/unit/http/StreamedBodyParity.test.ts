@@ -51,7 +51,9 @@ const ON_BUN_SERVE: ReadonlySet<string> = new Set(['hono', 'native-runtime']);
 /** A server builder for `backend` in `system` — see {@link BACKENDS}. */
 function serverAt(system: ActorSystem, backend: string): ServerBuilder {
   const server = system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0);
-  return backend === 'native-runtime' ? server.useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))) : server;
+  return backend === 'native-runtime'
+    ? server.useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')))
+    : server;
 }
 
 /** The HOCON that names `backend`, empty for the one {@link serverAt} hands over itself. */
@@ -118,7 +120,9 @@ async function start(backend: string, routes: Route): Promise<number> {
 /** A promise with its resolver outside — the handler signals, the test waits. */
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => { resolve = r; });
+  const promise = new Promise<T>((r) => {
+    resolve = r;
+  });
   return { promise, resolve };
 }
 
@@ -153,9 +157,15 @@ class RawClient {
   private written = 0;
 
   private constructor(private readonly socket: Socket) {
-    socket.on('data', (chunk: Buffer) => { this.received = Buffer.concat([this.received, chunk]); });
-    socket.on('close', () => { this.closed = true; });
-    socket.on('error', () => { /* a reset is an outcome these tests read off `closed` */ });
+    socket.on('data', (chunk: Buffer) => {
+      this.received = Buffer.concat([this.received, chunk]);
+    });
+    socket.on('close', () => {
+      this.closed = true;
+    });
+    socket.on('error', () => {
+      /* a reset is an outcome these tests read off `closed` */
+    });
   }
 
   static async open(port: number): Promise<RawClient> {
@@ -196,7 +206,9 @@ class RawClient {
     const deadline = Date.now() + windowMs;
     while (!this.closed && this.written < total && Date.now() < deadline) {
       const piece = this.written + chunk.length > total ? chunk.subarray(0, total - this.written) : chunk;
-      const accepted = this.socket.write(piece, (err) => { if (!err) this.acked += piece.length; });
+      const accepted = this.socket.write(piece, (err) => {
+        if (!err) this.acked += piece.length;
+      });
       this.written += piece.length;
       if (!accepted) {
         await Promise.race([
@@ -259,11 +271,32 @@ function defersContinue(backend: string): boolean {
 
 describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backend) => {
   test('the handler runs before any body byte is sent, with headers, query and params', async () => {
-    const seen = deferred<{ token: string | undefined; query: unknown; id: string | undefined; contentLength: number | undefined }>();
-    const port = await start(backend, path('files', path(':id', put(streamedBody(async (request) => {
-      seen.resolve({ token: request.headers['x-token'], query: request.query.token, id: request.params.id, contentLength: request.contentLength });
-      return completeJson(Status.OK, await readAll(request.body));
-    })))));
+    const seen = deferred<{
+      token: string | undefined;
+      query: unknown;
+      id: string | undefined;
+      contentLength: number | undefined;
+    }>();
+    const port = await start(
+      backend,
+      path(
+        'files',
+        path(
+          ':id',
+          put(
+            streamedBody(async (request) => {
+              seen.resolve({
+                token: request.headers['x-token'],
+                query: request.query.token,
+                id: request.params.id,
+                contentLength: request.contentLength,
+              });
+              return completeJson(Status.OK, await readAll(request.body));
+            }),
+          ),
+        ),
+      ),
+    );
     const client = await RawClient.open(port);
     const payload = randomBytes(1000);
     client.sendHead('PUT', '/files/42?token=abc', { 'content-length': String(payload.length), 'x-token': 't-1' });
@@ -279,7 +312,10 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
   });
 
   test('the stream yields exactly the bytes sent — 5 MiB through fetch with a stream body', async () => {
-    const port = await start(backend, path('upload', put(streamedBody(async (request) => completeJson(Status.OK, await readAll(request.body))))));
+    const port = await start(
+      backend,
+      path('upload', put(streamedBody(async (request) => completeJson(Status.OK, await readAll(request.body))))),
+    );
     const payload = randomBytes(5 * MiB);
     const pieces = 40;
     const body = new ReadableStream<Uint8Array>({
@@ -303,17 +339,29 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
   test("a route admitting more than Bun.serve's own 128 MiB cap takes a 130 MiB body", async () => {
     // Bun.serve refuses bodies over 128 MiB itself, before any handler runs,
     // unless the runner raises its maxRequestBodySize (#1868).
-    const port = await start(backend, path('upload', put(streamedBody({ maxBytes: 256 * MiB }, async (request) => completeJson(Status.OK, await readAll(request.body))))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        put(streamedBody({ maxBytes: 256 * MiB }, async (request) => completeJson(Status.OK, await readAll(request.body)))),
+      ),
+    );
     const total = 130 * MiB;
     const chunk = new Uint8Array(256 * 1024).fill(0x42);
     let sent = 0;
-    const body = new ReadableStream<Uint8Array>({
-      pull(controller) {
-        if (sent >= total) { controller.close(); return; }
-        sent += chunk.byteLength;
-        controller.enqueue(chunk);
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (sent >= total) {
+            controller.close();
+            return;
+          }
+          sent += chunk.byteLength;
+          controller.enqueue(chunk);
+        },
       },
-    }, { highWaterMark: 0 });
+      { highWaterMark: 0 },
+    );
     const response = await fetch(`http://127.0.0.1:${port}/upload`, {
       method: 'PUT',
       body,
@@ -327,7 +375,18 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
 
   test('a declared Content-Length over the limit is answered 413 before the handler, and the connection closes', async () => {
     let called = false;
-    const port = await start(backend, path('upload', put(streamedBody({ maxBytes: 1024 }, () => { called = true; return complete(Status.OK); }))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        put(
+          streamedBody({ maxBytes: 1024 }, () => {
+            called = true;
+            return complete(Status.OK);
+          }),
+        ),
+      ),
+    );
     const client = await RawClient.open(port);
     client.sendHead('PUT', '/upload', { 'content-length': String(50 * MiB) });
     await client.pump(50 * MiB, 1500);
@@ -338,12 +397,20 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
 
   test('a body that grows past the limit errors the stream with RequestBodyTooLargeError and answers 413', async () => {
     const outcome = deferred<unknown>();
-    const port = await start(backend, path('upload', put(streamedBody({ maxBytes: 100_000 }, async (request) => {
-      const settled = await settleBody(request.body);
-      outcome.resolve(settled);
-      if (settled instanceof Error) throw settled;
-      return complete(Status.OK);
-    }))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        put(
+          streamedBody({ maxBytes: 100_000 }, async (request) => {
+            const settled = await settleBody(request.body);
+            outcome.resolve(settled);
+            if (settled instanceof Error) throw settled;
+            return complete(Status.OK);
+          }),
+        ),
+      ),
+    );
     const client = await RawClient.open(port);
     client.sendHead('PUT', '/upload', { 'transfer-encoding': 'chunked' });
     const chunk = Buffer.alloc(32 * 1024, 1);
@@ -359,8 +426,17 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
   }, 15_000);
 
   test('a handler that answers without reading a large body takes in a bounded amount and closes', async () => {
-    const port = await start(backend, path('upload', put(streamedBody((request: StreamedHttpRequest) =>
-      complete(request.headers['x-token'] === 'good' ? Status.OK : Status.Unauthorized)))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        put(
+          streamedBody((request: StreamedHttpRequest) =>
+            complete(request.headers['x-token'] === 'good' ? Status.OK : Status.Unauthorized),
+          ),
+        ),
+      ),
+    );
     const client = await RawClient.open(port);
     client.sendHead('PUT', '/upload', { 'content-length': String(50 * MiB) });
     await client.pump(50 * MiB, 2000);
@@ -384,21 +460,29 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
   test('a client that goes away mid-body errors the stream with RequestBodyAbortedError', async () => {
     const outcome = deferred<unknown>();
     const firstChunk = deferred<void>();
-    const port = await start(backend, path('upload', put(streamedBody(async (request) => {
-      const reader = request.body.getReader();
-      try {
-        await reader.read();
-        firstChunk.resolve();
-        for (;;) {
-          const { done } = await reader.read();
-          if (done) break;
-        }
-        outcome.resolve('ended');
-      } catch (err) {
-        outcome.resolve(err);
-      }
-      return complete(Status.OK);
-    }))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        put(
+          streamedBody(async (request) => {
+            const reader = request.body.getReader();
+            try {
+              await reader.read();
+              firstChunk.resolve();
+              for (;;) {
+                const { done } = await reader.read();
+                if (done) break;
+              }
+              outcome.resolve('ended');
+            } catch (err) {
+              outcome.resolve(err);
+            }
+            return complete(Status.OK);
+          }),
+        ),
+      ),
+    );
     const client = await RawClient.open(port);
     client.sendHead('PUT', '/upload', { 'content-length': String(MiB) });
     await client.send(Buffer.alloc(64 * 1024, 5));
@@ -410,18 +494,26 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
 
   test('a stalled consumer holds the client back — the server reads nothing ahead of it', async () => {
     const release = deferred<void>();
-    const port = await start(backend, path('upload', put(streamedBody(async (request) => {
-      const reader = request.body.getReader();
-      await reader.read();
-      await release.promise;
-      let length = 0;
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        length += value.byteLength;
-      }
-      return completeJson(Status.OK, { rest: length });
-    }))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        put(
+          streamedBody(async (request) => {
+            const reader = request.body.getReader();
+            await reader.read();
+            await release.promise;
+            let length = 0;
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              length += value.byteLength;
+            }
+            return completeJson(Status.OK, { rest: length });
+          }),
+        ),
+      ),
+    );
     const client = await RawClient.open(port);
     const total = 64 * MiB;
     client.sendHead('PUT', '/upload', { 'content-length': String(total) });
@@ -441,7 +533,21 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
   test('a middleware can refuse before a byte is read', async () => {
     let handled = false;
     const auth = BearerTokenAuth({ tokens: ['s3cret'] });
-    const port = await start(backend, path('upload', withMiddleware(auth, put(streamedBody(() => { handled = true; return complete(Status.OK); })))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        withMiddleware(
+          auth,
+          put(
+            streamedBody(() => {
+              handled = true;
+              return complete(Status.OK);
+            }),
+          ),
+        ),
+      ),
+    );
     const client = await RawClient.open(port);
     client.sendHead('PUT', '/upload', { 'content-length': String(20 * MiB) });
     await client.pump(20 * MiB, 1000);
@@ -462,7 +568,10 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
   });
 
   test('Expect: 100-continue — the 100 arrives once the handler reads, and the body goes through', async () => {
-    const port = await start(backend, path('upload', put(streamedBody(async (request) => completeJson(Status.OK, await readAll(request.body))))));
+    const port = await start(
+      backend,
+      path('upload', put(streamedBody(async (request) => completeJson(Status.OK, await readAll(request.body))))),
+    );
     const client = await RawClient.open(port);
     const payload = randomBytes(200_000);
     client.sendHead('PUT', '/upload', { 'content-length': String(payload.length), expect: '100-continue' });
@@ -472,11 +581,20 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
     client.destroy();
 
     expect(response.status).toBe(200);
-    expect(JSON.parse(response.body)).toEqual({ length: payload.length, sha256: createHash('sha256').update(payload).digest('hex') });
+    expect(JSON.parse(response.body)).toEqual({
+      length: payload.length,
+      sha256: createHash('sha256').update(payload).digest('hex'),
+    });
   });
 
   test('Expect: 100-continue still works on a buffered route', async () => {
-    const port = await start(backend, path('upload', put((request) => completeJson(Status.OK, { length: request.body?.byteLength ?? 0 }))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        put((request) => completeJson(Status.OK, { length: request.body?.byteLength ?? 0 })),
+      ),
+    );
     const client = await RawClient.open(port);
     client.sendHead('PUT', '/upload', { 'content-length': '1000', expect: '100-continue' });
     await awaitCondition(() => client.sawContinue(), { timeoutMs: 4000, label: 'the interim 100 Continue arrives' });
@@ -489,12 +607,20 @@ describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backen
   });
 
   test('a consumer that cancels the stream releases the connection', async () => {
-    const port = await start(backend, path('upload', put(streamedBody(async (request) => {
-      const reader = request.body.getReader();
-      await reader.read();
-      await reader.cancel();
-      return complete(Status.Accepted);
-    }))));
+    const port = await start(
+      backend,
+      path(
+        'upload',
+        put(
+          streamedBody(async (request) => {
+            const reader = request.body.getReader();
+            await reader.read();
+            await reader.cancel();
+            return complete(Status.Accepted);
+          }),
+        ),
+      ),
+    );
     const client = await RawClient.open(port);
     client.sendHead('PUT', '/upload', { 'content-length': String(20 * MiB) });
     await client.pump(20 * MiB, 1500);
@@ -519,13 +645,9 @@ async function startHttp2(backend: string, routes: Route): Promise<number> {
     .withLogLevel(LogLevel.Off)
     .withConfig(configFor(backend));
   const system = ActorSystem.create('streamed-body-parity-h2', systemOptions);
-  const serverOptions = HttpServerOptions.create()
-    .withTls({ cert: CERT, key: KEY })
-    .withHttp2();
+  const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
   try {
-    const binding = await serverAt(system, backend)
-      .withServerOptions(serverOptions)
-      .bind(routes);
+    const binding = await serverAt(system, backend).withServerOptions(serverOptions).bind(routes);
     live.push({ binding, system });
     return binding.port;
   } catch (e) {
@@ -548,28 +670,52 @@ type Http2Outcome = {
  * them and at most `windowMs`, then left to finish: the response, or the
  * stream's close, settles it.
  */
-async function http2Upload(port: number, target: string, total: number, windowMs: number, payload?: Uint8Array): Promise<Http2Outcome> {
+async function http2Upload(
+  port: number,
+  target: string,
+  total: number,
+  windowMs: number,
+  payload?: Uint8Array,
+): Promise<Http2Outcome> {
   const session = http2Connect(`https://127.0.0.1:${port}`, { ca: CA, servername: 'localhost' });
-  session.on('error', () => { /* a reset is an outcome, read off the stream */ });
+  session.on('error', () => {
+    /* a reset is an outcome, read off the stream */
+  });
   try {
     const stream = session.request({ ':method': 'PUT', ':path': target, 'content-length': String(total) });
     let status: number | undefined;
     let body = '';
     let acked = 0;
     let closed = false;
-    stream.on('response', (headers) => { status = Number(headers[':status']); });
+    stream.on('response', (headers) => {
+      status = Number(headers[':status']);
+    });
     stream.setEncoding('utf8');
-    stream.on('data', (chunk: string) => { body += chunk; });
-    stream.on('error', () => { /* a reset settles through 'close' */ });
-    const done = new Promise<void>((resolve) => stream.on('close', () => { closed = true; resolve(); }));
+    stream.on('data', (chunk: string) => {
+      body += chunk;
+    });
+    stream.on('error', () => {
+      /* a reset settles through 'close' */
+    });
+    const done = new Promise<void>((resolve) =>
+      stream.on('close', () => {
+        closed = true;
+        resolve();
+      }),
+    );
     const chunk = Buffer.alloc(64 * 1024, 9);
     const deadline = Date.now() + windowMs;
     let written = 0;
     while (!closed && written < total && Date.now() < deadline) {
-      const piece = payload !== undefined
-        ? payload.subarray(written, Math.min(total, written + chunk.length))
-        : written + chunk.length > total ? chunk.subarray(0, total - written) : chunk;
-      const accepted = stream.write(piece, (err) => { if (!err) acked += piece.byteLength; });
+      const piece =
+        payload !== undefined
+          ? payload.subarray(written, Math.min(total, written + chunk.length))
+          : written + chunk.length > total
+            ? chunk.subarray(0, total - written)
+            : chunk;
+      const accepted = stream.write(piece, (err) => {
+        if (!err) acked += piece.byteLength;
+      });
       written += piece.byteLength;
       if (!accepted) {
         await Promise.race([
@@ -594,17 +740,34 @@ async function http2Upload(port: number, target: string, total: number, windowMs
 
 describe.each(HTTP2_BACKENDS)('streamedBody() on the %s backend — HTTP/2', (backend) => {
   test('the stream yields exactly the bytes sent', async () => {
-    const port = await startHttp2(backend, path('upload', put(streamedBody(async (request) => completeJson(Status.OK, await readAll(request.body))))));
+    const port = await startHttp2(
+      backend,
+      path('upload', put(streamedBody(async (request) => completeJson(Status.OK, await readAll(request.body))))),
+    );
     const payload = randomBytes(3 * MiB);
     const outcome = await http2Upload(port, '/upload', payload.length, 20_000, payload);
 
     expect(outcome.status).toBe(200);
-    expect(JSON.parse(outcome.body)).toEqual({ length: payload.length, sha256: createHash('sha256').update(payload).digest('hex') });
+    expect(JSON.parse(outcome.body)).toEqual({
+      length: payload.length,
+      sha256: createHash('sha256').update(payload).digest('hex'),
+    });
   }, 30_000);
 
   test('a declared Content-Length over the limit is answered 413 before the handler', async () => {
     let called = false;
-    const port = await startHttp2(backend, path('upload', put(streamedBody({ maxBytes: 1024 }, () => { called = true; return complete(Status.OK); }))));
+    const port = await startHttp2(
+      backend,
+      path(
+        'upload',
+        put(
+          streamedBody({ maxBytes: 1024 }, () => {
+            called = true;
+            return complete(Status.OK);
+          }),
+        ),
+      ),
+    );
     const outcome = await http2Upload(port, '/upload', 50 * MiB, 1500);
 
     expect(outcome.status).toBe(413);

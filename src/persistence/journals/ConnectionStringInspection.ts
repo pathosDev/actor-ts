@@ -135,7 +135,11 @@ export function urlQueryPairs(url: string): ConnectionStringPair[] {
 }
 
 /** The quotes an ADO.NET value may open with, mapped to the character that closes each.  Keys are never quoted. */
-const ADO_NET_VALUE_QUOTES: ReadonlyMap<string, string> = new Map([['"', '"'], ["'", "'"], ['{', '}']]);
+const ADO_NET_VALUE_QUOTES: ReadonlyMap<string, string> = new Map([
+  ['"', '"'],
+  ["'", "'"],
+  ['{', '}'],
+]);
 
 /**
  * The pairs of an ADO.NET connection string, in order and with repeats —
@@ -228,9 +232,7 @@ const LIBPQ_SSLMODE_LOSSES: ReadonlyMap<string, VerificationLoss> = new Map([
  */
 function postgresSwitches(url: string): VerificationOffSwitch[] {
   const pairs = urlQueryPairs(url);
-  const libpqMeanings = pairs.some(
-    (pair) => normalised(pair.key) === 'uselibpqcompat' && normalised(pair.value) === 'true',
-  );
+  const libpqMeanings = pairs.some((pair) => normalised(pair.key) === 'uselibpqcompat' && normalised(pair.value) === 'true');
   // Exactly the parser's own test (`if (config.sslrootcert)`), since this only
   // decides which of two losses to name, not whether to refuse.
   const rootCertificate = pairs.some((pair) => pair.key === 'sslrootcert' && pair.value !== '');
@@ -335,10 +337,7 @@ const SWITCH_FINDERS: Readonly<Record<InspectedDriver, (url: string) => Verifica
 };
 
 /** Every verification-off switch `url` carries for `driver`, in the order they appear. */
-export function findVerificationOffSwitches(
-  driver: InspectedDriver,
-  url: string,
-): ReadonlyArray<VerificationOffSwitch> {
+export function findVerificationOffSwitches(driver: InspectedDriver, url: string): ReadonlyArray<VerificationOffSwitch> {
   return SWITCH_FINDERS[driver](url);
 }
 
@@ -349,9 +348,11 @@ export function findVerificationOffSwitches(
  */
 const REMEDIES: Readonly<Record<InspectedDriver, string>> = {
   postgres: 'use sslmode=verify-full, adding sslrootcert=<CA file> when a private CA signed the server certificate',
-  mssql: 'drop the switch so the driver verifies the server certificate; a connection string has no key '
+  mssql:
+    'drop the switch so the driver verifies the server certificate; a connection string has no key '
     + 'for a CA, so name a private CA with the ca-file leaf beside the url',
-  mongodb: 'drop the switch so the driver verifies the server certificate, naming a private CA with '
+  mongodb:
+    'drop the switch so the driver verifies the server certificate, naming a private CA with '
     + 'tlsCAFile=<CA file> in the url or with the ca-file leaf beside it',
 };
 
@@ -370,14 +371,12 @@ const LOSS_DESCRIPTIONS: Readonly<Record<VerificationLoss, string>> = {
 export function refuseVerificationOffUrl(driver: InspectedDriver, url: string, keyPath: string): void {
   const switches = findVerificationOffSwitches(driver, url);
   if (switches.length === 0) return;
-  const named = switches
-    .map((found) => `"${found.spelling}" (${LOSS_DESCRIPTIONS[found.loses]})`)
-    .join(', ');
+  const named = switches.map((found) => `"${found.spelling}" (${LOSS_DESCRIPTIONS[found.loses]})`).join(', ');
   throw new ConfigError(
     `Config at "${keyPath}" switches TLS verification off: ${named}.  A connection string read `
-    + `from configuration may not — ${REMEDIES[driver]}.  To accept an unverified server on `
-    + 'purpose, remove the url from the configuration and set it in code with withUrl(...), '
-    + 'which is not inspected.  See https://actor-ts.dev/operations/security/tls-everywhere/.',
+      + `from configuration may not — ${REMEDIES[driver]}.  To accept an unverified server on `
+      + 'purpose, remove the url from the configuration and set it in code with withUrl(...), '
+      + 'which is not inspected.  See https://actor-ts.dev/operations/security/tls-everywhere/.',
   );
 }
 
@@ -423,12 +422,7 @@ export function postgresSslParameters(url: string): string[] {
 export type SettingDriver = 'mariadb' | 'mssql';
 
 /** A typed connection field a connection string can also set. */
-export type TypedConnectionField =
-  | 'maxPoolSize'
-  | 'acquireTimeoutMs'
-  | 'idleTimeoutMs'
-  | 'connectTimeoutMs'
-  | 'requestTimeoutMs';
+export type TypedConnectionField = 'maxPoolSize' | 'acquireTimeoutMs' | 'idleTimeoutMs' | 'connectTimeoutMs' | 'requestTimeoutMs';
 
 /** A key compared the way every lookup below compares it: case and all whitespace ignored. */
 const compacted = (key: string): string => normalised(key).replace(/\s+/g, '');

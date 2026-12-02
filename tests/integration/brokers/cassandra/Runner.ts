@@ -120,10 +120,7 @@ function requireEnv(name: string): string {
  * accepted by a fake — which is the only place a wrong clustering order or a
  * mistyped column would ever surface.
  */
-export function makeJournal(
-  context: CassandraContext,
-  overrides: JournalOverrides = {},
-): CassandraJournal {
+export function makeJournal(context: CassandraContext, overrides: JournalOverrides = {}): CassandraJournal {
   const journalOptions = CassandraJournalOptions.create()
     .withContactPoints([context.contactPoint])
     .withPort(context.port)
@@ -205,7 +202,11 @@ async function waitForCql(context: CassandraContext): Promise<void> {
       return;
     } catch (e) {
       lastError = e;
-      try { await client.shutdown(); } catch { /* the connect is what failed */ }
+      try {
+        await client.shutdown();
+      } catch {
+        /* the connect is what failed */
+      }
     }
     // Backoff between attempts, not a wait for a state something else can be
     // polled for: the state here IS "does the server answer yet", and the
@@ -215,8 +216,8 @@ async function waitForCql(context: CassandraContext): Promise<void> {
   }
   throw new Error(
     `runner: Cassandra at ${context.contactPoint}:${context.port} did not answer CQL within `
-    + `${Math.round(CQL_READY_DEADLINE_MS / 1000)}s`
-    + (lastError ? ` — last error: ${(lastError as Error).message}` : ''),
+      + `${Math.round(CQL_READY_DEADLINE_MS / 1000)}s`
+      + (lastError ? ` — last error: ${(lastError as Error).message}` : ''),
   );
 }
 

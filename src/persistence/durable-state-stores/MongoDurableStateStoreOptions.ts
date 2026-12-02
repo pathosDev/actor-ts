@@ -82,9 +82,7 @@ export class MongoDurableStateStoreOptionsBuilder extends StoreSerializerOptions
  * {@link MongoDurableStateStoreOptionsBuilder} OR a plain
  * {@link MongoDurableStateStoreOptionsType} object.
  */
-export type MongoDurableStateStoreOptions =
-  | MongoDurableStateStoreOptionsBuilder
-  | Partial<MongoDurableStateStoreOptionsType>;
+export type MongoDurableStateStoreOptions = MongoDurableStateStoreOptionsBuilder | Partial<MongoDurableStateStoreOptionsType>;
 /** Value alias so `MongoDurableStateStoreOptions.create()` resolves to the builder. */
 export const MongoDurableStateStoreOptions = MongoDurableStateStoreOptionsBuilder;
 
@@ -92,9 +90,10 @@ export const MongoDurableStateStoreOptions = MongoDurableStateStoreOptionsBuilde
  * Validates the connection fields and collection name, and the typed client
  * fields every MongoDB store shares — see `MongoOptionsValidatorBase`.
  */
-export class MongoDurableStateStoreOptionsValidator
-  extends MongoOptionsValidatorBase<MongoDurableStateStoreOptionsType> {
-  constructor() { super('MongoDurableStateStoreOptions'); }
+export class MongoDurableStateStoreOptionsValidator extends MongoOptionsValidatorBase<MongoDurableStateStoreOptionsType> {
+  constructor() {
+    super('MongoDurableStateStoreOptions');
+  }
 
   protected rules(s: Partial<MongoDurableStateStoreOptionsType>): void {
     assertMongoUrl('MongoDurableStateStoreOptions', s.url);

@@ -63,28 +63,47 @@ const events: string[] = [];
 class Counter extends Actor<string> implements WarmHandOverActor {
   private count = 0;
 
-  override preStart(): void { events.push('started'); }
+  override preStart(): void {
+    events.push('started');
+  }
 
   override onReceive(message: string): void {
-    if (message === 'increment') { this.count++; events.push(`count:${this.count}`); return; }
-    if (message === 'die') { this.context.stopSelf(); return; }
+    if (message === 'increment') {
+      this.count++;
+      events.push(`count:${this.count}`);
+      return;
+    }
+    if (message === 'die') {
+      this.context.stopSelf();
+      return;
+    }
     events.push(`got:${message}`);
   }
 
-  serializeForHandOver(): Uint8Array { return new TextEncoder().encode(String(this.count)); }
+  serializeForHandOver(): Uint8Array {
+    return new TextEncoder().encode(String(this.count));
+  }
 
-  restoreFromHandOver(state: Uint8Array): void { this.count = Number(new TextDecoder().decode(state)); }
+  restoreFromHandOver(state: Uint8Array): void {
+    this.count = Number(new TextDecoder().decode(state));
+  }
 }
 
 /** Every dead letter's message, in order. */
 const deadLetters: unknown[] = [];
 
 class DeadLetterWatcher extends Actor<DeadLetter> {
-  override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
+  override preStart(): void {
+    this.system.eventStream.subscribe(this.self, DeadLetter);
+  }
 
-  override onReceive(letter: DeadLetter): void { this.onDeadLetter(letter); }
+  override onReceive(letter: DeadLetter): void {
+    this.onDeadLetter(letter);
+  }
 
-  private onDeadLetter(letter: DeadLetter): void { deadLetters.push(letter.message); }
+  private onDeadLetter(letter: DeadLetter): void {
+    deadLetters.push(letter.message);
+  }
 }
 
 type Harness = {
@@ -102,8 +121,12 @@ let running: Harness | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   events.length = 0;
@@ -137,7 +160,10 @@ async function startNode(systemName: string, port: number, captured: readonly nu
   };
 
   const managerPath = systemActorPath(systemName, SystemGroups.clusterSingleton, singletonManagerName(TYPE_NAME));
-  const segments = managerPath.replace(/^actor-ts:\/\/[^/]+\//, '').split('/').filter((s) => s.length > 0);
+  const segments = managerPath
+    .replace(/^actor-ts:\/\/[^/]+\//, '')
+    .split('/')
+    .filter((s) => s.length > 0);
   const harness: Harness = {
     system,
     cluster,
@@ -158,7 +184,7 @@ async function startNode(systemName: string, port: number, captured: readonly nu
   return harness;
 }
 
-describe('the singleton manager\'s lease cycle (#1842 G1)', () => {
+describe("the singleton manager's lease cycle (#1842 G1)", () => {
   test('an acquire that rejects spawns nothing, and the retry after the interval hosts', async () => {
     const harness = await startNode('1842-singleton-rejects', 44_740, [ACQUIRE_RETRY_INTERVAL_MS]);
     const lease = new ScriptedLease();
@@ -193,12 +219,9 @@ describe('the singleton manager\'s lease cycle (#1842 G1)', () => {
   }, 20_000);
 });
 
-describe('the singleton manager\'s timers (#1842 G10)', () => {
+describe("the singleton manager's timers (#1842 G10)", () => {
   test('a restart that finds the lease gone re-acquires it at once, and respawns once it is held', async () => {
-    const harness = await startNode('1842-singleton-restart', 44_742, [
-      ACQUIRE_RETRY_INTERVAL_MS,
-      SINGLETON_RESTART_BACKOFF_MS,
-    ]);
+    const harness = await startNode('1842-singleton-restart', 44_742, [ACQUIRE_RETRY_INTERVAL_MS, SINGLETON_RESTART_BACKOFF_MS]);
     const lease = new ScriptedLease();
     const singletonOptions = StartSingletonOptions.create<string>()
       .withTypeName(TYPE_NAME)
@@ -245,14 +268,22 @@ describe('the singleton manager\'s timers (#1842 G10)', () => {
     });
   }, 20_000);
 
-  test('a message held while hosting is undecided goes to dead letters at the hold\'s deadline', async () => {
+  test("a message held while hosting is undecided goes to dead letters at the hold's deadline", async () => {
     const harness = await startNode('1842-singleton-hold', 44_744, [SINGLETON_HOST_DISAGREEMENT_HOLD_MS]);
     // Another node is the host in this node's view, so this manager runs nothing.
     harness.stageElectedPeer();
     harness.cluster.singleton.start(StartSingletonOptions.create<string>().withTypeName(TYPE_NAME).withActor(Counter));
-    await awaitCondition(() => {
-      try { harness.manager(); return true; } catch { return false; }
-    }, { timeoutMs: 4_000, label: 'the manager started' });
+    await awaitCondition(
+      () => {
+        try {
+          harness.manager();
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      { timeoutMs: 4_000, label: 'the manager started' },
+    );
 
     // A proxy elsewhere routed here: that peer says this node hosts.
     harness.manager().tell({ kind: 'singleton-deliver', body: 'held-1' });

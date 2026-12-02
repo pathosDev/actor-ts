@@ -39,13 +39,7 @@ import {
 import { BidirectionalMap } from '../util/BidirectionalMap.js';
 import { BidirectionalMultiMap } from '../util/BidirectionalMultiMap.js';
 import { SerializationError } from './Serializer.js';
-import {
-  binaryBytesOf,
-  binaryKindOf,
-  isBinaryKind,
-  rebuildBinaryView,
-  rebuildError,
-} from './RichTypes.js';
+import { binaryBytesOf, binaryKindOf, isBinaryKind, rebuildBinaryView, rebuildError } from './RichTypes.js';
 
 /**
  * A value CBOR cannot encode.  A `SerializationError`, as every other
@@ -53,14 +47,20 @@ import {
  * still its own class, so a caller can tell CBOR's apart (#1766).
  */
 export class CborEncodeError extends SerializationError {
-  constructor(message: string) { super(message); this.name = 'CborEncodeError'; }
+  constructor(message: string) {
+    super(message);
+    this.name = 'CborEncodeError';
+  }
 }
 /** Input that is not a CBOR document — a `SerializationError` too (#1766). */
 export class CborDecodeError extends SerializationError {
-  constructor(message: string) { super(message); this.name = 'CborDecodeError'; }
+  constructor(message: string) {
+    super(message);
+    this.name = 'CborDecodeError';
+  }
 }
 
-const TAG_DATETIME = 0;      // RFC 8949: standard date/time string
+const TAG_DATETIME = 0; // RFC 8949: standard date/time string
 const TAG_EPOCH_DATETIME = 1; // RFC 8949: epoch-based date/time
 const TAG_UNSIGNED_BIGNUM = 2;
 const TAG_NEGATIVE_BIGNUM = 3;
@@ -88,7 +88,6 @@ const TAG_SET = 258;
  * as a `Map` would change the type of every ordinary payload (#1036).
  */
 const TAG_MAP = 259;
-
 
 /* ================================ Encoder ================================= */
 
@@ -225,11 +224,7 @@ export class CborEncoder {
    * writes the same body under its own wrapper and must not re-register a
    * container it has already entered, or it would report itself as a cycle.
    */
-  private writeMapBody(
-    entries: Iterable<readonly [unknown, unknown]>,
-    size: number,
-    depth: number,
-  ): void {
+  private writeMapBody(entries: Iterable<readonly [unknown, unknown]>, size: number, depth: number): void {
     this.writeTag(TAG_MAP);
     this.writeHeader(5, size);
     for (const [key, entryValue] of entries) {
@@ -525,11 +520,7 @@ export class CborEncoder {
     } else if (value < 0x10000) {
       this.chunks.push(mj | 25, (value >>> 8) & 0xff, value & 0xff);
     } else if (value < 0x100000000) {
-      this.chunks.push(
-        mj | 26,
-        (value >>> 24) & 0xff, (value >>> 16) & 0xff,
-        (value >>> 8) & 0xff, value & 0xff,
-      );
+      this.chunks.push(mj | 26, (value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
     } else {
       // Fall back to 8-byte form via BigInt math.
       this.chunks.push(mj | 27);
@@ -541,7 +532,6 @@ export class CborEncoder {
 }
 
 /* ================================ Decoder ================================= */
-
 
 export class CborDecoder {
   private pos = 0;
@@ -638,9 +628,7 @@ export class CborDecoder {
    */
   private readValue(depth: number): unknown {
     if (depth > this.constraints.maxNestingDepth) {
-      throw new CborDecodeError(
-        `CBOR nesting deeper than ${this.constraints.maxNestingDepth} at offset ${this.pos}`,
-      );
+      throw new CborDecodeError(`CBOR nesting deeper than ${this.constraints.maxNestingDepth} at offset ${this.pos}`);
     }
     if (this.pos >= this.bytes.byteLength) {
       throw new CborDecodeError(`Unexpected end of input at offset ${this.pos}`);
@@ -671,7 +659,8 @@ export class CborDecoder {
         if (this.byteStringAnswered) this.byteStringAnswered = false;
         else this.admit('bytes');
         return this.readBytes(this.requireStringLength(Number(len)));
-      case 3: return new TextDecoder().decode(this.readBytes(this.requireStringLength(Number(len))));
+      case 3:
+        return new TextDecoder().decode(this.readBytes(this.requireStringLength(Number(len))));
       case 4: {
         const out: unknown[] = [];
         const count = Number(len);
@@ -707,7 +696,8 @@ export class CborDecoder {
         }
         return out;
       }
-      case 6: return this.readTagged(Number(len), depth);
+      case 6:
+        return this.readTagged(Number(len), depth);
       default:
         throw new CborDecodeError(`Unknown major type ${major}`);
     }
@@ -738,9 +728,8 @@ export class CborDecoder {
       if (genericAs !== undefined) this.admit(genericAs);
       return this.readGenericObject(this.readGenericObjectBody(genericAs, depth + 1));
     }
-    const inner = tag === TAG_UNSIGNED_BIGNUM || tag === TAG_NEGATIVE_BIGNUM
-      ? this.readAnsweredBody(depth + 1)
-      : this.readValue(depth + 1);
+    const inner =
+      tag === TAG_UNSIGNED_BIGNUM || tag === TAG_NEGATIVE_BIGNUM ? this.readAnsweredBody(depth + 1) : this.readValue(depth + 1);
     return this.applyTag(tag, inner);
   }
 
@@ -753,9 +742,7 @@ export class CborDecoder {
   private readGenericObjectBody(genericAs: JsonTreeTagName | undefined, depth: number): unknown {
     if (genericAs === 'typed-array') return this.readAnsweredBody(depth);
     if (genericAs === 'bidirectional-map' || genericAs === 'bidirectional-multi-map') {
-      this.answeredTag = genericAs === 'bidirectional-map'
-        ? { tag: TAG_MAP }
-        : { tag: TAG_MAP, valueTag: TAG_SET };
+      this.answeredTag = genericAs === 'bidirectional-map' ? { tag: TAG_MAP } : { tag: TAG_MAP, valueTag: TAG_SET };
       try {
         return this.readValue(depth);
       } finally {
@@ -805,10 +792,14 @@ export class CborDecoder {
     }
     const [name, ...args] = inner as [string, ...unknown[]];
     switch (name) {
-      case 'BidirectionalMap': return buildBidirectionalMap(args);
-      case 'BidirectionalMultiMap': return buildBidirectionalMultiMap(args);
-      case 'RegExp': return buildRegExp(args);
-      case 'Error': return buildError(args);
+      case 'BidirectionalMap':
+        return buildBidirectionalMap(args);
+      case 'BidirectionalMultiMap':
+        return buildBidirectionalMultiMap(args);
+      case 'RegExp':
+        return buildRegExp(args);
+      case 'Error':
+        return buildError(args);
       default:
         // A binary kind is a name we DO know, so a bad payload under it is an
         // error rather than something to pass through.
@@ -830,9 +821,7 @@ export class CborDecoder {
    */
   private readEntryPairs(depth: number, valueTag?: number): Array<[unknown, unknown]> {
     if (depth > this.constraints.maxNestingDepth) {
-      throw new CborDecodeError(
-        `CBOR nesting deeper than ${this.constraints.maxNestingDepth} at offset ${this.pos}`,
-      );
+      throw new CborDecodeError(`CBOR nesting deeper than ${this.constraints.maxNestingDepth} at offset ${this.pos}`);
     }
     if (this.pos >= this.bytes.byteLength) {
       throw new CborDecodeError(`Unexpected end of input at offset ${this.pos}`);
@@ -893,9 +882,7 @@ export class CborDecoder {
   private requireStringLength(count: number): number {
     const ceiling = this.constraints.maxStringLength;
     if (ceiling > 0 && count > ceiling) {
-      throw new CborDecodeError(
-        `CBOR string of ${count} bytes exceeds maxStringLength ${ceiling} at offset ${this.pos}`,
-      );
+      throw new CborDecodeError(`CBOR string of ${count} bytes exceeds maxStringLength ${ceiling} at offset ${this.pos}`);
     }
     return count;
   }
@@ -944,9 +931,10 @@ export class CborDecoder {
 
   private readHalfFloat(): number {
     if (this.pos + 2 > this.bytes.byteLength) throw new CborDecodeError('Truncated float16');
-    const hi = this.bytes[this.pos]!, lo = this.bytes[this.pos + 1]!;
+    const hi = this.bytes[this.pos]!,
+      lo = this.bytes[this.pos + 1]!;
     this.pos += 2;
-    const sign = (hi & 0x80) ? -1 : 1;
+    const sign = hi & 0x80 ? -1 : 1;
     const exp = (hi & 0x7c) >>> 2;
     const mant = ((hi & 0x03) << 8) | lo;
     if (exp === 0) return sign * Math.pow(2, -14) * (mant / 1024);
@@ -968,9 +956,7 @@ export class CborDecoder {
           throw new CborDecodeError(`Tag ${tag} expects a byte string`);
         }
         if (inner.byteLength > MAX_BIGNUM_BYTES) {
-          throw new CborDecodeError(
-            `Tag ${tag} bignum is ${inner.byteLength} bytes, over the ${MAX_BIGNUM_BYTES}-byte limit`,
-          );
+          throw new CborDecodeError(`Tag ${tag} bignum is ${inner.byteLength} bytes, over the ${MAX_BIGNUM_BYTES}-byte limit`);
         }
         const magnitude = bytesToBigInt(inner);
         return tag === TAG_UNSIGNED_BIGNUM ? magnitude : -1n - magnitude;
@@ -1020,11 +1006,16 @@ const TAG_NAMES: ReadonlyMap<number, JsonTreeTagName> = new Map<number, JsonTree
 /** The allow-list name a `27([name, …])` class is admitted under, if it is one this codec builds. */
 function genericObjectTagName(name: string): JsonTreeTagName | undefined {
   switch (name) {
-    case 'BidirectionalMap': return 'bidirectional-map';
-    case 'BidirectionalMultiMap': return 'bidirectional-multi-map';
-    case 'RegExp': return 'regexp';
-    case 'Error': return 'error';
-    default: return isBinaryKind(name) ? 'typed-array' : undefined;
+    case 'BidirectionalMap':
+      return 'bidirectional-map';
+    case 'BidirectionalMultiMap':
+      return 'bidirectional-multi-map';
+    case 'RegExp':
+      return 'regexp';
+    case 'Error':
+      return 'error';
+    default:
+      return isBinaryKind(name) ? 'typed-array' : undefined;
   }
 }
 

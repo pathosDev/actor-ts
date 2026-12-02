@@ -91,8 +91,12 @@ let nextPort = 47_850;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
 });
@@ -104,9 +108,7 @@ afterEach(async () => {
  */
 async function startCoordinator(systemName: string): Promise<Harness> {
   const port = nextPort++;
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -163,10 +165,7 @@ function peerAddress(harness: Harness, host: string): NodeAddress {
 function stageMember(harness: Harness, address: NodeAddress, status: MemberStatus): void {
   const members = (harness.cluster as unknown as ClusterInternals).members;
   const existing = members.get(address.toString());
-  members.set(
-    address.toString(),
-    existing === undefined ? new Member(address, status, 1) : existing.withStatus(status),
-  );
+  members.set(address.toString(), existing === undefined ? new Member(address, status, 1) : existing.withStatus(status));
 }
 
 /**
@@ -222,9 +221,7 @@ describe('the stale-region sweep leaves a node that is not up to the membership 
 
     harness.coordinator.sweepStaleRegions();
 
-    const evicted = keys
-      .filter(([, key]) => !harness.coordinator.regions.has(key))
-      .map(([status]) => status);
+    const evicted = keys.filter(([, key]) => !harness.coordinator.regions.has(key)).map(([status]) => status);
     expect(evicted).toEqual([]);
   }, 10_000);
 
@@ -253,16 +250,19 @@ describe('the stale-region sweep leaves a node that is not up to the membership 
     // And the grace ends: with no frame from the region, the first sweep a
     // full window after the re-arm evicts it — not sooner, and not much later.
     const eviction: { at: number | null } = { at: null };
-    await awaitCondition(() => {
-      harness.coordinator.sweepStaleRegions();
-      if (harness.coordinator.regions.has(key)) return false;
-      eviction.at = Date.now();
-      return true;
-    }, {
-      timeoutMs: 3_000,
-      intervalMs: 10,
-      label: 'the recovered member\'s silent region was evicted once a full window had passed',
-    });
+    await awaitCondition(
+      () => {
+        harness.coordinator.sweepStaleRegions();
+        if (harness.coordinator.regions.has(key)) return false;
+        eviction.at = Date.now();
+        return true;
+      },
+      {
+        timeoutMs: 3_000,
+        intervalMs: 10,
+        label: "the recovered member's silent region was evicted once a full window had passed",
+      },
+    );
     expect(eviction.at! - parkedSweepAt).toBeGreaterThanOrEqual(STALE_AFTER_MS);
     expect(eviction.at! - parkedSweepAt).toBeLessThan(STALE_AFTER_MS * 3);
     expect(harness.coordinator.shardHome.get(5)).not.toBe(key);

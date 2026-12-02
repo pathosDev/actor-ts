@@ -67,10 +67,7 @@ const REPOSITORY_ROOT = join(import.meta.dir, '..', '..', '..');
 const SCRIPT = join(REPOSITORY_ROOT, 'scripts', 'coverage-gate.mjs');
 
 const agentsGuide = readFileSync(join(REPOSITORY_ROOT, 'AGENTS.md'), 'utf8');
-const testWorkflow = readFileSync(
-  join(REPOSITORY_ROOT, '.github', 'workflows', 'test.yml'),
-  'utf8',
-);
+const testWorkflow = readFileSync(join(REPOSITORY_ROOT, '.github', 'workflows', 'test.yml'), 'utf8');
 
 /**
  * `test.yml`'s executable lines.
@@ -88,10 +85,7 @@ const workflowStatements: readonly string[] = testWorkflow
 
 /** One lcov record, written the way bun writes them. */
 function lcovRecord(path: string, linesFound: number, linesHit: number): string {
-  const lines = Array.from(
-    { length: linesFound },
-    (_unused, index) => `DA:${index + 1},${index < linesHit ? 1 : 0}`,
-  );
+  const lines = Array.from({ length: linesFound }, (_unused, index) => `DA:${index + 1},${index < linesHit ? 1 : 0}`);
   return ['TN:', `SF:${path}`, ...lines, `LF:${linesFound}`, `LH:${linesHit}`, 'end_of_record'].join('\n');
 }
 
@@ -196,8 +190,7 @@ const LOW_AGGREGATE_LCOV = [...healthyModuleRecords(), lcovRecord('src/Weak.ts',
 
 describe('lcov path normalisation', () => {
   test('a Windows SF: path becomes a repository-relative POSIX path', () => {
-    expect(normaliseCoveragePath('src\\cluster\\sharding\\ShardRegion.ts'))
-      .toBe('src/cluster/sharding/ShardRegion.ts');
+    expect(normaliseCoveragePath('src\\cluster\\sharding\\ShardRegion.ts')).toBe('src/cluster/sharding/ShardRegion.ts');
   });
 
   test('a leading ./ is not part of the prefix a floor matches on', () => {
@@ -210,9 +203,14 @@ describe('lcov path normalisation', () => {
     // Windows hands the same file back with either drive-letter case depending
     // on which tool produced the path; a case-sensitive strip would leave the
     // whole absolute path in place and match no floor.
-    expect(normaliseCoveragePath(absolute.replace(/^([A-Za-z]):/, (_all, drive: string) =>
-      `${drive === drive.toUpperCase() ? drive.toLowerCase() : drive.toUpperCase()}:`)))
-      .toBe('src/cluster/Cluster.ts');
+    expect(
+      normaliseCoveragePath(
+        absolute.replace(
+          /^([A-Za-z]):/,
+          (_all, drive: string) => `${drive === drive.toUpperCase() ? drive.toLowerCase() : drive.toUpperCase()}:`,
+        ),
+      ),
+    ).toBe('src/cluster/Cluster.ts');
   });
 
   test('parsing a report keeps the normalised path, so a floor can match it', () => {
@@ -226,8 +224,7 @@ describe('lcov path normalisation', () => {
   test('a record without LF:/LH: is dropped rather than counted as 0/0', () => {
     const truncated = ['TN:', 'SF:src/cluster/Half.ts', 'DA:1,1', 'end_of_record'].join('\n');
     expect(parseLcovRecords(truncated)).toHaveLength(0);
-    expect(parseLcovRecords(`${truncated}\n${lcovRecord('src/cluster/Whole.ts', 4, 4)}`))
-      .toHaveLength(1);
+    expect(parseLcovRecords(`${truncated}\n${lcovRecord('src/cluster/Whole.ts', 4, 4)}`)).toHaveLength(1);
   });
 
   test('CRLF line endings parse the same as LF', () => {
@@ -244,8 +241,7 @@ describe('the module rollup is weighted by lines, not averaged over files', () =
    * implementations is identical except the verdict.
    */
   const LOPSIDED: readonly LcovRecord[] = parseLcovRecords(
-    [lcovRecord('src/cluster/Coordinator.ts', 1000, 850), lcovRecord('src/cluster/Barrel.ts', 10, 10)]
-      .join('\n'),
+    [lcovRecord('src/cluster/Coordinator.ts', 1000, 850), lcovRecord('src/cluster/Barrel.ts', 10, 10)].join('\n'),
   );
 
   test('the rollup sums LF:/LH: across the module', () => {
@@ -383,8 +379,7 @@ describe('--log / --lcov gate captured artifacts', () => {
   });
 
   test('parseArguments reads both flags and defaults them to unset', () => {
-    expect(parseArguments(['--log=a.log', '--lcov=b.info']))
-      .toEqual({ logPath: 'a.log', lcovPath: 'b.info' });
+    expect(parseArguments(['--log=a.log', '--lcov=b.info'])).toEqual({ logPath: 'a.log', lcovPath: 'b.info' });
     expect(parseArguments([])).toEqual({ logPath: undefined, lcovPath: undefined });
   });
 });
@@ -503,21 +498,25 @@ describe('the aggregate floor bites at its configured value', () => {
 describe('the aggregate is weighted by lines and confined to src/', () => {
   test('a large under-covered file is not cancelled out by small covered ones', () => {
     // Per-file mean: (40 + 100 × 10) / 11 ≈ 94.5 %.  Weighted: 520 / 1120 ≈ 46.4 %.
-    const records = parseLcovRecords([
-      lcovRecord('src/cluster/Coordinator.ts', 1000, 400),
-      ...Array.from({ length: 10 }, (_unused, index) => lcovRecord(`src/util/Barrel${index}.ts`, 12, 12)),
-    ].join('\n'));
+    const records = parseLcovRecords(
+      [
+        lcovRecord('src/cluster/Coordinator.ts', 1000, 400),
+        ...Array.from({ length: 10 }, (_unused, index) => lcovRecord(`src/util/Barrel${index}.ts`, 12, 12)),
+      ].join('\n'),
+    );
     const rollup = aggregateLineCoverage(records);
     expect(rollup.files).toBe(11);
     expect(rollup.percentage).toBeCloseTo((520 * 100) / 1120, 10);
   });
 
   test('a record outside src/ never enters the denominator', () => {
-    const records = parseLcovRecords([
-      lcovRecord('src/Product.ts', 100, 95),
-      lcovRecord('tests/unit/Product.test.ts', 100, 100),
-      lcovRecord('scripts/tool.mjs', 100, 0),
-    ].join('\n'));
+    const records = parseLcovRecords(
+      [
+        lcovRecord('src/Product.ts', 100, 95),
+        lcovRecord('tests/unit/Product.test.ts', 100, 100),
+        lcovRecord('scripts/tool.mjs', 100, 0),
+      ].join('\n'),
+    );
     const rollup = aggregateLineCoverage(records);
     expect(rollup.files).toBe(1);
     expect(rollup.percentage).toBe(95);
@@ -551,8 +550,8 @@ describe('the floors are a ratchet, not a variable', () => {
     expect(
       workflowStatements.filter((line) => line.includes('COVERAGE_LINE_FLOOR')),
       'test.yml sets COVERAGE_LINE_FLOOR again. The env var still exists for a '
-      + 'local experiment, but a workflow setting it puts the enforced floor '
-      + 'somewhere a reviewer of scripts/coverage-gate.mjs cannot see it.',
+        + 'local experiment, but a workflow setting it puts the enforced floor '
+        + 'somewhere a reviewer of scripts/coverage-gate.mjs cannot see it.',
     ).toEqual([]);
   });
 
@@ -616,8 +615,8 @@ describe('CI gates the run it already made, with this script', () => {
     expect(
       calls,
       'No step in test.yml runs scripts/coverage-gate.mjs. Without one the '
-      + 'per-module floors run nowhere but a developer\'s laptop, and the '
-      + 'aggregate floor is enforced by whatever the workflow does instead.',
+        + "per-module floors run nowhere but a developer's laptop, and the "
+        + 'aggregate floor is enforced by whatever the workflow does instead.',
     ).not.toEqual([]);
     for (const call of calls) {
       expect(call, `"${call}" gates only half of what the gate gates.`).toContain('--log=');
@@ -645,23 +644,21 @@ describe('CI gates the run it already made, with this script', () => {
   });
 
   test('test.yml does not re-derive the coverage figure in bash', () => {
-    const parsers = workflowStatements.filter(
-      (line) => /grep\b.*All files/.test(line) || /awk\s+-F'\|'/.test(line),
-    );
+    const parsers = workflowStatements.filter((line) => /grep\b.*All files/.test(line) || /awk\s+-F'\|'/.test(line));
     expect(
       parsers,
       'The "All files" row is being parsed in the workflow again. That is a '
-      + 'second implementation of scripts/coverage-gate.mjs\'s parse, and the '
-      + 'two agree only while the floor is a whole number — ${LINES%.*} '
-      + 'truncates before comparing, so a workflow floor of 90 passes a run at '
-      + '89.6 that the script fails.',
+        + "second implementation of scripts/coverage-gate.mjs's parse, and the "
+        + 'two agree only while the floor is a whole number — ${LINES%.*} '
+        + 'truncates before comparing, so a workflow floor of 90 passes a run at '
+        + '89.6 that the script fails.',
     ).toEqual([]);
   });
 
   test('the ban would catch the shape it bans', () => {
     // Guards the guard the other way: the two patterns above are worth nothing
     // if they no longer match the lines they were written against.
-    const historical = 'LINES=$(grep "^All files" "$LOG_FILE" | awk -F\'|\' \'{print $3}\' | tr -d \' \')';
+    const historical = "LINES=$(grep \"^All files\" \"$LOG_FILE\" | awk -F'|' '{print $3}' | tr -d ' ')";
     expect(/grep\b.*All files/.test(historical)).toBe(true);
     expect(/awk\s+-F'\|'/.test(historical)).toBe(true);
   });

@@ -40,21 +40,20 @@ const DECLARATION = /^export const DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS\b
 function documentationOf(source: string): string {
   const declared = DECLARATION.exec(source);
   if (declared === null) {
-    throw new Error(
-      `${CONSTANTS_SOURCE}: DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS is gone — re-point this guard.`,
-    );
+    throw new Error(`${CONSTANTS_SOURCE}: DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS is gone — re-point this guard.`);
   }
   const openedAt = source.lastIndexOf('/**', declared.index);
   const closedAt = openedAt < 0 ? -1 : source.indexOf('*/', openedAt + 3);
-  const attached = closedAt >= 0 && closedAt < declared.index && source
-    .slice(closedAt + 2, declared.index)
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/\/\/[^\n]*/g, '')
-    .trim() === '';
+  const attached =
+    closedAt >= 0
+    && closedAt < declared.index
+    && source
+      .slice(closedAt + 2, declared.index)
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/\/\/[^\n]*/g, '')
+      .trim() === '';
   if (!attached) {
-    throw new Error(
-      `${CONSTANTS_SOURCE}: no doc comment sits directly above DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS.`,
-    );
+    throw new Error(`${CONSTANTS_SOURCE}: no doc comment sits directly above DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS.`);
   }
   return source.slice(openedAt + 3, closedAt);
 }
@@ -89,10 +88,7 @@ const prose = proseOf(documentationOf(readFileSync(join(REPOSITORY_ROOT, CONSTAN
 const keyProse = prose.replace(/\s+(?=\.[\w-])/g, '').replace(/(?<=[\w-]\.)\s+(?=[\w-])/g, '');
 
 /** `actor-ts.coordination.lease`: the block the backend selector lives in. */
-const LEASE_BLOCK = ConfigKeys.coordination.lease.backend.slice(
-  0,
-  ConfigKeys.coordination.lease.backend.lastIndexOf('.'),
-);
+const LEASE_BLOCK = ConfigKeys.coordination.lease.backend.slice(0, ConfigKeys.coordination.lease.backend.lastIndexOf('.'));
 
 describe('DEFAULT_SINGLETON_ACQUIRE_RETRY_INTERVAL_MS names every route to a lease (#1494)', () => {
   test('names the switch that builds the singleton a lease from configuration', () => {

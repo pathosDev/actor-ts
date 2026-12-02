@@ -50,7 +50,9 @@ type Node = {
 };
 
 async function startNode(
-  name: string, port: number, extra: { readonly durable?: InMemoryDurableStateStore } = {},
+  name: string,
+  port: number,
+  extra: { readonly durable?: InMemoryDurableStateStore } = {},
 ): Promise<Node> {
   const scheduler = new ManualScheduler();
   const log = new RecordingLogger();
@@ -103,9 +105,7 @@ async function wirePeer(name: string, port: number): Promise<WirePeer> {
   return { transport, address };
 }
 
-function gossip(
-  peer: WirePeer, to: NodeAddress, entries: Record<string, unknown>, pruning?: Record<string, unknown>,
-): void {
+function gossip(peer: WirePeer, to: NodeAddress, entries: Record<string, unknown>, pruning?: Record<string, unknown>): void {
   peer.transport.send(to, {
     kind: 'ddata-gossip',
     from: peer.address.toJSON(),
@@ -191,9 +191,12 @@ describe('DistributedData pruning on one replicator (#955)', () => {
     await handledSoFar(peer, node, 'flag-0');
     // The owner — here the peer — folded the 5 into its own slot already.
     const peerReplica = `${peer.address.toString()}#${peer.address.incarnation}`;
-    gossip(peer, node.cluster.selfAddress,
+    gossip(
+      peer,
+      node.cluster.selfAddress,
       { hits: GCounter.empty().increment(peerReplica, 5).toJSON() },
-      { hits: { [DEPARTED]: { kind: 'performed', at: node.scheduler.now() } } });
+      { hits: { [DEPARTED]: { kind: 'performed', at: node.scheduler.now() } } },
+    );
     await handledSoFar(peer, node, 'flag-1');
 
     expect(slotsOf(node, 'hits')).toEqual([peerReplica]);
@@ -206,9 +209,12 @@ describe('DistributedData pruning on one replicator (#955)', () => {
     const self = node.data.selfReplicaId();
     await node.data.updateAsync<GCounter>('hits', GCounter.empty, (counter) => counter.increment(self, 4));
     const peer = await wirePeer('ddata-prune-live-peer', 47_110);
-    gossip(peer, node.cluster.selfAddress,
+    gossip(
+      peer,
+      node.cluster.selfAddress,
       { hits: GCounter.empty().toJSON() },
-      { hits: { [self]: { kind: 'performed', at: node.scheduler.now() } } });
+      { hits: { [self]: { kind: 'performed', at: node.scheduler.now() } } },
+    );
     await handledSoFar(peer, node, 'flag-0');
 
     expect(node.data.get<GCounter>('hits')?.value()).toBe(4);
@@ -229,8 +235,9 @@ describe('DistributedData pruning on one replicator (#955)', () => {
     await handledSoFar(peer, node, 'flag-0');
 
     expect(node.data.get('hits')).toBeUndefined();
-    expect(node.log.records.some((record) => record.level === 'warn'
-      && record.message.includes('pruning markers do not decode'))).toBe(true);
+    expect(
+      node.log.records.some((record) => record.level === 'warn' && record.message.includes('pruning markers do not decode')),
+    ).toBe(true);
   });
 
   test('an id that does not name a process is never pruned, however long it goes unclaimed', async () => {
@@ -249,8 +256,11 @@ describe('DistributedData pruning on one replicator (#955)', () => {
     const node = await startNode('ddata-prune-register', 47_115);
     const self = node.data.selfReplicaId();
     const peer = await wirePeer('ddata-prune-register-peer', 47_116);
-    await node.data.updateAsync<MVRegister<string>>('colour', () => MVRegister.empty<string>(),
-      (register) => register.assign(self, 'blue'));
+    await node.data.updateAsync<MVRegister<string>>(
+      'colour',
+      () => MVRegister.empty<string>(),
+      (register) => register.assign(self, 'blue'),
+    );
     gossip(peer, node.cluster.selfAddress, { colour: MVRegister.empty<string>().assign(DEPARTED, 'red').toJSON() });
     await handledSoFar(peer, node, 'flag-0');
     expect([...node.data.get<MVRegister<string>>('colour')!.values()].sort()).toEqual(['blue', 'red']);
@@ -263,7 +273,7 @@ describe('DistributedData pruning on one replicator (#955)', () => {
 });
 
 describe('DistributedData pruning across a restart with a durable record (#955)', () => {
-  test('the previous run\'s slot reloads as another replica, adds up, and is folded into the new run', async () => {
+  test("the previous run's slot reloads as another replica, adds up, and is folded into the new run", async () => {
     const durable = new InMemoryDurableStateStore();
     const first = await startNode('ddata-prune-durable', 47_121, { durable });
     const firstReplica = first.data.selfReplicaId();

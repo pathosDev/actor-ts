@@ -27,7 +27,9 @@ export class VectorClock {
   private constructor(private readonly entries: ReadonlyMap<ReplicaId, number>) {}
 
   /** All components zero. */
-  static empty(): VectorClock { return new VectorClock(new Map()); }
+  static empty(): VectorClock {
+    return new VectorClock(new Map());
+  }
 
   /** Build from an object literal — omitted entries are treated as 0. */
   static fromData(data: VectorClockData): VectorClock {
@@ -35,7 +37,9 @@ export class VectorClock {
   }
 
   /** Get the value for `replica`; missing entries are 0. */
-  get(replica: ReplicaId): number { return this.entries.get(replica) ?? 0; }
+  get(replica: ReplicaId): number {
+    return this.entries.get(replica) ?? 0;
+  }
 
   /** Bump `replica`'s component by 1 — typically called when persisting. */
   tick(replica: ReplicaId): VectorClock {
@@ -82,10 +86,14 @@ export class VectorClock {
   }
 
   /** True iff `this` strictly happens-before `other`. */
-  happensBefore(other: VectorClock): boolean { return this.compareTo(other) === 'before'; }
+  happensBefore(other: VectorClock): boolean {
+    return this.compareTo(other) === 'before';
+  }
 
   /** True iff `this` and `other` are concurrent (neither dominates). */
-  isConcurrentWith(other: VectorClock): boolean { return this.compareTo(other) === 'concurrent'; }
+  isConcurrentWith(other: VectorClock): boolean {
+    return this.compareTo(other) === 'concurrent';
+  }
 
   toJSON(): VectorClockData {
     const out: Record<ReplicaId, number> = {};

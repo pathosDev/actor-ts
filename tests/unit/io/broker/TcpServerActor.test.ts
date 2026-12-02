@@ -32,7 +32,7 @@ class CollectingTarget extends Actor<TcpServerMessage> {
   frameTexts(): string[] {
     return this.received
       .filter((m): m is Extract<TcpServerMessage, { kind: 'frame' }> => m.kind === 'frame')
-      .map((m) => typeof m.payload === 'string' ? m.payload : new TextDecoder().decode(m.payload));
+      .map((m) => (typeof m.payload === 'string' ? m.payload : new TextDecoder().decode(m.payload)));
   }
   closedIds(): string[] {
     return this.received.filter((m) => m.kind === 'connectionClosed').map((m) => m.connectionId);
@@ -56,23 +56,19 @@ afterEach(async () => {
 });
 
 function newSystem(name: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 }
 
 /** Boot a listener on an OS-picked port and wait until it is actually bound. */
-async function boot(name: string, customize: (o: TcpServerOptionsBuilder) => TcpServerOptionsBuilder = (o) => o): Promise<Harness> {
+async function boot(
+  name: string,
+  customize: (o: TcpServerOptionsBuilder) => TcpServerOptionsBuilder = (o) => o,
+): Promise<Harness> {
   const system = newSystem(name);
   const target = new CollectingTarget();
   const targetRef = system.spawn(() => target, 'target') as ActorRef<TcpServerMessage>;
-  const serverOptions = customize(
-    TcpServerOptions.create()
-      .withBindHost('127.0.0.1')
-      .withBindPort(0)
-      .withTarget(targetRef),
-  );
+  const serverOptions = customize(TcpServerOptions.create().withBindHost('127.0.0.1').withBindPort(0).withTarget(targetRef));
   const held = { current: null as TcpServerActor | null };
   const serverRef = system.spawn(() => {
     const created = new TcpServerActor(serverOptions);
@@ -85,7 +81,11 @@ async function boot(name: string, customize: (o: TcpServerOptionsBuilder) => Tcp
     label: 'TcpServerActor bound its listening port',
   });
   const harness: Harness = {
-    system, serverRef, server: held.current!, target, port: held.current!.boundPort,
+    system,
+    serverRef,
+    server: held.current!,
+    target,
+    port: held.current!.boundPort,
   };
   openHarnesses.push(harness);
   return harness;
@@ -114,7 +114,9 @@ function dialExpectingRefusal(port: number): { settled(): boolean; socket: net.S
   const socket = net.createConnection({ host: '127.0.0.1', port, allowHalfOpen: true });
   openClients.push(socket);
   let settled = false;
-  const done = (): void => { settled = true; };
+  const done = (): void => {
+    settled = true;
+  };
   socket.once('close', done);
   socket.once('end', done);
   socket.once('error', done); // swallowed on purpose: an abort is not a test failure
@@ -143,7 +145,7 @@ describe('TcpServerActor — accept and frame', () => {
 
     // Split mid-frame on purpose: re-assembly is the whole point of framing.
     client.write('alpha\nbe');
-    client.write('ta\ngamma');   // 'gamma' stays pending — no terminator yet
+    client.write('ta\ngamma'); // 'gamma' stays pending — no terminator yet
 
     await awaitCondition(() => harness.target.frameTexts().length === 2, {
       label: 'both terminated lines arrived as frames',
@@ -207,7 +209,9 @@ describe('TcpServerActor — outbound commands', () => {
     const [firstId] = harness.target.openedIds();
 
     let firstEnded = false;
-    first.on('close', () => { firstEnded = true; });
+    first.on('close', () => {
+      firstEnded = true;
+    });
     harness.serverRef.tell({ kind: 'close', connectionId: firstId! });
 
     await awaitCondition(() => firstEnded, { label: 'the closed client saw its FIN' });
@@ -297,8 +301,12 @@ describe('TcpServerActor — bounds', () => {
     const calls: string[] = [];
     const overCap = {
       write: (): void => {},
-      end: (): void => { calls.push('end'); },
-      destroy: (): void => { calls.push('destroy'); },
+      end: (): void => {
+        calls.push('end');
+      },
+      destroy: (): void => {
+        calls.push('destroy');
+      },
     };
     const refuse = harness.server as unknown as { onSocketOpened(socket: unknown): void };
     refuse.onSocketOpened(overCap);
@@ -309,10 +317,7 @@ describe('TcpServerActor — bounds', () => {
   });
 
   test('a frame past maxLineBytes drops that connection only', async () => {
-    const harness = await boot(
-      'tcp-server-overlong',
-      (o) => o.withFraming({ kind: 'lines', maxLineBytes: 8 }),
-    );
+    const harness = await boot('tcp-server-overlong', (o) => o.withFraming({ kind: 'lines', maxLineBytes: 8 }));
     const offender = await dial(harness.port);
     const bystander = await dial(harness.port);
     await awaitCondition(() => harness.target.openedIds().length === 2, {
@@ -320,8 +325,10 @@ describe('TcpServerActor — bounds', () => {
     });
 
     let offenderClosed = false;
-    offender.on('close', () => { offenderClosed = true; });
-    offender.write('x'.repeat(40));   // no delimiter, well past the cap
+    offender.on('close', () => {
+      offenderClosed = true;
+    });
+    offender.write('x'.repeat(40)); // no delimiter, well past the cap
 
     await awaitCondition(() => offenderClosed, { label: 'the offending connection was dropped' });
     expect(harness.server.connectionCount).toBe(1);
@@ -353,11 +360,12 @@ describe('TcpServerActor — teardown', () => {
     });
     // The port is free again: a fresh listener can take it.
     await awaitCondition(
-      () => new Promise<boolean>((resolve) => {
-        const probe = net.createServer();
-        probe.once('error', () => resolve(false));
-        probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
-      }),
+      () =>
+        new Promise<boolean>((resolve) => {
+          const probe = net.createServer();
+          probe.once('error', () => resolve(false));
+          probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+        }),
       { label: 'the listening port was released' },
     );
   });

@@ -61,15 +61,14 @@ export class SqliteDurableStateStoreOptionsBuilder extends SealedPayloadOptionsB
  * {@link SqliteDurableStateStoreOptionsBuilder} OR a plain
  * {@link SqliteDurableStateStoreOptionsType} object.
  */
-export type SqliteDurableStateStoreOptions =
-  | SqliteDurableStateStoreOptionsBuilder
-  | Partial<SqliteDurableStateStoreOptionsType>;
+export type SqliteDurableStateStoreOptions = SqliteDurableStateStoreOptionsBuilder | Partial<SqliteDurableStateStoreOptionsType>;
 /** Value alias so `SqliteDurableStateStoreOptions.create()` resolves to the builder. */
 export const SqliteDurableStateStoreOptions = SqliteDurableStateStoreOptionsBuilder;
 
-export class SqliteDurableStateStoreOptionsValidator
-  extends OptionsValidator<SqliteDurableStateStoreOptionsType> {
-  constructor() { super('SqliteDurableStateStoreOptions'); }
+export class SqliteDurableStateStoreOptionsValidator extends OptionsValidator<SqliteDurableStateStoreOptionsType> {
+  constructor() {
+    super('SqliteDurableStateStoreOptions');
+  }
 
   protected rules(s: Partial<SqliteDurableStateStoreOptionsType>): void {
     // The rule all three SQLite stores share (#1492), with the one difference

@@ -17,10 +17,7 @@ import {
   overflowLabelsOf,
   type MetricsRegistry,
 } from '../../../src/metrics/Metrics.js';
-import {
-  DEFAULT_MAX_SERIES_PER_FAMILY,
-  MetricsRegistryOptions,
-} from '../../../src/metrics/MetricsRegistryOptions.js';
+import { DEFAULT_MAX_SERIES_PER_FAMILY, MetricsRegistryOptions } from '../../../src/metrics/MetricsRegistryOptions.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
@@ -36,7 +33,9 @@ import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
 function captureWarnings<T>(body: () => T): { readonly result: T; readonly warnings: ReadonlyArray<string> } {
   const warnings: string[] = [];
   const originalWarn = console.warn;
-  console.warn = (...args: unknown[]): void => { warnings.push(args.map((a) => String(a)).join(' ')); };
+  console.warn = (...args: unknown[]): void => {
+    warnings.push(args.map((a) => String(a)).join(' '));
+  };
   try {
     return { result: body(), warnings };
   } finally {
@@ -45,8 +44,12 @@ function captureWarnings<T>(body: () => T): { readonly result: T; readonly warni
 }
 
 /** Series of `name`, as `collect()` sees them. */
-function seriesOf(registry: DefaultMetricsRegistry, name: string): ReadonlyArray<{ labels: Record<string, unknown>; value: number }> {
-  return registry.collect()
+function seriesOf(
+  registry: DefaultMetricsRegistry,
+  name: string,
+): ReadonlyArray<{ labels: Record<string, unknown>; value: number }> {
+  return registry
+    .collect()
     .filter((sample) => sample.name === name)
     .map((sample) => ({ labels: sample.labels as Record<string, unknown>, value: sample.value }));
 }
@@ -79,8 +82,7 @@ describe('DefaultMetricsRegistry — cardinality cap', () => {
       registry.counter('dropped', { path: '/b', reason: 'drop-new' }).inc();
     });
 
-    const overflow = seriesOf(registry, 'dropped')
-      .find((s) => s.labels['path'] === METRICS_OVERFLOW_LABEL_VALUE)!;
+    const overflow = seriesOf(registry, 'dropped').find((s) => s.labels['path'] === METRICS_OVERFLOW_LABEL_VALUE)!;
     expect(Object.keys(overflow.labels).sort()).toEqual(['path', 'reason']);
     expect(overflow.labels['reason']).toBe(METRICS_OVERFLOW_LABEL_VALUE);
     expect(Object.keys(overflow.labels).some((k) => k.startsWith('__'))).toBe(false);
@@ -91,8 +93,8 @@ describe('DefaultMetricsRegistry — cardinality cap', () => {
     captureWarnings(() => {
       registry.counter('hits', { path: '/a' }).inc();
       registry.counter('hits', { path: '/b' }).inc();
-      registry.counter('hits', { path: '/c' }).inc();   // overflows
-      registry.counter('hits', { path: '/a' }).inc(5);  // pre-cap tuple, untouched
+      registry.counter('hits', { path: '/c' }).inc(); // overflows
+      registry.counter('hits', { path: '/a' }).inc(5); // pre-cap tuple, untouched
     });
 
     const series = seriesOf(registry, 'hits');
@@ -110,14 +112,12 @@ describe('DefaultMetricsRegistry — cardinality cap', () => {
       registry.histogram('latency', { route: 'b' }, { buckets: [1] }).observe(0.5);
     });
 
-    const depthOverflow = seriesOf(registry, 'depth')
-      .find((s) => s.labels['queue'] === METRICS_OVERFLOW_LABEL_VALUE)!;
+    const depthOverflow = seriesOf(registry, 'depth').find((s) => s.labels['queue'] === METRICS_OVERFLOW_LABEL_VALUE)!;
     // Both overflowing tuples write the SAME gauge — last write wins.
     expect(depthOverflow.value).toBe(9);
 
     const latencySamples = registry.collect().filter((s) => s.name === 'latency');
-    const overflowCount = latencySamples
-      .find((s) => s.labels['route'] === METRICS_OVERFLOW_LABEL_VALUE && s.count !== undefined);
+    const overflowCount = latencySamples.find((s) => s.labels['route'] === METRICS_OVERFLOW_LABEL_VALUE && s.count !== undefined);
     expect(overflowCount?.count).toBe(1);
   });
 
@@ -128,8 +128,8 @@ describe('DefaultMetricsRegistry — cardinality cap', () => {
       for (let i = 0; i < 2; i++) registry.counter('bar', { path: `/p-${i}` }).inc();
     });
 
-    expect(seriesOf(registry, 'foo')).toHaveLength(3);   // 2 + overflow
-    expect(seriesOf(registry, 'bar')).toHaveLength(2);   // still under its own cap
+    expect(seriesOf(registry, 'foo')).toHaveLength(3); // 2 + overflow
+    expect(seriesOf(registry, 'bar')).toHaveLength(2); // still under its own cap
     expect(seriesOf(registry, 'bar').some((s) => s.labels['path'] === METRICS_OVERFLOW_LABEL_VALUE)).toBe(false);
   });
 
@@ -146,7 +146,7 @@ describe('DefaultMetricsRegistry — cardinality cap', () => {
     expect(warnings).toHaveLength(2);
     expect(warnings[0]).toContain("family 'hits'");
     expect(warnings[0]).toContain('maxSeriesPerFamily=1');
-    expect(warnings[0]).toContain('"/b"');          // first rejected tuple, not '/c'
+    expect(warnings[0]).toContain('"/b"'); // first rejected tuple, not '/c'
     expect(warnings[1]).toContain("family 'other'");
   });
 
@@ -210,7 +210,7 @@ describe('DefaultMetricsRegistry — cardinality cap', () => {
     captureWarnings(() => {
       registry.counter('hits', { path: '/a' }).inc();
       registry.counter('hits', { path: '/b' }).inc();
-      registry.counter('hits').inc(100);              // unlabeled -> first overflow
+      registry.counter('hits').inc(100); // unlabeled -> first overflow
       registry.counter('hits', { path: '/c' }).inc(7);
       registry.counter('hits', { path: '/d' }).inc(3);
     });
@@ -228,7 +228,7 @@ describe('DefaultMetricsRegistry — cardinality cap', () => {
     captureWarnings(() => {
       registry.counter('hits').inc(50);
       registry.counter('hits', { path: '/a' }).inc();
-      registry.counter('hits', { path: '/b' }).inc(4);   // first overflow
+      registry.counter('hits', { path: '/b' }).inc(4); // first overflow
     });
 
     const series = seriesOf(registry, 'hits');
@@ -240,12 +240,11 @@ describe('DefaultMetricsRegistry — cardinality cap', () => {
     const registry = new DefaultMetricsRegistry({ maxSeriesPerFamily: 1 });
     captureWarnings(() => {
       registry.counter('dropped', { path: '/a', reason: 'drop-head' }).inc();
-      registry.counter('dropped', { path: '/b' }).inc();   // subset -> first overflow
+      registry.counter('dropped', { path: '/b' }).inc(); // subset -> first overflow
       registry.counter('dropped', { path: '/c', reason: 'drop-new' }).inc();
     });
 
-    const overflow = seriesOf(registry, 'dropped')
-      .filter((s) => s.labels['path'] === METRICS_OVERFLOW_LABEL_VALUE);
+    const overflow = seriesOf(registry, 'dropped').filter((s) => s.labels['path'] === METRICS_OVERFLOW_LABEL_VALUE);
     expect(overflow).toHaveLength(1);
     expect(overflow[0]!.labels).toEqual({
       path: METRICS_OVERFLOW_LABEL_VALUE,
@@ -274,8 +273,7 @@ describe('MetricsRegistryOptions', () => {
     expect(() => new DefaultMetricsRegistry({ maxSeriesPerFamily: -1 })).toThrow(OptionsError);
     expect(() => new DefaultMetricsRegistry({ maxSeriesPerFamily: 2.5 })).toThrow(/must be an integer >= 0/);
     // `Infinity` is deliberately NOT the opt-out — it is not an integer.
-    expect(() => new DefaultMetricsRegistry({ maxSeriesPerFamily: Number.POSITIVE_INFINITY }))
-      .toThrow(/must be an integer >= 0/);
+    expect(() => new DefaultMetricsRegistry({ maxSeriesPerFamily: Number.POSITIVE_INFINITY })).toThrow(/must be an integer >= 0/);
   });
 
   test('an explicitly undefined cap falls through to the default rather than shadowing it', () => {
@@ -290,9 +288,7 @@ describe('MetricsRegistryOptions', () => {
 
 describe('MetricsExtension.enable(options)', () => {
   test('forwards the cap to the registry it installs', () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('metrics-cardinality', systemOptions);
     try {
       const metricsOptions = MetricsRegistryOptions.create().withMaxSeriesPerFamily(1);
@@ -302,7 +298,10 @@ describe('MetricsExtension.enable(options)', () => {
         registry.counter('hits', { path: '/b' }).inc();
       });
 
-      const labels = registry.collect().filter((s) => s.name === 'hits').map((s) => s.labels['path']);
+      const labels = registry
+        .collect()
+        .filter((s) => s.name === 'hits')
+        .map((s) => s.labels['path']);
       expect(labels).toContain(METRICS_OVERFLOW_LABEL_VALUE);
     } finally {
       void system.terminate();
@@ -333,7 +332,11 @@ describe('MetricsExtension.enable(options)', () => {
     captureWarnings(() => {
       for (const path of ['/a', '/b', '/c']) registry.counter('hits', { path }).inc();
     });
-    return registry.collect().filter((s) => s.name === 'hits').map((s) => s.labels['path']).sort();
+    return registry
+      .collect()
+      .filter((s) => s.name === 'hits')
+      .map((s) => s.labels['path'])
+      .sort();
   }
 
   test('a HOCON cap reaches an option-less enable(), folding the third tuple into the overflow series', () => {
@@ -378,7 +381,7 @@ describe('MetricsExtension.enable(options)', () => {
     }
   });
 
-  test('a system built from another\'s config.toJSON() takes the HOCON cap, and not the other\'s explicit one', () => {
+  test("a system built from another's config.toJSON() takes the HOCON cap, and not the other's explicit one", () => {
     // The shape a mesh worker is built in: the main thread hands its effective
     // config over as `system.config.toJSON()` and the worker builds its system
     // from that, then its registry is switched on by the relay with a bare
@@ -408,10 +411,9 @@ describe('DefaultMetricsRegistry — eviction against the cap (#745)', () => {
     const registry = new DefaultMetricsRegistry({ maxSeriesPerFamily: 4 });
     captureWarnings(() => {
       for (let index = 0; index < 4; index++) registry.gauge('depth', { path: `/p-${index}` }).set(1);
-      registry.gauge('depth', { path: '/p-4' }).set(1);      // folds into overflow
+      registry.gauge('depth', { path: '/p-4' }).set(1); // folds into overflow
     });
-    expect(seriesOf(registry, 'depth').map((s) => s.labels.path))
-      .toContain(METRICS_OVERFLOW_LABEL_VALUE);
+    expect(seriesOf(registry, 'depth').map((s) => s.labels.path)).toContain(METRICS_OVERFLOW_LABEL_VALUE);
 
     // Two of the four entities passivated.
     expect(registry.remove('depth', { path: '/p-0' })).toBe(true);
@@ -438,8 +440,7 @@ describe('DefaultMetricsRegistry — eviction against the cap (#745)', () => {
       registry.counter('hits', { route: '/r-6' }).inc();
     });
 
-    const overflow = seriesOf(registry, 'hits')
-      .find((s) => s.labels.route === METRICS_OVERFLOW_LABEL_VALUE);
+    const overflow = seriesOf(registry, 'hits').find((s) => s.labels.route === METRICS_OVERFLOW_LABEL_VALUE);
     expect(overflow).toBeDefined();
     // /r-2, /r-3 and /r-4 before the removal, /r-6 after: the overflow child
     // occupies one of the family's two slots itself, so freeing one real

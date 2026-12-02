@@ -63,7 +63,7 @@ export function registerLibSqlPlugins(
   ext: PersistenceExtension,
   options: RegisterLibSqlPluginsOptions = {},
 ): LibSqlPluginHandles {
-  const resolvedOptions = (options as RegisterLibSqlPluginsOptionsType);
+  const resolvedOptions = options as RegisterLibSqlPluginsOptionsType;
   const { client, url, authToken, serializer } = resolvedOptions;
   // A shared client overrides a leaf's own; a shared url / token / serializer
   // only fills in where the leaf is silent.
@@ -71,32 +71,53 @@ export function registerLibSqlPlugins(
   const connection = { url, authToken, serializer };
 
   const journal = mergeLeafOptions<Partial<LibSqlJournalOptionsType>>(resolvedOptions.journal, shared, connection);
-  const snapshotStore = mergeLeafOptions<Partial<LibSqlSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, shared, connection);
-  const durableState = mergeLeafOptions<Partial<LibSqlDurableStateStoreOptionsType>>(resolvedOptions.durableStateStore, shared, connection);
+  const snapshotStore = mergeLeafOptions<Partial<LibSqlSnapshotStoreOptionsType>>(
+    resolvedOptions.snapshotStore,
+    shared,
+    connection,
+  );
+  const durableState = mergeLeafOptions<Partial<LibSqlDurableStateStoreOptionsType>>(
+    resolvedOptions.durableStateStore,
+    shared,
+    connection,
+  );
 
   ext.registerJournal(
     LIBSQL_JOURNAL_PLUGIN_ID,
-    (system: ActorSystem) => new LibSqlJournal(mergeOptions<LibSqlJournalOptionsType>(
-      ext.storeSerializerDefaults(),
-      readLibSqlJournalOptionsFromConfig(system.config, LIBSQL_JOURNAL_PLUGIN_ID),
-      journal,
-    )),
+    (system: ActorSystem) =>
+      new LibSqlJournal(
+        mergeOptions<LibSqlJournalOptionsType>(
+          ext.storeSerializerDefaults(),
+          readLibSqlJournalOptionsFromConfig(system.config, LIBSQL_JOURNAL_PLUGIN_ID),
+          journal,
+        ),
+      ),
   );
   ext.registerSnapshotStore(
     LIBSQL_SNAPSHOT_PLUGIN_ID,
-    (system: ActorSystem) => new LibSqlSnapshotStore(mergeOptions<LibSqlSnapshotStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readLibSqlSnapshotStoreOptionsFromConfig(system.config, LIBSQL_SNAPSHOT_PLUGIN_ID),
-      snapshotStore,
-    )),
+    (system: ActorSystem) =>
+      new LibSqlSnapshotStore(
+        mergeOptions<LibSqlSnapshotStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readLibSqlSnapshotStoreOptionsFromConfig(system.config, LIBSQL_SNAPSHOT_PLUGIN_ID),
+          snapshotStore,
+        ),
+      ),
   );
-  const durableStateStoreLazy = Lazy.of(() => new LibSqlDurableStateStore(
-    mergeOptions<LibSqlDurableStateStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readLibSqlDurableStateStoreOptionsFromConfig(ext.config, LIBSQL_DURABLE_STATE_PLUGIN_ID),
-      durableState,
-    ),
-  ));
+  const durableStateStoreLazy = Lazy.of(
+    () =>
+      new LibSqlDurableStateStore(
+        mergeOptions<LibSqlDurableStateStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readLibSqlDurableStateStoreOptionsFromConfig(ext.config, LIBSQL_DURABLE_STATE_PLUGIN_ID),
+          durableState,
+        ),
+      ),
+  );
   ext.registerDurableStateStore(LIBSQL_DURABLE_STATE_PLUGIN_ID, () => durableStateStoreLazy.get());
-  return { get durableStateStore(): LibSqlDurableStateStore { return durableStateStoreLazy.get(); } };
+  return {
+    get durableStateStore(): LibSqlDurableStateStore {
+      return durableStateStoreLazy.get();
+    },
+  };
 }

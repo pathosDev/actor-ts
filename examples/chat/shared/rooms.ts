@@ -15,12 +15,7 @@
  * — events for different rooms live in disjoint streams in the
  * SQLite journal.
  */
-export const DEFAULT_ROOMS = [
-  'general',
-  'random',
-  'tech',
-  'announcements',
-] as const;
+export const DEFAULT_ROOMS = ['general', 'random', 'tech', 'announcements'] as const;
 
 /**
  * A room name is any reasonably-shaped string.  We don't constrain it

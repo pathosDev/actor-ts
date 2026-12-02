@@ -17,7 +17,9 @@ function newSystem(name: string, deadLetters: ConfigObject): ActorSystem {
   return ActorSystem.create(name, sysOptions);
 }
 
-class Nothing extends Actor<string> { override onReceive(_m: string): void {} }
+class Nothing extends Actor<string> {
+  override onReceive(_m: string): void {}
+}
 
 /** Stop `name` and send it a message once it is genuinely gone. */
 async function deadLetterTo(system: ActorSystem, name: string, message: string): Promise<void> {
@@ -59,10 +61,10 @@ describe('DeadLetterQueue — metrics store', () => {
     try {
       expect(sys.deadLetterQueue.store).toBe('metrics');
       await deadLetterTo(sys, 'gone', 'lost');
-      await awaitCondition(
-        () => registry.collect().some((s) => s.name === 'actor_dead_letters_total'),
-        { timeoutMs: 4_000, label: 'the counter saw the letter' },
-      );
+      await awaitCondition(() => registry.collect().some((s) => s.name === 'actor_dead_letters_total'), {
+        timeoutMs: 4_000,
+        label: 'the counter saw the letter',
+      });
       const sample = registry.collect().find((s) => s.name === 'actor_dead_letters_total')!;
       expect(sample.labels).toEqual({ outcome: 'captured' });
 
@@ -100,8 +102,7 @@ describe('DeadLetterQueue — metrics store', () => {
         timeoutMs: 4_000,
         label: 'the one-entry ring kept the payload',
       });
-      expect((await sys.deadLetterQueue.list())[0]!.payload)
-        .toEqual({ kind: 'captured', message: 'lost' });
+      expect((await sys.deadLetterQueue.list())[0]!.payload).toEqual({ kind: 'captured', message: 'lost' });
     } finally {
       await sys.terminate();
     }
@@ -134,13 +135,18 @@ describe('DeadLetterQueue — memory store', () => {
       await deadLetterTo(sys, 'a', 'first');
       await deadLetterTo(sys, 'b', 'second');
       await deadLetterTo(sys, 'c', 'third');
-      await awaitCondition(async () => {
-        const entries = await sys.deadLetterQueue.list();
-        return entries.length === 2 && entries[0]!.payload.kind === 'captured'
-          && (entries[0]!.payload as { message: unknown }).message === 'third';
-      }, { timeoutMs: 4_000, label: 'the ring settled at its cap, newest first' });
-      const messages = (await sys.deadLetterQueue.list())
-        .map((e) => (e.payload as { message: unknown }).message);
+      await awaitCondition(
+        async () => {
+          const entries = await sys.deadLetterQueue.list();
+          return (
+            entries.length === 2
+            && entries[0]!.payload.kind === 'captured'
+            && (entries[0]!.payload as { message: unknown }).message === 'third'
+          );
+        },
+        { timeoutMs: 4_000, label: 'the ring settled at its cap, newest first' },
+      );
+      const messages = (await sys.deadLetterQueue.list()).map((e) => (e.payload as { message: unknown }).message);
       expect(messages).toEqual(['third', 'second']);
     } finally {
       await sys.terminate();
@@ -213,10 +219,10 @@ describe('DeadLetterQueue — memory store', () => {
     const registry = sys.extension(MetricsExtensionId).enable();
     try {
       await deadLetterTo(sys, 'gone', 'lost');
-      await awaitCondition(
-        () => registry.collect().some((s) => s.name === 'actor_dead_letters_total'),
-        { timeoutMs: 4_000, label: 'the counter was minted' },
-      );
+      await awaitCondition(() => registry.collect().some((s) => s.name === 'actor_dead_letters_total'), {
+        timeoutMs: 4_000,
+        label: 'the counter was minted',
+      });
       const sample = registry.collect().find((s) => s.name === 'actor_dead_letters_total')!;
       expect(Object.keys(sample.labels)).toEqual(['outcome']);
       expect(sample.labels).toEqual({ outcome: 'captured' });
@@ -264,7 +270,9 @@ describe('DeadLetterQueue — replay', () => {
     try {
       const received: string[] = [];
       class Recorder extends Actor<string> {
-        override onReceive(m: string): void { received.push(m); }
+        override onReceive(m: string): void {
+          received.push(m);
+        }
       }
 
       await deadLetterTo(sys, 'worker', 'work');
@@ -327,10 +335,14 @@ describe('DeadLetterQueue — replay', () => {
       const original: string[] = [];
       const alternate: string[] = [];
       class Original extends Actor<string> {
-        override onReceive(m: string): void { original.push(m); }
+        override onReceive(m: string): void {
+          original.push(m);
+        }
       }
       class Alternate extends Actor<string> {
-        override onReceive(m: string): void { alternate.push(m); }
+        override onReceive(m: string): void {
+          alternate.push(m);
+        }
       }
 
       await deadLetterTo(sys, 'worker', 'work');
@@ -367,7 +379,9 @@ describe('DeadLetterQueue — replay', () => {
     try {
       const alternate: string[] = [];
       class Alternate extends Actor<string> {
-        override onReceive(m: string): void { alternate.push(m); }
+        override onReceive(m: string): void {
+          alternate.push(m);
+        }
       }
 
       await deadLetterTo(sys, 'worker', 'work');
@@ -379,8 +393,7 @@ describe('DeadLetterQueue — replay', () => {
 
       // '/user/worker' is never respawned — only the standby exists.
       sys.spawn(Alternate, 'standby');
-      const result = await sys.deadLetterQueue
-        .replay(entry!.id, `actor-ts://${sys.name}/user/standby`);
+      const result = await sys.deadLetterQueue.replay(entry!.id, `actor-ts://${sys.name}/user/standby`);
 
       expect(result.kind).toBe('replayed');
       await awaitCondition(() => alternate.includes('work'), {
@@ -445,8 +458,7 @@ describe('DeadLetterQueue — replay', () => {
       const [entry] = await sys.deadLetterQueue.list();
       sys.spawn(Alternate, 'standby');
 
-      const refused = await sys.deadLetterQueue
-        .replay(entry!.id, `actor-ts://${sys.name}/user/standby`);
+      const refused = await sys.deadLetterQueue.replay(entry!.id, `actor-ts://${sys.name}/user/standby`);
       expect(refused).toEqual({ kind: 'quarantined', replayCount: 0 });
       expect((await sys.deadLetterQueue.list()).length).toBe(1);
     } finally {
@@ -476,10 +488,13 @@ describe('DeadLetterQueue — replay', () => {
       const standbyPath = `actor-ts://${sys.name}/user/standby`;
       expect((await sys.deadLetterQueue.replay(entry!.id, standbyPath)).kind).toBe('replayed');
 
-      await awaitCondition(async () => {
-        const [bounced] = await sys.deadLetterQueue.list();
-        return bounced !== undefined && bounced.replayCount === 1;
-      }, { timeoutMs: 4_000, label: 'the letter bounced back from the alternate' });
+      await awaitCondition(
+        async () => {
+          const [bounced] = await sys.deadLetterQueue.list();
+          return bounced !== undefined && bounced.replayCount === 1;
+        },
+        { timeoutMs: 4_000, label: 'the letter bounced back from the alternate' },
+      );
 
       const entries = await sys.deadLetterQueue.list();
       expect(entries.length).toBe(1);
@@ -515,10 +530,13 @@ describe('DeadLetterQueue — replay', () => {
 
       for (let expected = 1; expected <= 2; expected++) {
         expect((await sys.deadLetterQueue.replay(original.id)).kind).toBe('replayed');
-        await awaitCondition(async () => {
-          const [entry] = await sys.deadLetterQueue.list();
-          return entry !== undefined && entry.replayCount === expected;
-        }, { timeoutMs: 4_000, label: `the bounce came back as replay ${expected}` });
+        await awaitCondition(
+          async () => {
+            const [entry] = await sys.deadLetterQueue.list();
+            return entry !== undefined && entry.replayCount === expected;
+          },
+          { timeoutMs: 4_000, label: `the bounce came back as replay ${expected}` },
+        );
         const [entry] = await sys.deadLetterQueue.list();
         // One entry, same identity — the assertion the whole guard exists for.
         expect((await sys.deadLetterQueue.list()).length).toBe(1);

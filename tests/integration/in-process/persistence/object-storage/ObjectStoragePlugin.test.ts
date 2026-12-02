@@ -20,10 +20,7 @@ import { ObjectStorageSnapshotStore } from '../../../../../src/persistence/snaps
 import { ObjectStorageDurableStateStore } from '../../../../../src/persistence/durable-state-stores/ObjectStorageDurableStateStore.js';
 import { FilesystemObjectStorageBackend } from '../../../../../src/persistence/object-storage/FilesystemObjectStorageBackend.js';
 import { FilesystemObjectStorageOptions } from '../../../../../src/persistence/object-storage/FilesystemObjectStorageOptions.js';
-import {
-  FLAG_INTEGRITY_HMAC,
-  encodeBody,
-} from '../../../../../src/persistence/object-storage/BodyCodec.js';
+import { FLAG_INTEGRITY_HMAC, encodeBody } from '../../../../../src/persistence/object-storage/BodyCodec.js';
 import {
   OBJECT_STORAGE_DURABLE_STATE_NAMESPACE,
   OBJECT_STORAGE_SNAPSHOT_NAMESPACE,
@@ -35,13 +32,17 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'actor-ts-plugin-'));
 });
 
-afterEach(() => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } });
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+});
 
 /** Quiet, and selecting nothing — what every system here starts from. */
 function quietOptions(): ActorSystemOptionsBuilder {
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 }
 
 /** {@link quietOptions} with the object-storage snapshot store selected. */
@@ -89,7 +90,10 @@ async function startupFailureOf(name: string, systemOptions: ActorSystemOptionsB
   });
   const sys = ActorSystem.create(name, withPlugin);
   try {
-    return await sys.whenReady().then(() => null, (e: unknown) => e as Error);
+    return await sys.whenReady().then(
+      () => null,
+      (e: unknown) => e as Error,
+    );
   } finally {
     await sys.terminate();
     await sys.whenTerminated();
@@ -98,9 +102,7 @@ async function startupFailureOf(name: string, systemOptions: ActorSystemOptionsB
 
 describe('registerObjectStoragePlugins — filesystem backend', () => {
   test('extension picks up the snapshot plugin when its id is in the config', async () => {
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir })
-      .withKeepN(2);
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir }).withKeepN(2);
     const { sys, handles } = await readySystem('obj-store-plugin', selectingSnapshotStore(), pluginOptions);
     const ext = sys.extension(PersistenceExtensionId);
 
@@ -131,9 +133,7 @@ describe('registerObjectStoragePlugins — filesystem backend', () => {
    * old test avoided.
    */
   test('shared backend, disjoint namespaces: one id written both ways does not collide', async () => {
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir })
-      .withPrefix('shared/');
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir }).withPrefix('shared/');
     const { sys, handles } = await readySystem('obj-store-shared', selectingSnapshotStore(), pluginOptions);
     const ext = sys.extension(PersistenceExtensionId);
     const { durableStateStore, backend } = handles;
@@ -143,11 +143,9 @@ describe('registerObjectStoragePlugins — filesystem backend', () => {
 
     // Both stores still see each other's writes — one backend, one prefix —
     // but each corpus has a namespace segment of its own.
-    const items = (await backend.list({ prefix: 'shared/' })).map(i => i.key);
+    const items = (await backend.list({ prefix: 'shared/' })).map((i) => i.key);
     expect(items).toContain(`shared/${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}account-1/state.json`);
-    expect(items).toContain(
-      `shared/${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}account-1/00000000000000000007.json`,
-    );
+    expect(items).toContain(`shared/${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}account-1/00000000000000000007.json`);
 
     // And the snapshot load returns the snapshot, not the durable-state
     // record that used to sort after it.
@@ -158,16 +156,12 @@ describe('registerObjectStoragePlugins — filesystem backend', () => {
   });
 
   test('custom backend short-circuits the spec switch', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('obj-store-custom', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(dir);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
     const fs = new FilesystemObjectStorageBackend(backendOptions);
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'custom', backend: fs });
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'custom', backend: fs });
     const { backend } = await registerObjectStoragePlugins(ext, pluginOptions);
     expect(backend).toBe(fs);
     await sys.terminate();
@@ -198,12 +192,18 @@ describe('registerObjectStoragePlugins — from configuration (#873)', () => {
 
   test('a snapshot store built purely from HOCON round-trips, prefix and keep-n honoured', async () => {
     // No options at all — the acceptance criterion of #873.
-    const { sys, handles: { backend } } = await readySystem('obj-store-from-config', systemOptions({
-      backend: 'filesystem',
-      prefix: 'cfg/',
-      'keep-n': 1,
-      filesystem: { dir },
-    }));
+    const {
+      sys,
+      handles: { backend },
+    } = await readySystem(
+      'obj-store-from-config',
+      systemOptions({
+        backend: 'filesystem',
+        prefix: 'cfg/',
+        'keep-n': 1,
+        filesystem: { dir },
+      }),
+    );
     const ext = sys.extension(PersistenceExtensionId);
 
     expect(ext.snapshotStore).toBeInstanceOf(ObjectStorageSnapshotStore);
@@ -230,12 +230,19 @@ describe('registerObjectStoragePlugins — from configuration (#873)', () => {
     // Only `prefix` is set in code; `backend`, `keep-n` and the rest still
     // come from HOCON, which is what "per field" has to mean.
     const pluginOptions = ObjectStoragePluginOptions.create().withPrefix('from-code/');
-    const { sys, handles: { backend } } = await readySystem('obj-store-config-precedence', systemOptions({
-      backend: 'filesystem',
-      prefix: 'from-config/',
-      'keep-n': 1,
-      filesystem: { dir },
-    }), pluginOptions);
+    const {
+      sys,
+      handles: { backend },
+    } = await readySystem(
+      'obj-store-config-precedence',
+      systemOptions({
+        backend: 'filesystem',
+        prefix: 'from-config/',
+        'keep-n': 1,
+        filesystem: { dir },
+      }),
+      pluginOptions,
+    );
     const ext = sys.extension(PersistenceExtensionId);
 
     await ext.snapshotStore.save('p', 1, { x: 1 });
@@ -258,11 +265,14 @@ describe('registerObjectStoragePlugins — from configuration (#873)', () => {
   });
 
   test('client-side encryption cannot be switched on from a config file', async () => {
-    const failure = await startupFailureOf('obj-store-config-client-encryption', systemOptions({
-      backend: 'filesystem',
-      filesystem: { dir },
-      encryption: { mode: 'client-aes256-gcm' },
-    }));
+    const failure = await startupFailureOf(
+      'obj-store-config-client-encryption',
+      systemOptions({
+        backend: 'filesystem',
+        filesystem: { dir },
+        encryption: { mode: 'client-aes256-gcm' },
+      }),
+    );
 
     expect(failure).toBeInstanceOf(Error);
     expect((failure!.cause as Error).message).toMatch(/withEncryption/);
@@ -297,12 +307,8 @@ describe('registerObjectStoragePlugins — integrity forwarding (#613)', () => {
     await ext.snapshotStore.save('p', 1, { x: 1 });
     await durableStateStore.upsert('account-1', 0, { balance: 100 });
 
-    const snapshotBody = await backend.get(
-      `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/00000000000000000001.json`,
-    );
-    const durableStateBody = await backend.get(
-      `${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}account-1/state.json`,
-    );
+    const snapshotBody = await backend.get(`${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/00000000000000000001.json`);
+    const durableStateBody = await backend.get(`${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}account-1/state.json`);
     expect(integrityFlagOf(snapshotBody.toNullable()!.body)).toBe(FLAG_INTEGRITY_HMAC);
     expect(integrityFlagOf(durableStateBody.toNullable()!.body)).toBe(FLAG_INTEGRITY_HMAC);
 
@@ -314,9 +320,7 @@ describe('registerObjectStoragePlugins — integrity forwarding (#613)', () => {
   });
 
   test('a store built by the plugin refuses a body signed with another key', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('obj-store-integrity-mismatch', sysOptions);
     const ext = sys.extension(PersistenceExtensionId);
     const pluginOptions = ObjectStoragePluginOptions.create()
@@ -330,11 +334,9 @@ describe('registerObjectStoragePlugins — integrity forwarding (#613)', () => {
       new TextEncoder().encode(JSON.stringify({ revision: 999, state: { balance: 0 }, timestamp: Date.now() })),
       { integrity: { integrityKey: OTHER_KEY } },
     );
-    await backend.put(
-      `${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}account-1/state.json`,
-      forged,
-      { contentType: 'application/json' },
-    );
+    await backend.put(`${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}account-1/state.json`, forged, {
+      contentType: 'application/json',
+    });
 
     durableStateStore.forgetEtagForTest('account-1');
     await expect(durableStateStore.load('account-1')).rejects.toThrow(/integrity/);
@@ -357,9 +359,10 @@ describe('registerObjectStoragePlugins — integrity forwarding (#613)', () => {
       .withCompression({ algorithm: 'none' })
       .withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY })
       .withAllowUntaggedBodies(true);
-    const { sys, handles: { durableStateStore } } = await readySystem(
-      'obj-store-integrity-window', selectingSnapshotStore(), migratingOptions,
-    );
+    const {
+      sys,
+      handles: { durableStateStore },
+    } = await readySystem('obj-store-integrity-window', selectingSnapshotStore(), migratingOptions);
     const ext = sys.extension(PersistenceExtensionId);
 
     expect((await ext.snapshotStore.loadLatest<{ x: number }>('p')).toNullable()?.state).toEqual({ x: 1 });
@@ -386,19 +389,22 @@ describe('registerObjectStoragePlugins — registered before the probes run (#14
   async function withoutSubtleCrypto<Result>(body: () => Promise<Result>): Promise<Result> {
     const realCrypto = globalThis.crypto;
     const withoutSubtle = {
-      getRandomValues: <View extends ArrayBufferView | null>(array: View): View =>
-        realCrypto.getRandomValues(array),
+      getRandomValues: <View extends ArrayBufferView | null>(array: View): View => realCrypto.getRandomValues(array),
       randomUUID: () => realCrypto.randomUUID(),
       subtle: undefined,
     } as unknown as Crypto;
     Object.defineProperty(globalThis, 'crypto', {
-      value: withoutSubtle, configurable: true, writable: true,
+      value: withoutSubtle,
+      configurable: true,
+      writable: true,
     });
     try {
       return await body();
     } finally {
       Object.defineProperty(globalThis, 'crypto', {
-        value: realCrypto, configurable: true, writable: true,
+        value: realCrypto,
+        configurable: true,
+        writable: true,
       });
     }
   }
@@ -414,7 +420,7 @@ describe('registerObjectStoragePlugins — registered before the probes run (#14
     });
   }
 
-  test('both factories are registered before the promise settles, and build the handles\' store', async () => {
+  test("both factories are registered before the promise settles, and build the handles' store", async () => {
     // The helper called on its own, so nothing is selected: a selected plug-in
     // belongs in the `plugins` slot.  What it registers is recorded on the
     // extension instance instead.
@@ -432,8 +438,7 @@ describe('registerObjectStoragePlugins — registered before the probes run (#14
       durableStateFactories.set(pluginId, factory);
       registerDurableStateStore(pluginId, factory);
     };
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir });
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir });
     const registration = registerObjectStoragePlugins(ext, pluginOptions);
 
     // Not awaited yet: what the synchronous part of the call left behind.
@@ -449,10 +454,13 @@ describe('registerObjectStoragePlugins — registered before the probes run (#14
   test('a failed probe still rejects the registration', async () => {
     const sys = ActorSystem.create('obj-store-registered-probe-fails', quietOptions());
     const ext = sys.extension(PersistenceExtensionId);
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir });
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir });
     const error = await withoutSubtleCrypto(() =>
-      registerObjectStoragePlugins(ext, pluginOptions).then(() => null, (e: unknown) => e));
+      registerObjectStoragePlugins(ext, pluginOptions).then(
+        () => null,
+        (e: unknown) => e,
+      ),
+    );
 
     expect(error).toBeInstanceOf(Error);
     expect((error as Error).message).toMatch(/SubtleCrypto is not available/);
@@ -460,17 +468,20 @@ describe('registerObjectStoragePlugins — registered before the probes run (#14
   });
 
   test('as a plug-in: the stores resolve on the line after create, and a failed probe fails the startup', async () => {
-    const pluginOptions = ObjectStoragePluginOptions.create()
-      .withBackend({ kind: 'filesystem', dir });
-    const systemOptions = selectingBothStores()
-      .withPersistence({ plugins: [(persistence) => registerObjectStoragePlugins(persistence, pluginOptions)] });
+    const pluginOptions = ObjectStoragePluginOptions.create().withBackend({ kind: 'filesystem', dir });
+    const systemOptions = selectingBothStores().withPersistence({
+      plugins: [(persistence) => registerObjectStoragePlugins(persistence, pluginOptions)],
+    });
     const failure = await withoutSubtleCrypto(async () => {
       const sys = ActorSystem.create('obj-store-plugin-probe-fails', systemOptions);
       try {
         const ext = sys.extension(PersistenceExtensionId);
         expect(ext.snapshotStore).toBeInstanceOf(ObjectStorageSnapshotStore);
         expect(ext.durableStateStore).toBeInstanceOf(ObjectStorageDurableStateStore);
-        return await sys.whenReady().then(() => null, (e: unknown) => e);
+        return await sys.whenReady().then(
+          () => null,
+          (e: unknown) => e,
+        );
       } finally {
         // After a failed startup the system is already going down and this
         // only waits for it; after one that wrongly succeeded it stops it.

@@ -43,13 +43,11 @@ function systemWith(hocon: string, name = 'probe-paths'): ActorSystem {
 describe('probe paths come from the management block', () => {
   test('a configured readiness path moves the endpoint, and the old one stops answering', async () => {
     const system = systemWith('actor-ts.management.readiness-path = "serving"');
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(managementRoutes(system, null));
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(managementRoutes(system, null));
 
     const moved = await fetch(`http://127.0.0.1:${binding.port}/serving`);
     expect(moved.status).toBe(200);
-    expect((await moved.json() as { status: string }).status).toBe('UP');
+    expect(((await moved.json()) as { status: string }).status).toBe('UP');
 
     // The point of the assertion: the endpoint MOVED rather than being added.
     // A reader that merged instead of replacing would leave both answering and
@@ -63,7 +61,8 @@ describe('probe paths come from the management block', () => {
 
   test('an explicit option outranks the configured path', async () => {
     const system = systemWith('actor-ts.management.liveness-path = "from-config"', 'probe-explicit');
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .bind(managementRoutes(system, null, { livenessPath: 'from-code' }));
 
@@ -78,7 +77,8 @@ describe('probe paths come from the management block', () => {
     // sets a toggle must not drag an `undefined` livenessPath along and shadow
     // the file underneath.
     const system = systemWith('actor-ts.management.liveness-path = "alive"', 'probe-fallthrough');
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .bind(managementRoutes(system, null, { enableMetricsEndpoint: false }));
 
@@ -99,12 +99,13 @@ describe('probe paths come from the management block', () => {
 
 describe('endpoint toggles come from the management block', () => {
   test('a configured metrics endpoint is served without a line of code', async () => {
-    const system = systemWith(`
+    const system = systemWith(
+      `
       actor-ts.management.enable-metrics-endpoint = true
-    `, 'probe-metrics');
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(managementRoutes(system, null));
+    `,
+      'probe-metrics',
+    );
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(managementRoutes(system, null));
 
     const response = await fetch(`http://127.0.0.1:${binding.port}/metrics`);
     expect(response.status).toBe(200);
@@ -114,10 +115,14 @@ describe('endpoint toggles come from the management block', () => {
   });
 
   test('an explicit false outranks a configured true', async () => {
-    const system = systemWith(`
+    const system = systemWith(
+      `
       actor-ts.management.enable-metrics-endpoint = true
-    `, 'probe-metrics-off');
-    const binding = await system.extension(HttpExtensionId)
+    `,
+      'probe-metrics-off',
+    );
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .bind(managementRoutes(system, null, { enableMetricsEndpoint: false }));
 
@@ -132,17 +137,21 @@ describe('endpoint toggles come from the management block', () => {
     // object does.  Worth one assertion because the builder is the documented
     // primary style, and because a `Partial<T>` cast that dropped the
     // prototype's fields would look identical to this from the outside.
-    const system = systemWith(`
+    const system = systemWith(
+      `
       actor-ts.management {
         enable-metrics-endpoint = false
         liveness-path = "from-config"
       }
-    `, 'probe-builder');
+    `,
+      'probe-builder',
+    );
     const managementOptions = ManagementRoutesOptions.create()
       .withMetricsEndpoint(true)
       .withLivenessPath('from-builder')
       .withReadinessPath('ready');
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .bind(managementRoutes(system, null, managementOptions));
 
@@ -157,9 +166,7 @@ describe('endpoint toggles come from the management block', () => {
     // The block ships `false` for all four; a system that configures nothing
     // must behave exactly as it did before the block existed.
     const system = systemWith('actor-ts.system.name = untouched', 'probe-defaults');
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .bind(managementRoutes(system, null));
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(managementRoutes(system, null));
 
     expect((await fetch(`http://127.0.0.1:${binding.port}/metrics`)).status).toBe(404);
     expect((await fetch(`http://127.0.0.1:${binding.port}/health`)).status).toBe(200);

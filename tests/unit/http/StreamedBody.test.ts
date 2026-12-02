@@ -15,7 +15,18 @@ import { REFERENCE_CONF } from '../../../src/config/Reference.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
 import { entity } from '../../../src/http/Marshalling.js';
 import { idempotent } from '../../../src/http/cache/IdempotencyKey.js';
-import { compile, complete, get, handleErrors, path, post, put, withMiddleware, type CompiledRoute, type Route } from '../../../src/http/Route.js';
+import {
+  compile,
+  complete,
+  get,
+  handleErrors,
+  path,
+  post,
+  put,
+  withMiddleware,
+  type CompiledRoute,
+  type Route,
+} from '../../../src/http/Route.js';
 import { readStreamedBodyOptionsFromConfig, resolveStreamedBody, streamedBody } from '../../../src/http/StreamedBody.js';
 import { DEFAULT_STREAMED_BODY_MAX_BYTES, StreamedBodyOptions } from '../../../src/http/StreamedBodyOptions.js';
 import { streamedBodyOf, withStreamedBody } from '../../../src/http/StreamedRequestBody.js';
@@ -39,7 +50,11 @@ function bareRequest(): HttpRequest {
 }
 
 function emptyStream(): ReadableStream<Uint8Array> {
-  return new ReadableStream<Uint8Array>({ start(controller) { controller.close(); } });
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.close();
+    },
+  });
 }
 
 describe('streamedBody() — compile', () => {
@@ -51,7 +66,7 @@ describe('streamedBody() — compile', () => {
     expect(onlyRoute(put(streamedBody(accepted))).streamedBody).toEqual({ maxBytes: DEFAULT_STREAMED_BODY_MAX_BYTES });
   });
 
-  test('the route\'s own limit wins over HOCON, which wins over the built-in', () => {
+  test("the route's own limit wins over HOCON, which wins over the built-in", () => {
     const config = Config.parseString('actor-ts.http.streamed-body.max-bytes = 2MiB');
     expect(onlyRoute(put(streamedBody(accepted)), config).streamedBody).toEqual({ maxBytes: 2 * 1024 * 1024 });
     const uploadLimit = StreamedBodyOptions.create().withMaxBytes(1234);
@@ -60,7 +75,10 @@ describe('streamedBody() — compile', () => {
   });
 
   test('every body method takes one; the limit survives path, middleware and handleErrors', () => {
-    const passThrough = withMiddleware((request, next) => next(request), handleErrors(() => null, path('x', post(streamedBody({ maxBytes: 7 }, accepted)))));
+    const passThrough = withMiddleware(
+      (request, next) => next(request),
+      handleErrors(() => null, path('x', post(streamedBody({ maxBytes: 7 }, accepted)))),
+    );
     expect(onlyRoute(passThrough).streamedBody).toEqual({ maxBytes: 7 });
     expect(onlyRoute(post(streamedBody(accepted))).method).toBe('POST');
   });
@@ -72,9 +90,12 @@ describe('streamedBody() — compile', () => {
     expect(onlyRoute(route).streamedBody).toEqual({ maxBytes: 10 });
   });
 
-  test.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 2])('an invalid limit (%p) fails the compile with OptionsError', (maxBytes) => {
-    expect(() => compile(put(streamedBody({ maxBytes }, accepted)))).toThrow(OptionsError);
-  });
+  test.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 2])(
+    'an invalid limit (%p) fails the compile with OptionsError',
+    (maxBytes) => {
+      expect(() => compile(put(streamedBody({ maxBytes }, accepted)))).toThrow(OptionsError);
+    },
+  );
 
   test('an invalid HOCON limit fails the compile too', () => {
     const config = Config.parseString('actor-ts.http.streamed-body.max-bytes = 0');
@@ -96,7 +117,12 @@ describe('streamedBody() — the request the handler gets', () => {
         middlewareSawBody = request.body;
         return next({ ...request, headers: { ...request.headers, 'x-added': 'yes' } });
       },
-      put(streamedBody((request) => { handlerRequest = request; return accepted(); })),
+      put(
+        streamedBody((request) => {
+          handlerRequest = request;
+          return accepted();
+        }),
+      ),
     );
     const body = emptyStream();
     const response = await onlyRoute(route).handler(withStreamedBody(bareRequest(), { body, contentLength: 0 }));
@@ -111,7 +137,12 @@ describe('streamedBody() — the request the handler gets', () => {
 
   test('without a declared length the request carries no contentLength', async () => {
     let handlerRequest: StreamedHttpRequest | undefined;
-    const route = put(streamedBody((request) => { handlerRequest = request; return accepted(); }));
+    const route = put(
+      streamedBody((request) => {
+        handlerRequest = request;
+        return accepted();
+      }),
+    );
     await onlyRoute(route).handler(withStreamedBody(bareRequest(), { body: emptyStream() }));
     expect(handlerRequest !== undefined && 'contentLength' in handlerRequest).toBe(false);
   });
@@ -121,8 +152,9 @@ describe('streamedBody() — the request the handler gets', () => {
       (request, next) => next({ method: request.method, path: request.path, headers: {}, query: {}, params: {}, body: null }),
       put(streamedBody(accepted)),
     );
-    await expect(Promise.resolve(onlyRoute(route).handler(withStreamedBody(bareRequest(), { body: emptyStream() }))))
-      .rejects.toThrow('build it as { ...request, … }');
+    await expect(
+      Promise.resolve(onlyRoute(route).handler(withStreamedBody(bareRequest(), { body: emptyStream() }))),
+    ).rejects.toThrow('build it as { ...request, … }');
   });
 
   test('the carrier is invisible to keys and JSON', () => {
@@ -180,16 +212,16 @@ class RecordingBackend implements HttpServerBackend {
   readonly name = 'recording';
   readonly routes: RouteRegistration[] = [];
   constructor(readonly streamsRequestBodies?: boolean) {}
-  registerRoute(route: RouteRegistration): void { this.routes.push(route); }
+  registerRoute(route: RouteRegistration): void {
+    this.routes.push(route);
+  }
   async listen(host: string, port: number): Promise<ServerBinding> {
     return { host, port, unbind: async () => {} };
   }
 }
 
 async function withSystem<T>(name: string, body: (system: ActorSystem) => Promise<T>): Promise<T> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   try {
     return await body(system);
@@ -201,7 +233,9 @@ async function withSystem<T>(name: string, body: (system: ActorSystem) => Promis
 describe('HttpExtension.bind — streamed routes', () => {
   test('a backend that does not stream request bodies is refused, naming the routes', async () => {
     await withSystem('streamed-body-refused', async (system) => {
-      const binding = system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0)
+      const binding = system
+        .extension(HttpExtensionId)
+        .newServerAt('127.0.0.1', 0)
         .useBackend(new RecordingBackend())
         .bind(path('files', put(streamedBody(accepted))));
       await expect(binding).rejects.toThrow('does not support streamedBody() routes (PUT /files)');
@@ -211,7 +245,9 @@ describe('HttpExtension.bind — streamed routes', () => {
   test('a backend that streams gets the resolved limit on the registration; buffered routes get none', async () => {
     await withSystem('streamed-body-registered', async (system) => {
       const backend = new RecordingBackend(true);
-      const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0)
+      const binding = await system
+        .extension(HttpExtensionId)
+        .newServerAt('127.0.0.1', 0)
         .useBackend(backend)
         .bind(path('files', put(streamedBody({ maxBytes: 4096 }, accepted))));
       await binding.unbind();
@@ -222,7 +258,9 @@ describe('HttpExtension.bind — streamed routes', () => {
   test('a backend without the capability still binds a tree with no streamed route', async () => {
     await withSystem('streamed-body-none', async (system) => {
       const backend = new RecordingBackend();
-      const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0)
+      const binding = await system
+        .extension(HttpExtensionId)
+        .newServerAt('127.0.0.1', 0)
         .useBackend(backend)
         .bind(path('files', put(accepted)));
       await binding.unbind();

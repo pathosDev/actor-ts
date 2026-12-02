@@ -37,8 +37,8 @@ describe('VectorClock — compareTo', () => {
   });
 
   test('merge takes per-component max', () => {
-    const clockA = VectorClock.empty().tick('a').tick('a').tick('b');     // a=2, b=1
-    const clockB = VectorClock.empty().tick('a').tick('c').tick('c');     // a=1, c=2
+    const clockA = VectorClock.empty().tick('a').tick('a').tick('b'); // a=2, b=1
+    const clockB = VectorClock.empty().tick('a').tick('c').tick('c'); // a=1, c=2
     const merged = clockA.merge(clockB);
     expect(merged.get('a')).toBe(2);
     expect(merged.get('b')).toBe(1);

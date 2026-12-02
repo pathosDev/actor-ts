@@ -36,9 +36,15 @@ function recordingSocket(): RecordingSocket {
     writes: [],
     ended: false,
     destroyed: false,
-    write(data: Uint8Array): void { this.writes.push(data); },
-    end(): void { this.ended = true; },
-    destroy(): void { this.destroyed = true; },
+    write(data: Uint8Array): void {
+      this.writes.push(data);
+    },
+    end(): void {
+      this.ended = true;
+    },
+    destroy(): void {
+      this.destroyed = true;
+    },
   };
 }
 
@@ -57,11 +63,9 @@ function internals(transport: TcpTransport): TransportInternals {
 
 /** A transport with room for exactly one inbound connection, and that one taken. */
 function saturated(): { transport: TcpTransport; admitted: RecordingSocket } {
-  const transport = new TcpTransport(
-    new NodeAddress('inbound-cap', '127.0.0.1', 19_601),
-    new NoopLogger(),
-    { maxInboundConnections: 1 },
-  );
+  const transport = new TcpTransport(new NodeAddress('inbound-cap', '127.0.0.1', 19_601), new NoopLogger(), {
+    maxInboundConnections: 1,
+  });
   const admitted = recordingSocket();
   internals(transport).attachInbound(admitted);
   expect(internals(transport).inboundConnections).toBe(1);
@@ -94,18 +98,18 @@ describe('a socket refused at the inbound cap stays refused', () => {
     const { transport, admitted } = saturated();
     const refused = recordingSocket();
     internals(transport).attachInbound(refused);
-    internals(transport).onData(refused, hello);       // sent while refused
+    internals(transport).onData(refused, hello); // sent while refused
 
     internals(transport).onClose(admitted);
     expect(internals(transport).inboundConnections).toBe(0);
-    internals(transport).onData(refused, hello);       // sent after the slot freed
+    internals(transport).onData(refused, hello); // sent after the slot freed
 
     expect(internals(transport).inboundConnections).toBe(0);
-    expect(refused.writes).toEqual([]);     // no hello-ack: nothing was handshaken
+    expect(refused.writes).toEqual([]); // no hello-ack: nothing was handshaken
     expect(internals(transport).byPeer.size).toBe(0);
   });
 
-  test('a refused socket\'s close gives back nothing it never held', () => {
+  test("a refused socket's close gives back nothing it never held", () => {
     // The refused socket never took a slot, so its close must not hand one
     // back — a counter that drifts below the truth quietly raises the cap.
     const { transport } = saturated();

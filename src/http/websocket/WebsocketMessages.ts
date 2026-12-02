@@ -50,9 +50,7 @@ export function websocketAcceptCommand(
   name: string,
   options?: ActorOptionsType<unknown>,
 ): WebsocketAcceptCommand {
-  return options === undefined
-    ? { kind: 'websocket-accept', actor, name }
-    : { kind: 'websocket-accept', actor, name, options };
+  return options === undefined ? { kind: 'websocket-accept', actor, name } : { kind: 'websocket-accept', actor, name, options };
 }
 
 /** Signal — a connection opened. */
@@ -61,9 +59,7 @@ export type WebsocketConnectedSignal<TOut> = {
   readonly connection: WebsocketConnection<TOut>;
 };
 /** @internal */
-export function websocketConnectedSignal<TOut>(
-  connection: WebsocketConnection<TOut>,
-): WebsocketConnectedSignal<TOut> {
+export function websocketConnectedSignal<TOut>(connection: WebsocketConnection<TOut>): WebsocketConnectedSignal<TOut> {
   return { kind: 'websocket-connected', connection };
 }
 
@@ -137,10 +133,7 @@ export type WebsocketServerSignal<TOut, TIn> =
  * `tell` it — e.g. a ticker that triggers a broadcast.  `TSelf` defaults
  * to `never`.
  */
-export type WebsocketServerMessage<TOut, TIn, TSelf = never> =
-  | TSelf
-  | WebsocketAcceptCommand
-  | WebsocketServerSignal<TOut, TIn>;
+export type WebsocketServerMessage<TOut, TIn, TSelf = never> = TSelf | WebsocketAcceptCommand | WebsocketServerSignal<TOut, TIn>;
 
 /** Convenience alias for a reference to a hub actor. */
 export type WebsocketServerRef<TOut, TIn, TSelf = never> = ActorRef<WebsocketServerMessage<TOut, TIn, TSelf>>;
@@ -183,10 +176,7 @@ export type WebsocketClientSignal<TIn> =
  * Full mailbox type of a client actor: the outbound-send command, the
  * internal signals, plus any application messages (`TSelf`).
  */
-export type WebsocketClientMessage<TOut, TIn, TSelf = never> =
-  | TSelf
-  | WebsocketClientSend<TOut>
-  | WebsocketClientSignal<TIn>;
+export type WebsocketClientMessage<TOut, TIn, TSelf = never> = TSelf | WebsocketClientSend<TOut> | WebsocketClientSignal<TIn>;
 
 /**
  * The mark every client signal carries — the part of one that a decoded
@@ -218,28 +208,35 @@ type MarkedClientSignal = { readonly [WEBSOCKET_CLIENT_SIGNAL]: true };
 /** @internal */
 export function websocketClientInbound<TIn>(message: TIn): WebsocketClientInbound<TIn> {
   const signal: WebsocketClientInbound<TIn> & MarkedClientSignal = {
-    kind: 'websocket-client-inbound', message, [WEBSOCKET_CLIENT_SIGNAL]: true,
+    kind: 'websocket-client-inbound',
+    message,
+    [WEBSOCKET_CLIENT_SIGNAL]: true,
   };
   return signal;
 }
 /** @internal */
 export function websocketClientInvalid(error: WebsocketDecodeError): WebsocketClientInvalid {
   const signal: WebsocketClientInvalid & MarkedClientSignal = {
-    kind: 'websocket-client-invalid', error, [WEBSOCKET_CLIENT_SIGNAL]: true,
+    kind: 'websocket-client-invalid',
+    error,
+    [WEBSOCKET_CLIENT_SIGNAL]: true,
   };
   return signal;
 }
 /** @internal */
 export function websocketClientConnected(): WebsocketClientConnected {
   const signal: WebsocketClientConnected & MarkedClientSignal = {
-    kind: 'websocket-client-connected', [WEBSOCKET_CLIENT_SIGNAL]: true,
+    kind: 'websocket-client-connected',
+    [WEBSOCKET_CLIENT_SIGNAL]: true,
   };
   return signal;
 }
 /** @internal */
 export function websocketClientDisconnected(cause?: Error): WebsocketClientDisconnected {
   const signal: WebsocketClientDisconnected & MarkedClientSignal = {
-    kind: 'websocket-client-disconnected', cause, [WEBSOCKET_CLIENT_SIGNAL]: true,
+    kind: 'websocket-client-disconnected',
+    cause,
+    [WEBSOCKET_CLIENT_SIGNAL]: true,
   };
   return signal;
 }

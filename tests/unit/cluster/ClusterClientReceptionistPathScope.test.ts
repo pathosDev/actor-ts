@@ -39,7 +39,9 @@ import { awaitCondition } from '../../util/AwaitCondition.js';
 
 /** Records every body it was told, so "never arrived" is assertable. */
 class Recorder extends Actor<unknown> {
-  constructor(private readonly seen: unknown[]) { super(); }
+  constructor(private readonly seen: unknown[]) {
+    super();
+  }
 
   override onReceive(message: unknown): void {
     this.seen.push(message);
@@ -69,13 +71,14 @@ class FakeCluster {
     untrustedMode: boolean,
     trustedSelectionPaths: readonly string[],
   ) {
-    this._envelopeTrust =
-      new EnvelopeTrust(system, new NoopLogger(), untrustedMode, trustedSelectionPaths);
+    this._envelopeTrust = new EnvelopeTrust(system, new NoopLogger(), untrustedMode, trustedSelectionPaths);
   }
 
   _onWire(_kind: string, handler: (message: WireMessage, from: NodeAddress) => void): () => void {
     this.handler = handler;
-    return (): void => { this.handler = null; };
+    return (): void => {
+      this.handler = null;
+    };
   }
 
   deliver(envelope: ClusterClientEnvelopeMessage, from: NodeAddress): void {
@@ -100,9 +103,7 @@ function startFixture(
   trustedSelectionPaths: readonly string[] = [],
   spawnFramework = true,
 ): Fixture {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   // A real registry, or every counter here is the noop whose `value` is a
   // constant 0 — a zero assertion against it passes whatever the code does.
@@ -113,23 +114,16 @@ function startFixture(
   const frameworkRef = spawnFramework
     ? system._spawnSystemActor(() => new Recorder(framework), 'cluster', 'pretend-coordinator')
     : null;
-  const cluster = new FakeCluster(
-    new NodeAddress(name, '10.0.0.5', 2_552), system, untrustedMode, trustedSelectionPaths,
-  );
+  const cluster = new FakeCluster(new NodeAddress(name, '10.0.0.5', 2_552), system, untrustedMode, trustedSelectionPaths);
   system.extension(ClusterClientReceptionistId).start(cluster as unknown as Cluster);
   // The literal fallback is what the spawned ref renders to — which the
   // byte-for-byte reply comparison below would catch if the two ever diverged.
-  const frameworkPath = frameworkRef?.path.toString()
-    ?? `actor-ts://${name}/system/cluster/pretend-coordinator`;
+  const frameworkPath = frameworkRef?.path.toString() ?? `actor-ts://${name}/system/cluster/pretend-coordinator`;
   return { system, cluster, user, framework, frameworkPath };
 }
 
-const refusals = (
-  fixture: Fixture,
-  reason: 'system-path' | 'not-allow-listed',
-): number => metricsOf(fixture.system)
-  .counter('cluster_envelope_refusals_total', { reason, frame: 'cluster-client-envelope' })
-  .value;
+const refusals = (fixture: Fixture, reason: 'system-path' | 'not-allow-listed'): number =>
+  metricsOf(fixture.system).counter('cluster_envelope_refusals_total', { reason, frame: 'cluster-client-envelope' }).value;
 
 const awaitReply = (fixture: Fixture): Promise<void> =>
   awaitCondition(() => fixture.cluster.sent.length > 0, {
@@ -139,11 +133,14 @@ const awaitReply = (fixture: Fixture): Promise<void> =>
 describe('a cluster client cannot reach /system by name (#964)', () => {
   test('a tell to a framework actor is refused, counted, and never delivered', async () => {
     const fixture = startFixture('receptionist-scope-system-tell');
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: fixture.frameworkPath,
-      body: { kind: 'seize-everything' },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: fixture.frameworkPath,
+        body: { kind: 'seize-everything' },
+      },
+      CLIENT,
+    );
 
     await awaitCondition(() => refusals(fixture, 'system-path') === 1, {
       label: 'the /system tell was counted as refused',
@@ -157,11 +154,14 @@ describe('a cluster client cannot reach /system by name (#964)', () => {
     // guardian is what makes this a counted refusal instead of a silent lookup
     // for a *user* actor literally called `system`.
     const fixture = startFixture('receptionist-scope-system-bare');
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'system/cluster/pretend-coordinator',
-      body: {},
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'system/cluster/pretend-coordinator',
+        body: {},
+      },
+      CLIENT,
+    );
 
     await awaitCondition(() => refusals(fixture, 'system-path') === 1, {
       label: 'the bare system/ spelling was counted as refused',
@@ -200,11 +200,14 @@ describe('a cluster client cannot reach /system by name (#964)', () => {
 describe('untrusted mode narrows the client entry point too (#877)', () => {
   test('off, a /user actor is reachable by name as before', async () => {
     const fixture = startFixture('receptionist-scope-user-open');
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'orders',
-      body: { kind: 'place' },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'orders',
+        body: { kind: 'place' },
+      },
+      CLIENT,
+    );
 
     await awaitCondition(() => fixture.user.length === 1, {
       label: 'the unlisted /user tell was delivered with the mode off',
@@ -215,11 +218,14 @@ describe('untrusted mode narrows the client entry point too (#877)', () => {
 
   test('on with an empty list, the same tell is refused', async () => {
     const fixture = startFixture('receptionist-scope-user-closed', true);
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'orders',
-      body: { kind: 'place' },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'orders',
+        body: { kind: 'place' },
+      },
+      CLIENT,
+    );
 
     await awaitCondition(() => refusals(fixture, 'not-allow-listed') === 1, {
       label: 'the unlisted /user tell was counted as refused',
@@ -233,11 +239,14 @@ describe('untrusted mode narrows the client entry point too (#877)', () => {
     // the client sends is whatever spelling it likes.  Both have to land on the
     // same answer, or the allow-list would depend on the caller's formatting.
     const fixture = startFixture('receptionist-scope-user-listed', true, ['/user/orders']);
-    fixture.cluster.deliver({
-      kind: 'cluster-client-envelope',
-      to: 'orders',
-      body: { kind: 'place' },
-    }, CLIENT);
+    fixture.cluster.deliver(
+      {
+        kind: 'cluster-client-envelope',
+        to: 'orders',
+        body: { kind: 'place' },
+      },
+      CLIENT,
+    );
 
     await awaitCondition(() => fixture.user.length === 1, {
       label: 'the allow-listed /user tell was delivered under the mode',

@@ -25,7 +25,9 @@ const note = (label: string): NoteMessage => ({ kind: 'note', label });
 
 /** Records the label of everything it is handed. */
 class Recipient extends Actor<NoteMessage> {
-  constructor(private readonly handled: string[]) { super(); }
+  constructor(private readonly handled: string[]) {
+    super();
+  }
 
   override onReceive(message: NoteMessage): void {
     this.handled.push(message.label);
@@ -38,9 +40,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   return system;

@@ -101,10 +101,7 @@ export class ThrottleOptionsValidator extends OptionsValidator<ThrottleOptionsTy
   }
   protected rules(s: Partial<ThrottleOptionsType>): void {
     const { qps } = s;
-    if (
-      qps !== undefined && qps !== Infinity &&
-      (typeof qps !== 'number' || !Number.isFinite(qps) || qps <= 0)
-    ) {
+    if (qps !== undefined && qps !== Infinity && (typeof qps !== 'number' || !Number.isFinite(qps) || qps <= 0)) {
       this.fail('qps', 'must be a positive finite number or Infinity', qps);
     }
     this.positiveNumber('burst');

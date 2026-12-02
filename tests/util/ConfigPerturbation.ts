@@ -57,16 +57,7 @@ import { parseSize } from '../../src/config/Size.js';
  */
 
 /** What a leaf's literal (or its {@link KIND_DECLARATIONS} entry) says it is. */
-export type LeafKind =
-  | 'boolean'
-  | 'switch'
-  | 'integer'
-  | 'fraction'
-  | 'duration'
-  | 'size'
-  | 'text'
-  | 'list'
-  | 'object';
+export type LeafKind = 'boolean' | 'switch' | 'integer' | 'fraction' | 'duration' | 'size' | 'text' | 'list' | 'object';
 
 /** The two values one leaf is perturbed with. */
 export type LeafPerturbation = {
@@ -112,7 +103,8 @@ export type PerturbationOverride = {
   readonly secondValue?: ConfigValue;
 };
 
-const ANOTHER_MEMBER = 'the reader refuses any word outside the enum, and a refusal alone is not a read, '
+const ANOTHER_MEMBER =
+  'the reader refuses any word outside the enum, and a refusal alone is not a read, '
   + 'so only another member gives an answer to compare';
 
 /**
@@ -129,50 +121,83 @@ export const PERTURBATION_OVERRIDES: ReadonlyMap<string, PerturbationOverride> =
   ['actor-ts.http.native.listener', { value: 'runtime', reason: ANOTHER_MEMBER }],
   // Shipped empty, so a second member as well: `filesystem` alone would pass
   // a reader that keeps only whether a backend is chosen.
-  ['actor-ts.persistence.snapshot-store.object-storage.backend', {
-    value: 'filesystem', secondValue: 's3', reason: ANOTHER_MEMBER,
-  }],
+  [
+    'actor-ts.persistence.snapshot-store.object-storage.backend',
+    {
+      value: 'filesystem',
+      secondValue: 's3',
+      reason: ANOTHER_MEMBER,
+    },
+  ],
   ['actor-ts.persistence.snapshot-store.object-storage.compression.algorithm', { value: 'zstd', reason: ANOTHER_MEMBER }],
   ['actor-ts.persistence.snapshot-store.object-storage.encryption.mode', { value: 'sse-s3', reason: ANOTHER_MEMBER }],
   ['actor-ts.persistence.journal.dynamodb.billing-mode', { value: 'provisioned', reason: ANOTHER_MEMBER }],
   ['actor-ts.persistence.snapshot-store.dynamodb.billing-mode', { value: 'provisioned', reason: ANOTHER_MEMBER }],
   ['actor-ts.persistence.durable-state.dynamodb.billing-mode', { value: 'provisioned', reason: ANOTHER_MEMBER }],
   ['actor-ts.persistence.journal.cassandra.replication.class', { value: 'network-topology-strategy', reason: ANOTHER_MEMBER }],
-  ['actor-ts.persistence.snapshot-store.cassandra.replication.class', { value: 'network-topology-strategy', reason: ANOTHER_MEMBER }],
+  [
+    'actor-ts.persistence.snapshot-store.cassandra.replication.class',
+    { value: 'network-topology-strategy', reason: ANOTHER_MEMBER },
+  ],
   ['actor-ts.mailbox.default.overflow', { value: 'drop-new', reason: ANOTHER_MEMBER }],
   ['actor-ts.coordination.lease.backend', { value: 'kubernetes', reason: ANOTHER_MEMBER }],
-  ['actor-ts.logger.level', {
-    value: 'debug',
-    reason: 'readLoggerLevelFromConfig maps an unknown level name to info, the level reference.conf ships, '
-      + 'so a suffixed name reads exactly like the literal',
-  }],
-  ['actor-ts.backoff-supervisor.reset-counter', {
-    value: '5s',
-    reason: 'the leaf is the word after-min-stable or a duration; any other word is parsed as a duration '
-      + 'and refused as one, so only the duration arm is a value of the leaf\'s kind',
-  }],
-  ['actor-ts.backoff-supervisor.drain-grace', {
-    value: '5ms',
-    reason: 'the leaf is the word auto or a duration; any other word is parsed as a duration and refused '
-      + 'as one, so only the duration arm is a value of the leaf\'s kind',
-  }],
-  ['actor-ts.offload-pool.size', {
-    value: 3,
-    reason: 'the leaf is the word auto or a worker count; the count is the arm a suffixed word cannot reach',
-  }],
-  ['actor-ts.worker-cluster.workers', {
-    value: 3,
-    reason: 'the leaf is the word auto or a worker count; the count is the arm a suffixed word cannot reach',
-  }],
-  ['actor-ts.worker-mesh.workers', {
-    value: 3,
-    reason: 'the leaf is the word auto or a worker count; the count is the arm a suffixed word cannot reach',
-  }],
-  ['actor-ts.cluster.failure-detector.phi.expected-response-after', {
-    value: '5s',
-    reason: 'the leaf is the word auto or a duration; any other word is parsed as a duration and refused as '
-      + 'one (Invalid duration: auto-perturbed), so only the duration arm is a value the reader answers to',
-  }],
+  [
+    'actor-ts.logger.level',
+    {
+      value: 'debug',
+      reason:
+        'readLoggerLevelFromConfig maps an unknown level name to info, the level reference.conf ships, '
+        + 'so a suffixed name reads exactly like the literal',
+    },
+  ],
+  [
+    'actor-ts.backoff-supervisor.reset-counter',
+    {
+      value: '5s',
+      reason:
+        'the leaf is the word after-min-stable or a duration; any other word is parsed as a duration '
+        + "and refused as one, so only the duration arm is a value of the leaf's kind",
+    },
+  ],
+  [
+    'actor-ts.backoff-supervisor.drain-grace',
+    {
+      value: '5ms',
+      reason:
+        'the leaf is the word auto or a duration; any other word is parsed as a duration and refused '
+        + "as one, so only the duration arm is a value of the leaf's kind",
+    },
+  ],
+  [
+    'actor-ts.offload-pool.size',
+    {
+      value: 3,
+      reason: 'the leaf is the word auto or a worker count; the count is the arm a suffixed word cannot reach',
+    },
+  ],
+  [
+    'actor-ts.worker-cluster.workers',
+    {
+      value: 3,
+      reason: 'the leaf is the word auto or a worker count; the count is the arm a suffixed word cannot reach',
+    },
+  ],
+  [
+    'actor-ts.worker-mesh.workers',
+    {
+      value: 3,
+      reason: 'the leaf is the word auto or a worker count; the count is the arm a suffixed word cannot reach',
+    },
+  ],
+  [
+    'actor-ts.cluster.failure-detector.phi.expected-response-after',
+    {
+      value: '5s',
+      reason:
+        'the leaf is the word auto or a duration; any other word is parsed as a duration and refused as '
+        + 'one (Invalid duration: auto-perturbed), so only the duration arm is a value the reader answers to',
+    },
+  ],
 ]);
 
 /** A kind a whole-valued literal cannot show, with the reason the leaf has it. */
@@ -189,54 +214,90 @@ export type KindDeclaration = {
  * value of a count or a switch is one their own reader rightly accepts.
  */
 export const KIND_DECLARATIONS: ReadonlyMap<string, KindDeclaration> = new Map<string, KindDeclaration>([
-  ['actor-ts.dead-letters.store', {
-    kind: 'text',
-    reason: 'an enum (off | in-memory | persistent); the reader passes the word through to the options validator',
-  }],
-  ['actor-ts.diagnostics.message-boundary.structured-clone', {
-    kind: 'text',
-    reason: 'an enum (off | warn | fail); the reader passes the word through to the options validator',
-  }],
-  ['actor-ts.diagnostics.message-boundary.serializer-round-trip', {
-    kind: 'text',
-    reason: 'an enum (off | warn | fail); the reader passes the word through to the options validator',
-  }],
-  ['actor-ts.cluster.failure-detector.phi.unreachable-threshold', {
-    kind: 'fraction',
-    reason: 'a phi threshold, which takes any positive number; 8 is shipped without a decimal point',
-  }],
-  ['actor-ts.cluster.failure-detector.phi.down-threshold', {
-    kind: 'fraction',
-    reason: 'a phi threshold, which takes any positive number; 12 is shipped without a decimal point',
-  }],
-  ['actor-ts.serialization.read-constraints.max-document-bytes', {
-    kind: 'size',
-    reason: 'a byte cap shipped as the bare count 0 (no cap)',
-  }],
-  ['actor-ts.circuit-breaker.default.backoff-factor', {
-    kind: 'fraction',
-    reason: 'a growth factor; the shipped 1.0 parses as the whole number 1',
-  }],
-  ['actor-ts.circuit-breaker.default.random-factor', {
-    kind: 'fraction',
-    reason: 'a jitter fraction; the shipped 0.0 parses as the whole number 0',
-  }],
-  ['actor-ts.cache.in-memory.time-to-live', {
-    kind: 'duration',
-    reason: 'a duration shipped as the bare count 0 (entries live forever)',
-  }],
-  ['actor-ts.cache.in-memory.time-to-idle', {
-    kind: 'duration',
-    reason: 'a duration shipped as the bare count 0 (a read extends nothing)',
-  }],
-  ['actor-ts.sharding.passivation.admission-window-proportion', {
-    kind: 'fraction',
-    reason: 'a proportion of the entity cap; the shipped 0.0 parses as the whole number 0',
-  }],
-  ['actor-ts.sharding.passivation.admission-filter', {
-    kind: 'text',
-    reason: 'an enum (off | frequency-sketch); the reader passes the word through to the options validator',
-  }],
+  [
+    'actor-ts.dead-letters.store',
+    {
+      kind: 'text',
+      reason: 'an enum (off | in-memory | persistent); the reader passes the word through to the options validator',
+    },
+  ],
+  [
+    'actor-ts.diagnostics.message-boundary.structured-clone',
+    {
+      kind: 'text',
+      reason: 'an enum (off | warn | fail); the reader passes the word through to the options validator',
+    },
+  ],
+  [
+    'actor-ts.diagnostics.message-boundary.serializer-round-trip',
+    {
+      kind: 'text',
+      reason: 'an enum (off | warn | fail); the reader passes the word through to the options validator',
+    },
+  ],
+  [
+    'actor-ts.cluster.failure-detector.phi.unreachable-threshold',
+    {
+      kind: 'fraction',
+      reason: 'a phi threshold, which takes any positive number; 8 is shipped without a decimal point',
+    },
+  ],
+  [
+    'actor-ts.cluster.failure-detector.phi.down-threshold',
+    {
+      kind: 'fraction',
+      reason: 'a phi threshold, which takes any positive number; 12 is shipped without a decimal point',
+    },
+  ],
+  [
+    'actor-ts.serialization.read-constraints.max-document-bytes',
+    {
+      kind: 'size',
+      reason: 'a byte cap shipped as the bare count 0 (no cap)',
+    },
+  ],
+  [
+    'actor-ts.circuit-breaker.default.backoff-factor',
+    {
+      kind: 'fraction',
+      reason: 'a growth factor; the shipped 1.0 parses as the whole number 1',
+    },
+  ],
+  [
+    'actor-ts.circuit-breaker.default.random-factor',
+    {
+      kind: 'fraction',
+      reason: 'a jitter fraction; the shipped 0.0 parses as the whole number 0',
+    },
+  ],
+  [
+    'actor-ts.cache.in-memory.time-to-live',
+    {
+      kind: 'duration',
+      reason: 'a duration shipped as the bare count 0 (entries live forever)',
+    },
+  ],
+  [
+    'actor-ts.cache.in-memory.time-to-idle',
+    {
+      kind: 'duration',
+      reason: 'a duration shipped as the bare count 0 (a read extends nothing)',
+    },
+  ],
+  [
+    'actor-ts.sharding.passivation.admission-window-proportion',
+    {
+      kind: 'fraction',
+      reason: 'a proportion of the entity cap; the shipped 0.0 parses as the whole number 0',
+    },
+  ],
+  [
+    'actor-ts.sharding.passivation.admission-filter',
+    {
+      kind: 'text',
+      reason: 'an enum (off | frequency-sketch); the reader passes the word through to the options validator',
+    },
+  ],
 ]);
 
 /** The suffix a text leaf is perturbed with, and the word an off-kind check uses. */
@@ -252,9 +313,12 @@ export const PERTURBATION_WORD = 'perturbed';
 export const SECOND_PERTURBATION_WORD = 'disturbed';
 
 const SWITCH_SPELLINGS: ReadonlyMap<string, string> = new Map([
-  ['on', 'off'], ['off', 'on'],
-  ['yes', 'no'], ['no', 'yes'],
-  ['true', 'false'], ['false', 'true'],
+  ['on', 'off'],
+  ['off', 'on'],
+  ['yes', 'no'],
+  ['no', 'yes'],
+  ['true', 'false'],
+  ['false', 'true'],
 ]);
 
 const QUANTITY = /^(\d+(?:\.\d+)?)(\s*)([A-Za-zµμΜ]+)$/;
@@ -346,9 +410,8 @@ function inKindValue(kind: LeafKind, literal: ConfigValue): ConfigValue {
     .with('integer', () => (literal as number) + 1)
     .with('fraction', () => nudgeFraction(literal as number))
     .with('duration', 'size', (quantityKind) =>
-      (typeof literal === 'number'
-        ? inUnit(literal + 1, BARE_COUNT_UNITS[quantityKind])
-        : nudgeQuantity(literal as string)))
+      typeof literal === 'number' ? inUnit(literal + 1, BARE_COUNT_UNITS[quantityKind]) : nudgeQuantity(literal as string),
+    )
     .with('text', () => (literal === '' ? PERTURBATION_WORD : `${String(literal)}-${PERTURBATION_WORD}`))
     .with('list', () => [...(literal as ConfigValue[]), listElement(literal as ConfigValue[])])
     .with('object', () => objectValue(literal as ConfigObject))
@@ -388,31 +451,33 @@ function objectValue(literal: ConfigObject): ConfigObject {
  * other only a whole number of bytes.
  */
 function offKindValues(kind: LeafKind, value: ConfigValue): readonly ConfigValue[] {
-  return match(kind)
-    .returnType<readonly ConfigValue[]>()
-    // `getInt` refuses both.  `getNumber`, `getDuration` and `getString` take
-    // the fraction, which `getBytes` refuses since a size is a whole number of
-    // bytes (#1728); `getBytes` takes the count spelled in bytes, which
-    // `getNumber` and `getDuration` refuse.  The count's magnitude, as a size
-    // takes no sign: it still differs from the literal as the in-kind count
-    // does.
-    .with('integer', () => [(value as number) + 0.5, `${Math.abs(value as number)}B`])
-    // `getNumber` refuses a unit.  `getDuration` takes a time unit and
-    // `getBytes` a byte unit, neither the other's, so a fraction gets one of
-    // each; `getString` takes both.  The byte one is the whole part of the
-    // magnitude plus one, in KiB: a size has to come to whole bytes and takes
-    // no sign (#1728), and counted in bytes it could read as the literal it
-    // was nudged from — 1 is nudged down to 0.9, and `1B` is 1.
-    .with('fraction', () => [`${String(value)}s`, `${Math.trunc(Math.abs(value as number)) + 1}KiB`])
-    // `getDuration` refuses a byte unit and `getBytes` a time unit, each
-    // spelled so the other cannot read it (`KiB`, `s`) — unlike `m`.
-    .with('duration', () => [inUnit(value, 'KiB')])
-    .with('size', () => [inUnit(value, 's')])
-    // `getObject` refuses a word as `getBoolean` and `getStringList` do;
-    // `getString` takes one.
-    .with('boolean', 'switch', 'list', 'object', () => [PERTURBATION_WORD])
-    .with('text', () => [])
-    .exhaustive();
+  return (
+    match(kind)
+      .returnType<readonly ConfigValue[]>()
+      // `getInt` refuses both.  `getNumber`, `getDuration` and `getString` take
+      // the fraction, which `getBytes` refuses since a size is a whole number of
+      // bytes (#1728); `getBytes` takes the count spelled in bytes, which
+      // `getNumber` and `getDuration` refuse.  The count's magnitude, as a size
+      // takes no sign: it still differs from the literal as the in-kind count
+      // does.
+      .with('integer', () => [(value as number) + 0.5, `${Math.abs(value as number)}B`])
+      // `getNumber` refuses a unit.  `getDuration` takes a time unit and
+      // `getBytes` a byte unit, neither the other's, so a fraction gets one of
+      // each; `getString` takes both.  The byte one is the whole part of the
+      // magnitude plus one, in KiB: a size has to come to whole bytes and takes
+      // no sign (#1728), and counted in bytes it could read as the literal it
+      // was nudged from — 1 is nudged down to 0.9, and `1B` is 1.
+      .with('fraction', () => [`${String(value)}s`, `${Math.trunc(Math.abs(value as number)) + 1}KiB`])
+      // `getDuration` refuses a byte unit and `getBytes` a time unit, each
+      // spelled so the other cannot read it (`KiB`, `s`) — unlike `m`.
+      .with('duration', () => [inUnit(value, 'KiB')])
+      .with('size', () => [inUnit(value, 's')])
+      // `getObject` refuses a word as `getBoolean` and `getStringList` do;
+      // `getString` takes one.
+      .with('boolean', 'switch', 'list', 'object', () => [PERTURBATION_WORD])
+      .with('text', () => [])
+      .exhaustive()
+  );
 }
 
 /** How `leaf`, shipping as `literal`, is perturbed. */
@@ -447,14 +512,31 @@ export function introductionFor(
 ): LeafPerturbation {
   if (override) {
     const kind = inferKind(override.value);
-    return withOffKind(withSecondValue({
-      leaf, kind, literal: undefined, introducedAs: value, value: override.value, reason: override.reason,
-    }, override));
+    return withOffKind(
+      withSecondValue(
+        {
+          leaf,
+          kind,
+          literal: undefined,
+          introducedAs: value,
+          value: override.value,
+          reason: override.reason,
+        },
+        override,
+      ),
+    );
   }
   const kind = inferKind(value);
-  return withOffKind(withSecondValue({
-    leaf, kind, literal: undefined, introducedAs: value, value: inKindValue(kind, value), reason,
-  }));
+  return withOffKind(
+    withSecondValue({
+      leaf,
+      kind,
+      literal: undefined,
+      introducedAs: value,
+      value: inKindValue(kind, value),
+      reason,
+    }),
+  );
 }
 
 /** Whether a value is the empty one of its kind: the empty string, list or object. */
@@ -662,9 +744,7 @@ export function observeLeaf(perturbation: LeafPerturbation, baselines: readonly 
       configs.set(baseline.config, leafConfigs);
     }
     const label = baseline.probe.label;
-    const before = leafConfigs.introduced === undefined
-      ? baseline.outcome
-      : runProbe(baseline.probe, leafConfigs.introduced);
+    const before = leafConfigs.introduced === undefined ? baseline.outcome : runProbe(baseline.probe, leafConfigs.introduced);
     if (before.kind === 'threw') {
       recordRefusal(label, before.error);
       continue;

@@ -34,14 +34,23 @@ let preStartSuccesses = 0;
 
 class Counter extends ReplicatedEventSourcedActor<Command, Event, State> {
   readonly persistenceId = 'shared-counter';
-  initialState(): State { return { value: 0 }; }
-  onEvent(s: State, e: Event): State { return { value: s.value + e.n }; }
+  initialState(): State {
+    return { value: 0 };
+  }
+  onEvent(s: State, e: Event): State {
+    return { value: s.value + e.n };
+  }
   async onCommand(_s: State, c: Command): Promise<void> {
     if (c.kind === 'add') await this.persist({ kind: 'added', n: c.n });
   }
   override async preStart(): Promise<void> {
-    try { await super.preStart(); preStartSuccesses += 1; }
-    catch (err) { preStartFailures += 1; throw err; }
+    try {
+      await super.preStart();
+      preStartSuccesses += 1;
+    } catch (err) {
+      preStartFailures += 1;
+      throw err;
+    }
   }
 }
 
@@ -49,9 +58,7 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
   test('spawning two actors with the same persistenceId on one node — second fails loudly', async () => {
     preStartFailures = 0;
     preStartSuccesses = 0;
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('single-writer', sysOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -64,7 +71,8 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
       // the duplicate is spawned, or there is nothing to conflict with.
       const a1 = sys.spawn(Counter, 'a1');
       await awaitCondition(() => preStartSuccesses === 1, {
-        timeoutMs: 4_000, label: 'the first actor registered its persistenceId',
+        timeoutMs: 4_000,
+        label: 'the first actor registered its persistenceId',
       });
 
       // Second actor with the SAME pid — its preStart should throw.
@@ -73,7 +81,8 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
       // (every restart attempt re-throws because a1 is still live).
       const a2 = sys.spawn(Counter, 'a2');
       await awaitCondition(() => preStartFailures >= 1, {
-        timeoutMs: 4_000, label: 'the duplicate persistenceId was refused at preStart',
+        timeoutMs: 4_000,
+        label: 'the duplicate persistenceId was refused at preStart',
       });
 
       expect(preStartFailures).toBeGreaterThanOrEqual(1);
@@ -90,9 +99,7 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
   test('after a clean stop, a fresh actor with the same pid can be spawned', async () => {
     preStartFailures = 0;
     preStartSuccesses = 0;
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('single-writer-restart', sysOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -103,7 +110,8 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
     try {
       const a1 = sys.spawn(Counter, 'a1');
       await awaitCondition(() => preStartSuccesses === 1, {
-        timeoutMs: 4_000, label: 'the first actor registered its persistenceId',
+        timeoutMs: 4_000,
+        label: 'the first actor registered its persistenceId',
       });
       // The registration is released in `postStop`, so the re-spawn below needs
       // the termination itself — `gracefulStop` waits for exactly that, which is
@@ -115,7 +123,8 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
       // that ended early would read zero from an actor that never started.
       const a2 = sys.spawn(Counter, 'a2');
       await awaitCondition(() => preStartSuccesses === 2, {
-        timeoutMs: 4_000, label: 'the re-spawned actor registered the freed persistenceId',
+        timeoutMs: 4_000,
+        label: 'the re-spawned actor registered the freed persistenceId',
       });
       expect(preStartFailures).toBe(0);
 
@@ -133,13 +142,9 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
     // the registry to a module-level Set would break test isolation.
     preStartFailures = 0;
     preStartSuccesses = 0;
-    const sys1Options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sys1Options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys1 = ActorSystem.create('sw-isolated-1', sys1Options);
-    const sys2Options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sys2Options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('sw-isolated-2', sys2Options);
     const cluster1Options = ClusterOptions.create()
       .withHost('h')
@@ -158,7 +163,8 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
       const a1 = sys1.spawn(Counter, 'a-in-sys1');
       const a2 = sys2.spawn(Counter, 'a-in-sys2');
       await awaitCondition(() => preStartSuccesses === 2, {
-        timeoutMs: 4_000, label: 'both systems registered the same persistenceId',
+        timeoutMs: 4_000,
+        label: 'both systems registered the same persistenceId',
       });
       // Neither preStart should have failed — the registry is per-system.
       expect(preStartFailures).toBe(0);
@@ -181,18 +187,27 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
     let registered = 0;
     class CapturingCounter extends ReplicatedEventSourcedActor<Command, Event, State> {
       readonly persistenceId = 'capture-pid';
-      initialState(): State { return { value: 0 }; }
-      onEvent(s: State, e: Event): State { return { value: s.value + e.n }; }
-      async onCommand(): Promise<void> { /* noop */ }
+      initialState(): State {
+        return { value: 0 };
+      }
+      onEvent(s: State, e: Event): State {
+        return { value: s.value + e.n };
+      }
+      async onCommand(): Promise<void> {
+        /* noop */
+      }
       override async preStart(): Promise<void> {
-        try { await super.preStart(); registered += 1; }
-        catch (err) { errors.push((err as Error).message); throw err; }
+        try {
+          await super.preStart();
+          registered += 1;
+        } catch (err) {
+          errors.push((err as Error).message);
+          throw err;
+        }
       }
     }
 
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('sw-msg', sysOptions);
     const clusterOptions = ClusterOptions.create()
       .withHost('h')
@@ -203,11 +218,13 @@ describe('ReplicatedEventSourcedActor — single-writer per pid (#58)', () => {
     try {
       const a1 = sys.spawn(CapturingCounter, 'a1');
       await awaitCondition(() => registered === 1, {
-        timeoutMs: 4_000, label: "the first actor registered 'capture-pid'",
+        timeoutMs: 4_000,
+        label: "the first actor registered 'capture-pid'",
       });
       const a2 = sys.spawn(CapturingCounter, 'a2');
       await awaitCondition(() => errors.length > 0, {
-        timeoutMs: 4_000, label: 'the duplicate preStart threw and was captured',
+        timeoutMs: 4_000,
+        label: 'the duplicate preStart threw and was captured',
       });
       expect(errors.some((m) => m.includes("'capture-pid'"))).toBe(true);
       a1.stop();

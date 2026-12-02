@@ -40,7 +40,9 @@ const TYPE_NAME = 'configured';
 
 class WorkerActor extends Actor<string> {
   static readonly singleton = SingletonKey.of<string>(TYPE_NAME);
-  override onReceive(): void { /* placement is what is under test, not delivery */ }
+  override onReceive(): void {
+    /* placement is what is under test, not delivery */
+  }
 }
 
 /** The manager fields the extension copies across, as the instance holds them. */
@@ -60,8 +62,12 @@ let running: Node | null = null;
 
 afterEach(async () => {
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
 });
@@ -132,7 +138,10 @@ async function manager(node: Node): Promise<ManagerInternals> {
 
 describe('start() layers actor-ts.cluster.singleton under the caller (#855)', () => {
   test('every configured field reaches the manager the extension builds', async () => {
-    const node = await startNode('sng-config-start', 48_511, `
+    const node = await startNode(
+      'sng-config-start',
+      48_511,
+      `
       actor-ts.cluster.singleton {
         role                      = "backend"
         hand-over-timeout         = 3s
@@ -140,7 +149,8 @@ describe('start() layers actor-ts.cluster.singleton under the caller (#855)', ()
         max-hand-over-state-bytes = 64K
         restart-on-termination    = off
       }
-    `);
+    `,
+    );
 
     node.cluster.singleton.start(WorkerActor);
 
@@ -157,12 +167,16 @@ describe('start() layers actor-ts.cluster.singleton under the caller (#855)', ()
   });
 
   test('an explicit option beats the configured one, per field', async () => {
-    const node = await startNode('sng-config-precedence', 48_512, `
+    const node = await startNode(
+      'sng-config-precedence',
+      48_512,
+      `
       actor-ts.cluster.singleton {
         role              = "backend"
         hand-over-timeout = 3s
       }
-    `);
+    `,
+    );
 
     const options = StartSingletonOptions.create<string>()
       .withTypeName(TYPE_NAME)
@@ -181,15 +195,21 @@ describe('start() layers actor-ts.cluster.singleton under the caller (#855)', ()
     // merge ever runs.
     class KeyedWorkerActor extends Actor<string> {
       static readonly singleton = SingletonKey.of<string>(TYPE_NAME, 'edge');
-      override onReceive(): void { /* placement only */ }
+      override onReceive(): void {
+        /* placement only */
+      }
     }
 
-    const node = await startNode('sng-config-key-role', 48_513, `
+    const node = await startNode(
+      'sng-config-key-role',
+      48_513,
+      `
       actor-ts.cluster.singleton {
         role              = "backend"
         hand-over-timeout = 3s
       }
-    `);
+    `,
+    );
     node.cluster.singleton.start(KeyedWorkerActor);
 
     // `handOverTimeoutMs` is the witness, and it is what makes this a
@@ -206,11 +226,7 @@ describe('start() layers actor-ts.cluster.singleton under the caller (#855)', ()
     // value that only ever existed in a config file has to be the one the
     // validator rejects.  Merging *after* validation would let it through and
     // arm a zero-length timer instead.
-    const node = await startNode(
-      'sng-config-validated',
-      48_514,
-      'actor-ts.cluster.singleton.hand-over-timeout = 0s',
-    );
+    const node = await startNode('sng-config-validated', 48_514, 'actor-ts.cluster.singleton.hand-over-timeout = 0s');
 
     expect(() => node.cluster.singleton.start(WorkerActor)).toThrow(OptionsError);
     expect(() => node.cluster.singleton.start(WorkerActor)).toThrow(/handOverTimeoutMs/);
@@ -219,12 +235,16 @@ describe('start() layers actor-ts.cluster.singleton under the caller (#855)', ()
 
 describe('ref() reads the block too — the proxy-only node (#855)', () => {
   test('a configured role and buffer cap both reach a ref()-only proxy', async () => {
-    const node = await startNode('sng-config-ref', 48_515, `
+    const node = await startNode(
+      'sng-config-ref',
+      48_515,
+      `
       actor-ts.cluster.singleton {
         role        = "backend"
         buffer-size = 2
       }
-    `);
+    `,
+    );
 
     // The node declares no roles, so no member carries `backend` and
     // `singletonHost` finds nobody — which is what routes these sends into the
@@ -242,12 +262,16 @@ describe('ref() reads the block too — the proxy-only node (#855)', () => {
   });
 
   test('a role on the key still wins over the configured one on the ref() path, with the block still read', async () => {
-    const node = await startNode('sng-config-ref-key-role', 48_516, `
+    const node = await startNode(
+      'sng-config-ref-key-role',
+      48_516,
+      `
       actor-ts.cluster.singleton {
         role        = "backend"
         buffer-size = 2
       }
-    `);
+    `,
+    );
 
     const key = SingletonKey.of<string>(TYPE_NAME, 'edge');
     const proxy = node.cluster.singleton.ref<string>(key) as unknown as ClusterSingletonProxy<string>;
@@ -295,11 +319,7 @@ describe('ref() reads the block too — the proxy-only node (#855)', () => {
  */
 describe('an explicit role wins over a configured one in either call order (#855)', () => {
   test('a role on the options replaces the configured one a ref() adopted first', async () => {
-    const node = await startNode(
-      'sng-role-ref-then-options',
-      48_518,
-      'actor-ts.cluster.singleton.role = "backend"',
-    );
+    const node = await startNode('sng-role-ref-then-options', 48_518, 'actor-ts.cluster.singleton.role = "backend"');
 
     // The ordering that matters: the proxy exists, holding the configured role,
     // before the call that carries the explicit one.
@@ -318,14 +338,12 @@ describe('an explicit role wins over a configured one in either call order (#855
   test('a role on the actor class key replaces the configured one a ref() adopted first', async () => {
     class KeyedWorkerActor extends Actor<string> {
       static readonly singleton = SingletonKey.of<string>(TYPE_NAME, 'edge');
-      override onReceive(): void { /* placement only */ }
+      override onReceive(): void {
+        /* placement only */
+      }
     }
 
-    const node = await startNode(
-      'sng-role-ref-then-key',
-      48_519,
-      'actor-ts.cluster.singleton.role = "backend"',
-    );
+    const node = await startNode('sng-role-ref-then-key', 48_519, 'actor-ts.cluster.singleton.role = "backend"');
 
     // `ref(TYPE_NAME)` and not `ref(KeyedWorkerActor)`: the bare type name is
     // the shape with no role of its own, which is what lets the file's role
@@ -340,11 +358,7 @@ describe('an explicit role wins over a configured one in either call order (#855
   });
 
   test('a configured role arriving after an explicit one is precedence, not a conflict', async () => {
-    const node = await startNode(
-      'sng-role-options-then-ref',
-      48_520,
-      'actor-ts.cluster.singleton.role = "backend"',
-    );
+    const node = await startNode('sng-role-options-then-ref', 48_520, 'actor-ts.cluster.singleton.role = "backend"');
 
     const singletonOptions = StartSingletonOptions.create<string>()
       .withTypeName(TYPE_NAME)

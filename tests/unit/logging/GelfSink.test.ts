@@ -33,9 +33,13 @@ let consoleErrors: unknown[][] = [];
 const originalError = console.error;
 beforeEach(() => {
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
 });
-afterEach(() => { console.error = originalError; });
+afterEach(() => {
+  console.error = originalError;
+});
 
 describe('GELF payload', () => {
   it('carries the three required fields', () => {
@@ -69,11 +73,14 @@ describe('GELF payload', () => {
   });
 
   it('prefixes custom fields with an underscore', () => {
-    const payload = gelfPayloadFor(record({
-      source: 'actor-ts://app/user/order',
-      displayName: 'Order 42',
-      fields: { [DISPLAY_NAME_FIELD]: 'Order 42', tenant: 'acme' },
-    }), 'h');
+    const payload = gelfPayloadFor(
+      record({
+        source: 'actor-ts://app/user/order',
+        displayName: 'Order 42',
+        fields: { [DISPLAY_NAME_FIELD]: 'Order 42', tenant: 'acme' },
+      }),
+      'h',
+    );
 
     expect(payload['_source']).toBe('actor-ts://app/user/order');
     expect(payload['_display_name']).toBe('Order 42');
@@ -103,9 +110,12 @@ describe('GELF field-name hardening (#573)', () => {
   });
 
   it('cannot be used by a remote MDC to rewrite the message', () => {
-    const payload = gelfPayloadFor(record({
-      fields: { host: 'spoofed', level: 0, short_message: 'spoofed', id: 'spoofed' },
-    }), 'web-01');
+    const payload = gelfPayloadFor(
+      record({
+        fields: { host: 'spoofed', level: 0, short_message: 'spoofed', id: 'spoofed' },
+      }),
+      'web-01',
+    );
 
     expect(payload['host']).toBe('web-01');
     expect(payload['level']).toBe(6);
@@ -157,8 +167,7 @@ describe('GELF chunking', () => {
 
   it('refuses a message needing more than the protocol allows', () => {
     const payload = new Uint8Array(600 * GELF_MAX_CHUNKS);
-    expect(() => chunkGelfDatagram(payload, newGelfMessageId(), 512))
-      .toThrow(GelfMessageTooLargeError);
+    expect(() => chunkGelfDatagram(payload, newGelfMessageId(), 512)).toThrow(GelfMessageTooLargeError);
   });
 
   it('draws a fresh message id each time', () => {
@@ -180,8 +189,12 @@ class RecordingGelfSink extends GelfSink {
 
   protected override createTransport() {
     return {
-      send: async (message: string) => { this.sent.push(message); },
-      close: async () => { this.closes += 1; },
+      send: async (message: string) => {
+        this.sent.push(message);
+      },
+      close: async () => {
+        this.closes += 1;
+      },
     };
   }
 }
@@ -248,11 +261,18 @@ describe('GelfSink UDP framing', () => {
   function transportWith(compression: 'none' | 'gzip', maxChunkBytes = 1420) {
     const sent: Uint8Array[] = [];
     const socket: DgramSocketLike = {
-      send: (datagram, _port, _host, callback) => { sent.push(datagram); callback(); },
+      send: (datagram, _port, _host, callback) => {
+        sent.push(datagram);
+        callback();
+      },
       close: (callback) => callback?.(),
       on: () => {},
     };
-    const reporter = { report: (reason: string) => { consoleErrors.push([reason]); } };
+    const reporter = {
+      report: (reason: string) => {
+        consoleErrors.push([reason]);
+      },
+    };
     const transport = new UdpGelfTransport('127.0.0.1', 12201, compression, maxChunkBytes, reporter, async () => socket);
     return { transport, sent };
   }
@@ -302,9 +322,7 @@ describe('GelfSink UDP framing', () => {
 
 describe('GelfSinkOptions', () => {
   it('accepts the fluent builder', () => {
-    const options = GelfSinkOptions.create()
-      .withHost('graylog.internal')
-      .withProtocol('tcp');
+    const options = GelfSinkOptions.create().withHost('graylog.internal').withProtocol('tcp');
 
     expect(new GelfSink(options).name).toBe('gelf');
   });
@@ -314,8 +332,9 @@ describe('GelfSinkOptions', () => {
   });
 
   it('rejects TLS on a protocol that cannot use it', () => {
-    expect(() => new GelfSink({ protocol: 'udp', tls: { cert: 'x', key: 'y' } }))
-      .toThrow(/tls is only supported when protocol is tcp/);
+    expect(() => new GelfSink({ protocol: 'udp', tls: { cert: 'x', key: 'y' } })).toThrow(
+      /tls is only supported when protocol is tcp/,
+    );
   });
 
   it('rejects an out-of-range chunk size', () => {
@@ -325,8 +344,9 @@ describe('GelfSinkOptions', () => {
 
   it('rejects a chunk size that is not a whole number of bytes', () => {
     // The chunker slices the payload on this number.
-    expect(() => new GelfSink({ maxChunkBytes: 1420.5 }))
-      .toThrow('GelfSinkOptions: maxChunkBytes must be an integer in [512, 65467] (got 1420.5)');
+    expect(() => new GelfSink({ maxChunkBytes: 1420.5 })).toThrow(
+      'GelfSinkOptions: maxChunkBytes must be an integer in [512, 65467] (got 1420.5)',
+    );
   });
 
   it('rejects an invalid port', () => {
@@ -363,7 +383,8 @@ describe('actor-ts.logger.sinks.gelf.max-chunk-bytes', () => {
   });
 
   it('refuses a size past the datagram limit, whatever unit it is written in', () => {
-    expect(() => new GelfSink(chunkBytesFrom('64KiB')))
-      .toThrow('GelfSinkOptions: maxChunkBytes must be an integer in [512, 65467] (got 65536)');
+    expect(() => new GelfSink(chunkBytesFrom('64KiB'))).toThrow(
+      'GelfSinkOptions: maxChunkBytes must be an integer in [512, 65467] (got 65536)',
+    );
   });
 });

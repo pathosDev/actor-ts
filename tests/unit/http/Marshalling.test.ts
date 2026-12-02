@@ -1,10 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  entity,
-  marshal,
-  pickRequestSerializer,
-  pickResponseSerializer,
-} from '../../../src/http/Marshalling.js';
+import { entity, marshal, pickRequestSerializer, pickResponseSerializer } from '../../../src/http/Marshalling.js';
 import { FormUrlEncodedSerializer } from '../../../src/http/FormUrlEncodedSerializer.js';
 import type { HttpRequest } from '../../../src/http/Types.js';
 import { HttpError, Status } from '../../../src/http/Types.js';
@@ -24,18 +19,17 @@ function request(overrides: Partial<HttpRequest> = {}): HttpRequest {
 
 describe('pickRequestSerializer', () => {
   test('returns JSON for application/json', () => {
-    expect(pickRequestSerializer(request({ headers: { 'content-type': 'application/json' } })).name)
-      .toBe('json');
+    expect(pickRequestSerializer(request({ headers: { 'content-type': 'application/json' } })).name).toBe('json');
   });
 
   test('returns CBOR for application/cbor', () => {
-    expect(pickRequestSerializer(request({ headers: { 'content-type': 'application/cbor' } })).name)
-      .toBe('cbor');
+    expect(pickRequestSerializer(request({ headers: { 'content-type': 'application/cbor' } })).name).toBe('cbor');
   });
 
   test('returns the form decoder for application/x-www-form-urlencoded', () => {
-    expect(pickRequestSerializer(request({ headers: { 'content-type': 'application/x-www-form-urlencoded' } })).name)
-      .toBe('form-urlencoded');
+    expect(pickRequestSerializer(request({ headers: { 'content-type': 'application/x-www-form-urlencoded' } })).name).toBe(
+      'form-urlencoded',
+    );
   });
 
   // Split off from the old 'missing / unknown' test: the two halves are
@@ -49,7 +43,9 @@ describe('pickRequestSerializer', () => {
     let thrown: HttpError | undefined;
     try {
       pickRequestSerializer(request({ headers: { 'content-type': 'text/xml' } }));
-    } catch (e) { thrown = e as HttpError; }
+    } catch (e) {
+      thrown = e as HttpError;
+    }
     expect(thrown).toBeInstanceOf(HttpError);
     expect(thrown!.status).toBe(Status.UnsupportedMediaType);
     expect(thrown!.message).toContain('text/xml');
@@ -59,31 +55,30 @@ describe('pickRequestSerializer', () => {
     let thrown: HttpError | undefined;
     try {
       pickRequestSerializer(request({ headers: { 'content-type': 'text/plain' } }));
-    } catch (e) { thrown = e as HttpError; }
+    } catch (e) {
+      thrown = e as HttpError;
+    }
     const accepted = thrown!.extra!.accepted as string[];
-    expect(accepted).toEqual([
-      'application/json',
-      'application/cbor',
-      'application/x-cbor',
-      'application/x-www-form-urlencoded',
-    ]);
+    expect(accepted).toEqual(['application/json', 'application/cbor', 'application/x-cbor', 'application/x-www-form-urlencoded']);
     expect(thrown!.headers!.accept).toBe(accepted.join(', '));
   });
 
   test('ignores parameters in content-type', () => {
-    expect(pickRequestSerializer(request({ headers: { 'content-type': 'application/json; charset=utf-8' } })).name)
-      .toBe('json');
-    expect(pickRequestSerializer(request({ headers: { 'content-type': '  APPLICATION/CBOR ; x=1' } })).name)
-      .toBe('cbor');
+    expect(pickRequestSerializer(request({ headers: { 'content-type': 'application/json; charset=utf-8' } })).name).toBe('json');
+    expect(pickRequestSerializer(request({ headers: { 'content-type': '  APPLICATION/CBOR ; x=1' } })).name).toBe('cbor');
   });
 
   // The old table tested unanchored regexes against the WHOLE header, so a
   // parameter naming a known type selected that type.  Harmless while every
   // miss fell back to JSON; a bypass of the 415 the moment it stopped.
   test('a known media type inside a parameter does not pick the serializer (#669)', () => {
-    expect(() => pickRequestSerializer(request({
-      headers: { 'content-type': 'multipart/form-data; boundary=----application/cbor' },
-    }))).toThrow(HttpError);
+    expect(() =>
+      pickRequestSerializer(
+        request({
+          headers: { 'content-type': 'multipart/form-data; boundary=----application/cbor' },
+        }),
+      ),
+    ).toThrow(HttpError);
   });
 
   test('honours the +json structured-syntax suffix (#669)', () => {
@@ -94,8 +89,7 @@ describe('pickRequestSerializer', () => {
 });
 
 describe('FormUrlEncodedSerializer', () => {
-  const decode = (text: string) =>
-    new FormUrlEncodedSerializer().fromBinary(new TextEncoder().encode(text), '');
+  const decode = (text: string) => new FormUrlEncodedSerializer().fromBinary(new TextEncoder().encode(text), '');
 
   test('decodes a flat form body into string fields', () => {
     expect(decode('name=Ada&age=36')).toEqual({ name: 'Ada', age: '36' });
@@ -123,17 +117,15 @@ describe('FormUrlEncodedSerializer', () => {
   });
 
   test('toBinary refuses a value form encoding cannot carry', () => {
-    expect(() => new FormUrlEncodedSerializer().toBinary(
-      { nested: { deep: true } } as unknown as Record<string, string>,
-    )).toThrow(SerializationError);
+    expect(() =>
+      new FormUrlEncodedSerializer().toBinary({ nested: { deep: true } } as unknown as Record<string, string>),
+    ).toThrow(SerializationError);
   });
 });
 
 describe('pickResponseSerializer', () => {
   test('honours Accept: application/cbor', () => {
-    const { serializer, contentType } = pickResponseSerializer(
-      request({ headers: { accept: 'application/cbor' } }),
-    );
+    const { serializer, contentType } = pickResponseSerializer(request({ headers: { accept: 'application/cbor' } }));
     expect(serializer.name).toBe('cbor');
     expect(contentType).toBe('application/cbor');
   });
@@ -157,10 +149,12 @@ describe('pickResponseSerializer', () => {
 describe('entity', () => {
   test('decodes JSON request body', () => {
     const body = new TextEncoder().encode('{"a":1}');
-    const decoded = entity<{ a: number }>(request({
-      headers: { 'content-type': 'application/json' },
-      body,
-    }));
+    const decoded = entity<{ a: number }>(
+      request({
+        headers: { 'content-type': 'application/json' },
+        body,
+      }),
+    );
     expect(decoded.a).toBe(1);
   });
 
@@ -170,25 +164,33 @@ describe('entity', () => {
 
   test('throws 400 on malformed JSON', () => {
     const body = new TextEncoder().encode('{nope}');
-    expect(() => entity(request({
-      headers: { 'content-type': 'application/json' },
-      body,
-    }))).toThrow(HttpError);
+    expect(() =>
+      entity(
+        request({
+          headers: { 'content-type': 'application/json' },
+          body,
+        }),
+      ),
+    ).toThrow(HttpError);
   });
 
   test('decodes a urlencoded form POST (#669)', () => {
-    const decoded = entity<Record<string, string>>(request({
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new TextEncoder().encode('name=Ada&age=36'),
-    }));
+    const decoded = entity<Record<string, string>>(
+      request({
+        headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new TextEncoder().encode('name=Ada&age=36'),
+      }),
+    );
     expect(decoded).toEqual({ name: 'Ada', age: '36' });
   });
 
   test('a charset parameter on the form type still decodes (#669)', () => {
-    const decoded = entity<Record<string, string>>(request({
-      headers: { 'content-type': 'application/x-www-form-urlencoded; charset=utf-8' },
-      body: new TextEncoder().encode('name=Ada'),
-    }));
+    const decoded = entity<Record<string, string>>(
+      request({
+        headers: { 'content-type': 'application/x-www-form-urlencoded; charset=utf-8' },
+        body: new TextEncoder().encode('name=Ada'),
+      }),
+    );
     expect(decoded).toEqual({ name: 'Ada' });
   });
 
@@ -198,11 +200,15 @@ describe('entity', () => {
   test('throws 415 — not a JSON-parse 400 — for text/xml (#669)', () => {
     let thrown: HttpError | undefined;
     try {
-      entity(request({
-        headers: { 'content-type': 'text/xml' },
-        body: new TextEncoder().encode('<order/>'),
-      }));
-    } catch (e) { thrown = e as HttpError; }
+      entity(
+        request({
+          headers: { 'content-type': 'text/xml' },
+          body: new TextEncoder().encode('<order/>'),
+        }),
+      );
+    } catch (e) {
+      thrown = e as HttpError;
+    }
     expect(thrown!.status).toBe(Status.UnsupportedMediaType);
     expect(thrown!.message).not.toContain('Cannot decode body');
   });
@@ -211,7 +217,9 @@ describe('entity', () => {
     let thrown: HttpError | undefined;
     try {
       entity(request({ headers: { 'content-type': 'text/xml' }, body: new Uint8Array(0) }));
-    } catch (e) { thrown = e as HttpError; }
+    } catch (e) {
+      thrown = e as HttpError;
+    }
     expect(thrown!.status).toBe(Status.BadRequest);
   });
 

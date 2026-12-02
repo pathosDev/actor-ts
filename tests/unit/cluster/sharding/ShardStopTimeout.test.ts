@@ -51,8 +51,7 @@ class WedgedEntity extends Actor<Command> {
 
   private onCheckout(): void {
     const stopMessage: IgnoredStopCommand = { id: this.entityId, kind: 'ignored-stop' };
-    this.context.parent.forEach((parent) =>
-      parent.tell(new Passivate(stopMessage, this.self) as never, this.self));
+    this.context.parent.forEach((parent) => parent.tell(new Passivate(stopMessage, this.self) as never, this.self));
   }
 
   private onIgnoredStop(): void {}
@@ -61,9 +60,10 @@ class WedgedEntity extends Actor<Command> {
 let system: ActorSystem | null = null;
 
 function startShard(config: ShardConfig): void {
-  system = ActorSystem.create('shard-stop-timeout', ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off));
+  system = ActorSystem.create(
+    'shard-stop-timeout',
+    ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
+  );
   const shard = system.spawn<ShardInbox>(() => new Shard(config), 'shard-0');
   const envelope: EntityEnvelope<Command> = {
     kind: 'sharding.EntityEnvelope',

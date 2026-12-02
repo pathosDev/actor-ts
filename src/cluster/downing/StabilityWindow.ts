@@ -1,7 +1,4 @@
-import {
-  unreachableArbitrationDeadlineMs,
-  unstableEscalationDeadlineMs,
-} from './SplitBrainResolverOptions.js';
+import { unreachableArbitrationDeadlineMs, unstableEscalationDeadlineMs } from './SplitBrainResolverOptions.js';
 
 /**
  * The stability window in front of the split-brain resolver (#839) — when a

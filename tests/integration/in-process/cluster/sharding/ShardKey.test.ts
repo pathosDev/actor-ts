@@ -18,14 +18,20 @@ const seen: string[] = [];
 /** Declares its own identity — typeName AND how a command names its entity. */
 class UserActor extends Actor<GreetCommand> {
   static readonly shard = ShardKey.of<GreetCommand>('user', (command) => command.userId);
-  override onReceive(command: GreetCommand): void { seen.push(`${command.userId}@self`); }
+  override onReceive(command: GreetCommand): void {
+    seen.push(`${command.userId}@self`);
+  }
 }
 
 /** Same, but needs a constructor argument — routed to the factory overload. */
 class TenantActor extends Actor<GreetCommand> {
   static readonly shard = ShardKey.of<GreetCommand>('tenant', (command) => command.userId);
-  constructor(private readonly label: string) { super(); }
-  override onReceive(command: GreetCommand): void { seen.push(`${command.userId}@${this.label}`); }
+  constructor(private readonly label: string) {
+    super();
+  }
+  override onReceive(command: GreetCommand): void {
+    seen.push(`${command.userId}@${this.label}`);
+  }
 }
 
 async function startNode(systemName: string, port: number): Promise<{ system: ActorSystem; cluster: Cluster }> {
@@ -45,11 +51,8 @@ async function startNode(systemName: string, port: number): Promise<{ system: Ac
  * the shared helper (#418), which names the awaited state in its timeout message
  * and — unlike the deadline loop it replaces — cannot fall through silently.
  */
-const waitFor = (
-  predicate: () => boolean,
-  timeoutMs = 3_000,
-  label = 'the awaited shard-key routing state',
-): Promise<void> => awaitCondition(predicate, { timeoutMs, intervalMs: 20, label });
+const waitFor = (predicate: () => boolean, timeoutMs = 3_000, label = 'the awaited shard-key routing state'): Promise<void> =>
+  awaitCondition(predicate, { timeoutMs, intervalMs: 20, label });
 
 describe('ClusterSharding — class-declared shard keys', () => {
   test('a zero-argument entity class needs nothing but itself', async () => {
@@ -86,8 +89,7 @@ describe('ClusterSharding — class-declared shard keys', () => {
     await waitFor(() => seen.includes('ignored@self'));
 
     // The key form resolves to the same region; a lookup key needs no extractor.
-    node.cluster.sharding.entityRefFor(ShardKey.of<GreetCommand>('user'), 'u-3')
-      .tell({ kind: 'greet', userId: 'also-ignored' });
+    node.cluster.sharding.entityRefFor(ShardKey.of<GreetCommand>('user'), 'u-3').tell({ kind: 'greet', userId: 'also-ignored' });
     await waitFor(() => seen.includes('also-ignored@self'));
 
     await node.cluster.leave();
@@ -99,8 +101,7 @@ describe('ClusterSharding — class-declared shard keys', () => {
     const node = await startNode('shk-4', 53004);
 
     // Route everything to one entity regardless of what the key says.
-    const shardingOptions = StartShardingOptions.create<GreetCommand>()
-      .withExtractEntityId(() => 'fixed');
+    const shardingOptions = StartShardingOptions.create<GreetCommand>().withExtractEntityId(() => 'fixed');
     const users = node.cluster.sharding.start(UserActor, shardingOptions);
     users.tell({ kind: 'greet', userId: 'u-4' });
     await waitFor(() => seen.includes('u-4@self'));
@@ -115,8 +116,7 @@ describe('ClusterSharding — class-declared shard keys', () => {
       override onReceive(): void {}
     }
 
-    expect(() => node.cluster.sharding.start(Undeclared as never))
-      .toThrow(/Undeclared does not declare a shard key/);
+    expect(() => node.cluster.sharding.start(Undeclared as never)).toThrow(/Undeclared does not declare a shard key/);
 
     await node.cluster.leave();
     await node.system.terminate();

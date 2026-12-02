@@ -86,8 +86,8 @@ export function assertUserAssignableName(name: string, parent: ActorPath): void 
   if (!name.startsWith(RESERVED_NAME_PREFIX)) return;
   throw new Error(
     `Invalid actor name ${JSON.stringify(name)} (child of ${parent.toString()}): `
-    + `names starting with "${RESERVED_NAME_PREFIX}" are reserved for framework-generated `
-    + 'names — use spawnAnonymous() if you want the framework to name it',
+      + `names starting with "${RESERVED_NAME_PREFIX}" are reserved for framework-generated `
+      + 'names — use spawnAnonymous() if you want the framework to name it',
   );
 }
 
@@ -156,7 +156,7 @@ export class ActorPath {
    * on each one.
    */
   toString(): string {
-    return this.rendered ??= this.render();
+    return (this.rendered ??= this.render());
   }
 
   /**

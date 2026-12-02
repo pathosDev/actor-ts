@@ -62,7 +62,10 @@ async function slowAnswer() {
 }
 
 const routes = concat(
-  path('upload', post(() => completeText(200, 'uploaded'))),
+  path(
+    'upload',
+    post(() => completeText(200, 'uploaded')),
+  ),
   path('slow', concat(post(slowAnswer), get(slowAnswer))),
 );
 
@@ -78,7 +81,8 @@ async function bindHttp2(backend = 'fastify'): Promise<number> {
     .withTls({ cert: CERT, key: KEY })
     .withHttp2()
     .withRequestTimeoutMs(REQUEST_TIMEOUT_MS);
-  const binding = await system.extension(HttpExtensionId)
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .withServerOptions(serverOptions)
     .bind(routes);
@@ -89,8 +93,12 @@ async function bindHttp2(backend = 'fastify'): Promise<number> {
 /** An HTTP/2 client session, verified against the test CA and destroyed after the test whatever happened. */
 function http2Client(port: number): ClientHttp2Session {
   const session = http2Connect(`https://127.0.0.1:${port}`, { ca: CA });
-  session.on('error', () => { /* observed as the stream's own outcome */ });
-  cleanups.push(() => { session.destroy(); });
+  session.on('error', () => {
+    /* observed as the stream's own outcome */
+  });
+  cleanups.push(() => {
+    session.destroy();
+  });
   return session;
 }
 
@@ -115,9 +123,15 @@ function watchStream(
     const openedAt = performance.now();
     const stream = session.request(headers, { endStream: false });
     let status: number | undefined;
-    stream.on('response', (response) => { status = Number(response[':status']); });
-    stream.on('data', () => { /* drained so the stream can end */ });
-    stream.on('error', () => { /* a reset is an outcome, read from 'close' */ });
+    stream.on('response', (response) => {
+      status = Number(response[':status']);
+    });
+    stream.on('data', () => {
+      /* drained so the stream can end */
+    });
+    stream.on('error', () => {
+      /* a reset is an outcome, read from 'close' */
+    });
     const stopFeeding = feed(stream);
     const finish = (closedAfterMs: number | null): void => {
       clearTimeout(watch);
@@ -125,13 +139,20 @@ function watchStream(
       stream.destroy();
       resolve({ status, closedAfterMs });
     };
-    const watch = setTimeout(() => { finish(null); }, WATCH_MS);
-    stream.once('close', () => { finish(performance.now() - openedAt); });
+    const watch = setTimeout(() => {
+      finish(null);
+    }, WATCH_MS);
+    stream.once('close', () => {
+      finish(performance.now() - openedAt);
+    });
   });
 }
 
 function expectCutInsideTheWindow(outcome: Outcome): void {
-  expect(outcome.closedAfterMs, `a stream whose request never finished was still open ${WATCH_MS} ms after it opened`).not.toBeNull();
+  expect(
+    outcome.closedAfterMs,
+    `a stream whose request never finished was still open ${WATCH_MS} ms after it opened`,
+  ).not.toBeNull();
   expect(outcome.status, 'the stalled request was not answered 408').toBe(408);
   expect(outcome.closedAfterMs!, 'the stream was cut later than request-timeout allows').toBeLessThanOrEqual(CUT_WITHIN_MS);
   expect(outcome.closedAfterMs!, 'the stream was cut long before request-timeout').toBeGreaterThanOrEqual(CUT_NOT_BEFORE_MS);
@@ -139,64 +160,88 @@ function expectCutInsideTheWindow(outcome: Outcome): void {
 
 // The native backend's node listener is an `http2.createSecureServer` of its own (#413).
 describe.each(['fastify', 'native'])('request-timeout bounds the receive of an HTTP/2 stream — %s', (backend) => {
-  test('a body that stalls is answered 408 and the stream reset at the deadline', async () => {
-    const session = http2Client(await bindHttp2(backend));
-    const outcome = await watchStream(
-      session,
-      { ':method': 'POST', ':path': '/upload', 'content-length': '1000' },
-      (stream) => { stream.write(Buffer.alloc(10, 0x61)); },
-    );
+  test(
+    'a body that stalls is answered 408 and the stream reset at the deadline',
+    async () => {
+      const session = http2Client(await bindHttp2(backend));
+      const outcome = await watchStream(
+        session,
+        { ':method': 'POST', ':path': '/upload', 'content-length': '1000' },
+        (stream) => {
+          stream.write(Buffer.alloc(10, 0x61));
+        },
+      );
 
-    expect(session.alpnProtocol).toBe('h2');
-    expectCutInsideTheWindow(outcome);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(session.alpnProtocol).toBe('h2');
+      expectCutInsideTheWindow(outcome);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a body trickled a byte at a time is cut at the same deadline, though the connection is never quiet', async () => {
-    const session = http2Client(await bindHttp2(backend));
-    const outcome = await watchStream(
-      session,
-      { ':method': 'POST', ':path': '/upload', 'content-length': '1000' },
-      (stream) => {
-        const trickle = setInterval(() => { if (!stream.destroyed) stream.write('a'); }, 150);
-        return () => { clearInterval(trickle); };
-      },
-    );
+  test(
+    'a body trickled a byte at a time is cut at the same deadline, though the connection is never quiet',
+    async () => {
+      const session = http2Client(await bindHttp2(backend));
+      const outcome = await watchStream(
+        session,
+        { ':method': 'POST', ':path': '/upload', 'content-length': '1000' },
+        (stream) => {
+          const trickle = setInterval(() => {
+            if (!stream.destroyed) stream.write('a');
+          }, 150);
+          return () => {
+            clearInterval(trickle);
+          };
+        },
+      );
 
-    expectCutInsideTheWindow(outcome);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expectCutInsideTheWindow(outcome);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 });
 
 describe('…and never the response: a request received in full is not cut, however long its handler takes', () => {
-  test('a body sent whole', async () => {
-    const session = http2Client(await bindHttp2());
-    const outcome = await watchStream(
-      session,
-      { ':method': 'POST', ':path': '/slow', 'content-length': '5' },
-      (stream) => { stream.end('hello'); },
-    );
+  test(
+    'a body sent whole',
+    async () => {
+      const session = http2Client(await bindHttp2());
+      const outcome = await watchStream(session, { ':method': 'POST', ':path': '/slow', 'content-length': '5' }, (stream) => {
+        stream.end('hello');
+      });
 
-    expect(outcome.status, 'a request received in full was cut while its handler worked').toBe(200);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(outcome.status, 'a request received in full was cut while its handler worked').toBe(200);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a request with no body at all', async () => {
-    const session = http2Client(await bindHttp2());
-    const outcome = await watchStream(session, { ':method': 'GET', ':path': '/slow' }, (stream) => { stream.end(); });
+  test(
+    'a request with no body at all',
+    async () => {
+      const session = http2Client(await bindHttp2());
+      const outcome = await watchStream(session, { ':method': 'GET', ':path': '/slow' }, (stream) => {
+        stream.end();
+      });
 
-    expect(outcome.status, 'a body-less request was cut while its handler worked').toBe(200);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(outcome.status, 'a body-less request was cut while its handler worked').toBe(200);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a body that arrived whole but that nothing reads', async () => {
-    // The route takes no body, so nothing consumes the five bytes and the
-    // stream's readable side never emits 'end'.  The deadline asks whether
-    // the client has finished sending, not whether a reader has finished
-    // reading — the request is in, and the handler gets all the time it takes.
-    const session = http2Client(await bindHttp2());
-    const outcome = await watchStream(
-      session,
-      { ':method': 'GET', ':path': '/slow', 'content-length': '5' },
-      (stream) => { stream.end('hello'); },
-    );
+  test(
+    'a body that arrived whole but that nothing reads',
+    async () => {
+      // The route takes no body, so nothing consumes the five bytes and the
+      // stream's readable side never emits 'end'.  The deadline asks whether
+      // the client has finished sending, not whether a reader has finished
+      // reading — the request is in, and the handler gets all the time it takes.
+      const session = http2Client(await bindHttp2());
+      const outcome = await watchStream(session, { ':method': 'GET', ':path': '/slow', 'content-length': '5' }, (stream) => {
+        stream.end('hello');
+      });
 
-    expect(outcome.status, 'a request whose body was in but unread was cut while its handler worked').toBe(200);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(outcome.status, 'a request whose body was in but unread was cut while its handler worked').toBe(200);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 });

@@ -34,13 +34,13 @@ function outcomeOf(build: () => Config): string {
 }
 
 describe('Config.fromObject and Config.load refuse a spread of a Config', () => {
-  test('Config.fromObject refuses a spread of this copy\'s Config, naming the spread', () => {
+  test("Config.fromObject refuses a spread of this copy's Config, naming the spread", () => {
     const outcome = outcomeOf(() => Config.fromObject({ ...Config.parseString(NAMED) }));
     expect(outcome).toStartWith('ConfigError: ');
     expect(outcome).toContain('spread of a Config');
   });
 
-  test('Config.fromObject refuses a spread of another copy\'s Config the same way', () => {
+  test("Config.fromObject refuses a spread of another copy's Config the same way", () => {
     expect(secondCopy.Config).not.toBe(Config);
     const outcome = outcomeOf(() => Config.fromObject({ ...secondCopy.Config.parseString(NAMED) }));
     expect(outcome).toStartWith('ConfigError: ');
@@ -101,9 +101,17 @@ describe('Config.fromObject refuses a class instance below the top level', () =>
   });
 
   test('a Map, a Date and a class instance nested in a block are refused, naming the path', () => {
-    class Settings { readonly port = 2552; }
-    for (const [label, value] of [['Map', new Map([['port', 2552]])], ['Date', new Date(0)], ['Settings', new Settings()]] as const) {
-      const outcome = outcomeOf(() => Config.fromObject({ 'actor-ts': { remote: { settings: value } } } as unknown as ConfigObject));
+    class Settings {
+      readonly port = 2552;
+    }
+    for (const [label, value] of [
+      ['Map', new Map([['port', 2552]])],
+      ['Date', new Date(0)],
+      ['Settings', new Settings()],
+    ] as const) {
+      const outcome = outcomeOf(() =>
+        Config.fromObject({ 'actor-ts': { remote: { settings: value } } } as unknown as ConfigObject),
+      );
       expect(outcome, label).toStartWith('ConfigError: ');
       expect(outcome, label).toContain('actor-ts.remote.settings');
       expect(outcome, label).toContain(label);

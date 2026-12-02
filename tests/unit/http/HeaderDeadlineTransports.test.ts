@@ -5,7 +5,11 @@ import { connect as http2Connect, createSecureServer, type ClientHttp2Session } 
 import { connect as netConnect, type Socket } from 'node:net';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { afterEach, describe, expect, test } from 'bun:test';
-import { applyServerOptions, enforceHeaderTimeout, type NodeHttpServerLike } from '../../../src/http/backend/HttpServerBackend.js';
+import {
+  applyServerOptions,
+  enforceHeaderTimeout,
+  type NodeHttpServerLike,
+} from '../../../src/http/backend/HttpServerBackend.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
 
 /**
@@ -51,7 +55,7 @@ const COMPLETE_REQUEST = 'GET / HTTP/1.1\r\nHost: localhost\r\nConnection: keep-
 /** The slow-loris shape: a header block that never gets its terminating blank line. */
 const PARTIAL_REQUEST = 'GET / HTTP/1.1\r\nHost: localhost\r\n';
 
-describe('on this runtime\'s own TLS and HTTP/2 servers', () => {
+describe("on this runtime's own TLS and HTTP/2 servers", () => {
   /** Short enough to keep the suite quick, long enough to be unambiguous under load. */
   const DEADLINE_MS = 400;
   /** How long a connection that must survive is watched — five deadlines. */
@@ -71,8 +75,13 @@ describe('on this runtime\'s own TLS and HTTP/2 servers', () => {
     response.end('ok');
   };
 
-  async function listen(server: { listen: (port: number, host: string, cb: () => void) => unknown; address: () => unknown }): Promise<number> {
-    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  async function listen(server: {
+    listen: (port: number, host: string, cb: () => void) => unknown;
+    address: () => unknown;
+  }): Promise<number> {
+    await new Promise<void>((resolve) => {
+      server.listen(0, '127.0.0.1', resolve);
+    });
     return (server.address() as { port: number }).port;
   }
 
@@ -80,7 +89,10 @@ describe('on this runtime\'s own TLS and HTTP/2 servers', () => {
     const server = createHttpsServer({ cert: CERT, key: KEY }, answer);
     const port = await listen(server);
     applyServerOptions(server as unknown as NodeHttpServerLike, { headerTimeoutMs: DEADLINE_MS, idleTimeoutMs: 30_000 });
-    cleanups.push(() => { server.closeAllConnections(); server.close(); });
+    cleanups.push(() => {
+      server.closeAllConnections();
+      server.close();
+    });
     return port;
   }
 
@@ -88,7 +100,9 @@ describe('on this runtime\'s own TLS and HTTP/2 servers', () => {
     const server = createSecureServer({ cert: CERT, key: KEY, allowHTTP1: true }, answer as never);
     const port = await listen(server);
     applyServerOptions(server as unknown as NodeHttpServerLike, { headerTimeoutMs: DEADLINE_MS, idleTimeoutMs: 30_000 });
-    cleanups.push(() => { server.close(); });
+    cleanups.push(() => {
+      server.close();
+    });
     return port;
   }
 
@@ -96,10 +110,16 @@ describe('on this runtime\'s own TLS and HTTP/2 servers', () => {
   function tlsClient(port: number, payload: string, alpn?: string[]): TLSSocket {
     const socket = tlsConnect(
       { host: '127.0.0.1', port, ca: CA, servername: 'localhost', ...(alpn ? { ALPNProtocols: alpn } : {}) },
-      () => { socket.write(payload); },
+      () => {
+        socket.write(payload);
+      },
     );
-    socket.on('error', () => { /* a reset is observed as the 'close' that follows */ });
-    cleanups.push(() => { socket.destroy(); });
+    socket.on('error', () => {
+      /* a reset is observed as the 'close' that follows */
+    });
+    cleanups.push(() => {
+      socket.destroy();
+    });
     return socket;
   }
 
@@ -108,7 +128,9 @@ describe('on this runtime\'s own TLS and HTTP/2 servers', () => {
     return new Promise((resolve) => {
       let received = '';
       // Draining is not decoration: a paused socket never emits 'close'.
-      socket.on('data', (chunk: Buffer) => { received += chunk.toString('latin1'); });
+      socket.on('data', (chunk: Buffer) => {
+        received += chunk.toString('latin1');
+      });
       socket.once('close', () => resolve({ closed: true, received }));
       const timer = setTimeout(() => resolve({ closed: false, received }), withinMs);
       (timer as { unref?: () => void }).unref?.();
@@ -117,90 +139,120 @@ describe('on this runtime\'s own TLS and HTTP/2 servers', () => {
 
   function http2Client(port: number): ClientHttp2Session {
     const session = http2Connect(`https://127.0.0.1:${port}`, { ca: CA });
-    cleanups.push(() => { session.destroy(); });
+    cleanups.push(() => {
+      session.destroy();
+    });
     return session;
   }
 
   /** Resolve once `session` closes or `withinMs` passes, with how it ended. */
-  function watchSession(session: ClientHttp2Session, withinMs: number): Promise<{ closed: boolean; error: string | null; goaway: number | null }> {
+  function watchSession(
+    session: ClientHttp2Session,
+    withinMs: number,
+  ): Promise<{ closed: boolean; error: string | null; goaway: number | null }> {
     return new Promise((resolve) => {
       let error: string | null = null;
       let goaway: number | null = null;
-      session.on('error', (e: NodeJS.ErrnoException) => { error = e.code ?? e.message; });
-      session.on('goaway', (code: number) => { goaway = code; });
+      session.on('error', (e: NodeJS.ErrnoException) => {
+        error = e.code ?? e.message;
+      });
+      session.on('goaway', (code: number) => {
+        goaway = code;
+      });
       session.once('close', () => resolve({ closed: true, error, goaway }));
       const timer = setTimeout(() => resolve({ closed: false, error, goaway }), withinMs);
       (timer as { unref?: () => void }).unref?.();
     });
   }
 
-  test('an HTTPS keep-alive connection that completed a request outlives the deadline', async () => {
-    const port = await httpsServer();
-    const socket = tlsClient(port, COMPLETE_REQUEST);
+  test(
+    'an HTTPS keep-alive connection that completed a request outlives the deadline',
+    async () => {
+      const port = await httpsServer();
+      const socket = tlsClient(port, COMPLETE_REQUEST);
 
-    const watched = await watchSocket(socket, SURVIVAL_WINDOW_MS);
+      const watched = await watchSocket(socket, SURVIVAL_WINDOW_MS);
 
-    expect(watched.received, 'the request itself was never answered').toContain('200 OK');
-    expect(watched.closed, 'a healthy TLS connection was torn down by the header deadline').toBe(false);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(watched.received, 'the request itself was never answered').toContain('200 OK');
+      expect(watched.closed, 'a healthy TLS connection was torn down by the header deadline').toBe(false);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('an HTTP/2 session that completed a request outlives the deadline', async () => {
-    const port = await http2Server();
-    const session = http2Client(port);
-    const request = session.request({ ':path': '/' });
-    request.on('error', () => { /* reported through the session */ });
-    const status = new Promise<unknown>((resolve) => { request.on('response', (headers) => resolve(headers[':status'])); });
-    request.resume();
+  test(
+    'an HTTP/2 session that completed a request outlives the deadline',
+    async () => {
+      const port = await http2Server();
+      const session = http2Client(port);
+      const request = session.request({ ':path': '/' });
+      request.on('error', () => {
+        /* reported through the session */
+      });
+      const status = new Promise<unknown>((resolve) => {
+        request.on('response', (headers) => resolve(headers[':status']));
+      });
+      request.resume();
 
-    const watched = await watchSession(session, SURVIVAL_WINDOW_MS);
+      const watched = await watchSession(session, SURVIVAL_WINDOW_MS);
 
-    expect(await status, 'the request itself was never answered').toBe(200);
-    expect(watched.closed, `a healthy HTTP/2 session was closed by the header deadline (${watched.error})`).toBe(false);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(await status, 'the request itself was never answered').toBe(200);
+      expect(watched.closed, `a healthy HTTP/2 session was closed by the header deadline (${watched.error})`).toBe(false);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a slow-loris over TLS is still cut, and answered 408 inside TLS', async () => {
-    // The negative control for both cases above: a guard that stopped arming on
-    // TLS listeners would pass them, and reopen the hole the key exists to close.
-    const port = await httpsServer();
-    const socket = tlsClient(port, PARTIAL_REQUEST);
+  test(
+    'a slow-loris over TLS is still cut, and answered 408 inside TLS',
+    async () => {
+      // The negative control for both cases above: a guard that stopped arming on
+      // TLS listeners would pass them, and reopen the hole the key exists to close.
+      const port = await httpsServer();
+      const socket = tlsClient(port, PARTIAL_REQUEST);
 
-    const watched = await watchSocket(socket, EXPIRY_WINDOW_MS);
+      const watched = await watchSocket(socket, EXPIRY_WINDOW_MS);
 
-    expect(watched.closed, 'the header deadline never closed a TLS slow-loris').toBe(true);
-    expect(watched.received, 'the 408 did not reach the TLS client').toContain('408 Request Timeout');
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(watched.closed, 'the header deadline never closed a TLS slow-loris').toBe(true);
+      expect(watched.received, 'the 408 did not reach the TLS client').toContain('408 Request Timeout');
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('an HTTP/2 session that never opens a stream is closed at the deadline, with a GOAWAY', async () => {
-    // The HTTP/2 slow-loris: a session that completes its handshake and then
-    // never sends a HEADERS frame.  An HTTP/1.1 status line would be noise in
-    // an HTTP/2 connection, so the session is closed as a session.
-    const port = await http2Server();
-    const session = http2Client(port);
+  test(
+    'an HTTP/2 session that never opens a stream is closed at the deadline, with a GOAWAY',
+    async () => {
+      // The HTTP/2 slow-loris: a session that completes its handshake and then
+      // never sends a HEADERS frame.  An HTTP/1.1 status line would be noise in
+      // an HTTP/2 connection, so the session is closed as a session.
+      const port = await http2Server();
+      const session = http2Client(port);
 
-    const watched = await watchSession(session, EXPIRY_WINDOW_MS);
+      const watched = await watchSession(session, EXPIRY_WINDOW_MS);
 
-    expect(watched.closed, 'the header deadline never closed an idle HTTP/2 session').toBe(true);
-    expect(watched.error, 'the session was torn down with bytes it could not parse').toBeNull();
-    expect(watched.goaway, 'the session was not told why it was closed').toBe(0);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(watched.closed, 'the header deadline never closed an idle HTTP/2 session').toBe(true);
+      expect(watched.error, 'the session was torn down with bytes it could not parse').toBeNull();
+      expect(watched.goaway, 'the session was not told why it was closed').toBe(0);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('HTTP/1.1 on an HTTP/2 listener keeps the HTTP/1.1 rules', async () => {
-    // `allowHTTP1` hands a TLS socket that negotiated http/1.1 to the ordinary
-    // HTTP/1.1 handling, so both halves of the plaintext contract hold there.
-    const port = await http2Server();
-    const healthy = tlsClient(port, COMPLETE_REQUEST, ['http/1.1']);
-    const slow = tlsClient(port, PARTIAL_REQUEST, ['http/1.1']);
+  test(
+    'HTTP/1.1 on an HTTP/2 listener keeps the HTTP/1.1 rules',
+    async () => {
+      // `allowHTTP1` hands a TLS socket that negotiated http/1.1 to the ordinary
+      // HTTP/1.1 handling, so both halves of the plaintext contract hold there.
+      const port = await http2Server();
+      const healthy = tlsClient(port, COMPLETE_REQUEST, ['http/1.1']);
+      const slow = tlsClient(port, PARTIAL_REQUEST, ['http/1.1']);
 
-    const [survivor, cut] = await Promise.all([
-      watchSocket(healthy, SURVIVAL_WINDOW_MS),
-      watchSocket(slow, EXPIRY_WINDOW_MS),
-    ]);
+      const [survivor, cut] = await Promise.all([watchSocket(healthy, SURVIVAL_WINDOW_MS), watchSocket(slow, EXPIRY_WINDOW_MS)]);
 
-    expect(survivor.received).toContain('200 OK');
-    expect(survivor.closed, 'an HTTP/1.1 keep-alive connection on the HTTP/2 listener was torn down').toBe(false);
-    expect(cut.closed, 'an HTTP/1.1 slow-loris on the HTTP/2 listener was not cut').toBe(true);
-    expect(cut.received).toContain('408 Request Timeout');
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(survivor.received).toContain('200 OK');
+      expect(survivor.closed, 'an HTTP/1.1 keep-alive connection on the HTTP/2 listener was torn down').toBe(false);
+      expect(cut.closed, 'an HTTP/1.1 slow-loris on the HTTP/2 listener was not cut').toBe(true);
+      expect(cut.received).toContain('408 Request Timeout');
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 });
 
 /**
@@ -238,22 +290,38 @@ describe('the deadline follows the connection across the objects that stand for 
         destroyed = true;
         for (const waiter of destroyWaiters) waiter();
       },
-      once: (_event: 'close', listener: () => void): unknown => { closeListeners.push(listener); return socket; },
-      end: (data?: string): unknown => { wrote += data ?? ''; return socket; },
+      once: (_event: 'close', listener: () => void): unknown => {
+        closeListeners.push(listener);
+        return socket;
+      },
+      end: (data?: string): unknown => {
+        wrote += data ?? '';
+        return socket;
+      },
     };
     return {
       socket,
-      get destroyed() { return destroyed; },
-      get wrote() { return wrote; },
+      get destroyed() {
+        return destroyed;
+      },
+      get wrote() {
+        return wrote;
+      },
       /** The peer went away: what a real socket reports through `'close'`. */
-      close: (): void => { for (const listener of closeListeners) listener(); },
+      close: (): void => {
+        for (const listener of closeListeners) listener();
+      },
       /** Resolve `true` as soon as the guard destroys this socket, `false` if `withinMs` passes first. */
-      destroyedWithin: (withinMs: number): Promise<boolean> => new Promise((resolve) => {
-        if (destroyed) { resolve(true); return; }
-        destroyWaiters.push(() => resolve(true));
-        const timer = setTimeout(() => resolve(false), withinMs);
-        (timer as { unref?: () => void }).unref?.();
-      }),
+      destroyedWithin: (withinMs: number): Promise<boolean> =>
+        new Promise((resolve) => {
+          if (destroyed) {
+            resolve(true);
+            return;
+          }
+          destroyWaiters.push(() => resolve(true));
+          const timer = setTimeout(() => resolve(false), withinMs);
+          (timer as { unref?: () => void }).unref?.();
+        }),
     };
   }
 
@@ -274,13 +342,19 @@ describe('the deadline follows the connection across the objects that stand for 
     };
     return {
       session,
-      get destroyed() { return destroyed; },
-      destroyedWithin: (withinMs: number): Promise<boolean> => new Promise((resolve) => {
-        if (destroyed) { resolve(true); return; }
-        destroyWaiters.push(() => resolve(true));
-        const timer = setTimeout(() => resolve(false), withinMs);
-        (timer as { unref?: () => void }).unref?.();
-      }),
+      get destroyed() {
+        return destroyed;
+      },
+      destroyedWithin: (withinMs: number): Promise<boolean> =>
+        new Promise((resolve) => {
+          if (destroyed) {
+            resolve(true);
+            return;
+          }
+          destroyWaiters.push(() => resolve(true));
+          const timer = setTimeout(() => resolve(false), withinMs);
+          (timer as { unref?: () => void }).unref?.();
+        }),
     };
   }
 
@@ -307,7 +381,13 @@ describe('the deadline follows the connection across the objects that stand for 
     };
     const server = {
       on: record as NodeHttpServerLike['on'],
-      ...(secure ? { setSecureContext: (): void => { /* only its presence is read */ } } : {}),
+      ...(secure
+        ? {
+            setSecureContext: (): void => {
+              /* only its presence is read */
+            },
+          }
+        : {}),
     } as NodeHttpServerLike;
     const emit = (event: string, ...args: ReadonlyArray<unknown>): void => {
       for (const listener of listeners.get(event) ?? []) listener(...args);
@@ -315,7 +395,7 @@ describe('the deadline follows the connection across the objects that stand for 
     return { server, emit };
   }
 
-  test('Node\'s TLS shape: a request on the TLS socket clears the deadline armed on the TCP socket', async () => {
+  test("Node's TLS shape: a request on the TLS socket clears the deadline armed on the TCP socket", async () => {
     const emit = fakeServer(true);
     const at = endpoint();
     const raw = fakeSocket(at);
@@ -340,7 +420,7 @@ describe('the deadline follows the connection across the objects that stand for 
     expect(await raw.destroyedWithin(SURVIVAL_WINDOW_MS), 'a WSS connection was cut one header timeout in').toBe(false);
   });
 
-  test('Node\'s TLS shape: a slow-loris is answered on the TLS socket, never beneath it', async () => {
+  test("Node's TLS shape: a slow-loris is answered on the TLS socket, never beneath it", async () => {
     const emit = fakeServer(true);
     const at = endpoint();
     const raw = fakeSocket(at);
@@ -439,12 +519,14 @@ describe('the deadline follows the connection across the objects that stand for 
     emit('secureConnection', fakeSocket().socket);
     emit('request', { socket: completed.socket }, {});
 
-    expect(await stalled.destroyedWithin(SURVIVAL_WINDOW_MS), 'an endpoint-less slow-loris was cleared by another request').toBe(true);
+    expect(await stalled.destroyedWithin(SURVIVAL_WINDOW_MS), 'an endpoint-less slow-loris was cleared by another request').toBe(
+      true,
+    );
     expect(stalled.wrote, 'the slow-loris was answered on some other socket').toContain('408 Request Timeout');
     expect(await completed.destroyedWithin(SURVIVAL_WINDOW_MS), 'the request that completed was cut').toBe(false);
   });
 
-  test('a connection that reports its close late does not take a newer one\'s endpoint with it', async () => {
+  test("a connection that reports its close late does not take a newer one's endpoint with it", async () => {
     // A client can reuse a port as soon as its side of the old connection is
     // gone, and the server may hear the new SYN before it has run the old
     // socket's 'close'.  Unmapping the pair unconditionally at that close would
@@ -461,7 +543,9 @@ describe('the deadline follows the connection across the objects that stand for 
     emit('secureConnection', secured.socket);
     emit('request', { socket: secured.socket }, {});
 
-    expect(await raw.destroyedWithin(SURVIVAL_WINDOW_MS), 'the newer connection lost its deadline to the older one\'s close').toBe(false);
+    expect(await raw.destroyedWithin(SURVIVAL_WINDOW_MS), "the newer connection lost its deadline to the older one's close").toBe(
+      false,
+    );
     expect(earlier.wrote, 'a connection that had closed was still answered').toBe('');
   });
 
@@ -517,7 +601,7 @@ describe('the deadline follows the connection across the objects that stand for 
 /** How long the live endpoint map may take to empty: its 300 ms deadline, plus slack for a loaded runner. */
 const ENDPOINT_MAP_SETTLE_WITHIN_MS = 2_000;
 
-describe('on this runtime\'s own plain HTTP/1.1 server', () => {
+describe("on this runtime's own plain HTTP/1.1 server", () => {
   const DEADLINE_MS = 300;
   const LIVE_TEST_TIMEOUT_MS = 10_000;
 
@@ -527,31 +611,53 @@ describe('on this runtime\'s own plain HTTP/1.1 server', () => {
   });
 
   function client(port: number, written: string): Socket {
-    const socket = netConnect({ host: '127.0.0.1', port }, () => { socket.write(written); });
-    socket.on('error', () => { /* a reset is how the deadline shows up here */ });
-    cleanups.push(() => { socket.destroy(); });
+    const socket = netConnect({ host: '127.0.0.1', port }, () => {
+      socket.write(written);
+    });
+    socket.on('error', () => {
+      /* a reset is how the deadline shows up here */
+    });
+    cleanups.push(() => {
+      socket.destroy();
+    });
     return socket;
   }
 
-  test('the endpoint map empties as connections complete, close and expire', async () => {
-    const server = createHttpServer((_request, response) => { response.end('ok'); });
-    await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
-    cleanups.push(() => { server.closeAllConnections(); server.close(); });
-    const report = enforceHeaderTimeout(server as unknown as NodeHttpServerLike, DEADLINE_MS);
-    let accepted = 0;
-    server.on('connection', () => { accepted++; });
-    const port = (server.address() as { port: number }).port;
+  test(
+    'the endpoint map empties as connections complete, close and expire',
+    async () => {
+      const server = createHttpServer((_request, response) => {
+        response.end('ok');
+      });
+      await new Promise<void>((resolve) => {
+        server.listen(0, '127.0.0.1', resolve);
+      });
+      cleanups.push(() => {
+        server.closeAllConnections();
+        server.close();
+      });
+      const report = enforceHeaderTimeout(server as unknown as NodeHttpServerLike, DEADLINE_MS);
+      let accepted = 0;
+      server.on('connection', () => {
+        accepted++;
+      });
+      const port = (server.address() as { port: number }).port;
 
-    client(port, COMPLETE_REQUEST);
-    const closing = client(port, PARTIAL_REQUEST);
-    client(port, PARTIAL_REQUEST);
-    await awaitCondition(() => accepted === 3, { timeoutMs: ENDPOINT_MAP_SETTLE_WITHIN_MS, label: 'all three connections were accepted' });
-    closing.destroy();
+      client(port, COMPLETE_REQUEST);
+      const closing = client(port, PARTIAL_REQUEST);
+      client(port, PARTIAL_REQUEST);
+      await awaitCondition(() => accepted === 3, {
+        timeoutMs: ENDPOINT_MAP_SETTLE_WITHIN_MS,
+        label: 'all three connections were accepted',
+      });
+      closing.destroy();
 
-    await awaitCondition(() => report().endpointEntries === 0, {
-      timeoutMs: ENDPOINT_MAP_SETTLE_WITHIN_MS,
-      label: `the endpoint map emptied (holding ${report().endpointEntries})`,
-    });
-    expect(report()).toEqual({ installed: true, endpointEntries: 0 });
-  }, LIVE_TEST_TIMEOUT_MS);
+      await awaitCondition(() => report().endpointEntries === 0, {
+        timeoutMs: ENDPOINT_MAP_SETTLE_WITHIN_MS,
+        label: `the endpoint map emptied (holding ${report().endpointEntries})`,
+      });
+      expect(report()).toEqual({ installed: true, endpointEntries: 0 });
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 });

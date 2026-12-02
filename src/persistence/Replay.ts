@@ -114,9 +114,7 @@ export interface ReplayRequest<Event, State> {
    * but reads fine cannot fail such an actor's recovery on another entity's
    * account.
    */
-  readonly guardSnapshotLoad?: (
-    load: () => Promise<Option<Snapshot<unknown>>>,
-  ) => Promise<Option<Snapshot<unknown>>>;
+  readonly guardSnapshotLoad?: (load: () => Promise<Option<Snapshot<unknown>>>) => Promise<Option<Snapshot<unknown>>>;
 }
 
 /** Outcome of a replay. */
@@ -135,7 +133,11 @@ export type ReplayResult<State> = {
  * "corrupt data" from "someone tampered with the store".
  */
 export class SnapshotIntegrityError extends Error {
-  constructor(message: string, readonly persistenceId: string, readonly sequenceNr: number) {
+  constructor(
+    message: string,
+    readonly persistenceId: string,
+    readonly sequenceNr: number,
+  ) {
     super(message);
     this.name = 'SnapshotIntegrityError';
   }
@@ -152,7 +154,11 @@ export class SnapshotIntegrityError extends Error {
  * broke its contract.  `sequenceNr` is the offending event's.
  */
 export class JournalIntegrityError extends Error {
-  constructor(message: string, readonly persistenceId: string, readonly sequenceNr: number) {
+  constructor(
+    message: string,
+    readonly persistenceId: string,
+    readonly sequenceNr: number,
+  ) {
     super(message);
     this.name = 'JournalIntegrityError';
   }
@@ -213,9 +219,7 @@ export type ReplayHistory = {
  * counted against a journal that had answered, and ten restarting entities
  * of either kind opened the journal breaker for the whole node.
  */
-export async function replayState<Event, State>(
-  request: ReplayRequest<Event, State>,
-): Promise<ReplayResult<State>> {
+export async function replayState<Event, State>(request: ReplayRequest<Event, State>): Promise<ReplayResult<State>> {
   const snapshot = await loadReplaySnapshot(request);
   return foldReplayHistory(request, await readReplayHistory(request, snapshot));
 }
@@ -224,28 +228,23 @@ export async function replayState<Event, State>(
  * Phase 1 of {@link replayState}: the snapshot the fold starts from, or `null`
  * when it starts from `initialState()`.
  */
-export async function loadReplaySnapshot<Event, State>(
-  request: ReplayRequest<Event, State>,
-): Promise<Snapshot<unknown> | null> {
+export async function loadReplaySnapshot<Event, State>(request: ReplayRequest<Event, State>): Promise<Snapshot<unknown> | null> {
   const { snapshotStore, persistenceId, toSequenceNr, persistenceOptions } = request;
   if (snapshotStore === undefined) return null;
-  const load = (): Promise<Option<Snapshot<unknown>>> => (toSequenceNr === undefined
-    ? snapshotStore.loadLatest<unknown>(persistenceId, persistenceOptions)
-    // `loadBefore` is exclusive, so a snapshot taken exactly AT the
-    // target is skipped and its events are replayed instead — the
-    // result is identical and the code needs no special case.
-    : snapshotStore.loadBefore<unknown>(persistenceId, toSequenceNr + 1, persistenceOptions));
+  const load = (): Promise<Option<Snapshot<unknown>>> =>
+    toSequenceNr === undefined
+      ? snapshotStore.loadLatest<unknown>(persistenceId, persistenceOptions)
+      : // `loadBefore` is exclusive, so a snapshot taken exactly AT the
+        // target is skipped and its events are replayed instead — the
+        // result is identical and the code needs no special case.
+        snapshotStore.loadBefore<unknown>(persistenceId, toSequenceNr + 1, persistenceOptions);
   const guard = request.guardSnapshotLoad;
   // `null` is "there is no snapshot to consider", which a tolerated load
   // failure and an empty store reach by different routes and mean the same
   // thing about the fold.  Only the load itself is guarded — the integrity
   // check and the decode in the later phases stay outside on purpose; see
   // `ReplayRequest.snapshotIsOptional`.
-  const snapshot = await loadSnapshotOrNull(
-    guard === undefined ? load : () => guard(load),
-    request,
-    persistenceOptions,
-  );
+  const snapshot = await loadSnapshotOrNull(guard === undefined ? load : () => guard(load), request, persistenceOptions);
   return snapshot !== null && snapshot.isSome() ? snapshot.value : null;
 }
 
@@ -292,9 +291,7 @@ export function foldReplayHistory<Event, State>(
   history: ReplayHistory,
 ): ReplayResult<State> {
   const { snapshot, events } = history;
-  let state = snapshot === null
-    ? request.initialState()
-    : decodeState<State>(snapshot.state, request.snapshotAdapter);
+  let state = snapshot === null ? request.initialState() : decodeState<State>(snapshot.state, request.snapshotAdapter);
   for (const entry of events) {
     state = request.fold(state, decodeEvent<Event>(entry.event, request.eventAdapter));
   }
@@ -334,10 +331,9 @@ export async function loadSnapshotOrNull<Loaded>(
   // `{ mode: 'none' }` is a control that was explicitly turned off, so it
   // carries no verdict for a rejection to be mistaken for — the same reading
   // `unhonouredPersistenceOptions` takes of the field.
-  const protectedSnapshot = (persistenceOptions?.integrity !== undefined
-      && persistenceOptions.integrity.mode !== 'none')
-    || (persistenceOptions?.encryption !== undefined
-      && persistenceOptions.encryption.mode !== 'none');
+  const protectedSnapshot =
+    (persistenceOptions?.integrity !== undefined && persistenceOptions.integrity.mode !== 'none')
+    || (persistenceOptions?.encryption !== undefined && persistenceOptions.encryption.mode !== 'none');
   const tolerated = request.snapshotIsOptional === true && !protectedSnapshot;
   if (!tolerated) return load();
   try {
@@ -357,15 +353,11 @@ export async function loadSnapshotOrNull<Loaded>(
  * could otherwise craft `sequenceNr = MAX_SAFE_INTEGER` and have replay
  * skip every real event, recovering into a state of their choosing.
  */
-async function assertTrustworthySnapshot(
-  journal: Journal,
-  persistenceId: string,
-  claimed: number,
-): Promise<void> {
+async function assertTrustworthySnapshot(journal: Journal, persistenceId: string, claimed: number): Promise<void> {
   if (!Number.isInteger(claimed) || claimed < 0) {
     throw new SnapshotIntegrityError(
       `[persistence] '${persistenceId}' snapshot has malformed sequenceNr=${claimed} `
-      + '— refusing to recover from a corrupted or tampered snapshot',
+        + '— refusing to recover from a corrupted or tampered snapshot',
       persistenceId,
       claimed,
     );
@@ -378,8 +370,8 @@ async function assertTrustworthySnapshot(
   if (highest > 0 && claimed > highest) {
     throw new SnapshotIntegrityError(
       `[persistence] '${persistenceId}' snapshot claims sequenceNr=${claimed} `
-      + `but journal's highest seq is ${highest} — refusing to recover from a `
-      + 'corrupted or tampered snapshot (would silently skip event replay)',
+        + `but journal's highest seq is ${highest} — refusing to recover from a `
+        + 'corrupted or tampered snapshot (would silently skip event replay)',
       persistenceId,
       claimed,
     );
@@ -412,10 +404,7 @@ async function assertTrustworthySnapshot(
  * never reaches user code and no half-applied state exists to reason
  * about.
  */
-function assertTrustworthyHistory(
-  events: ReadonlyArray<PersistentEvent<unknown>>,
-  bounds: HistoryBounds,
-): void {
+function assertTrustworthyHistory(events: ReadonlyArray<PersistentEvent<unknown>>, bounds: HistoryBounds): void {
   const { persistenceId, toSequenceNr } = bounds;
   let previous = bounds.fromSequenceNr;
   for (let index = 0; index < events.length; index++) {
@@ -426,7 +415,7 @@ function assertTrustworthyHistory(
     if (!Number.isSafeInteger(sequenceNr) || sequenceNr < 1) {
       throw new JournalIntegrityError(
         `[persistence] '${persistenceId}' journal returned a malformed sequenceNr=${sequenceNr} `
-        + `at position ${index} — refusing to fold an untrustworthy event stream`,
+          + `at position ${index} — refusing to fold an untrustworthy event stream`,
         persistenceId,
         sequenceNr,
       );
@@ -435,9 +424,9 @@ function assertTrustworthyHistory(
       throw new JournalIntegrityError(
         index === 0
           ? `[persistence] '${persistenceId}' journal returned sequenceNr=${sequenceNr}, which the replay `
-            + `start (${previous}) already accounts for — refusing to apply an event twice`
+              + `start (${previous}) already accounts for — refusing to apply an event twice`
           : `[persistence] '${persistenceId}' journal returned events out of order: sequenceNr=${sequenceNr} `
-            + `after ${previous} — refusing to fold history in an order it never happened in`,
+              + `after ${previous} — refusing to fold history in an order it never happened in`,
         persistenceId,
         sequenceNr,
       );
@@ -446,10 +435,10 @@ function assertTrustworthyHistory(
       throw new JournalIntegrityError(
         index === 0
           ? `[persistence] '${persistenceId}' history starts at sequenceNr=${sequenceNr} but the fold starts `
-            + `at ${previous} — the events in between are gone and no snapshot covers them, so the state `
-            + 'cannot be reconstructed (compact only past a snapshot)'
+              + `at ${previous} — the events in between are gone and no snapshot covers them, so the state `
+              + 'cannot be reconstructed (compact only past a snapshot)'
           : `[persistence] '${persistenceId}' journal has a gap: expected sequenceNr=${previous + 1}, got `
-            + `${sequenceNr} — refusing to recover a state those missing events never produced`,
+              + `${sequenceNr} — refusing to recover a state those missing events never produced`,
         persistenceId,
         sequenceNr,
       );
@@ -457,7 +446,7 @@ function assertTrustworthyHistory(
     if (toSequenceNr !== undefined && sequenceNr > toSequenceNr) {
       throw new JournalIntegrityError(
         `[persistence] '${persistenceId}' journal returned sequenceNr=${sequenceNr} past the requested `
-        + `bound of ${toSequenceNr} — refusing to fold events outside the window that was asked for`,
+          + `bound of ${toSequenceNr} — refusing to fold events outside the window that was asked for`,
         persistenceId,
         sequenceNr,
       );

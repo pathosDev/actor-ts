@@ -5,12 +5,7 @@ import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
-import {
-  DistributedPubSubId,
-  Publish,
-  Subscribe,
-  type MediatorMessage,
-} from '../../../../../src/cluster/pubsub/index.js';
+import { DistributedPubSubId, Publish, Subscribe, type MediatorMessage } from '../../../../../src/cluster/pubsub/index.js';
 import { DistributedPubSubOptions } from '../../../../../src/cluster/pubsub/DistributedPubSubOptions.js';
 import { LogLevel, NoopLogger } from '../../../../../src/Logger.js';
 import { TestKit } from '../../../../../src/testkit/TestKit.js';
@@ -68,9 +63,13 @@ async function stopNode(node: Node): Promise<void> {
  */
 async function awaitAnycastReaches(publish: () => void, probe: TestProbe, label: string): Promise<void> {
   await awaitCondition(
-    // The inner wait cannot be a poll: `publish()` is a `tell`, so any delivery
-    // it causes lands in a later turn than the call (#1145).
-    async () => { publish(); await sleep(25); return probe.hasMessage(); },
+    async () => {
+      publish();
+      // The inner wait cannot be a poll: `publish()` is a `tell`, so any delivery
+      // it causes lands in a later turn than the call (#1145).
+      await sleep(25);
+      return probe.hasMessage();
+    },
     { timeoutMs: 8_000, intervalMs: 25, label },
   );
 }
@@ -94,10 +93,11 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
   test('an anycast reaches a subscriber on another node when this one has none', async () => {
     const nodeA = await startNode('ps-anycast-hop', 51601);
     const nodeB = await startNode('ps-anycast-hop', 51602, ['ps-anycast-hop@h:51601']);
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 4_000, intervalMs: 25, label: 'both nodes see a two-member cluster' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 4_000,
+      intervalMs: 25,
+      label: 'both nodes see a two-member cluster',
+    });
 
     const worker = nodeB.kit.createTestProbe();
     nodeB.mediator.tell(new Subscribe('work', worker));
@@ -110,7 +110,8 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
     );
     expect(await worker.expectMessage('task', 1_000));
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
     // `awaitAnycastReaches` waits up to 8 s, which bun's 5 s default cap could
     // never reach — the republish loop's label was unreportable by construction.
   }, 20_000);
@@ -118,10 +119,11 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
   test('local subscribers and a remote node share one rotation', async () => {
     const nodeA = await startNode('ps-anycast-share', 51611);
     const nodeB = await startNode('ps-anycast-share', 51612, ['ps-anycast-share@h:51611']);
-    await awaitCondition(
-      () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-      { timeoutMs: 4_000, intervalMs: 25, label: 'both nodes see a two-member cluster' },
-    );
+    await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+      timeoutMs: 4_000,
+      intervalMs: 25,
+      label: 'both nodes see a two-member cluster',
+    });
 
     const localWorker = nodeA.kit.createTestProbe();
     const remoteWorker = nodeB.kit.createTestProbe();
@@ -148,7 +150,8 @@ describe('DistributedPubSub — anycast across nodes (#155)', () => {
     await localWorker.expectNoMessage(120);
     await remoteWorker.expectNoMessage(120);
 
-    await stopNode(nodeA); await stopNode(nodeB);
+    await stopNode(nodeA);
+    await stopNode(nodeB);
     // Same 8 s `awaitAnycastReaches` budget as above, same reason.
   }, 20_000);
 });

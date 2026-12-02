@@ -59,7 +59,9 @@ describe('InMemorySnapshotStore.loadBefore', () => {
 describe('InMemorySnapshotStore.delete', () => {
   test('drops snapshots up to and including toSeq', async () => {
     const store = new InMemorySnapshotStore();
-    await store.save('p', 1, {}); await store.save('p', 2, {}); await store.save('p', 3, {});
+    await store.save('p', 1, {});
+    await store.save('p', 2, {});
+    await store.save('p', 3, {});
     await store.delete('p', 2);
     const latest = await store.loadLatest('p');
     expect(latest.toNullable()?.sequenceNr).toBe(3);
@@ -105,7 +107,10 @@ describe('InMemorySnapshotStore retention (#493)', () => {
   test('the bound is per persistenceId, not global', async () => {
     const storeOptions = InMemorySnapshotStoreOptions.create().withKeepN(2);
     const store = new InMemorySnapshotStore(storeOptions);
-    for (const seq of [1, 2, 3]) { await store.save('a', seq, { seq }); await store.save('b', seq, { seq }); }
+    for (const seq of [1, 2, 3]) {
+      await store.save('a', seq, { seq });
+      await store.save('b', seq, { seq });
+    }
     expect(await retained(store, 'a')).toBe(2);
     expect(await retained(store, 'b')).toBe(2);
   });

@@ -88,21 +88,34 @@ describe('framework actors on the workers of a mesh (#1564)', () => {
     const nodes = [main, workerA, workerB];
     const stopped = new Set<Node>();
     try {
-      await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 3), { timeoutMs: 8_000, label: 'three members up' });
+      await awaitCondition(() => nodes.every((node) => node.cluster.upMembers().length === 3), {
+        timeoutMs: 8_000,
+        label: 'three members up',
+      });
       expect(main.cluster.isLeader()).toBe(true);
-      expect(main.cluster.leader().map((m) => m.address.toString()).getOrElse('none')).toBe('wm-system@main:1');
+      expect(
+        main.cluster
+          .leader()
+          .map((m) => m.address.toString())
+          .getOrElse('none'),
+      ).toBe('wm-system@main:1');
 
       // The singleton is started on every node, as the API asks; its role
       // keeps it off the leader, because the leader carries no `compute`.
-      const proxies = nodes.map((node) => node.cluster.singleton.start(
-        StartSingletonOptions.create<Where>().withTypeName('reporter').withActor(Reporter).withRole('compute'),
-      ));
+      const proxies = nodes.map((node) =>
+        node.cluster.singleton.start(
+          StartSingletonOptions.create<Where>().withTypeName('reporter').withActor(Reporter).withRole('compute'),
+        ),
+      );
       const homes = await Promise.all(proxies.map((proxy) => proxy.ask<string>({ kind: 'where' }, 8_000)));
       expect(new Set(homes).size).toBe(1);
       expect(homes[0]!.startsWith('wm-system@worker:')).toBe(true);
 
       // The coordinator sits with the leader; sharding answers through it.
-      await awaitCondition(() => nodes.every((node) => node.cluster.sharding.isRegistered('entity')), { timeoutMs: 8_000, label: 'every region registered' });
+      await awaitCondition(() => nodes.every((node) => node.cluster.sharding.isRegistered('entity')), {
+        timeoutMs: 8_000,
+        label: 'every region registered',
+      });
       const before = await workerA.region.ask<string>({ id: 'e-1', kind: 'where' }, 5_000);
       expect(nodes.map((node) => node.address.toString())).toContain(before);
 
@@ -110,8 +123,14 @@ describe('framework actors on the workers of a mesh (#1564)', () => {
       // it, and the regions that remain re-register and keep answering.
       await stopNode(main);
       stopped.add(main);
-      await awaitCondition(() => workerA.cluster.isLeader() && workerB.cluster.upMembers().length === 2, { timeoutMs: 8_000, label: 'worker A leads' });
-      await awaitCondition(() => [workerA, workerB].every((node) => node.cluster.sharding.isRegistered('entity')), { timeoutMs: 8_000, label: 'regions re-registered' });
+      await awaitCondition(() => workerA.cluster.isLeader() && workerB.cluster.upMembers().length === 2, {
+        timeoutMs: 8_000,
+        label: 'worker A leads',
+      });
+      await awaitCondition(() => [workerA, workerB].every((node) => node.cluster.sharding.isRegistered('entity')), {
+        timeoutMs: 8_000,
+        label: 'regions re-registered',
+      });
       const after = await workerB.region.ask<string>({ id: 'e-2', kind: 'where' }, 5_000);
       expect(['wm-system@worker:2', 'wm-system@worker:3']).toContain(after);
       // And the singleton, whose role never included the leader, is still on a worker.

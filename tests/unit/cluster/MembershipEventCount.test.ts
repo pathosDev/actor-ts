@@ -35,10 +35,7 @@ import {
   type ClusterEvent,
   type MemberReachable,
 } from '../../../src/cluster/ClusterEvents.js';
-import type {
-  DowningProvider,
-  SplitBrainResolverOptionsType,
-} from '../../../src/cluster/downing/index.js';
+import type { DowningProvider, SplitBrainResolverOptionsType } from '../../../src/cluster/downing/index.js';
 import type { FailureDetectorLike } from '../../../src/cluster/FailureDetector.js';
 import type { Member } from '../../../src/cluster/Member.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
@@ -92,12 +89,13 @@ function internals(cluster: Cluster): ClusterInternals {
  * node elects itself `up`.
  */
 async function startNode(
-  systemName: string, port: number, downing?: DowningProvider, failureDetectorAutoDown = false,
+  systemName: string,
+  port: number,
+  downing?: DowningProvider,
+  failureDetectorAutoDown = false,
 ): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, SELF_HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   let clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -125,7 +123,10 @@ async function startNode(
  */
 function gossipPeer(cluster: Cluster, peer: NodeAddress, status: MemberStatus, version: number): void {
   internals(cluster).mergeMember(peer, 'up', {
-    address: peer.toJSON(), status, version, roles: [],
+    address: peer.toJSON(),
+    status,
+    version,
+    roles: [],
   });
 }
 
@@ -148,20 +149,22 @@ function detectorTick(cluster: Cluster): void {
  */
 function recordFrom(cluster: Cluster): ClusterEvent[] {
   const announced: ClusterEvent[] = [];
-  cluster.subscribe((event) => { announced.push(event); }, { replayMode: 'snapshot' });
+  cluster.subscribe(
+    (event) => {
+      announced.push(event);
+    },
+    { replayMode: 'snapshot' },
+  );
   announced.length = 0;
   return announced;
 }
 
 /** The event names in arrival order — compared whole, so a count and an order are one assertion. */
-const namesOf = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<string> =>
-  events.map((event) => event.constructor.name);
+const namesOf = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<string> => events.map((event) => event.constructor.name);
 
 /** The statuses the `MemberUnreachable` announcements in a transcript carried. */
 const unreachableStatusesOf = (events: ReadonlyArray<ClusterEvent>): ReadonlyArray<MemberStatus> =>
-  events
-    .filter((event): event is MemberUnreachable => event instanceof MemberUnreachable)
-    .map((event) => event.member.status);
+  events.filter((event): event is MemberUnreachable => event instanceof MemberUnreachable).map((event) => event.member.status);
 
 /** How often the two announcements #1428 is about arrived — the part a counting subscriber sees. */
 const countsOf = (events: ReadonlyArray<ClusterEvent>): { readonly unreachable: number; readonly down: number } => ({
@@ -173,8 +176,16 @@ let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -193,9 +204,7 @@ describe('one membership transition, one announcement (#1428)', () => {
 
     lastHeardFrom(node.cluster, peer, SILENT_PAST_DOWN_MS);
     detectorTick(node.cluster);
-    expect(namesOf(announced)).toEqual([
-      'ReachabilityChanged', 'MemberUnreachable', 'MemberDown', 'MemberRemoved',
-    ]);
+    expect(namesOf(announced)).toEqual(['ReachabilityChanged', 'MemberUnreachable', 'MemberDown', 'MemberRemoved']);
     expect(internals(node.cluster).members.get(peer.toString())?.status).toBe('removed');
   });
 
@@ -227,14 +236,15 @@ describe('one membership transition, one announcement (#1428)', () => {
     // window, which is wall-clock — so keep ticking until it has answered.
     // The sample stays short of `down-after`, so every one of these ticks
     // leaves the peer where the first one put it.
-    await awaitCondition(() => {
-      detectorTick(node.cluster);
-      return internals(node.cluster).members.get(peer.toString())?.status === 'removed';
-    }, { label: 'the provider downed the unreachable peer' });
+    await awaitCondition(
+      () => {
+        detectorTick(node.cluster);
+        return internals(node.cluster).members.get(peer.toString())?.status === 'removed';
+      },
+      { label: 'the provider downed the unreachable peer' },
+    );
 
-    expect(namesOf(announced)).toEqual([
-      'ReachabilityChanged', 'MemberUnreachable', 'MemberDown', 'MemberRemoved',
-    ]);
+    expect(namesOf(announced)).toEqual(['ReachabilityChanged', 'MemberUnreachable', 'MemberDown', 'MemberRemoved']);
   });
 
   test('the operator’s down() announces down once', async () => {
@@ -263,10 +273,13 @@ describe('one membership transition, one announcement (#1428)', () => {
     // a property of dispatch, not of how often a transition is announced.
     const announced = recordFrom(node.cluster);
     const seenByTheDowningListener: ClusterEvent[] = [];
-    node.cluster.subscribe((event) => {
-      seenByTheDowningListener.push(event);
-      if (event instanceof MemberUnreachable) node.cluster.down(event.member.address);
-    }, { replayMode: 'snapshot' });
+    node.cluster.subscribe(
+      (event) => {
+        seenByTheDowningListener.push(event);
+        if (event instanceof MemberUnreachable) node.cluster.down(event.member.address);
+      },
+      { replayMode: 'snapshot' },
+    );
     seenByTheDowningListener.length = 0;
 
     lastHeardFrom(node.cluster, peer, SILENT_BUT_NOT_DOWN_MS);
@@ -289,9 +302,12 @@ describe('one membership transition, one announcement (#1428)', () => {
     const peer = new NodeAddress('count-behind-a-leaver', FOLLOWER_HOST, 14_386);
     gossipPeer(node.cluster, peer, 'up', 1);
     let leave: (() => void) | null = null;
-    leave = node.cluster.subscribe((event) => {
-      if (event instanceof MemberUnreachable) leave?.();
-    }, { replayMode: 'snapshot' });
+    leave = node.cluster.subscribe(
+      (event) => {
+        if (event instanceof MemberUnreachable) leave?.();
+      },
+      { replayMode: 'snapshot' },
+    );
     const announced = recordFrom(node.cluster);
 
     lastHeardFrom(node.cluster, peer, SILENT_BUT_NOT_DOWN_MS);
@@ -338,9 +354,7 @@ describe('a downed leader: MemberDown is announced before LeaderChanged, and onl
     lastHeardFrom(node.cluster, leader, SILENT_PAST_DOWN_MS);
     detectorTick(node.cluster);
 
-    expect(namesOf(announced)).toEqual([
-      'ReachabilityChanged', 'MemberDown', 'LeaderChanged', 'MemberRemoved',
-    ]);
+    expect(namesOf(announced)).toEqual(['ReachabilityChanged', 'MemberDown', 'LeaderChanged', 'MemberRemoved']);
   });
 
   test('the operator’s down()', async () => {
@@ -387,12 +401,14 @@ describe('what the dedupe deliberately leaves alone (#1428)', () => {
     const announced = recordFrom(node.cluster);
 
     internals(node.cluster).onHeartbeat(peer, {
-      kind: 'heartbeat', from: peer.toJSON(), seq: 1, ts: Date.now(),
+      kind: 'heartbeat',
+      from: peer.toJSON(),
+      seq: 1,
+      ts: Date.now(),
     });
 
     expect(namesOf(announced)).toEqual(['MemberUp', 'MemberReachable']);
-    expect(announced.map((event) => (event as MemberUp | MemberReachable).member.status))
-      .toEqual(['up', 'up']);
+    expect(announced.map((event) => (event as MemberUp | MemberReachable).member.status)).toEqual(['up', 'up']);
   });
 
   test('a listener that downs a recovered peer on MemberUp is not then told it is reachable', async () => {
@@ -413,12 +429,18 @@ describe('what the dedupe deliberately leaves alone (#1428)', () => {
     // synchronous and depth-first, so this recorder hears the outer `MemberUp`
     // before the nested removal the listener behind it causes.
     const announced = recordFrom(node.cluster);
-    node.cluster.subscribe((event) => {
-      if (event instanceof MemberUp && event.member.address.equals(peer)) node.cluster.down(peer);
-    }, { replayMode: 'snapshot' });
+    node.cluster.subscribe(
+      (event) => {
+        if (event instanceof MemberUp && event.member.address.equals(peer)) node.cluster.down(peer);
+      },
+      { replayMode: 'snapshot' },
+    );
 
     internals(node.cluster).onHeartbeat(peer, {
-      kind: 'heartbeat', from: peer.toJSON(), seq: 1, ts: Date.now(),
+      kind: 'heartbeat',
+      from: peer.toJSON(),
+      seq: 1,
+      ts: Date.now(),
     });
 
     expect(namesOf(announced)).toEqual(['MemberUp', 'MemberDown', 'MemberRemoved']);

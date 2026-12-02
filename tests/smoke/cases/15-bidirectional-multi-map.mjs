@@ -30,15 +30,22 @@ export async function run({ actorTs, loadEntry }) {
   const { BidirectionalMultiMap } = actorTs;
   const { JsonSerializer, CborSerializer } = await loadEntry('serialization');
 
-  const source = new BidirectionalMultiMap([['news', 'ada'], ['news', 'grace'], ['sport', 'ada']]);
+  const source = new BidirectionalMultiMap([
+    ['news', 'ada'],
+    ['news', 'grace'],
+    ['sport', 'ada'],
+  ]);
 
-  for (const [label, serializer] of [['json', new JsonSerializer()], ['cbor', new CborSerializer()]]) {
+  for (const [label, serializer] of [
+    ['json', new JsonSerializer()],
+    ['cbor', new CborSerializer()],
+  ]) {
     const restored = serializer.fromBinary(serializer.toBinary(source), serializer.manifest(source));
 
     if (!(restored instanceof BidirectionalMultiMap)) {
       throw new Error(
         `${label}: round-trip lost the class: got ${restored?.constructor?.name ?? typeof restored} — `
-        + 'the instanceof check in the codec did not match, so the tag was never emitted',
+          + 'the instanceof check in the codec did not match, so the tag was never emitted',
       );
     }
     if (restored.size !== 3) throw new Error(`${label}: size ${restored.size} !== 3`);
@@ -55,7 +62,7 @@ export async function run({ actorTs, loadEntry }) {
     if (restored.leftSize !== 2 || restored.rightSize !== 2) {
       throw new Error(
         `${label}: participant counts came back as `
-        + `leftSize=${restored.leftSize} rightSize=${restored.rightSize}, expected 2 and 2`,
+          + `leftSize=${restored.leftSize} rightSize=${restored.rightSize}, expected 2 and 2`,
       );
     }
 
@@ -76,7 +83,7 @@ export async function run({ actorTs, loadEntry }) {
     if (restored.leftSize !== 1 || restored.rightSize !== 1) {
       throw new Error(
         `${label}: pruning left the counts stale: `
-        + `leftSize=${restored.leftSize} rightSize=${restored.rightSize}, expected 1 and 1`,
+          + `leftSize=${restored.leftSize} rightSize=${restored.rightSize}, expected 1 and 1`,
       );
     }
   }

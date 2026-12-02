@@ -25,11 +25,7 @@ describe('resolveCompression / resolveEncryption', () => {
   });
 
   test('resolver returning undefined falls back', () => {
-    const result = resolveCompression(
-      () => undefined,
-      'whatever',
-      { algorithm: 'gzip' },
-    );
+    const result = resolveCompression(() => undefined, 'whatever', { algorithm: 'gzip' });
     expect(result).toEqual({ algorithm: 'gzip' });
   });
 
@@ -48,8 +44,8 @@ describe('compressionByPrefix / encryptionByPrefix', () => {
   test('compressionByPrefix uses longest-prefix-match and falls back to default', () => {
     const result = compressionByPrefix({
       default: { algorithm: 'gzip' },
-      'big/':       { algorithm: 'zstd' },
-      'big/short/': { algorithm: 'none' },     // longer prefix wins
+      'big/': { algorithm: 'zstd' },
+      'big/short/': { algorithm: 'none' }, // longer prefix wins
     });
     expect(result('big/short/x')).toEqual({ algorithm: 'none' });
     expect(result('big/long-thing')).toEqual({ algorithm: 'zstd' });
@@ -66,11 +62,11 @@ describe('compressionByPrefix / encryptionByPrefix', () => {
     const big = new Uint8Array(32).fill(2);
     const result = encryptionByPrefix({
       default: { mode: 'sse-s3' },
-      'tenant-acme/':    { mode: 'client-aes256-gcm', masterKey: acme, info },
+      'tenant-acme/': { mode: 'client-aes256-gcm', masterKey: acme, info },
       'tenant-bigcorp/': { mode: 'client-aes256-gcm', masterKey: big, info },
     });
     const acmeRes = result('tenant-acme/order-1');
-    const bigRes  = result('tenant-bigcorp/x');
+    const bigRes = result('tenant-bigcorp/x');
     const otherRes = result('public/y');
     expect(acmeRes?.mode).toBe('client-aes256-gcm');
     expect(bigRes?.mode).toBe('client-aes256-gcm');

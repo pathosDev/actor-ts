@@ -7,13 +7,12 @@ import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions, type ClusterOptionsBuilder } from '../../../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
 import { JournalRememberEntitiesStore } from '../../../../../src/cluster/sharding/RememberEntitiesStore.js';
-import { StartShardingOptions, type StartShardingOptionsBuilder } from '../../../../../src/cluster/sharding/StartShardingOptions.js';
-import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import {
-  InMemoryJournal,
-  PersistenceExtensionId,
-  StorageLocalityError,
-} from '../../../../../src/persistence/index.js';
+  StartShardingOptions,
+  type StartShardingOptionsBuilder,
+} from '../../../../../src/cluster/sharding/StartShardingOptions.js';
+import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
+import { InMemoryJournal, PersistenceExtensionId, StorageLocalityError } from '../../../../../src/persistence/index.js';
 import { awaitCondition } from '../../../../util/AwaitCondition.js';
 import { RecordingLogger, type RecordedLog } from '../../../../util/RecordingLogger.js';
 
@@ -37,7 +36,9 @@ type PingCommand = { readonly kind: 'ping'; readonly id: string };
 type Command = PingCommand;
 
 class EntityActor extends Actor<Command> {
-  override onReceive(_message: Command): void { /* the guard fires before any entity exists */ }
+  override onReceive(_message: Command): void {
+    /* the guard fires before any entity exists */
+  }
 }
 
 function loggingSystem(name: string): { system: ActorSystem; log: RecordingLogger } {
@@ -70,9 +71,7 @@ function nodeLocalRecords(log: RecordingLogger): RecordedLog[] {
 describe('rememberEntities auto-wiring over a node-local journal', () => {
   test('a cluster expecting remote peers refuses to start the region', async () => {
     const { system } = loggingSystem('re-guard-refuse');
-    const seeded = clusterOptions('re-guard-refuse', 56_301)
-      .withSeeds(['re-guard-refuse@h:56302'])
-      .withSeedRetryIntervalMs(100);
+    const seeded = clusterOptions('re-guard-refuse', 56_301).withSeeds(['re-guard-refuse@h:56302']).withSeedRetryIntervalMs(100);
     const cluster = await Cluster.join(system, seeded);
     try {
       const start = (): unknown => cluster.sharding.start<Command>(rememberingSharding('carts'));
@@ -89,7 +88,7 @@ describe('rememberEntities auto-wiring over a node-local journal', () => {
     }
   });
 
-  test('an explicit store is the user\'s own wiring and passes', async () => {
+  test("an explicit store is the user's own wiring and passes", async () => {
     const { system } = loggingSystem('re-guard-explicit');
     const seeded = clusterOptions('re-guard-explicit', 56_311)
       .withSeeds(['re-guard-explicit@h:56312'])
@@ -108,9 +107,7 @@ describe('rememberEntities auto-wiring over a node-local journal', () => {
 
   test('rememberEntitiesStore: null keeps the registry in memory and passes', async () => {
     const { system } = loggingSystem('re-guard-null');
-    const seeded = clusterOptions('re-guard-null', 56_321)
-      .withSeeds(['re-guard-null@h:56322'])
-      .withSeedRetryIntervalMs(100);
+    const seeded = clusterOptions('re-guard-null', 56_321).withSeeds(['re-guard-null@h:56322']).withSeedRetryIntervalMs(100);
     const cluster = await Cluster.join(system, seeded);
     try {
       const options = rememberingSharding('carts').withRememberEntitiesStore(null);
@@ -127,9 +124,7 @@ describe('rememberEntities auto-wiring over a node-local journal', () => {
     const journal = new InMemoryJournal();
     journal.storageLocality = 'shared';
     system.extension(PersistenceExtensionId).setJournal(journal);
-    const seeded = clusterOptions('re-guard-shared', 56_331)
-      .withSeeds(['re-guard-shared@h:56332'])
-      .withSeedRetryIntervalMs(100);
+    const seeded = clusterOptions('re-guard-shared', 56_331).withSeeds(['re-guard-shared@h:56332']).withSeedRetryIntervalMs(100);
     const cluster = await Cluster.join(system, seeded);
     try {
       expect(() => cluster.sharding.start<Command>(rememberingSharding('carts'))).not.toThrow();
@@ -151,10 +146,7 @@ describe('rememberEntities auto-wiring over a node-local journal', () => {
       expect(() => nodeA.sharding.start<Command>(rememberingSharding('carts'))).not.toThrow();
       expect(nodeLocalRecords(logA)).toEqual([]);
 
-      nodeB = await Cluster.join(
-        systemB,
-        clusterOptions('re-guard-late', 56_342).withSeeds(['re-guard-late@h:56341']),
-      );
+      nodeB = await Cluster.join(systemB, clusterOptions('re-guard-late', 56_342).withSeeds(['re-guard-late@h:56341']));
 
       await awaitCondition(() => nodeLocalRecords(logA).length === 1, {
         timeoutMs: 4_000,

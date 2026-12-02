@@ -29,10 +29,7 @@
  *     response to the user opening a DM "room" for the first time.
  */
 import { match } from 'ts-pattern';
-import {
-  Actor,
-  type ActorRef,
-} from '../../../../src/index.js';
+import { Actor, type ActorRef } from '../../../../src/index.js';
 import { DistributedPubSubId } from '../../../../src/cluster/pubsub/index.js';
 import { Publish, Subscribe, Unsubscribe } from '../../../../src/cluster/pubsub/Messages.js';
 import {
@@ -66,30 +63,19 @@ import {
   type RoomBroadcast,
   type TypingBroadcast,
 } from './ChatRoomActor.js';
-import type {
-  ChatRoomDirectoryCommand,
-  RoomAdded,
-  RoomRemoved,
-  RoomsChanged,
-} from './ChatRoomDirectoryActor.js';
+import type { ChatRoomDirectoryCommand, RoomAdded, RoomRemoved, RoomsChanged } from './ChatRoomDirectoryActor.js';
 import type {
   DirectMessageBroadcast,
   DirectMessageChannelCommand,
   DirectMessageHistoryReply,
 } from './DirectMessageChannelActor.js';
-import type {
-  OnlineUsersCommand,
-  UsersChanged,
-} from './OnlineUsersActor.js';
-import type {
-  ReadReceiptsCommand,
-  ReceiptsChanged,
-} from './ReadReceiptsActor.js';
+import type { OnlineUsersCommand, UsersChanged } from './OnlineUsersActor.js';
+import type { ReadReceiptsCommand, ReceiptsChanged } from './ReadReceiptsActor.js';
 
 /* --------------------------- mailbox shape --------------------------- */
 
 /** Text frame from the route-attached listener. */
-export type TextFrame   = { readonly kind: 'text';   readonly data: string };
+export type TextFrame = { readonly kind: 'text'; readonly data: string };
 /** Binary frame from the route-attached listener. */
 export type BinaryFrame = { readonly kind: 'binary'; readonly data: Uint8Array };
 
@@ -186,14 +172,16 @@ export class UserSessionActor extends Actor<SessionMessage> {
       // And leave our DM inbox topic.  PubSub gossip eventually drops
       // the subscription when the actor dies, but doing it explicitly
       // shortens the window where DMs are queued for a dead inbox.
-      this.deps.mediator.tell(
-        new Unsubscribe(directMessageInboxTopic(this.username), this.self as ActorRef),
-      );
+      this.deps.mediator.tell(new Unsubscribe(directMessageInboxTopic(this.username), this.self as ActorRef));
     }
     this.joinedRooms.clear();
     this.directMessageHistoryAskedRooms.clear();
     // Idempotent close — the hub / framework may have already done it.
-    try { this.deps.connection.close(); } catch { /* already closed */ }
+    try {
+      this.deps.connection.close();
+    } catch {
+      /* already closed */
+    }
   }
 
   /**
@@ -214,10 +202,10 @@ export class UserSessionActor extends Actor<SessionMessage> {
       .with({ kind: 'HistoryReply' }, (m) => this.onHistoryReply(m))
       .with({ kind: 'UsersChanged' }, (m) => this.onUsersChanged(m))
       .with({ kind: 'RoomsChanged' }, (m) => this.onRoomsChanged(m))
-      .with({ kind: 'RoomAdded' },    (m) => this.onRoomAdded(m))
-      .with({ kind: 'RoomRemoved' },  (m) => this.onRoomRemoved(m))
-      .with({ kind: 'DirectMessageBroadcast' },     (m) => this.onDirectMessageBroadcast(m))
-      .with({ kind: 'DirectMessageHistoryReply' },  (m) => this.onDirectMessageHistoryReply(m))
+      .with({ kind: 'RoomAdded' }, (m) => this.onRoomAdded(m))
+      .with({ kind: 'RoomRemoved' }, (m) => this.onRoomRemoved(m))
+      .with({ kind: 'DirectMessageBroadcast' }, (m) => this.onDirectMessageBroadcast(m))
+      .with({ kind: 'DirectMessageHistoryReply' }, (m) => this.onDirectMessageHistoryReply(m))
       .with({ kind: 'TypingBroadcast' }, (m) => this.onTypingBroadcast(m))
       .with({ kind: 'ReceiptsChanged' }, (m) => this.onReceiptsChanged(m))
       .exhaustive();
@@ -312,9 +300,7 @@ export class UserSessionActor extends Actor<SessionMessage> {
     // user — incoming OR outgoing — arrives on this topic, so a
     // single subscription covers every DM conversation we ever take
     // part in.  No per-channel subscription bookkeeping needed.
-    this.deps.mediator.tell(
-      new Subscribe(directMessageInboxTopic(username), this.self as ActorRef),
-    );
+    this.deps.mediator.tell(new Subscribe(directMessageInboxTopic(username), this.self as ActorRef));
     this.sendServer({ kind: 'rooms', rooms: [...DEFAULT_ROOMS] });
     // Auto-join every default room for presence + live messages, but
     // only fetch history for the room we're switching into first
@@ -455,9 +441,7 @@ export class UserSessionActor extends Actor<SessionMessage> {
     // pair-id key, not the per-user virtual `@<other>` room.
     // Both participants then see the same DD entry and can
     // render receipts symmetrically.
-    const key = isDirectMessageRoomName(m.room)
-      ? this.directMessageReceiptsKey(m.room)
-      : m.room;
+    const key = isDirectMessageRoomName(m.room) ? this.directMessageReceiptsKey(m.room) : m.room;
     if (key === null) return;
     this.deps.readReceipts.tell({
       kind: 'Update',
@@ -755,9 +739,7 @@ export class UserSessionActor extends Actor<SessionMessage> {
     this.joinedRooms.add(room);
 
     // Subscribe ourselves to the room's pubsub topic.
-    this.deps.mediator.tell(
-      new Subscribe(chatRoomTopic(room), this.self as ActorRef),
-    );
+    this.deps.mediator.tell(new Subscribe(chatRoomTopic(room), this.self as ActorRef));
 
     // Track presence in DistributedData + listen for changes.
     this.deps.onlineUsers.tell({
@@ -787,9 +769,7 @@ export class UserSessionActor extends Actor<SessionMessage> {
 
   private leaveRoom(room: RoomName): void {
     if (!this.joinedRooms.delete(room)) return;
-    this.deps.mediator.tell(
-      new Unsubscribe(chatRoomTopic(room), this.self as ActorRef),
-    );
+    this.deps.mediator.tell(new Unsubscribe(chatRoomTopic(room), this.self as ActorRef));
     this.deps.onlineUsers.tell({
       kind: 'Unsubscribe',
       room,

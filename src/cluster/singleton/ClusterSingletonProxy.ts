@@ -83,7 +83,9 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
     // letters name the proxy somewhere plausible, alongside the manager it
     // fronts.
     this.path = new ActorPath('', null, cluster.system.name)
-      .child('system').child('cluster').child('singleton')
+      .child('system')
+      .child('cluster')
+      .child('singleton')
       .child(singletonProxyName(key.typeName));
     this.unsubscribe = cluster.subscribe((evt) =>
       match(evt)
@@ -116,7 +118,9 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
     return this.cluster.system._defaultAskTimeoutMs;
   }
 
-  override _virtualScheduler(): Scheduler | null { return this.cluster.system._virtualScheduler; }
+  override _virtualScheduler(): Scheduler | null {
+    return this.cluster.system._virtualScheduler;
+  }
 
   /**
    * Hold a message until a host appears — but only up to `bufferSize`.
@@ -144,9 +148,9 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
         this.warnedBufferFull = true;
         this.cluster.system.log.warn(
           `singleton '${this.key.typeName}': no node is hosting it and the proxy buffer is full `
-          + `(${this.bufferSize}) — dropping to dead letters until a host appears.  Raise the cap `
-          + 'with `StartSingletonOptions.withBufferSize(n)` if this is a long election, or check '
-          + 'why the cluster has no host.',
+            + `(${this.bufferSize}) — dropping to dead letters until a host appears.  Raise the cap `
+            + 'with `StartSingletonOptions.withBufferSize(n)` if this is a long election, or check '
+            + 'why the cluster has no host.',
         );
       }
       this.cluster.system.deadLetters.tell(new DeadLetter(message, sender, this));
@@ -164,7 +168,7 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
   override stop(): void {
     this.cluster.system.log.warn(
       `singleton '${this.key.typeName}': stop() on the ref is a no-op — `
-      + 'use `cluster.singleton.stop(key)` to take this node out of rotation',
+        + 'use `cluster.singleton.stop(key)` to take this node out of rotation',
     );
   }
 
@@ -208,7 +212,7 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
     if (origin === this.roleOrigin) {
       this.cluster.system.log.warn(
         `singleton '${this.key.typeName}': already addressed with role '${this.role}', `
-        + `ignoring conflicting role '${role}' — one singleton cannot be restricted to two roles`,
+          + `ignoring conflicting role '${role}' — one singleton cannot be restricted to two roles`,
       );
       return;
     }
@@ -241,7 +245,9 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
   }
 
   /** True if at least one message is currently buffered. */
-  hasPending(): boolean { return this.buffer.length > 0; }
+  hasPending(): boolean {
+    return this.buffer.length > 0;
+  }
 
   private deliver(message: TCommand, hostAddress: NodeAddress, sender: ActorRef | null): void {
     if (!hostAddress.equals(this.cluster.selfAddress)) {
@@ -284,13 +290,11 @@ export class ClusterSingletonProxy<TCommand> extends ActorRef<TCommand> {
   private onMissingHost(message: TCommand, sender: ActorRef | null): void {
     if (!this.warnedMissingHost) {
       this.warnedMissingHost = true;
-      const scope = this.role === undefined
-        ? 'every node that may become leader'
-        : `every node carrying role '${this.role}'`;
+      const scope = this.role === undefined ? 'every node that may become leader' : `every node carrying role '${this.role}'`;
       this.cluster.system.log.warn(
         `singleton '${this.key.typeName}': this node is the elected host but never called `
-        + '`cluster.singleton.start(...)`, so no node is hosting the singleton and messages are '
-        + `dead-lettering — a ref() proxy cannot host.  Call start() on ${scope}.`,
+          + '`cluster.singleton.start(...)`, so no node is hosting the singleton and messages are '
+          + `dead-lettering — a ref() proxy cannot host.  Call start() on ${scope}.`,
       );
     }
     this.cluster.system.deadLetters.tell(new DeadLetter(message, sender, this));

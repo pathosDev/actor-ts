@@ -57,28 +57,31 @@ afterEach(async () => {
 });
 
 function startSystem(name: string): ActorSystem {
-  const system = ActorSystem.create(
-    name,
-    ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off),
-  );
+  const system = ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
   systems.push(system);
   return system;
 }
 
 /** Handles nothing in particular — the mailbox is the unit under test. */
 class Sink extends Actor<unknown> {
-  override onReceive(): void { /* whatever survived the bound is ignored */ }
+  override onReceive(): void {
+    /* whatever survived the bound is ignored */
+  }
 }
 
 type Ranked = { readonly kind: 'ranked'; readonly rank: number };
 
 class RankedSink extends Actor<Ranked> {
-  override onReceive(): void { /* as above */ }
+  override onReceive(): void {
+    /* as above */
+  }
 }
 
 /** Somebody to be the `sender` on the tells, so the letter has one to keep. */
 class Bystander extends Actor<unknown> {
-  override onReceive(): void { /* never told anything */ }
+  override onReceive(): void {
+    /* never told anything */
+  }
 }
 
 type Capture = {
@@ -101,7 +104,9 @@ async function captureDeadLetters(system: ActorSystem): Promise<Capture> {
       this.system.eventStream.subscribe(this.self, DeadLetter);
       subscribed.value = true;
     }
-    override onReceive(letter: DeadLetter): void { letters.push(letter); }
+    override onReceive(letter: DeadLetter): void {
+      letters.push(letter);
+    }
   }
   system.spawn(Listener, 'dead-letter-listener');
   await awaitCondition(() => subscribed.value, {
@@ -121,8 +126,7 @@ async function captureDeadLetters(system: ActorSystem): Promise<Capture> {
 }
 
 /** The burst payloads, minus the fence — what the drops actually produced. */
-const dropped = (capture: Capture): unknown[] =>
-  capture.letters.filter((l) => l.message !== FENCE).map((l) => l.message);
+const dropped = (capture: Capture): unknown[] => capture.letters.filter((l) => l.message !== FENCE).map((l) => l.message);
 
 describe('mailbox drops become dead letters when asked (#773)', () => {
   test('drop-head dead-letters the evicted message, with its sender', async () => {
@@ -130,9 +134,13 @@ describe('mailbox drops become dead letters when asked (#773)', () => {
     const capture = await captureDeadLetters(system);
     const bystander = system.spawn(Bystander, 'bystander');
 
-    const sink = system.spawn(Sink, 'sink', ActorOptions.create<unknown>().withMailbox(
-      () => new BoundedMailbox({ capacity: 2, overflow: 'drop-head', deadLetterDrops: true }),
-    ));
+    const sink = system.spawn(
+      Sink,
+      'sink',
+      ActorOptions.create<unknown>().withMailbox(
+        () => new BoundedMailbox({ capacity: 2, overflow: 'drop-head', deadLetterDrops: true }),
+      ),
+    );
     // 1 and 2 fill the bound; 3 evicts 1, 4 evicts 2, 5 evicts 3.  The letters
     // therefore name the *queued* messages that lost their place — not the
     // arrivals, which is the whole reason the seam hands over the removed
@@ -150,9 +158,13 @@ describe('mailbox drops become dead letters when asked (#773)', () => {
     const system = startSystem('773-bounded-drop-new');
     const capture = await captureDeadLetters(system);
 
-    const sink = system.spawn(Sink, 'sink', ActorOptions.create<unknown>().withMailbox(
-      () => new BoundedMailbox({ capacity: 2, overflow: 'drop-new', deadLetterDrops: true }),
-    ));
+    const sink = system.spawn(
+      Sink,
+      'sink',
+      ActorOptions.create<unknown>().withMailbox(
+        () => new BoundedMailbox({ capacity: 2, overflow: 'drop-new', deadLetterDrops: true }),
+      ),
+    );
     for (const n of [1, 2, 3, 4, 5]) sink.tell(n);
     await capture.settle();
 
@@ -165,7 +177,9 @@ describe('mailbox drops become dead letters when asked (#773)', () => {
 
     const mailbox = new BoundedMailbox({ capacity: 2, overflow: 'drop-new' });
     const sink = system.spawn(
-      Sink, 'sink', ActorOptions.create<unknown>().withMailbox(() => mailbox),
+      Sink,
+      'sink',
+      ActorOptions.create<unknown>().withMailbox(() => mailbox),
     );
     for (const n of [1, 2, 3, 4, 5]) sink.tell(n);
     await capture.settle();
@@ -186,9 +200,13 @@ describe('mailbox drops become dead letters when asked (#773)', () => {
     expect(system._metricsRegistry).toBeNull();
     const capture = await captureDeadLetters(system);
 
-    const sink = system.spawn(Sink, 'sink', ActorOptions.create<unknown>().withMailbox(
-      () => new BoundedMailbox({ capacity: 1, overflow: 'drop-new', deadLetterDrops: true }),
-    ));
+    const sink = system.spawn(
+      Sink,
+      'sink',
+      ActorOptions.create<unknown>().withMailbox(
+        () => new BoundedMailbox({ capacity: 1, overflow: 'drop-new', deadLetterDrops: true }),
+      ),
+    );
     for (const n of [1, 2, 3]) sink.tell(n);
     await capture.settle();
 
@@ -201,16 +219,24 @@ describe('mailbox drops become dead letters when asked (#773)', () => {
     system.extension(MetricsExtensionId).enable();
     const capture = await captureDeadLetters(system);
 
-    const sink = system.spawn(Sink, 'sink', ActorOptions.create<unknown>().withMailbox(
-      () => new BoundedMailbox({ capacity: 1, overflow: 'drop-new', deadLetterDrops: true }),
-    ));
+    const sink = system.spawn(
+      Sink,
+      'sink',
+      ActorOptions.create<unknown>().withMailbox(
+        () => new BoundedMailbox({ capacity: 1, overflow: 'drop-new', deadLetterDrops: true }),
+      ),
+    );
     for (const n of [1, 2, 3]) sink.tell(n);
     await capture.settle();
 
     expect(dropped(capture)).toEqual([2, 3]);
     await awaitCondition(
-      () => system.extension(MetricsExtensionId).get().collect()
-        .some((s) => s.name === 'actor_mailbox_dropped_total' && s.value === 2),
+      () =>
+        system
+          .extension(MetricsExtensionId)
+          .get()
+          .collect()
+          .some((s) => s.name === 'actor_mailbox_dropped_total' && s.value === 2),
       { timeoutMs: 4_000, label: 'the drop counter reached 2' },
     );
   });
@@ -219,14 +245,19 @@ describe('mailbox drops become dead letters when asked (#773)', () => {
     const system = startSystem('773-priority');
     const capture = await captureDeadLetters(system);
 
-    const sink = system.spawn(RankedSink, 'sink', ActorOptions.create<Ranked>().withMailbox(
-      () => new PriorityMailbox<Ranked>({
-        priorityFor: (m) => m.rank,
-        capacity: 2,
-        overflow: 'drop-lowest-priority',
-        deadLetterDrops: true,
-      }),
-    ));
+    const sink = system.spawn(
+      RankedSink,
+      'sink',
+      ActorOptions.create<Ranked>().withMailbox(
+        () =>
+          new PriorityMailbox<Ranked>({
+            priorityFor: (m) => m.rank,
+            capacity: 2,
+            overflow: 'drop-lowest-priority',
+            deadLetterDrops: true,
+          }),
+      ),
+    );
     const ranked = (rank: number): Ranked => ({ kind: 'ranked', rank });
     // 9 and 8 fill the bound.  rank 1 outranks both, so the queued 9 is shed
     // (`drop-head`); rank 2 then displaces the queued 8.  rank 100 ranks below
@@ -316,8 +347,7 @@ describe('the drop seam carries the envelope (#773)', () => {
     });
     mailbox.observeDrops((reason, envelope) => seen.push([reason, envelope.message]));
 
-    const notification = (label: string): Envelope<string> =>
-      ({ message: label, sender: null, undroppable: true });
+    const notification = (label: string): Envelope<string> => ({ message: label, sender: null, undroppable: true });
     mailbox.enqueueSignal(notification('death-first'));
     // At capacity, and the arrival may not be dropped either.
     mailbox.enqueue(notification('death-second'));
@@ -327,8 +357,7 @@ describe('the drop seam carries the envelope (#773)', () => {
     // Both are still queued, which is what makes the absence above a
     // correctness claim rather than a coincidence: the unguarded version
     // reports `death-second` as lost while handing it to the actor.
-    expect(mailbox.drainUser().map((envelope) => envelope.message))
-      .toEqual(['death-first', 'death-second']);
+    expect(mailbox.drainUser().map((envelope) => envelope.message)).toEqual(['death-first', 'death-second']);
   });
 });
 
@@ -354,9 +383,13 @@ describe('a mailbox-drop letter carries what the envelope was attributed to (#77
     // `LogContext.get()` off the sender's live scope instead of copying the
     // envelope's own would produce the right answer by coincidence.  Here the
     // evicted message is an older one whose context is long out of scope.
-    const sink = system.spawn(Sink, 'sink', ActorOptions.create<unknown>().withMailbox(
-      () => new BoundedMailbox({ capacity: 2, overflow: 'drop-head', deadLetterDrops: true }),
-    ));
+    const sink = system.spawn(
+      Sink,
+      'sink',
+      ActorOptions.create<unknown>().withMailbox(
+        () => new BoundedMailbox({ capacity: 2, overflow: 'drop-head', deadLetterDrops: true }),
+      ),
+    );
     // Each send under its own context, so a letter that carried the wrong one
     // — or the same one for every drop — is visible rather than plausible.
     for (const n of [1, 2, 3, 4]) {
@@ -367,10 +400,7 @@ describe('a mailbox-drop letter carries what the envelope was attributed to (#77
     // 1 and 2 fill the bound; 3 evicts 1 and 4 evicts 2.
     const lost = capture.letters.filter((l) => l.message !== FENCE);
     expect(lost.map((l) => l.message)).toEqual([1, 2]);
-    expect(lost.map((l) => l.attribution.context)).toEqual([
-      { requestId: 'request-1' },
-      { requestId: 'request-2' },
-    ]);
+    expect(lost.map((l) => l.attribution.context)).toEqual([{ requestId: 'request-1' }, { requestId: 'request-2' }]);
   });
 
   test('the span context in force at tell time rides along', async () => {
@@ -379,9 +409,13 @@ describe('a mailbox-drop letter carries what the envelope was attributed to (#77
     system.extension(TracingExtensionId).enable(tracer);
     const capture = await captureDeadLetters(system);
 
-    const sink = system.spawn(Sink, 'sink', ActorOptions.create<unknown>().withMailbox(
-      () => new BoundedMailbox({ capacity: 1, overflow: 'drop-head', deadLetterDrops: true }),
-    ));
+    const sink = system.spawn(
+      Sink,
+      'sink',
+      ActorOptions.create<unknown>().withMailbox(
+        () => new BoundedMailbox({ capacity: 1, overflow: 'drop-head', deadLetterDrops: true }),
+      ),
+    );
     // Two unrelated requests, and the second is what evicts the first — so a
     // drop site that read the *live* active span rather than the envelope's
     // would name `second` on a letter about `first`.  Under one span, or under
@@ -413,9 +447,13 @@ describe('a mailbox-drop letter carries what the envelope was attributed to (#77
     const system = startSystem('773-attribution-absent');
     const capture = await captureDeadLetters(system);
 
-    const sink = system.spawn(Sink, 'sink', ActorOptions.create<unknown>().withMailbox(
-      () => new BoundedMailbox({ capacity: 1, overflow: 'drop-new', deadLetterDrops: true }),
-    ));
+    const sink = system.spawn(
+      Sink,
+      'sink',
+      ActorOptions.create<unknown>().withMailbox(
+        () => new BoundedMailbox({ capacity: 1, overflow: 'drop-new', deadLetterDrops: true }),
+      ),
+    );
     for (const n of [1, 2]) sink.tell(n);
     await capture.settle();
 
@@ -483,14 +521,14 @@ describe('the deadLetterDrops JSDoc describes the letter it produces — #1509',
     const open = source.lastIndexOf('/**', at);
     expect(open).toBeGreaterThan(-1);
     const close = source.indexOf('*/', open);
-    return source.slice(open, close).replace(/^\s*\*\s?/gm, ' ').replace(/\s+/g, ' ');
+    return source
+      .slice(open, close)
+      .replace(/^\s*\*\s?/gm, ' ')
+      .replace(/\s+/g, ' ');
   };
 
   test('it names the attribution, which is the part that is its own', () => {
-    const source = readFileSync(
-      join(import.meta.dir, '..', '..', '..', 'src', 'mailbox', 'BoundedMailboxOptions.ts'),
-      'utf8',
-    );
+    const source = readFileSync(join(import.meta.dir, '..', '..', '..', 'src', 'mailbox', 'BoundedMailboxOptions.ts'), 'utf8');
     const jsDoc = jsDocAbove(source, 'readonly deadLetterDrops?: boolean;');
 
     // The identifier, not a phrase: it is the name on the letter, it is
@@ -509,19 +547,15 @@ describe('the deadLetterDrops JSDoc describes the letter it produces — #1509',
     expect(start).toBeGreaterThan(-1);
     const end = source.indexOf(terminator, start);
     expect(end).toBeGreaterThan(start);
-    return source.slice(start, end).replace(/^\s*\/\/\s?/gm, ' ').replace(/\s+/g, ' ');
+    return source
+      .slice(start, end)
+      .replace(/^\s*\/\/\s?/gm, ' ')
+      .replace(/\s+/g, ' ');
   };
 
   test("shedLeastImportant's guard names a route that can still reach it", () => {
-    const source = readFileSync(
-      join(import.meta.dir, '..', '..', '..', 'src', 'mailbox', 'PriorityMailbox.ts'),
-      'utf8',
-    );
-    const clause = commentBefore(
-      source,
-      'Undefined only when every entry',
-      'if (shed !== undefined)',
-    );
+    const source = readFileSync(join(import.meta.dir, '..', '..', '..', 'src', 'mailbox', 'PriorityMailbox.ts'), 'utf8');
+    const clause = commentBefore(source, 'Undefined only when every entry', 'if (shed !== undefined)');
 
     // The clause used to attribute the all-undroppable state to a stash
     // replay, and that was true when it was written — `prependUser` then

@@ -41,7 +41,10 @@ const BINARY_AND_RICH = {
   kind: 'attachment',
   bytes: new Uint8Array(16 * 1_024).map((_unused, index) => index % 251),
   createdAt: new Date(1_700_000_000_000),
-  headers: new Map<string, string>([['content-type', 'application/octet-stream'], ['x-trace', 'abc123']]),
+  headers: new Map<string, string>([
+    ['content-type', 'application/octet-stream'],
+    ['x-trace', 'abc123'],
+  ]),
   size: 2n ** 70n,
 };
 
@@ -66,13 +69,17 @@ async function main(): Promise<void> {
     console.log(`    ${name.padEnd(22)} ${sizes.join('   ')}`);
   }
 
-  await runGroup('serialization · round-trip (toBinary → fromBinary)', PAYLOADS.flatMap(({ name, value, iterations }) =>
-    serializers.map((serializer) => ({
-      name: `${serializer.name} · ${name}`,
-      unit: 'trip',
-      iterations,
-      run: () => roundTrip(serializer, value),
-    }))));
+  await runGroup(
+    'serialization · round-trip (toBinary → fromBinary)',
+    PAYLOADS.flatMap(({ name, value, iterations }) =>
+      serializers.map((serializer) => ({
+        name: `${serializer.name} · ${name}`,
+        unit: 'trip',
+        iterations,
+        run: () => roundTrip(serializer, value),
+      })),
+    ),
+  );
 }
 
 void main();

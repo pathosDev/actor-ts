@@ -34,7 +34,11 @@ function directoryWith(files: Readonly<Record<string, string>>): string {
 
 /** The variables `Config.load` reads, so a case can clear them all. */
 const LOAD_VARIABLES = [
-  'ACTOR_TS_CONFIG', 'ACTOR_TS_PROFILE', 'ACTOR_TS_SECRETS_CONF', 'ACTOR_TS_REFERENCE_CONFIG', 'ACTOR_TS_ENV_FILE',
+  'ACTOR_TS_CONFIG',
+  'ACTOR_TS_PROFILE',
+  'ACTOR_TS_SECRETS_CONF',
+  'ACTOR_TS_REFERENCE_CONFIG',
+  'ACTOR_TS_ENV_FILE',
 ] as const;
 
 /**
@@ -160,17 +164,16 @@ describe('Config.load — the profiles block is stripped', () => {
     });
 
     expect(() => load(filesOf(directory))).not.toThrow();
-    expect(() => load({ ...filesOf(directory), profile: 'production' }))
-      .toThrow('Unresolved substitution: ${ACTOR_TS_TEST_1546_UNSET}');
+    expect(() => load({ ...filesOf(directory), profile: 'production' })).toThrow(
+      'Unresolved substitution: ${ACTOR_TS_TEST_1546_UNSET}',
+    );
   });
 
   test('a root profiles key in the code overrides is refused, not dropped', () => {
     // A silently ignored block is the failure this refuses: profiles are read
     // from the two files `Config.load` reads itself, never from code.
-    expect(() => load({ overrides: { profiles: { production: { 'my-app': { x: 1 } } } } }))
-      .toThrow(ConfigError);
-    expect(() => load({ overrides: Config.parseString('profiles.production.my-app.x = 1') }))
-      .toThrow(/reserved/);
+    expect(() => load({ overrides: { profiles: { production: { 'my-app': { x: 1 } } } } })).toThrow(ConfigError);
+    expect(() => load({ overrides: Config.parseString('profiles.production.my-app.x = 1') })).toThrow(/reserved/);
   });
 
   test('a root profiles key that is not a block of profiles is refused', () => {
@@ -191,16 +194,19 @@ describe('Config.load — selecting the profile', () => {
       'secrets.conf': 'profiles.vault-only {}',
     });
 
-    expect(() => load({ ...filesOf(directory), profile: 'prodution' }))
-      .toThrow(/profile "prodution".*not defined.*production, staging, vault-only/s);
+    expect(() => load({ ...filesOf(directory), profile: 'prodution' })).toThrow(
+      /profile "prodution".*not defined.*production, staging, vault-only/s,
+    );
   });
 
   test('a profile is refused even when there is no file at all to define it', () => {
-    expect(() => load({
-      appConfPath: 'no-such-application.conf',
-      secretsConfPath: 'no-such-secrets.conf',
-      profile: 'production',
-    })).toThrow(/not defined.*none/s);
+    expect(() =>
+      load({
+        appConfPath: 'no-such-application.conf',
+        secretsConfPath: 'no-such-secrets.conf',
+        profile: 'production',
+      }),
+    ).toThrow(/not defined.*none/s);
   });
 
   test('a profile defined only by the secrets file is enough', () => {
@@ -218,8 +224,7 @@ describe('Config.load — selecting the profile', () => {
 
     withEnvironment({ ACTOR_TS_PROFILE: 'staging' }, () => {
       expect(Config.load(options).getString('my-app.b')).toBe('staging');
-      expect(Config.load({ ...options, profile: 'production' }).getString('my-app.b'))
-        .toBe('application-profile');
+      expect(Config.load({ ...options, profile: 'production' }).getString('my-app.b')).toBe('application-profile');
       // An empty option is the code's way of saying "no profile", whatever
       // the environment says.
       expect(Config.load({ ...options, profile: '' }).getString('my-app.b')).toBe('application');
@@ -295,8 +300,9 @@ describe('Config.load — the secrets file', () => {
     withEnvironment({ ACTOR_TS_SECRETS_CONF: variablePath }, () => {
       const base = { appConfPath: 'no-such-application.conf' };
       expect(Config.load(base).getString('my-app.token')).toBe('variable');
-      expect(Config.load({ ...base, secretsConfPath: join(fromOption, 'secrets.conf') }).getString('my-app.token'))
-        .toBe('option');
+      expect(Config.load({ ...base, secretsConfPath: join(fromOption, 'secrets.conf') }).getString('my-app.token')).toBe(
+        'option',
+      );
     });
   });
 });
@@ -337,9 +343,9 @@ describe('Config.load — a file that cannot be loaded names itself and why it w
     expect(thrown).toBeInstanceOf(ConfigError);
     expect((thrown as ConfigError).message).toBe(
       `The secrets file ${resolve(directory, 'secrets.conf')} could not be loaded: HOCON parse error at line 2, `
-      + 'col 10: Expected \'=\' or \':\' after key "listen".  Config.load read it because it is secrets.conf in the '
-      + 'working directory, which is read whenever neither withSecretsFile / LoadOptions.secretsConfPath nor ACTOR_TS_SECRETS_CONF '
-      + 'names another file — if that one is not this application\'s, move it, or name the right one.',
+        + "col 10: Expected '=' or ':' after key \"listen\".  Config.load read it because it is secrets.conf in the "
+        + 'working directory, which is read whenever neither withSecretsFile / LoadOptions.secretsConfPath nor ACTOR_TS_SECRETS_CONF '
+        + "names another file — if that one is not this application's, move it, or name the right one.",
     );
     // The parser's own error stays reachable.
     expect(((thrown as ConfigError).cause as Error).message).toStartWith('HOCON parse error at line 2, col 10');
@@ -355,7 +361,9 @@ describe('Config.load — a file that cannot be loaded names itself and why it w
     expect((fromVariable as ConfigError).message).toEndWith('Config.load read it because ACTOR_TS_SECRETS_CONF names it.');
 
     const fromOption = thrownBy(() => load({ ...base, secretsConfPath: path }));
-    expect((fromOption as ConfigError).message).toEndWith('Config.load read it because withSecretsFile / LoadOptions.secretsConfPath names it.');
+    expect((fromOption as ConfigError).message).toEndWith(
+      'Config.load read it because withSecretsFile / LoadOptions.secretsConfPath names it.',
+    );
   });
 
   test('so does the application file, found in the working directory or named', () => {
@@ -366,12 +374,13 @@ describe('Config.load — a file that cannot be loaded names itself and why it w
     expect((fromWorkingDirectory as ConfigError).message).toStartWith(`The application file ${path} could not be loaded: `);
     expect((fromWorkingDirectory as ConfigError).message).toContain(
       'because it is application.conf in the working directory, which is read whenever neither '
-      + 'withConfigFile / LoadOptions.appConfPath nor ACTOR_TS_CONFIG names another file',
+        + 'withConfigFile / LoadOptions.appConfPath nor ACTOR_TS_CONFIG names another file',
     );
 
     const fromOption = thrownBy(() => load({ appConfPath: path }));
-    expect((fromOption as ConfigError).message)
-      .toEndWith('Config.load read it because withConfigFile / LoadOptions.appConfPath names it.');
+    expect((fromOption as ConfigError).message).toEndWith(
+      'Config.load read it because withConfigFile / LoadOptions.appConfPath names it.',
+    );
     const fromVariable = withEnvironment({ ACTOR_TS_CONFIG: path }, () => thrownBy(() => Config.load({})));
     expect((fromVariable as ConfigError).message).toEndWith('Config.load read it because ACTOR_TS_CONFIG names it.');
   });
@@ -418,10 +427,9 @@ describe('Config.load — how a file with a profile resolves its substitutions',
 
   test('a profile ${?VAR} that finds nothing leaves the root value, and the profile layer without the key', () => {
     const directory = directoryWith({
-      'application.conf': [
-        'my-app.port = 2552',
-        'profiles.production.my-app.port = ${?ACTOR_TS_TEST_1546_UNSET_PORT}',
-      ].join('\n'),
+      'application.conf': ['my-app.port = 2552', 'profiles.production.my-app.port = ${?ACTOR_TS_TEST_1546_UNSET_PORT}'].join(
+        '\n',
+      ),
     });
     const config = load({ ...filesOf(directory), profile: 'production' });
 
@@ -473,10 +481,7 @@ describe('Config.load — how a file with a profile resolves its substitutions',
     // The block is stripped before the file resolves, so such a reference
     // could only ever fail — said here instead of as an unresolved one.
     const directory = directoryWith({
-      'application.conf': [
-        'profiles.production.my-app.x = 1',
-        'my-app.x = ${profiles.production.my-app.x}',
-      ].join('\n'),
+      'application.conf': ['profiles.production.my-app.x = 1', 'my-app.x = ${profiles.production.my-app.x}'].join('\n'),
     });
 
     expect(() => load(filesOf(directory))).toThrow(
@@ -493,18 +498,13 @@ describe('Config.load — how a file with a profile resolves its substitutions',
         'application.conf': ['my-app.x = 1', `my-app.y = \${${reference}}`].join('\n'),
       });
 
-      expect(() => load(filesOf(directory))).toThrow(
-        profilesReferenceRefusal(reference, join(directory, 'application.conf')),
-      );
+      expect(() => load(filesOf(directory))).toThrow(profilesReferenceRefusal(reference, join(directory, 'application.conf')));
     }
   });
 
   test('and so is one in the active profile', () => {
     const directory = directoryWith({
-      'application.conf': [
-        'my-app.x = 1',
-        'profiles.production.my-app.y = ${profiles.root.my-app.x}',
-      ].join('\n'),
+      'application.conf': ['my-app.x = 1', 'profiles.production.my-app.y = ${profiles.root.my-app.x}'].join('\n'),
     });
 
     expect(() => load({ ...filesOf(directory), profile: 'production' })).toThrow(
@@ -556,26 +556,22 @@ describe('Config.load — copying one profile into another', () => {
   // own keys then landed at the root as if they were root keys.
   test('a copy of a root block is refused, not laid over the root', () => {
     const directory = directoryWith({
-      'application.conf': [
-        'my-app { x = 1, nested { y = 2 } }',
-        'profiles.a = ${my-app}',
-      ].join('\n'),
+      'application.conf': ['my-app { x = 1, nested { y = 2 } }', 'profiles.a = ${my-app}'].join('\n'),
     });
 
-    expect(() => load({ ...filesOf(directory), profile: 'a' }))
-      .toThrow('profiles.a in ' + join(directory, 'application.conf') + ' copies ${my-app}, which is not a block of settings in that file');
+    expect(() => load({ ...filesOf(directory), profile: 'a' })).toThrow(
+      'profiles.a in ' + join(directory, 'application.conf') + ' copies ${my-app}, which is not a block of settings in that file',
+    );
   });
 
   test('so is a copy of a sub-block of another profile', () => {
     const directory = directoryWith({
-      'application.conf': [
-        'profiles.p { my-app { z = 3 } }',
-        'profiles.b = ${profiles.p.my-app}',
-      ].join('\n'),
+      'application.conf': ['profiles.p { my-app { z = 3 } }', 'profiles.b = ${profiles.p.my-app}'].join('\n'),
     });
 
-    expect(() => load({ ...filesOf(directory), profile: 'p' }))
-      .toThrow('copies ${profiles.p.my-app}, which is not a block of settings in that file');
+    expect(() => load({ ...filesOf(directory), profile: 'p' })).toThrow(
+      'copies ${profiles.p.my-app}, which is not a block of settings in that file',
+    );
   });
 });
 
@@ -647,15 +643,14 @@ function loadInChild(directory: string): Promise<string> {
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += chunk.toString('utf8');
       if (loadCap === undefined && stdout.includes('loading\n')) {
-        loadCap = setTimeout(
-          () => decide(`Config.load did not return within ${CHILD_LOAD_CAP_MS} ms`),
-          CHILD_LOAD_CAP_MS,
-        );
+        loadCap = setTimeout(() => decide(`Config.load did not return within ${CHILD_LOAD_CAP_MS} ms`), CHILD_LOAD_CAP_MS);
       }
       const report = stdout.split('\n').find((line) => line.startsWith('{'));
       if (report !== undefined) decide((JSON.parse(report) as { readonly outcome: string }).outcome);
     });
-    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
     // `close`, not `exit`: it comes after the last of the output, and once the
     // process is gone, so the directory can be removed.
     child.on('close', (code, signal) => {
@@ -670,10 +665,7 @@ describe('Config.load — a profile copy that comes back round', () => {
   // profile is selected here.  Without the refusal the walk never ends.
   test('a cycle of two is refused by name', async () => {
     const directory = directoryWith({
-      'application.conf': [
-        'profiles.a = ${profiles.b}',
-        'profiles.b = ${profiles.a}',
-      ].join('\n'),
+      'application.conf': ['profiles.a = ${profiles.b}', 'profiles.b = ${profiles.a}'].join('\n'),
     });
 
     expect(await loadInChild(directory)).toBe(
@@ -683,11 +675,7 @@ describe('Config.load — a profile copy that comes back round', () => {
 
   test('so is a cycle of three', async () => {
     const directory = directoryWith({
-      'application.conf': [
-        'profiles.a = ${profiles.b}',
-        'profiles.b = ${profiles.c}',
-        'profiles.c = ${profiles.a}',
-      ].join('\n'),
+      'application.conf': ['profiles.a = ${profiles.b}', 'profiles.b = ${profiles.c}', 'profiles.c = ${profiles.a}'].join('\n'),
     });
 
     expect(await loadInChild(directory)).toBe(
@@ -699,10 +687,12 @@ describe('Config.load — a profile copy that comes back round', () => {
 describe('the secrets file in the config dump', () => {
   test('a value the secrets file set is withheld whatever its key is called', () => {
     const directory = directoryWith({ 'secrets.conf': 'my-app.db.endpoint-value = "s3cr3t"' });
-    const text = configDumpLines(load({
-      appConfPath: 'no-such-application.conf',
-      secretsConfPath: join(directory, 'secrets.conf'),
-    }));
+    const text = configDumpLines(
+      load({
+        appConfPath: 'no-such-application.conf',
+        secretsConfPath: join(directory, 'secrets.conf'),
+      }),
+    );
 
     expect(text).toContain('my-app.db.endpoint-value = <redacted>  [secrets]');
     expect(text).not.toContain('s3cr3t');

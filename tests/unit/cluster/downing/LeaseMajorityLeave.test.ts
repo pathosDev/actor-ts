@@ -25,11 +25,7 @@ import { ActorSystem } from '../../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../src/cluster/ClusterOptions.js';
-import type {
-  ClusterPartitionView,
-  DowningDecision,
-  DowningProvider,
-} from '../../../../src/cluster/downing/DowningProvider.js';
+import type { ClusterPartitionView, DowningDecision, DowningProvider } from '../../../../src/cluster/downing/DowningProvider.js';
 import type { FailureDetectorOptionsType } from '../../../../src/cluster/FailureDetectorOptions.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import type { MemberStatus } from '../../../../src/cluster/Protocol.js';
@@ -88,7 +84,11 @@ beforeEach(() => {
 afterEach(async () => {
   restore();
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   systems = [];
   // A lease nobody released renews on its provider's scheduler for as long as
@@ -131,10 +131,10 @@ async function startNode(systemName: string, port: number, spec: NodeSpec = {}):
 async function formPair(systemName: string, seedPort: number, seedSpec: NodeSpec): Promise<{ seed: Node; peer: Node }> {
   const seed = await startNode(systemName, seedPort, seedSpec);
   const peer = await startNode(systemName, seedPort + 1, { seeds: [`${systemName}@h:${seedPort}`] });
-  await awaitCondition(
-    () => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2,
-    { timeoutMs: 3_000, label: 'both nodes saw a two-member cluster' },
-  );
+  await awaitCondition(() => seed.cluster.upMembers().length === 2 && peer.cluster.upMembers().length === 2, {
+    timeoutMs: 3_000,
+    label: 'both nodes saw a two-member cluster',
+  });
   return { seed, peer };
 }
 
@@ -159,10 +159,10 @@ describe('a node that won a lease-majority arbitration gives the lease back when
     // b goes silent without leaving: an even split only the lease decides.  b
     // runs no strategy, so a's arbitration is the only one and a wins it.
     await b.cluster.transport.shutdown();
-    await awaitCondition(
-      () => inMemoryLeaseStore.peek(RECORD)?.owner.startsWith(`${SYSTEM}@h:64601`) === true,
-      { timeoutMs: 4_000, label: 'a won the arbitration' },
-    );
+    await awaitCondition(() => inMemoryLeaseStore.peek(RECORD)?.owner.startsWith(`${SYSTEM}@h:64601`) === true, {
+      timeoutMs: 4_000,
+      label: 'a won the arbitration',
+    });
     expect(foreignOwnerCanTake()).toBe(false);
     expect(handed).toHaveLength(1);
     const schedulerShutdown = spyOn(handed[0]!.scheduler, 'shutdown');
@@ -253,7 +253,7 @@ class RecordingProvider implements DowningProvider {
 /** Four detector rounds: long enough for a tick still armed to show up, short enough for a test. */
 const RELEASE_MS = 4 * DETECTOR.heartbeatIntervalMs;
 
-describe('both leave routes reach the provider\'s shutdown hook (#1454)', () => {
+describe("both leave routes reach the provider's shutdown hook (#1454)", () => {
   test('an ordinary leave calls it once, after the last decide()', async () => {
     const provider = new RecordingProvider(() => new Set(), RELEASE_MS);
     const node = await startNode('hook-leave', 64_611, { downing: provider });
@@ -268,9 +268,8 @@ describe('both leave routes reach the provider\'s shutdown hook (#1454)', () => 
 
   test('a node its own decision downed leaves at once, and that leave calls it too', async () => {
     // Downs every member, this node included, as soon as anyone is unreachable.
-    const downsEveryone = (view: ClusterPartitionView): DowningDecision => (view.unreachable.size === 0
-      ? new Set()
-      : new Set(view.allMembers.map((member) => member.address.toString())));
+    const downsEveryone = (view: ClusterPartitionView): DowningDecision =>
+      view.unreachable.size === 0 ? new Set() : new Set(view.allMembers.map((member) => member.address.toString()));
     const provider = new RecordingProvider(downsEveryone, RELEASE_MS);
     const { seed, peer } = await formPair('hook-self-down', 64_621, { downing: provider });
 
@@ -307,23 +306,29 @@ describe('both leave routes reach the provider\'s shutdown hook (#1454)', () => 
     let releaseStarted = false;
     const slow: DowningProvider = {
       decide: () => new Set(),
-      shutdown: () => new Promise<void>((resolve) => {
-        releaseStarted = true;
-        finishRelease = resolve;
-      }),
+      shutdown: () =>
+        new Promise<void>((resolve) => {
+          releaseStarted = true;
+          finishRelease = resolve;
+        }),
     };
     const node = await startNode('hook-awaited', 64_661, { downing: slow });
     const transportShutdown = spyOn(node.cluster.transport, 'shutdown');
 
     let left = false;
-    const leaving = node.cluster.leave().then(() => { left = true; });
+    const leaving = node.cluster.leave().then(() => {
+      left = true;
+    });
     await awaitCondition(() => releaseStarted && transportShutdown.mock.calls.length === 1, {
-      timeoutMs: 3_000, label: 'the leave reached both the hook and the transport',
+      timeoutMs: 3_000,
+      label: 'the leave reached both the hook and the transport',
     });
     await transportShutdown.mock.results[0]!.value;
     // One macrotask turn drains every microtask continuation of the leave: had
     // it not been waiting on the hook, it would have settled by now.
-    await new Promise<void>((resolve) => { setImmediate(resolve); });
+    await new Promise<void>((resolve) => {
+      setImmediate(resolve);
+    });
     expect(left).toBe(false);
 
     finishRelease();
@@ -344,15 +349,18 @@ describe('both leave routes reach the provider\'s shutdown hook (#1454)', () => 
 
     expect(transportShutdown).toHaveBeenCalledTimes(1);
     expect(selfStatusOf(node)).toBe('leaving');
-    expect(logger.records.filter((record) => record.level === 'warn' && record.message.includes('downing provider')))
-      .toHaveLength(1);
+    expect(
+      logger.records.filter((record) => record.level === 'warn' && record.message.includes('downing provider')),
+    ).toHaveLength(1);
   });
 
   test('a hook that throws before it returns a promise is caught the same way', async () => {
     const logger = new RecordingLogger();
     const throwing: DowningProvider = {
       decide: () => new Set(),
-      shutdown: () => { throw new Error('no backend configured'); },
+      shutdown: () => {
+        throw new Error('no backend configured');
+      },
     };
     const node = await startNode('hook-throws', 64_651, { downing: throwing, logger });
     const transportShutdown = spyOn(node.cluster.transport, 'shutdown');
@@ -360,7 +368,8 @@ describe('both leave routes reach the provider\'s shutdown hook (#1454)', () => 
     await node.cluster.leave();
 
     expect(transportShutdown).toHaveBeenCalledTimes(1);
-    expect(logger.records.filter((record) => record.level === 'warn' && record.message.includes('downing provider')))
-      .toHaveLength(1);
+    expect(
+      logger.records.filter((record) => record.level === 'warn' && record.message.includes('downing provider')),
+    ).toHaveLength(1);
   });
 });

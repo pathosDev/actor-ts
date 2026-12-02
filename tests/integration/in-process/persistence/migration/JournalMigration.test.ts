@@ -52,16 +52,16 @@ afterEach(async () => {
 
 describe('migrateBetweenJournals', () => {
   test('copies every event from source to target preserving seq + tags', async () => {
-    await source.append('order-1',[
-      { event: { kind: 'created', total: 50 }, tags: ['type:Order'] },
-      { event: { kind: 'paid' }, tags: ['type:Order'] },
-      { event: { kind: 'shipped' }, tags: ['type:Order'] },
-    ],
-      0);
-    await source.append('order-2',[
-      { event: { kind: 'created', total: 100 }, tags: ['type:Order', 'tenant:acme'] },
-    ],
-      0);
+    await source.append(
+      'order-1',
+      [
+        { event: { kind: 'created', total: 50 }, tags: ['type:Order'] },
+        { event: { kind: 'paid' }, tags: ['type:Order'] },
+        { event: { kind: 'shipped' }, tags: ['type:Order'] },
+      ],
+      0,
+    );
+    await source.append('order-2', [{ event: { kind: 'created', total: 100 }, tags: ['type:Order', 'tenant:acme'] }], 0);
 
     const result = await migrateBetweenJournals(source, target);
 
@@ -215,18 +215,25 @@ const replayCounter = (journal: Journal, snapshotStore: SnapshotStore, persisten
 /** A third-party journal: everything `Journal` requires, no optional extras. */
 class MarklessJournal implements Journal {
   constructor(private readonly inner: Journal) {}
-  append: Journal['append'] = (persistenceId, entries, expectedSeq) =>
-    this.inner.append(persistenceId, entries, expectedSeq);
+  append: Journal['append'] = (persistenceId, entries, expectedSeq) => this.inner.append(persistenceId, entries, expectedSeq);
   read: Journal['read'] = (persistenceId, fromSeq, toSeq) => this.inner.read(persistenceId, fromSeq, toSeq);
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 }
 
 /** A journal whose `read` breaks the contiguity half of the `read` contract. */
 class HoledJournal implements Journal {
   constructor(private readonly sequenceNumbers: ReadonlyArray<number>) {}
-  async append(): Promise<never> { throw new Error('HoledJournal is read-only'); }
+  async append(): Promise<never> {
+    throw new Error('HoledJournal is read-only');
+  }
   // Carries `Journal.read`'s own generic signature.  `MarklessJournal` above
   // can borrow the type with `Journal['read']` because it delegates and hands
   // back the same `E` it was asked for; this fake *synthesises* payloads, so
@@ -234,12 +241,21 @@ class HoledJournal implements Journal {
   // is exactly what the cast says.
   async read<E = unknown>(persistenceId: string): Promise<PersistentEvent<E>[]> {
     return this.sequenceNumbers.map((sequenceNr) => ({
-      persistenceId, sequenceNr, event: { n: sequenceNr } as E, timestamp: 0,
+      persistenceId,
+      sequenceNr,
+      event: { n: sequenceNr } as E,
+      timestamp: 0,
     }));
   }
-  async highestSeq(): Promise<number> { return this.sequenceNumbers[this.sequenceNumbers.length - 1] ?? 0; }
-  async delete(): Promise<void> { /* read-only */ }
-  async persistenceIds(): Promise<string[]> { return ['holed']; }
+  async highestSeq(): Promise<number> {
+    return this.sequenceNumbers[this.sequenceNumbers.length - 1] ?? 0;
+  }
+  async delete(): Promise<void> {
+    /* read-only */
+  }
+  async persistenceIds(): Promise<string[]> {
+    return ['holed'];
+  }
 }
 
 describe('migrateBetweenJournals — compacted sources (#630)', () => {
@@ -319,8 +335,7 @@ describe('migrateBetweenJournals — compacted sources (#630)', () => {
     await source.append('pid-1', counterEvents(1, 3), 0);
     await source.delete('pid-1', 2);
 
-    await expect(migrateBetweenJournals(source, new MarklessJournal(target)))
-      .rejects.toThrow(CompactedSourceError);
+    await expect(migrateBetweenJournals(source, new MarklessJournal(target))).rejects.toThrow(CompactedSourceError);
     // Nothing renumbered was written on the way to the refusal.
     expect(await target.read('pid-1', 1)).toEqual([]);
   });
@@ -416,7 +431,9 @@ class RecordingSnapshotStore implements SnapshotStore {
   loadBefore<S>(persistenceId: string, seq: number, options?: PersistenceOptions): Promise<Option<Snapshot<S>>> {
     return this.inner.loadBefore<S>(persistenceId, seq, options);
   }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
 }
 
 describe('migrateBetweenSnapshotStores — per-side PersistenceOptions (#630)', () => {
@@ -474,12 +491,12 @@ describe('migrateBetweenSnapshotStores — client-side encryption round-trip (#6
   });
 
   const storeOver = (directory: string): ObjectStorageSnapshotStore => {
-    const backendOptions = FilesystemObjectStorageOptions.create()
-      .withDir(directory);
+    const backendOptions = FilesystemObjectStorageOptions.create().withDir(directory);
     // Deliberately no `withEncryption(...)`: the gap is the per-call key an
     // actor supplies, which the constructor fallback cannot stand in for.
-    const storeOptions = ObjectStorageSnapshotStoreOptions.create()
-      .withBackend(new FilesystemObjectStorageBackend(backendOptions));
+    const storeOptions = ObjectStorageSnapshotStoreOptions.create().withBackend(
+      new FilesystemObjectStorageBackend(backendOptions),
+    );
     return new ObjectStorageSnapshotStore(storeOptions);
   };
 
@@ -489,7 +506,11 @@ describe('migrateBetweenSnapshotStores — client-side encryption round-trip (#6
   });
   afterEach(() => {
     for (const directory of [sourceDirectory, targetDirectory]) {
-      try { rmSync(directory, { recursive: true, force: true }); } catch { /* ignore */ }
+      try {
+        rmSync(directory, { recursive: true, force: true });
+      } catch {
+        /* ignore */
+      }
     }
   });
 

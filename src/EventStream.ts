@@ -218,11 +218,7 @@ export class EventStream {
    * `false`, because `false` already means "duplicate rejected" and conflating
    * the two destroys the signal the return value carries.
    */
-  subscribe<TEvent>(
-    subscriber: ActorRef,
-    channel: EventChannel<TEvent>,
-    predicate?: (event: TEvent) => boolean,
-  ): boolean {
+  subscribe<TEvent>(subscriber: ActorRef, channel: EventChannel<TEvent>, predicate?: (event: TEvent) => boolean): boolean {
     // Both checked before the dedup check, so an invalid argument is rejected
     // even when a duplicate would have short-circuited the push.
     assertSubscriber(subscriber, 'subscribe');
@@ -231,9 +227,7 @@ export class EventStream {
       // The channel first: a duplicate is one channel's question, and asking
       // every stored subscriber instead costs two path renders per entry.
       const already = this.subscriptions.some(
-        (s) => s.channelId === resolved.channelId
-          && !s.predicate
-          && this.sameSubscriber(s, subscriber, 'subscribe'),
+        (s) => s.channelId === resolved.channelId && !s.predicate && this.sameSubscriber(s, subscriber, 'subscribe'),
       );
       if (already) {
         // The rejected duplicate is traced too, and it is the more useful of
@@ -242,8 +236,7 @@ export class EventStream {
         // one the publisher uses — is what the label makes visible.
         if (this.traceSubscriptions) {
           this.log?.debug?.(
-            `EventStream: subscribe rejected as a duplicate —`
-            + ` ${subscriber.path.toString()} on ${resolved.label}`,
+            `EventStream: subscribe rejected as a duplicate —` + ` ${subscriber.path.toString()} on ${resolved.label}`,
           );
         }
         return false;
@@ -259,8 +252,7 @@ export class EventStream {
     // either.  `subscribe` runs on a path a busy system takes often.
     if (this.traceSubscriptions) {
       this.log?.debug?.(
-        `EventStream: subscribed ${subscriber.path.toString()} to ${resolved.label}`
-        + (predicate ? ' with a predicate' : ''),
+        `EventStream: subscribed ${subscriber.path.toString()} to ${resolved.label}` + (predicate ? ' with a predicate' : ''),
       );
     }
     return true;
@@ -302,10 +294,12 @@ export class EventStream {
       this.traceUnsubscribe(subscriber, scoped, 0);
       return false;
     }
-    this.subscriptions = scoped !== null
-      ? this.subscriptions.filter((s) => !(s.channelId === scoped.channelId
-        && this.sameSubscriber(s, subscriber, 'unsubscribe')))
-      : this.subscriptions.filter((s) => !this.sameSubscriber(s, subscriber, 'unsubscribe'));
+    this.subscriptions =
+      scoped !== null
+        ? this.subscriptions.filter(
+            (s) => !(s.channelId === scoped.channelId && this.sameSubscriber(s, subscriber, 'unsubscribe')),
+          )
+        : this.subscriptions.filter((s) => !this.sameSubscriber(s, subscriber, 'unsubscribe'));
     this.traceUnsubscribe(subscriber, scoped, before - this.subscriptions.length);
     return this.subscriptions.length !== before;
   }
@@ -340,7 +334,7 @@ export class EventStream {
     } catch (error) {
       this.warnContained(
         `EventStream.${operation}: comparing against a subscriber of ${subscription.label} threw`
-        + ' — treating the two as different subscribers',
+          + ' — treating the two as different subscribers',
         error,
       );
       return false;
@@ -358,17 +352,12 @@ export class EventStream {
    * opposite: it is somebody's cleanup naming a channel it never held, the
    * failure #645 and #763 were both filed for.
    */
-  private traceUnsubscribe(
-    subscriber: ActorRef,
-    scoped: ResolvedChannel | null,
-    removed: number,
-  ): void {
+  private traceUnsubscribe(subscriber: ActorRef, scoped: ResolvedChannel | null, removed: number): void {
     if (!this.traceSubscriptions) return;
     if (removed === 0 && scoped === null) return;
     const target = scoped === null ? 'every channel it held' : scoped.label;
     this.log?.debug?.(
-      `EventStream: unsubscribed ${subscriber.path.toString()} from ${target}`
-      + ` — ${removed} subscription(s) removed`,
+      `EventStream: unsubscribed ${subscriber.path.toString()} from ${target}` + ` — ${removed} subscription(s) removed`,
     );
   }
 
@@ -430,16 +419,13 @@ export class EventStream {
    * line that wrote it, rather than stored to fail at every delivery after it.
    * @throws Error once the system this bus belongs to has terminated.
    */
-  subscribeFunction<TEvent>(
-    channel: EventChannel<TEvent>,
-    callback: (event: TEvent) => void,
-  ): () => void {
+  subscribeFunction<TEvent>(channel: EventChannel<TEvent>, callback: (event: TEvent) => void): () => void {
     const resolved = resolveChannel(channel, 'subscribeFunction');
     assertCallback(callback);
     if (this.callbacksEnded) {
       throw new Error(
         'EventStream.subscribeFunction: the actor system this bus belongs to has terminated,'
-        + ' which ended every callback subscription — nothing would end this one',
+          + ' which ended every callback subscription — nothing would end this one',
       );
     }
     const subscription: CallbackSubscription = {
@@ -450,11 +436,11 @@ export class EventStream {
     };
     this.callbacks.push(subscription);
     if (this.traceSubscriptions) {
-      this.log?.debug?.(
-        `EventStream: subscribed ${subscription.callbackLabel} to ${resolved.label}`,
-      );
+      this.log?.debug?.(`EventStream: subscribed ${subscription.callbackLabel} to ${resolved.label}`);
     }
-    return () => { this.removeCallback(subscription); };
+    return () => {
+      this.removeCallback(subscription);
+    };
   }
 
   /** What a {@link subscribeFunction} handle does: end that one subscription, once. */
@@ -466,9 +452,7 @@ export class EventStream {
     const index = this.callbacks.indexOf(subscription);
     if (index >= 0) this.callbacks.splice(index, 1);
     if (this.traceSubscriptions) {
-      this.log?.debug?.(
-        `EventStream: unsubscribed ${subscription.callbackLabel} from ${subscription.label}`,
-      );
+      this.log?.debug?.(`EventStream: unsubscribed ${subscription.callbackLabel} from ${subscription.label}`);
     }
   }
 
@@ -578,11 +562,7 @@ export class EventStream {
           if (!this.accepts(subscription, event)) continue;
           subscription.subscriber.tell(event as never);
         } catch (err) {
-          this.warnContained(
-            `EventStream: delivering to ${subscription.label} failed`
-            + ' — skipping this subscriber',
-            err,
-          );
+          this.warnContained(`EventStream: delivering to ${subscription.label} failed` + ' — skipping this subscriber', err);
         }
       }
     }
@@ -648,9 +628,9 @@ export class EventStream {
           this.cascadeCut = true;
           this.warnContained(
             `EventStream: callback deliveries are nested ${MAX_EVENT_STREAM_CALLBACK_DEPTH} deep`
-            + ` — calling no callback for this event on ${subscription.label},`
-            + ' nor for anything else this cascade publishes;'
-            + ' a callback that publishes on its own channel calls itself',
+              + ` — calling no callback for this event on ${subscription.label},`
+              + ' nor for anything else this cascade publishes;'
+              + ' a callback that publishes on its own channel calls itself',
           );
           return;
         }
@@ -671,8 +651,7 @@ export class EventStream {
       return subscription.matches(event);
     } catch (error) {
       this.warnContained(
-        `EventStream: matching an event against ${subscription.label} threw`
-        + ` — skipping ${subscription.callbackLabel} for it`,
+        `EventStream: matching an event against ${subscription.label} threw` + ` — skipping ${subscription.callbackLabel} for it`,
         error,
       );
       return false;
@@ -686,16 +665,14 @@ export class EventStream {
       if (isThenable(returned)) {
         returned.then(undefined, (error: unknown) => {
           this.warnContained(
-            `EventStream: ${subscription.callbackLabel} on ${subscription.label}`
-            + ' returned a promise that rejected',
+            `EventStream: ${subscription.callbackLabel} on ${subscription.label}` + ' returned a promise that rejected',
             error,
           );
         });
       }
     } catch (error) {
       this.warnContained(
-        `EventStream: ${subscription.callbackLabel} on ${subscription.label} threw`
-        + ' — skipping it for this event',
+        `EventStream: ${subscription.callbackLabel} on ${subscription.label} threw` + ' — skipping it for this event',
         error,
       );
     }
@@ -718,11 +695,7 @@ export class EventStream {
     } catch (err) {
       // A throwing predicate must NOT break the bus for other
       // subscribers — treat as "no match" and keep going.
-      this.warnContained(
-        `EventStream: predicate threw on ${subscription.label} delivery`
-        + ' — treating as no-match',
-        err,
-      );
+      this.warnContained(`EventStream: predicate threw on ${subscription.label} delivery` + ' — treating as no-match', err);
       return false;
     }
   }
@@ -801,7 +774,7 @@ function resolveChannel(channel: unknown, operation: string): ResolvedChannel {
   }
   throw new TypeError(
     `EventStream.${operation}: channel must be a class, an EventKey or a kind string — got `
-    + (channel === null ? 'null' : typeof channel),
+      + (channel === null ? 'null' : typeof channel),
   );
 }
 
@@ -818,8 +791,7 @@ function resolveChannel(channel: unknown, operation: string): ResolvedChannel {
 function kindChannel(kind: string, operation: string): ResolvedChannel {
   if (kind.length === 0) {
     throw new TypeError(
-      `EventStream.${operation}: '' is not a kind — it names no event, and it`
-      + ' reads like "everything" to whoever wrote it',
+      `EventStream.${operation}: '' is not a kind — it names no event, and it` + ' reads like "everything" to whoever wrote it',
     );
   }
   return {
@@ -890,9 +862,7 @@ function classLabel(channel: EventClass<unknown>): string {
 function assertSubscriber(subscriber: unknown, operation: string): asserts subscriber is ActorRef {
   const disqualification = subscriberDisqualification(subscriber);
   if (disqualification === null) return;
-  throw new TypeError(
-    `EventStream.${operation}: subscriber must be an ActorRef — got ${disqualification}`,
-  );
+  throw new TypeError(`EventStream.${operation}: subscriber must be an ActorRef — got ${disqualification}`);
 }
 
 /** What keeps `subscriber` off the bus, phrased for the error; `null` when nothing does. */
@@ -904,12 +874,12 @@ function subscriberDisqualification(subscriber: unknown): string | null {
     // behind it: the caller wanted the callback form, which is a different
     // method with the channel first.
     if (typeof subscriber === 'function') {
-      return 'a function (subscribe takes the ref of an actor; subscribeFunction(channel,'
-        + ' callback) is the form that takes a callback)';
+      return (
+        'a function (subscribe takes the ref of an actor; subscribeFunction(channel,'
+        + ' callback) is the form that takes a callback)'
+      );
     }
-    return typeof subscriber === 'object'
-      ? 'an object without a callable tell'
-      : `a ${typeof subscriber}`;
+    return typeof subscriber === 'object' ? 'an object without a callable tell' : `a ${typeof subscriber}`;
   }
   if (typeof candidate.equals !== 'function') return 'an object without a callable equals';
   if (candidate.path === null || candidate.path === undefined) return 'an object without a path';
@@ -947,9 +917,7 @@ function subscriberDisqualification(subscriber: unknown): string | null {
  */
 function assertCallback(callback: unknown): void {
   if (typeof callback === 'function' && !isClass(callback)) return;
-  throw new TypeError(
-    `EventStream.subscribeFunction: callback must be a function — got ${callbackDisqualification(callback)}`,
-  );
+  throw new TypeError(`EventStream.subscribeFunction: callback must be a function — got ${callbackDisqualification(callback)}`);
 }
 
 /** What the value in the callback slot is, phrased for the error. */
@@ -1010,7 +978,9 @@ function callbackLabel(callback: (event: never) => unknown): string {
 
 /** A returned promise, or anything else `await` would treat as one. */
 function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (typeof value === 'object' || typeof value === 'function')
+  return (
+    (typeof value === 'object' || typeof value === 'function')
     && value !== null
-    && typeof (value as { then?: unknown }).then === 'function';
+    && typeof (value as { then?: unknown }).then === 'function'
+  );
 }

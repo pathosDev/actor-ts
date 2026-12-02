@@ -70,9 +70,9 @@ describe('InMemoryCache — incr', () => {
     // Half the 50 ms TTL: the increment below has to land while the entry is
     // still alive, so the elapsed time is what positions it.
     await sleep(20);
-    expect(await cache.incr('rate', 50)).toBe(2);  // ttlMs ignored on existing key
-    await sleep(40);  // total ~60ms, original TTL=50 should have expired by now
-    expect(await cache.incr('rate', 50)).toBe(1);  // counter reset
+    expect(await cache.incr('rate', 50)).toBe(2); // ttlMs ignored on existing key
+    await sleep(40); // total ~60ms, original TTL=50 should have expired by now
+    expect(await cache.incr('rate', 50)).toBe(1); // counter reset
   });
 
   test('incr on a non-numeric key throws', async () => {
@@ -111,7 +111,8 @@ describe('InMemoryCache — delete', () => {
 
   test('delete is variadic and idempotent', async () => {
     const cache = new InMemoryCache();
-    await cache.set('a', 1); await cache.set('b', 2);
+    await cache.set('a', 1);
+    await cache.set('b', 2);
     await cache.delete('a', 'b', 'c');
     expect((await cache.get('a')).isNone()).toBe(true);
     expect((await cache.get('b')).isNone()).toBe(true);
@@ -147,8 +148,8 @@ describe('InMemoryCache — mget / mset (#14)', () => {
 
   test('mget lazily expires entries — same semantics as single-key `get`', async () => {
     const cache = new InMemoryCache();
-    await cache.set('a', 1, 10);  // 10 ms TTL
-    await cache.set('b', 2);      // no TTL
+    await cache.set('a', 1, 10); // 10 ms TTL
+    await cache.set('b', 2); // no TTL
     // The elapsed time IS the assertion: 20 ms outlasts `a`'s 10 ms TTL while
     // `b`, written without one, must survive.
     await new Promise((r) => setTimeout(r, 20));
@@ -159,7 +160,14 @@ describe('InMemoryCache — mget / mset (#14)', () => {
 
   test('mset writes every entry with the shared TTL', async () => {
     const cache = new InMemoryCache();
-    await cache.mset(new Map([['a', 1], ['b', 2], ['c', 3]] as const), 50);
+    await cache.mset(
+      new Map([
+        ['a', 1],
+        ['b', 2],
+        ['c', 3],
+      ] as const),
+      50,
+    );
     expect((await cache.get('a')).getOrElse(0)).toBe(1);
     expect((await cache.get('b')).getOrElse(0)).toBe(2);
     expect((await cache.get('c')).getOrElse(0)).toBe(3);
@@ -170,7 +178,12 @@ describe('InMemoryCache — mget / mset (#14)', () => {
 
   test('mset with no TTL persists indefinitely', async () => {
     const cache = new InMemoryCache();
-    await cache.mset(new Map([['a', 1], ['b', 2]] as const));
+    await cache.mset(
+      new Map([
+        ['a', 1],
+        ['b', 2],
+      ] as const),
+    );
     // An absence: entries written without a TTL must still be there, which is
     // already true at t = 0 and has to survive a real window.
     await new Promise((r) => setTimeout(r, 20));
@@ -199,8 +212,8 @@ describe('InMemoryCache — bounded size / LRU eviction (HTTP-2)', () => {
     await cache.set('a', 1);
     await cache.set('b', 2);
     await cache.set('c', 3);
-    await cache.get('a');          // 'a' becomes most-recently-used → 'b' is LRU
-    await cache.set('d', 4);       // over cap → evict LRU ('b')
+    await cache.get('a'); // 'a' becomes most-recently-used → 'b' is LRU
+    await cache.set('d', 4); // over cap → evict LRU ('b')
     expect(cache.sizeForTest()).toBe(3);
     expect((await cache.get('b')).isNone()).toBe(true);
     expect((await cache.get('a')).toNullable()).toBe(1);
@@ -220,7 +233,7 @@ describe('InMemoryCache — bounded size / LRU eviction (HTTP-2)', () => {
     const cache = new InMemoryCache({ maxEntries: 2, cleanupMs: 0 });
     await cache.set('a', 1);
     await cache.set('b', 2);
-    await cache.set('a', 11);      // overwrite — no growth, no eviction
+    await cache.set('a', 11); // overwrite — no growth, no eviction
     expect(cache.sizeForTest()).toBe(2);
     expect((await cache.get('a')).toNullable()).toBe(11);
     expect((await cache.get('b')).toNullable()).toBe(2);
@@ -256,19 +269,19 @@ describe('InMemoryCache — bounded size / LRU eviction (HTTP-2)', () => {
     await probed.set('claimed', 'record');
     await probed.set('b', 2);
     await probed.set('c', 3);
-    expect(await probed.setIfAbsent('claimed', 'other')).toBe(false);  // probe...
-    await probed.set('claimed', 'record2');                            // ...and rewrite
-    await probed.set('d', 4);       // over cap → evicts the LRU
-    expect((await probed.get('claimed')).isNone()).toBe(true);         // neither rescued it
+    expect(await probed.setIfAbsent('claimed', 'other')).toBe(false); // probe...
+    await probed.set('claimed', 'record2'); // ...and rewrite
+    await probed.set('d', 4); // over cap → evicts the LRU
+    expect((await probed.get('claimed')).isNone()).toBe(true); // neither rescued it
 
     const read = new InMemoryCache({ maxEntries: 3, cleanupMs: 0 });
     await read.set('claimed', 'record');
     await read.set('b', 2);
     await read.set('c', 3);
-    expect((await read.get('claimed')).toNullable()).toBe('record');   // a read DOES bump
+    expect((await read.get('claimed')).toNullable()).toBe('record'); // a read DOES bump
     await read.set('d', 4);
     expect((await read.get('claimed')).toNullable()).toBe('record');
-    expect((await read.get('b')).isNone()).toBe(true);                 // 'b' went instead
+    expect((await read.get('b')).isNone()).toBe(true); // 'b' went instead
 
     await probed.close();
     await read.close();
@@ -276,9 +289,9 @@ describe('InMemoryCache — bounded size / LRU eviction (HTTP-2)', () => {
 
   test('periodic sweep reclaims expired entries (cleanupMs)', async () => {
     const cache = new InMemoryCache({ maxEntries: 100, cleanupMs: 20 });
-    await cache.set('temp', 1, 10);   // expires in ~10 ms
+    await cache.set('temp', 1, 10); // expires in ~10 ms
     expect(cache.sizeForTest()).toBe(1);
-    await sleep(80);              // several sweep cycles (every 20 ms)
+    await sleep(80); // several sweep cycles (every 20 ms)
     expect(cache.sizeForTest()).toBe(0);
     await cache.close();
   });
@@ -306,7 +319,7 @@ describe('InMemoryCache — eviction prefers entries that carry no guarantee (#1
 
   /** The victim shape from the issue, at the configuration nobody changed. */
   test('a live lock survives a flood at the default cap and is not handed out twice', async () => {
-    const cache = new InMemoryCache({ cleanupMs: 0 });      // maxEntries: 10 000
+    const cache = new InMemoryCache({ cleanupMs: 0 }); // maxEntries: 10 000
     const first = await acquireLock(cache, 'lock:nightly-report', 60_000);
     expect(first.isSome()).toBe(true);
     if (!first.isSome()) throw new Error('unreachable — asserted above');
@@ -424,7 +437,7 @@ describe('InMemoryCache — eviction prefers entries that carry no guarantee (#1
   test('protection does not outlive the entry: a set after the claim was dropped starts unprotected', async () => {
     const cache = new InMemoryCache({ maxEntries: 4, cleanupMs: 0 });
     await cache.setIfAbsent('idem:pay-1', { inFlight: true }, 60_000);
-    await cache.delete('idem:pay-1');            // the handler threw — claim released
+    await cache.delete('idem:pay-1'); // the handler threw — claim released
     await cache.set('idem:pay-1', 'late write', 60_000);
 
     for (let i = 0; i < FLOOD_SIZE; i++) await cache.set(`rsp:/public/${i}`, i);
@@ -558,8 +571,8 @@ describe('InMemoryCache — incr adopts a counter another call seeded (#1295)', 
     await cache.incr('rl:b', 60_000);
     await cache.incr('rl:c', 60_000);
 
-    await cache.incr('rl:a', 60_000);   // a is now the most recently used
-    await cache.incr('rl:d', 60_000);   // needs a slot: b is the victim
+    await cache.incr('rl:a', 60_000); // a is now the most recently used
+    await cache.incr('rl:d', 60_000); // needs a slot: b is the victim
 
     expect((await cache.get('rl:b')).isNone()).toBe(true);
     expect((await cache.get('rl:a')).isSome()).toBe(true);
@@ -571,7 +584,7 @@ describe('InMemoryCache — per-prefix quotas (#607)', () => {
   /** Comfortably past every cap used here, so eviction is not order-sensitive. */
   const FLOOD_SIZE = 20;
 
-  test('a flood under one prefix evicts only that prefix\'s entries', async () => {
+  test("a flood under one prefix evicts only that prefix's entries", async () => {
     const cache = new InMemoryCache({
       maxEntries: 4,
       cleanupMs: 0,
@@ -597,7 +610,7 @@ describe('InMemoryCache — per-prefix quotas (#607)', () => {
    * left holding — a counter flood evicting an idempotency record, and an
    * off-limiter `Idempotency-Key` flood resetting the flooder's own limit.
    */
-  test('a guarantee-carrying flood cannot reach another prefix\'s guarantee', async () => {
+  test("a guarantee-carrying flood cannot reach another prefix's guarantee", async () => {
     const divided = new InMemoryCache({
       maxEntries: 4,
       cleanupMs: 0,
@@ -627,7 +640,7 @@ describe('InMemoryCache — per-prefix quotas (#607)', () => {
    * because its prefix is below its quota and that space belongs to nobody
    * else.
    */
-  test('a prefix below its quota is not evicted from by another prefix\'s growth', async () => {
+  test("a prefix below its quota is not evicted from by another prefix's growth", async () => {
     const cache = new InMemoryCache({ maxEntries: 4, cleanupMs: 0, prefixQuotas: { 'rl:': 3 } });
     await cache.set('rl:a', 'counter');
 
@@ -648,7 +661,7 @@ describe('InMemoryCache — per-prefix quotas (#607)', () => {
     await cache.set('rl:other', 'shared');
     await cache.set('rl:tenant-a:1', 1);
     await cache.set('rl:tenant-a:2', 2);
-    await cache.set('rl:tenant-a:3', 3);   // tenant-a is full — it eats its own
+    await cache.set('rl:tenant-a:3', 3); // tenant-a is full — it eats its own
 
     expect((await cache.get('rl:tenant-a:1')).isNone()).toBe(true);
     expect((await cache.get('rl:other')).toNullable()).toBe('shared');
@@ -691,7 +704,7 @@ describe('InMemoryCache — per-prefix quotas (#607)', () => {
     expect(await cache.setIfAbsent('x:claim', { inFlight: true }, 60_000)).toBe(true);
     await cache.set('x:a', 'first');
     await cache.set('x:b', 'second');
-    await cache.set('x:c', 'third');       // at quota — the oldest `set` goes
+    await cache.set('x:c', 'third'); // at quota — the oldest `set` goes
 
     expect((await cache.get('x:a')).isNone()).toBe(true);
     expect((await cache.get('x:claim')).toNullable()).toEqual({ inFlight: true });
@@ -726,9 +739,7 @@ describe('InMemoryCache — per-prefix quotas (#607)', () => {
 // cleanupMs.
 describe('InMemoryCache — options + validation', () => {
   test('builder form is equivalent to a plain object', async () => {
-    const cacheOptions = InMemoryCacheOptions.create()
-      .withMaxEntries(3)
-      .withCleanupMs(0);
+    const cacheOptions = InMemoryCacheOptions.create().withMaxEntries(3).withCleanupMs(0);
     const cache = new InMemoryCache(cacheOptions);
     for (let i = 0; i < 20; i++) await cache.set(`k${i}`, i);
     expect(cache.sizeForTest()).toBeLessThanOrEqual(3);
@@ -752,10 +763,7 @@ describe('InMemoryCache — options + validation', () => {
   });
 
   test('builder form carries prefixQuotas the same way', async () => {
-    const cacheOptions = InMemoryCacheOptions.create()
-      .withMaxEntries(4)
-      .withCleanupMs(0)
-      .withPrefixQuotas({ 'a:': 2 });
+    const cacheOptions = InMemoryCacheOptions.create().withMaxEntries(4).withCleanupMs(0).withPrefixQuotas({ 'a:': 2 });
     const cache = new InMemoryCache(cacheOptions);
     for (let i = 0; i < 20; i++) await cache.set(`a:${i}`, i);
     expect(cache.sizeOfPrefixForTest('a:')).toBe(2);
@@ -768,14 +776,11 @@ describe('InMemoryCache — options + validation', () => {
    * the configuration that caused it was written.
    */
   test('rejects prefixQuotas that reserve more than maxEntries', () => {
-    expect(() => new InMemoryCache({ maxEntries: 4, prefixQuotas: { 'a:': 3, 'b:': 3 } }))
-      .toThrow(OptionsError);
-    expect(() => new InMemoryCache({ maxEntries: 4, prefixQuotas: { 'a:': 3, 'b:': 3 } }))
-      .toThrow(/prefixQuotas/);
+    expect(() => new InMemoryCache({ maxEntries: 4, prefixQuotas: { 'a:': 3, 'b:': 3 } })).toThrow(OptionsError);
+    expect(() => new InMemoryCache({ maxEntries: 4, prefixQuotas: { 'a:': 3, 'b:': 3 } })).toThrow(/prefixQuotas/);
     // The default cap counts when maxEntries is unset — the sum is checked
     // against what the instance will actually be built with.
-    expect(() => new InMemoryCache({ prefixQuotas: { 'a:': DEFAULT_MAX_ENTRIES + 1 } }))
-      .toThrow(/prefixQuotas/);
+    expect(() => new InMemoryCache({ prefixQuotas: { 'a:': DEFAULT_MAX_ENTRIES + 1 } })).toThrow(/prefixQuotas/);
   });
 
   test('rejects a quota that is not a positive integer, and an empty prefix', () => {
@@ -783,15 +788,12 @@ describe('InMemoryCache — options + validation', () => {
     expect(() => new InMemoryCache({ prefixQuotas: { 'a:': 1.5 } })).toThrow(/prefixQuotas/);
     expect(() => new InMemoryCache({ prefixQuotas: { 'a:': Infinity } })).toThrow(/prefixQuotas/);
     expect(() => new InMemoryCache({ prefixQuotas: { '': 2 } })).toThrow(/empty prefix/);
-    expect(() => new InMemoryCache({ prefixQuotas: 4 as unknown as Record<string, number> }))
-      .toThrow(OptionsError);
+    expect(() => new InMemoryCache({ prefixQuotas: 4 as unknown as Record<string, number> })).toThrow(OptionsError);
   });
 
   test('accepts quotas that exactly reserve the map, and quotas on an unbounded one', () => {
-    expect(() => new InMemoryCache({ maxEntries: 4, cleanupMs: 0, prefixQuotas: { 'a:': 2, 'b:': 2 } }))
-      .not.toThrow();
-    expect(() => new InMemoryCache({ maxEntries: Infinity, cleanupMs: 0, prefixQuotas: { 'a:': 2 } }))
-      .not.toThrow();
+    expect(() => new InMemoryCache({ maxEntries: 4, cleanupMs: 0, prefixQuotas: { 'a:': 2, 'b:': 2 } })).not.toThrow();
+    expect(() => new InMemoryCache({ maxEntries: Infinity, cleanupMs: 0, prefixQuotas: { 'a:': 2 } })).not.toThrow();
   });
 });
 
@@ -825,9 +827,14 @@ describe('InMemoryCache — configured expiry policies', () => {
 
     test('expires an mset the same way', async () => {
       const cache = new InMemoryCache({ cleanupMs: 0, timeToLiveMs: 20 });
-      await cache.mset(new Map([['a', 1], ['b', 2]]));
+      await cache.mset(
+        new Map([
+          ['a', 1],
+          ['b', 2],
+        ]),
+      );
       expect((await cache.mget(['a', 'b'])).size).toBe(2);
-      await sleep(60);   // the elapsed window IS the assertion: 60 ms outlasts the configured 20 ms
+      await sleep(60); // the elapsed window IS the assertion: 60 ms outlasts the configured 20 ms
       expect((await cache.mget(['a', 'b'])).size).toBe(0);
       await cache.close();
     });
@@ -836,13 +843,13 @@ describe('InMemoryCache — configured expiry policies', () => {
       // Downward: a short explicit TTL is not stretched to the policy's.
       const longPolicy = new InMemoryCache({ cleanupMs: 0, timeToLiveMs: 60_000 });
       await longPolicy.set('k', 'v', 20);
-      await sleep(60);   // elapsed time IS the assertion: past the caller's 20 ms, far short of the policy's minute
+      await sleep(60); // elapsed time IS the assertion: past the caller's 20 ms, far short of the policy's minute
       expect((await longPolicy.get('k')).isNone()).toBe(true);
 
       // Upward: a long explicit TTL is not cut down to the policy's.
       const shortPolicy = new InMemoryCache({ cleanupMs: 0, timeToLiveMs: 20 });
       await shortPolicy.set('k', 'v', 60_000);
-      await sleep(60);   // an absence: past the policy's 20 ms, which must not have touched this entry
+      await sleep(60); // an absence: past the policy's 20 ms, which must not have touched this entry
       expect((await shortPolicy.get('k')).toNullable()).toBe('v');
 
       await longPolicy.close();
@@ -852,7 +859,7 @@ describe('InMemoryCache — configured expiry policies', () => {
     test('does not reach setIfAbsent — a ttlMs-less claim stays unbounded', async () => {
       const cache = new InMemoryCache({ cleanupMs: 0, timeToLiveMs: 20 });
       expect(await cache.setIfAbsent('lock:pay-1', 'held')).toBe(true);
-      await sleep(60);   // an absence — nothing may expire here, so there is no event to poll for
+      await sleep(60); // an absence — nothing may expire here, so there is no event to poll for
       // Still held, and still refusing a second claimant: a lock released by a
       // number in a config file is a lock handed out twice.
       expect((await cache.get('lock:pay-1')).toNullable()).toBe('held');
@@ -863,7 +870,7 @@ describe('InMemoryCache — configured expiry policies', () => {
     test('does not reach incr — a ttlMs-less counter stays unbounded', async () => {
       const cache = new InMemoryCache({ cleanupMs: 0, timeToLiveMs: 20 });
       expect(await cache.incr('rate:tenant-a')).toBe(1);
-      await sleep(60);   // an absence — the counter must survive a window three times the policy's
+      await sleep(60); // an absence — the counter must survive a window three times the policy's
       // 2, not 1: a window the caller never bounded must not reset itself.
       expect(await cache.incr('rate:tenant-a')).toBe(2);
       await cache.close();
@@ -874,7 +881,7 @@ describe('InMemoryCache — configured expiry policies', () => {
       const unset = new InMemoryCache({ cleanupMs: 0 });
       await off.set('k', 1);
       await unset.set('k', 1);
-      await sleep(60);   // an absence: with both policies off, neither entry may expire at all
+      await sleep(60); // an absence: with both policies off, neither entry may expire at all
       expect((await off.get('k')).toNullable()).toBe(1);
       expect((await unset.get('k')).toNullable()).toBe(1);
       await off.close();
@@ -896,7 +903,7 @@ describe('InMemoryCache — configured expiry policies', () => {
       // Four reads 40 ms apart — 160 ms in total, past the 120 ms window the
       // write opened, so surviving is only possible if each read moved it.
       for (let i = 0; i < 4; i++) {
-        await sleep(40);   // one gap of the sliding window; the elapsed total IS the assertion
+        await sleep(40); // one gap of the sliding window; the elapsed total IS the assertion
         expect((await cache.get('session:1')).toNullable()).toBe('alive');
       }
       // Then stop reading: the window closes on its own.
@@ -908,9 +915,9 @@ describe('InMemoryCache — configured expiry policies', () => {
     test('never past the timeToLiveMs deadline the entry was written with', async () => {
       const cache = new InMemoryCache({ cleanupMs: 0, timeToLiveMs: 200, timeToIdleMs: 60_000 });
       await cache.set('hot', 'value');
-      await sleep(50);   // a read inside the 200 ms lifetime, so it may extend but not past it
+      await sleep(50); // a read inside the 200 ms lifetime, so it may extend but not past it
       expect((await cache.get('hot')).toNullable()).toBe('value');
-      await sleep(50);   // and a second one, still inside it
+      await sleep(50); // and a second one, still inside it
       expect((await cache.get('hot')).toNullable()).toBe('value');
       // An idle window of a minute would keep a key read this often alive
       // forever; the lifetime is the ceiling, so it does not.
@@ -927,10 +934,10 @@ describe('InMemoryCache — configured expiry policies', () => {
       // Reads every 40 ms for 160 ms.  Extending on each of them would keep the
       // window open indefinitely, which is the failure this rule exists for.
       for (let i = 0; i < 3; i++) {
-        await sleep(40);   // one read gap; the elapsed total IS the assertion
+        await sleep(40); // one read gap; the elapsed total IS the assertion
         await cache.get('rate:tenant-a');
       }
-      await sleep(40);   // 160 ms in total, past the 100 ms window nothing was allowed to extend
+      await sleep(40); // 160 ms in total, past the 100 ms window nothing was allowed to extend
       expect((await cache.get('rate:tenant-a')).isNone()).toBe(true);
       await cache.close();
     });
@@ -938,11 +945,11 @@ describe('InMemoryCache — configured expiry policies', () => {
     test('0 leaves the lifetime alone however often the key is read', async () => {
       const cache = new InMemoryCache({ cleanupMs: 0, timeToLiveMs: 200, timeToIdleMs: 0 });
       await cache.set('k', 'v');
-      await sleep(60);   // two reads inside the 200 ms lifetime, neither of which may move it
+      await sleep(60); // two reads inside the 200 ms lifetime, neither of which may move it
       expect((await cache.get('k')).toNullable()).toBe('v');
-      await sleep(60);   // …the second of them
+      await sleep(60); // …the second of them
       expect((await cache.get('k')).toNullable()).toBe('v');
-      await sleep(160);  // 280 ms in total: past the lifetime, which the reads did not extend
+      await sleep(160); // 280 ms in total: past the lifetime, which the reads did not extend
       expect((await cache.get('k')).isNone()).toBe(true);
       await cache.close();
     });
@@ -964,7 +971,7 @@ describe('InMemoryCache — configured expiry policies', () => {
     test('a set replacing a live claim inherits its protection under a policy TTL', async () => {
       const cache = new InMemoryCache({ maxEntries: 3, cleanupMs: 0, timeToLiveMs: 60_000 });
       expect(await cache.setIfAbsent('idem:pay-1', 'claim', 60_000)).toBe(true);
-      await cache.set('idem:pay-1', 'record');   // no ttlMs — the policy supplies one
+      await cache.set('idem:pay-1', 'record'); // no ttlMs — the policy supplies one
       await flood(cache, 20);
       expect((await cache.get('idem:pay-1')).toNullable()).toBe('record');
       await cache.close();
@@ -1064,7 +1071,9 @@ function recordingHostTimers<T>(act: () => T): RecordedHostTimers<T> {
 function elapse(timer: RecordedTimer | undefined): RecordedHostTimers<void> {
   if (timer === undefined) throw new Error('no timer was armed to elapse');
   clearTimeout(timer.handle as ReturnType<typeof setTimeout>);
-  return recordingHostTimers(() => { (timer.callback as () => void)(); });
+  return recordingHostTimers(() => {
+    (timer.callback as () => void)();
+  });
 }
 
 const delaysOf = (timers: readonly RecordedTimer[]): unknown[] => timers.map((timer) => timer.delayMs);
@@ -1090,7 +1099,10 @@ describe('InMemoryCache — a cleanupMs past the host timer ceiling (found while
       const sweptWithinWindow = await awaitCondition(() => cache.sizeForTest() === 0, {
         timeoutMs: 150,
         label: 'a sweep due in 2^31 ms reclaimed the lapsed entry',
-      }).then(() => true, () => false);
+      }).then(
+        () => true,
+        () => false,
+      );
       expect(sweptWithinWindow).toBe(false);
       expect(cache.sizeForTest()).toBe(1);
     } finally {

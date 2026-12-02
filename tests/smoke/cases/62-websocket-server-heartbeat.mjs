@@ -25,7 +25,7 @@ import { randomBytes } from 'node:crypto';
 import net from 'node:net';
 
 export const name = 'websocket server heartbeat';
-export const description = 'a route\'s heartbeat drops a peer that answers no ping and keeps one that does, on Bun, Node and Deno';
+export const description = "a route's heartbeat drops a peer that answers no ping and keeps one that does, on Bun, Node and Deno";
 
 const HEARTBEAT_MS = 200;
 const REAPED_WITHIN_MS = 4_000;
@@ -39,10 +39,16 @@ function recordingLogger(LogLevel) {
     warnings,
     debug() {},
     info() {},
-    warn(message) { warnings.push(String(message)); },
+    warn(message) {
+      warnings.push(String(message));
+    },
     error() {},
-    withSource() { return logger; },
-    withFields() { return logger; },
+    withSource() {
+      return logger;
+    },
+    withFields() {
+      return logger;
+    },
   };
   return logger;
 }
@@ -73,23 +79,25 @@ async function exercise(runtime, ActorSystem, ActorSystemOptions, LogLevel, http
   const disconnects = [];
   let connects = 0;
   class Hub extends WebsocketServerActor {
-    onMessage(message) { this.reply({ kind: 'pong', n: message.n }); }
-    onClientConnected() { connects += 1; }
-    onClientDisconnected(_client, info) { disconnects.push(info); }
+    onMessage(message) {
+      this.reply({ kind: 'pong', n: message.n });
+    }
+    onClientConnected() {
+      connects += 1;
+    }
+    onClientDisconnected(_client, info) {
+      disconnects.push(info);
+    }
   }
 
   const logger = recordingLogger(LogLevel);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Warn);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Warn);
   const system = ActorSystem.create(`smoke-ws-heartbeat-${backend.label}`, systemOptions);
   let binding;
   let peer;
   try {
     const hub = system.spawn(Hub, 'hub');
-    const routeOptions = WebsocketRouteOptions.create()
-      .withHeartbeatIntervalMs(HEARTBEAT_MS)
-      .withMaxConnections(1);
+    const routeOptions = WebsocketRouteOptions.create().withHeartbeatIntervalMs(HEARTBEAT_MS).withMaxConnections(1);
     try {
       let builder = system.extension(HttpExtensionId).newServerAt('127.0.0.1', await freePort());
       const made = backend.make();
@@ -113,18 +121,27 @@ async function exercise(runtime, ActorSystem, ActorSystemOptions, LogLevel, http
       return true;
     }
 
-    await until(() => disconnects.length === 1, REAPED_WITHIN_MS, `${backend.label} on ${runtime}: the silent peer was not dropped`);
+    await until(
+      () => disconnects.length === 1,
+      REAPED_WITHIN_MS,
+      `${backend.label} on ${runtime}: the silent peer was not dropped`,
+    );
     const info = disconnects[0];
     if (info.code !== 1001 || info.reason !== 'heartbeat timeout' || info.initiatedBy !== 'server') {
-      throw new Error(`${backend.label} on ${runtime}: the hub heard ${JSON.stringify(info)}, not 1001 'heartbeat timeout' from the server`);
+      throw new Error(
+        `${backend.label} on ${runtime}: the hub heard ${JSON.stringify(info)}, not 1001 'heartbeat timeout' from the server`,
+      );
     }
     await until(() => peer.closed, 3_000, `${backend.label} on ${runtime}: the silent peer's socket was never closed`);
 
     // The route's one slot is back, and a client that answers pings keeps it.
     const reply = await liveClient(binding.port);
-    if (reply !== 7) throw new Error(`${backend.label} on ${runtime}: the live client got ${JSON.stringify(reply)} instead of its pong`);
+    if (reply !== 7)
+      throw new Error(`${backend.label} on ${runtime}: the live client got ${JSON.stringify(reply)} instead of its pong`);
     if (disconnects.length !== 2 || disconnects[1].initiatedBy !== 'client') {
-      throw new Error(`${backend.label} on ${runtime}: the live client was dropped by the heartbeat: ${JSON.stringify(disconnects)}`);
+      throw new Error(
+        `${backend.label} on ${runtime}: the live client was dropped by the heartbeat: ${JSON.stringify(disconnects)}`,
+      );
     }
     return true;
   } finally {
@@ -148,7 +165,8 @@ async function until(condition, ms, failure) {
 /** Raw TCP: complete the upgrade, then answer nothing.  `destroy()` is safe on every path. */
 function silentPeer(port) {
   const key = randomBytes(16).toString('base64');
-  const request = `GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\n`
+  const request =
+    `GET /ws HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nConnection: Upgrade\r\n`
     + `Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${key}\r\n\r\n`;
   return new Promise((resolve, reject) => {
     const socket = net.connect(port, '127.0.0.1');
@@ -171,7 +189,9 @@ function silentPeer(port) {
       upgraded = true;
       resolve(peer);
     });
-    socket.on('error', () => { /* seen as the close that follows */ });
+    socket.on('error', () => {
+      /* seen as the close that follows */
+    });
     socket.on('close', () => {
       clearTimeout(timer);
       peer.closed = true;
@@ -192,10 +212,17 @@ function liveClient(port) {
     const finish = (settle) => {
       clearTimeout(deadline);
       if (holdTimer !== null) clearTimeout(holdTimer);
-      try { client.close(); } catch { /* already closing */ }
+      try {
+        client.close();
+      } catch {
+        /* already closing */
+      }
       settle();
     };
-    const deadline = setTimeout(() => finish(() => reject(new Error('the live client got no answer in time'))), LIVE_FOR_MS + 4_000);
+    const deadline = setTimeout(
+      () => finish(() => reject(new Error('the live client got no answer in time'))),
+      LIVE_FOR_MS + 4_000,
+    );
     client.onopen = () => {
       holdTimer = setTimeout(() => {
         holdTimer = null;
@@ -207,7 +234,9 @@ function liveClient(port) {
       finish(() => resolve(n));
     };
     client.onclose = (event) => finish(() => reject(new Error(`the live client was closed (${event.code}) before its answer`)));
-    client.onerror = () => { /* seen as the close that follows */ };
+    client.onerror = () => {
+      /* seen as the close that follows */
+    };
   }).then(async (n) => {
     // The client's close reaches the hub a moment later.
     await new Promise((resolve) => setTimeout(resolve, 200));

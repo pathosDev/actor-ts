@@ -30,9 +30,7 @@ import { NoopLogger } from '../../../src/Logger.js';
  * anything.
  */
 
-const DOCUMENTATION_ROOT = join(
-  import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs',
-);
+const DOCUMENTATION_ROOT = join(import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs');
 
 /** The section on each page, found by its heading — the pages are mirrors. */
 const SAMPLES = [
@@ -94,20 +92,17 @@ function valueOfLiteral(source: string): ConfigObject {
     )
     .replace(/,(\s*[}\]])/g, (_comma, closing: string) => closing);
   const value: unknown = JSON.parse(json);
-  expect(
-    typeof value === 'object' && value !== null && !Array.isArray(value),
-    `withConfig receives an object: ${json}`,
-  ).toBe(true);
+  expect(typeof value === 'object' && value !== null && !Array.isArray(value), `withConfig receives an object: ${json}`).toBe(
+    true,
+  );
   return value as ConfigObject;
 }
 
 /** Every key of `tree` at any depth, as written — never joined into a path. */
 function keysOf(tree: ConfigObject): string[] {
-  return Object.entries(tree).flatMap(([key, value]) => (
-    typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? [key, ...keysOf(value as ConfigObject)]
-      : [key]
-  ));
+  return Object.entries(tree).flatMap(([key, value]) =>
+    typeof value === 'object' && value !== null && !Array.isArray(value) ? [key, ...keysOf(value as ConfigObject)] : [key],
+  );
 }
 
 describe('the "Reading config in code" sample reads back what it prints', () => {
@@ -121,22 +116,20 @@ describe('the "Reading config in code" sample reads back what it prints', () => 
     expect(printed, 'the sample prints the value it reads back').toBeDefined();
     const overrides = valueOfLiteral(literal!);
 
-    const actorSystemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withConfig(overrides);
+    const actorSystemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withConfig(overrides);
     const system = ActorSystem.create('my-app', actorSystemOptions);
     try {
       const readBack = system.config.getDuration(path!);
       expect(
         readBack,
         `${heading}: withConfig(${JSON.stringify(overrides)}) reads back ${readBack} at `
-        + `${path}, but the sample prints ${printed}.  An object's keys are not paths — a `
-        + 'dotted key is one literal segment that no lookup reaches, so nest the object.',
+          + `${path}, but the sample prints ${printed}.  An object's keys are not paths — a `
+          + 'dotted key is one literal segment that no lookup reaches, so nest the object.',
       ).toBe(Number(printed));
       expect(
         readBack,
         `${heading}: the sample prints the reference default, so it would read the same `
-        + 'with its override removed — it demonstrates nothing.',
+          + 'with its override removed — it demonstrates nothing.',
       ).not.toBe(Config.loadReference().getDuration(path!));
     } finally {
       await system.terminate();
@@ -149,7 +142,7 @@ describe('the "Reading config in code" sample reads back what it prints', () => 
     expect(
       keysOf(overrides).filter((key) => key.includes('.')),
       `${heading}: a withConfig key contains a dot.  It stays one literal segment that `
-      + 'no path reaches, so the override is dropped without a word — nest the object.',
+        + 'no path reaches, so the override is dropped without a word — nest the object.',
     ).toEqual([]);
   });
 });

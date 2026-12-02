@@ -17,7 +17,9 @@ import { jetStreamNames, type NatsContext } from '../Runner.js';
 
 class Inbox extends Actor<JetStreamObjectStoreMessage> {
   readonly received: JetStreamObjectStoreMessage[] = [];
-  override onReceive(message: JetStreamObjectStoreMessage): void { this.received.push(message); }
+  override onReceive(message: JetStreamObjectStoreMessage): void {
+    this.received.push(message);
+  }
 }
 
 export const scenario: BrokerScenario<NatsContext> = {
@@ -26,15 +28,19 @@ export const scenario: BrokerScenario<NatsContext> = {
     const { bucket } = jetStreamNames('obj');
     const inbox = new Inbox();
     const inboxRef = context.system.spawnAnonymous(() => inbox);
-    const actor = context.system.spawnAnonymous(() => new JetStreamObjectStoreActor(
-      JetStreamObjectStoreOptions.create()
-        .withServers([...context.servers])
-        .withBucket(bucket)
-        .withDescription('actor-ts integration'),
-    ));
+    const actor = context.system.spawnAnonymous(
+      () =>
+        new JetStreamObjectStoreActor(
+          JetStreamObjectStoreOptions.create()
+            .withServers([...context.servers])
+            .withBucket(bucket)
+            .withDescription('actor-ts integration'),
+        ),
+    );
 
     try {
-      await waitFor('the object round-tripped through the bucket',
+      await waitFor(
+        'the object round-tripped through the bucket',
         () => {
           actor.tell({ kind: 'put', name: 'greeting.txt', payload: 'hello-object' });
           actor.tell({ kind: 'get', name: 'greeting.txt', target: inboxRef });

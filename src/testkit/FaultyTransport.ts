@@ -95,11 +95,17 @@ export class FaultyTransport implements Transport {
     }
   }
 
-  get self(): NodeAddress { return this.inner.self; }
+  get self(): NodeAddress {
+    return this.inner.self;
+  }
 
-  adoptIdentity(self: NodeAddress): void { this.inner.adoptIdentity?.(self); }
+  adoptIdentity(self: NodeAddress): void {
+    this.inner.adoptIdentity?.(self);
+  }
 
-  get maxFrameBytes(): number | undefined { return this.inner.maxFrameBytes; }
+  get maxFrameBytes(): number | undefined {
+    return this.inner.maxFrameBytes;
+  }
 
   /**
    * The seed this link is running with, for a failure message to name.
@@ -108,17 +114,22 @@ export class FaultyTransport implements Transport {
    * reproduces it survives into the log — see `MultiNodeSpec`'s `await*`
    * helpers, which put it in the error they throw.
    */
-  get seed(): number { return this.settings.seed ?? DEFAULT_TRANSPORT_FAULT_SEED; }
+  get seed(): number {
+    return this.settings.seed ?? DEFAULT_TRANSPORT_FAULT_SEED;
+  }
 
   /** True when any link of this transport is configured to misbehave. */
   get hasFaults(): boolean {
-    return isFaulty(this.settings)
-      || [...this.overrides.values()].some((profile) => isFaulty(profile));
+    return isFaulty(this.settings) || [...this.overrides.values()].some((profile) => isFaulty(profile));
   }
 
-  setHandler(handler: WireHandler): void { this.inner.setHandler(handler); }
+  setHandler(handler: WireHandler): void {
+    this.inner.setHandler(handler);
+  }
 
-  async start(): Promise<void> { await this.inner.start(); }
+  async start(): Promise<void> {
+    await this.inner.start();
+  }
 
   async shutdown(): Promise<void> {
     this.stopped = true;
@@ -149,21 +160,26 @@ export class FaultyTransport implements Transport {
       return;
     }
     if (this.nextRandom() < (profile.dropProbability ?? DEFAULT_TRANSPORT_DROP_PROBABILITY)) return;
-    const copies = this.nextRandom()
-      < (profile.duplicateProbability ?? DEFAULT_TRANSPORT_DUPLICATE_PROBABILITY)
-      ? 2
-      : 1;
+    const copies = this.nextRandom() < (profile.duplicateProbability ?? DEFAULT_TRANSPORT_DUPLICATE_PROBABILITY) ? 2 : 1;
     for (let copy = 0; copy < copies; copy++) {
-      this.enqueue(to, profile, () => { this.deliver(to, message, profile); });
+      this.enqueue(to, profile, () => {
+        this.deliver(to, message, profile);
+      });
     }
   }
 
-  disconnect(peer: NodeAddress): void { this.inner.disconnect(peer); }
+  disconnect(peer: NodeAddress): void {
+    this.inner.disconnect(peer);
+  }
 
-  peers(): NodeAddress[] { return this.inner.peers(); }
+  peers(): NodeAddress[] {
+    return this.inner.peers();
+  }
 
   /** The inner transport's answer — a fault drops or delays a frame, it does not open a link. */
-  holdsConnectionTo(peer: NodeAddress): boolean { return holdsConnectionTo(this.inner, peer); }
+  holdsConnectionTo(peer: NodeAddress): boolean {
+    return holdsConnectionTo(this.inner, peer);
+  }
 
   /**
    * Release every frame this link is holding, in a permuted order.
@@ -252,11 +268,7 @@ export class FaultyTransport implements Transport {
    * permutation — and that is the honest reading of "hold up to one frame"
    * rather than an off-by-one.
    */
-  private enqueue(
-    to: NodeAddress,
-    profile: TransportFaultProfileType,
-    delivery: () => void,
-  ): void {
+  private enqueue(to: NodeAddress, profile: TransportFaultProfileType, delivery: () => void): void {
     const window = profile.reorderWindow ?? DEFAULT_TRANSPORT_REORDER_WINDOW;
     if (window === 0) {
       delivery();
@@ -286,11 +298,7 @@ export class FaultyTransport implements Transport {
   }
 
   /** Hand one frame to the inner transport, now or after this link's latency. */
-  private deliver(
-    to: NodeAddress,
-    message: WireMessage,
-    profile: TransportFaultProfileType,
-  ): void {
+  private deliver(to: NodeAddress, message: WireMessage, profile: TransportFaultProfileType): void {
     const latencyMs = profile.latencyMs ?? DEFAULT_TRANSPORT_LATENCY_MS;
     if (latencyMs === 0 || this.scheduler === undefined) {
       if (!this.stopped) this.inner.send(to, message);
@@ -307,10 +315,12 @@ export class FaultyTransport implements Transport {
 
 /** Does this profile change anything at all about a frame? */
 function isFaulty(profile: TransportFaultProfileType): boolean {
-  return (profile.dropProbability ?? 0) > 0
+  return (
+    (profile.dropProbability ?? 0) > 0
     || (profile.duplicateProbability ?? 0) > 0
     || (profile.reorderWindow ?? 0) > 0
-    || (profile.latencyMs ?? 0) > 0;
+    || (profile.latencyMs ?? 0) > 0
+  );
 }
 
 /**
@@ -327,7 +337,7 @@ function isFaulty(profile: TransportFaultProfileType): boolean {
 function seededRandom(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
-    state = (state + 0x6D2B79F5) >>> 0;
+    state = (state + 0x6d2b79f5) >>> 0;
     let value = state;
     value = Math.imul(value ^ (value >>> 15), value | 1);
     value ^= value + Math.imul(value ^ (value >>> 7), value | 61);

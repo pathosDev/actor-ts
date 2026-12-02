@@ -28,11 +28,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
-import {
-  runScheduledSharding,
-  shardingScenario,
-  shardingScheduler,
-} from '../../../util/ScheduledSharding.js';
+import { runScheduledSharding, shardingScenario, shardingScheduler } from '../../../util/ScheduledSharding.js';
 
 /** Cases per commit — measured at about 80 ms a case, so well under two seconds. */
 const PER_COMMIT_RUNS = 20;
@@ -45,31 +41,35 @@ const PER_COMMIT_TIMEOUT_MS = 60_000;
 const FAULT_SEARCH_RUNS = 40;
 
 const holds = (faults: { readonly dropRegistrationBarrier?: boolean } = {}) =>
-  fc.asyncProperty(
-    shardingScheduler(),
-    shardingScenario(PER_COMMIT_MAXIMUM_ASKS),
-    async (scheduler, scenario) => {
-      expect(await runScheduledSharding(scheduler, scenario, faults)).toEqual([]);
-    },
-  );
+  fc.asyncProperty(shardingScheduler(), shardingScenario(PER_COMMIT_MAXIMUM_ASKS), async (scheduler, scenario) => {
+    expect(await runScheduledSharding(scheduler, scenario, faults)).toEqual([]);
+  });
 
 describe('the sharding coordinator handshake under a controlled frame order', () => {
-  test('one home per shard, no placement ahead of a claim, no shard left homeless — whichever frame lands first', async () => {
-    await fc.assert(holds(), { numRuns: PER_COMMIT_RUNS });
-  }, PER_COMMIT_TIMEOUT_MS);
+  test(
+    'one home per shard, no placement ahead of a claim, no shard left homeless — whichever frame lands first',
+    async () => {
+      await fc.assert(holds(), { numRuns: PER_COMMIT_RUNS });
+    },
+    PER_COMMIT_TIMEOUT_MS,
+  );
 
-  test('the property fails once the registration barrier is dropped, and its replay path fails again', async () => {
-    const found = await fc.check(holds({ dropRegistrationBarrier: true }), { numRuns: FAULT_SEARCH_RUNS });
-    expect(found.failed).toBe(true);
-    expect(String(found.errorInstance)).toContain('two homes');
+  test(
+    'the property fails once the registration barrier is dropped, and its replay path fails again',
+    async () => {
+      const found = await fc.check(holds({ dropRegistrationBarrier: true }), { numRuns: FAULT_SEARCH_RUNS });
+      expect(found.failed).toBe(true);
+      expect(String(found.errorInstance)).toContain('two homes');
 
-    const replayed = await fc.check(holds({ dropRegistrationBarrier: true }), {
-      seed: found.seed,
-      path: found.counterexamplePath ?? undefined,
-      endOnFailure: true,
-    });
-    expect(replayed.failed).toBe(true);
-    expect(replayed.numRuns).toBe(1);
-    expect(String(replayed.errorInstance)).toContain('two homes');
-  }, PER_COMMIT_TIMEOUT_MS * 2);
+      const replayed = await fc.check(holds({ dropRegistrationBarrier: true }), {
+        seed: found.seed,
+        path: found.counterexamplePath ?? undefined,
+        endOnFailure: true,
+      });
+      expect(replayed.failed).toBe(true);
+      expect(replayed.numRuns).toBe(1);
+      expect(String(replayed.errorInstance)).toContain('two homes');
+    },
+    PER_COMMIT_TIMEOUT_MS * 2,
+  );
 });

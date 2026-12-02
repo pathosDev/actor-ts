@@ -163,11 +163,7 @@ export class GossipRoundAssembler<E> {
   }
 }
 
-function describeInvalidRound(
-  round: number | undefined,
-  part: number | undefined,
-  parts: number | undefined,
-): string | null {
+function describeInvalidRound(round: number | undefined, part: number | undefined, parts: number | undefined): string | null {
   if (!Number.isSafeInteger(round) || round! < 0) return 'round is not a non-negative integer';
   if (!Number.isSafeInteger(parts) || parts! < 1 || parts! > MAX_GOSSIP_ROUND_PARTS) {
     return `parts is not an integer from 1 to ${MAX_GOSSIP_ROUND_PARTS}`;

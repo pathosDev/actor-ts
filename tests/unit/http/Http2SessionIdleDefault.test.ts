@@ -75,13 +75,17 @@ async function boundUnset(backend: 'fastify' | 'hono', name: string): Promise<nu
     .withConfig({ 'actor-ts': { http: { backend } } });
   const system = ActorSystem.create(name, systemOptions);
   cleanups.push(() => system.terminate());
-  const serverOptions = HttpServerOptions.create()
-    .withTls({ cert: CERT, key: KEY })
-    .withHttp2();
-  const binding = await system.extension(HttpExtensionId)
+  const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .withServerOptions(serverOptions)
-    .bind(path('', get(() => completeText(200, 'ok'))));
+    .bind(
+      path(
+        '',
+        get(() => completeText(200, 'ok')),
+      ),
+    );
   cleanups.push(() => binding.unbind(0));
   expect(binding.serverOptionsReport?.http2SessionIdleDefaultMs).toBe(DEFAULT_STAND_IN_MS);
   return binding.port;
@@ -90,11 +94,19 @@ async function boundUnset(backend: 'fastify' | 'hono', name: string): Promise<nu
 /** An HTTP/2 client session, verified against the test CA, connected, and destroyed after the test whatever happened. */
 async function connectedClient(port: number): Promise<ClientHttp2Session> {
   const session = http2Connect(`https://127.0.0.1:${port}`, { ca: CA, servername: 'localhost' });
-  session.on('error', () => { /* observed as the 'close' that follows */ });
-  cleanups.push(() => { session.destroy(); });
+  session.on('error', () => {
+    /* observed as the 'close' that follows */
+  });
+  cleanups.push(() => {
+    session.destroy();
+  });
   await new Promise<void>((resolve, reject) => {
-    session.once('connect', () => { resolve(); });
-    session.once('close', () => { reject(new Error('the session closed before it connected')); });
+    session.once('connect', () => {
+      resolve();
+    });
+    session.once('close', () => {
+      reject(new Error('the session closed before it connected'));
+    });
   });
   return session;
 }
@@ -106,11 +118,18 @@ async function connectedClient(port: number): Promise<ClientHttp2Session> {
 function pingedUntilClosed(session: ClientHttp2Session): Promise<number | null> {
   const since = performance.now();
   const pinger = setInterval(() => {
-    if (!session.closed && !session.destroyed) session.ping(() => { /* the answer is not the point */ });
+    if (!session.closed && !session.destroyed)
+      session.ping(() => {
+        /* the answer is not the point */
+      });
   }, PING_INTERVAL_MS);
-  cleanups.push(() => { clearInterval(pinger); });
+  cleanups.push(() => {
+    clearInterval(pinger);
+  });
   return new Promise((resolve) => {
-    const watch = setTimeout(() => { resolve(null); }, WATCH_MS);
+    const watch = setTimeout(() => {
+      resolve(null);
+    }, WATCH_MS);
     session.once('close', () => {
       clearTimeout(watch);
       resolve(performance.now() - since);
@@ -119,28 +138,39 @@ function pingedUntilClosed(session: ClientHttp2Session): Promise<number | null> 
 }
 
 function expectClosedAtTheDefault(closedAfterMs: number | null): void {
-  expect(closedAfterMs, `an idle HTTP/2 session pinged every ${PING_INTERVAL_MS} ms was still open ${WATCH_MS} ms in, with idle-timeout unset`).not.toBeNull();
+  expect(
+    closedAfterMs,
+    `an idle HTTP/2 session pinged every ${PING_INTERVAL_MS} ms was still open ${WATCH_MS} ms in, with idle-timeout unset`,
+  ).not.toBeNull();
   expect(closedAfterMs!, 'the idle session was closed later than the default allows').toBeLessThanOrEqual(CLOSE_WITHIN_MS);
   expect(closedAfterMs!, 'the idle session was closed long before the default').toBeGreaterThanOrEqual(CLOSE_NOT_BEFORE_MS);
 }
 
 describe('idle-timeout unset: a pinged HTTP/2 session with no stream is closed at the default (#1757)', () => {
-  test('on Fastify under Bun', async () => {
-    setHttp2SessionIdleDefaultOverride(DEFAULT_STAND_IN_MS);
-    const session = await connectedClient(await boundUnset('fastify', 'http2-idle-default-fastify'));
+  test(
+    'on Fastify under Bun',
+    async () => {
+      setHttp2SessionIdleDefaultOverride(DEFAULT_STAND_IN_MS);
+      const session = await connectedClient(await boundUnset('fastify', 'http2-idle-default-fastify'));
 
-    // Over h2, or the case proves nothing about sessions.
-    expect(session.alpnProtocol).toBe('h2');
-    expectClosedAtTheDefault(await pingedUntilClosed(session));
-  }, LIVE_TEST_TIMEOUT_MS);
+      // Over h2, or the case proves nothing about sessions.
+      expect(session.alpnProtocol).toBe('h2');
+      expectClosedAtTheDefault(await pingedUntilClosed(session));
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('on Hono over the Node runner', async () => {
-    setRuntimeOverride('node');
-    resetHonoRunnerCache();
-    setHttp2SessionIdleDefaultOverride(DEFAULT_STAND_IN_MS);
-    const session = await connectedClient(await boundUnset('hono', 'http2-idle-default-hono'));
+  test(
+    'on Hono over the Node runner',
+    async () => {
+      setRuntimeOverride('node');
+      resetHonoRunnerCache();
+      setHttp2SessionIdleDefaultOverride(DEFAULT_STAND_IN_MS);
+      const session = await connectedClient(await boundUnset('hono', 'http2-idle-default-hono'));
 
-    expect(session.alpnProtocol).toBe('h2');
-    expectClosedAtTheDefault(await pingedUntilClosed(session));
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(session.alpnProtocol).toBe('h2');
+      expectClosedAtTheDefault(await pingedUntilClosed(session));
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 });

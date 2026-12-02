@@ -13,7 +13,7 @@ describe('eventDispatcher', () => {
     const onEvent = eventDispatcher<State, Event>()
       .on('incremented', (subscription, e) => ({ count: subscription.count + e.by, lastSeen: 'incremented' }))
       .on('decremented', (subscription, e) => ({ count: subscription.count - e.by, lastSeen: 'decremented' }))
-      .on('reset',       () => ({ count: 0, lastSeen: 'reset' }))
+      .on('reset', () => ({ count: 0, lastSeen: 'reset' }))
       .build();
 
     const s0: State = { count: 10 };
@@ -38,7 +38,7 @@ describe('eventDispatcher', () => {
         return { count: subscription.count + e.by };
       })
       .on('decremented', (subscription, e) => ({ count: subscription.count - e.by }))
-      .on('reset',       () => ({ count: 0 }))
+      .on('reset', () => ({ count: 0 }))
       .build();
 
     const subscription = onEvent({ count: 0 }, { kind: 'incremented', by: 7 });
@@ -51,12 +51,15 @@ describe('eventDispatcher', () => {
     // next builder).  But if the user forces a cast or uses dynamic
     // dispatch, the builder still detects it.
     expect(() => {
-      const partial = eventDispatcher<State, Event>()
-        .on('incremented', (subscription, e) => ({ count: subscription.count + e.by }));
+      const partial = eventDispatcher<State, Event>().on('incremented', (subscription, e) => ({
+        count: subscription.count + e.by,
+      }));
       // Force-cast to bypass the type-level guard:
-      (partial as unknown as {
-        on(k: string, handler: (subscription: State, e: Event) => State): unknown;
-      }).on('incremented', (subscription) => subscription);
+      (
+        partial as unknown as {
+          on(k: string, handler: (subscription: State, e: Event) => State): unknown;
+        }
+      ).on('incremented', (subscription) => subscription);
     }).toThrow(/registered twice/);
   });
 
@@ -66,7 +69,7 @@ describe('eventDispatcher', () => {
     const builder = eventDispatcher<State, Event>()
       .on('incremented', (subscription, e) => ({ count: subscription.count + e.by }))
       .on('decremented', (subscription, e) => ({ count: subscription.count - e.by }))
-      .on('reset',       () => ({ count: 0 }));
+      .on('reset', () => ({ count: 0 }));
     const onEvent = builder.build();
     // The returned function works:
     const subscription = onEvent({ count: 0 }, { kind: 'incremented', by: 3 });
@@ -79,7 +82,7 @@ describe('eventDispatcher', () => {
     const onEvent = eventDispatcher<State, Event>()
       .on('incremented', (subscription, e) => ({ count: subscription.count + e.by }))
       .on('decremented', (subscription, e) => ({ count: subscription.count - e.by }))
-      .on('reset',       () => ({ count: 0 }))
+      .on('reset', () => ({ count: 0 }))
       .build();
 
     expect(() => {
@@ -91,7 +94,7 @@ describe('eventDispatcher', () => {
     const builder = eventDispatcher<State, Event>()
       .on('incremented', (subscription, e) => ({ count: subscription.count + e.by }))
       .on('decremented', (subscription, e) => ({ count: subscription.count - e.by }))
-      .on('reset',       () => ({ count: 0 }));
+      .on('reset', () => ({ count: 0 }));
     const d1 = builder.build();
     const d2 = builder.build();
     // Different function instances — each build snapshots the handlers.
@@ -108,7 +111,7 @@ describe('eventDispatcher', () => {
     const onEvent = eventDispatcher<State, Event>()
       .on('incremented', (subscription, e) => ({ count: subscription.count + e.by }))
       .on('decremented', (subscription, e) => ({ count: subscription.count - e.by }))
-      .on('reset',       () => ({ count: 0 }))
+      .on('reset', () => ({ count: 0 }))
       .build();
     const events: Event[] = [
       { kind: 'incremented', by: 10 },
@@ -126,8 +129,7 @@ describe('eventDispatcher', () => {
     // map (the impl uses `new Map(this.handlers)`).  Pin this: the
     // earlier builder reference must still see its own state, not
     // mutate underneath the user.
-    const b1 = eventDispatcher<State, Event>()
-      .on('incremented', (subscription, e) => ({ count: subscription.count + e.by }));
+    const b1 = eventDispatcher<State, Event>().on('incremented', (subscription, e) => ({ count: subscription.count + e.by }));
     const b2 = b1.on('decremented', (subscription, e) => ({ count: subscription.count - e.by }));
     // b1 and b2 are different objects.
     expect(b1).not.toBe(b2);

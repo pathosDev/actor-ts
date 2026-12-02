@@ -64,7 +64,9 @@ class Entity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onWork(): void { delivered++; }
+  private onWork(): void {
+    delivered++;
+  }
 }
 
 type Victim = {
@@ -109,10 +111,20 @@ let running: Victim | null = null;
 const transports: InMemoryTransport[] = [];
 
 afterEach(async () => {
-  await Promise.all(transports.splice(0).map((t) => t.shutdown().catch(() => { /* best-effort */ })));
+  await Promise.all(
+    transports.splice(0).map((t) =>
+      t.shutdown().catch(() => {
+        /* best-effort */
+      }),
+    ),
+  );
   if (running) {
-    await running.cluster.leave().catch(() => { /* best-effort */ });
-    await running.system.terminate().catch(() => { /* best-effort */ });
+    await running.cluster.leave().catch(() => {
+      /* best-effort */
+    });
+    await running.system.terminate().catch(() => {
+      /* best-effort */
+    });
     running = null;
   }
   delivered = 0;
@@ -128,9 +140,7 @@ afterEach(async () => {
  * indistinguishable from the conflict release these tests are about.
  */
 async function startVictim(systemName: string, port: number, handOffTimeoutMs?: number): Promise<Victim> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -157,9 +167,7 @@ async function startVictim(systemName: string, port: number, handOffTimeoutMs?: 
     cluster,
     region: region as Victim['region'],
     regionPath: systemActorPath(systemName, SystemGroups.clusterSharding, shardRegionName(TYPE_NAME)),
-    coordinatorPath: systemActorPath(
-      systemName, SystemGroups.clusterSharding, `coordinator-${TYPE_NAME}`,
-    ),
+    coordinatorPath: systemActorPath(systemName, SystemGroups.clusterSharding, `coordinator-${TYPE_NAME}`),
     shardId: hashShardId(ENTITY_ID, NUM_SHARDS),
   };
   running = victim;
@@ -176,7 +184,9 @@ async function claimant(name: string, port: number): Promise<Claimant> {
   const address = new NodeAddress(name, 'h', port);
   const transport = new InMemoryTransport(address);
   const received: WireMessage[] = [];
-  transport.setHandler((_from, message) => { received.push(message); });
+  transport.setHandler((_from, message) => {
+    received.push(message);
+  });
   await transport.start();
   transports.push(transport);
   return {
@@ -219,8 +229,7 @@ function coordinatorState(victim: Victim): CoordinatorState {
 
 /** The coordinator's `[key, RegionInfo]` for a region path, or `undefined`. */
 function regionEntry(victim: Victim, path: string): [string, RegionInfo] | undefined {
-  return Array.from(coordinatorState(victim).regions.entries())
-    .find(([, info]) => info.path === path);
+  return Array.from(coordinatorState(victim).regions.entries()).find(([, info]) => info.path === path);
 }
 
 /** The kinds the claimant's node was sent, in arrival order. */
@@ -234,27 +243,26 @@ function receivedKinds(from: Claimant): string[] {
 function handedOff(from: Claimant): number[] {
   return from.received
     .map((message) => (message as { body?: { kind?: unknown; shardId?: unknown } }).body)
-    .filter((body): body is { kind: string; shardId: number } =>
-      !!body && body.kind === 'sharding.HandOff' && typeof body.shardId === 'number')
+    .filter(
+      (body): body is { kind: string; shardId: number } =>
+        !!body && body.kind === 'sharding.HandOff' && typeof body.shardId === 'number',
+    )
     .map((body) => body.shardId);
 }
 
 function entityIsUp(victim: Victim): boolean {
-  return victim.system._resolvePath([
-    ...regionSegments(victim.system.name, TYPE_NAME),
-    `shard-${victim.shardId}`,
-    `entity-${ENTITY_ID}`,
-  ]).isSome();
+  return victim.system
+    ._resolvePath([...regionSegments(victim.system.name, TYPE_NAME), `shard-${victim.shardId}`, `entity-${ENTITY_ID}`])
+    .isSome();
 }
 
 /** Ids in range that the victim's own region does not own. */
 function freeShards(victim: Victim): number[] {
-  return Array.from({ length: NUM_SHARDS }, (_unused, shardId) => shardId)
-    .filter((shardId) => shardId !== victim.shardId);
+  return Array.from({ length: NUM_SHARDS }, (_unused, shardId) => shardId).filter((shardId) => shardId !== victim.shardId);
 }
 
 describe('ShardCoordinator register conflict (#948)', () => {
-  test('a claim on a live owner\'s shard does not move it, and the rest of the claim is honoured', async () => {
+  test("a claim on a live owner's shard does not move it, and the rest of the claim is honoured", async () => {
     const victim = await startVictim('register-conflict-owned', 47_460);
     const stale = await claimant('register-conflict-stale', 47_461);
     const free = freeShards(victim);
@@ -313,8 +321,7 @@ describe('ShardCoordinator register conflict (#948)', () => {
     // re-registering.
     const kinds = receivedKinds(stale);
     expect(kinds.indexOf('sharding.RegisterAcknowledgment')).toBeGreaterThanOrEqual(0);
-    expect(kinds.indexOf('sharding.RegisterAcknowledgment'))
-      .toBeLessThan(kinds.indexOf('sharding.HandOff'));
+    expect(kinds.indexOf('sharding.RegisterAcknowledgment')).toBeLessThan(kinds.indexOf('sharding.HandOff'));
   });
 
   test('a first registration of unowned shards is adopted whole', async () => {
@@ -351,20 +358,18 @@ describe('ShardCoordinator register conflict (#948)', () => {
     expect(second).toBeDefined();
 
     register(region, victim, [first!]);
-    await awaitCondition(
-      () => regionEntry(victim, region.regionPath)?.[1].shards.has(first!) === true,
-      { label: 'the first claim was adopted' },
-    );
+    await awaitCondition(() => regionEntry(victim, region.regionPath)?.[1].shards.has(first!) === true, {
+      label: 'the first claim was adopted',
+    });
 
     // The second registration omits `first` and adds `second`.  Adding one is
     // what makes the frame's arrival observable without asserting the very
     // thing under test — waiting on an absence would pass vacuously against a
     // coordinator that had not processed it yet.
     register(region, victim, [second!]);
-    await awaitCondition(
-      () => regionEntry(victim, region.regionPath)?.[1].shards.has(second!) === true,
-      { label: 'the second claim was processed' },
-    );
+    await awaitCondition(() => regionEntry(victim, region.regionPath)?.[1].shards.has(second!) === true, {
+      label: 'the second claim was processed',
+    });
 
     const entry = regionEntry(victim, region.regionPath)!;
     expect(entry[1].shards.has(first!)).toBe(true);
@@ -520,7 +525,8 @@ describe('a conflict release is repeated until the claimant gives the shard up (
     await awaitCondition(() => handedOff(stale).length >= 2, {
       label: 'the release went on despite the bystander',
     });
-    expect(coordinatorState(victim).conflictReleases.get(victim.shardId)?.claimant)
-      .toBe(regionEntry(victim, stale.regionPath)![0]);
+    expect(coordinatorState(victim).conflictReleases.get(victim.shardId)?.claimant).toBe(
+      regionEntry(victim, stale.regionPath)![0],
+    );
   });
 });

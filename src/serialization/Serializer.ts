@@ -37,7 +37,6 @@ export interface Serializer<T = unknown> {
   fromBinary(bytes: Uint8Array, manifest: string): T;
 }
 
-
 /**
  * A registry a writer asks for the serializer of each value, and a reader for
  * the serializer behind an id — the two questions `SerializationExtension`
@@ -59,8 +58,10 @@ export type SerializerSource = Serializer | SerializerRegistry;
 
 /** Whether `source` is a registry rather than a single serializer. */
 export function isSerializerRegistry(source: SerializerSource): source is SerializerRegistry {
-  return typeof (source as Partial<Serializer>).toBinary !== 'function'
-    && typeof (source as Partial<SerializerRegistry>).boundSerializerFor === 'function';
+  return (
+    typeof (source as Partial<Serializer>).toBinary !== 'function'
+    && typeof (source as Partial<SerializerRegistry>).boundSerializerFor === 'function'
+  );
 }
 
 /**

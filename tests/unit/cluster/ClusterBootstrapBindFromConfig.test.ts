@@ -82,7 +82,11 @@ beforeEach(() => {
 afterEach(async () => {
   const systems = started.splice(0, started.length);
   for (const system of systems) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const [name, value] of savedVariables) {
     if (value === undefined) delete process.env[name];
@@ -97,16 +101,28 @@ class DiallingTransport implements Transport {
 
   constructor(private readonly inner: InMemoryTransport) {}
 
-  get self(): NodeAddress { return this.inner.self; }
-  start(): Promise<void> { return this.inner.start(); }
-  shutdown(): Promise<void> { return this.inner.shutdown(); }
-  setHandler(handler: WireHandler): void { this.inner.setHandler(handler); }
+  get self(): NodeAddress {
+    return this.inner.self;
+  }
+  start(): Promise<void> {
+    return this.inner.start();
+  }
+  shutdown(): Promise<void> {
+    return this.inner.shutdown();
+  }
+  setHandler(handler: WireHandler): void {
+    this.inner.setHandler(handler);
+  }
   send(to: NodeAddress, message: WireMessage): void {
     this.dialled.push(to.toString());
     this.inner.send(to, message);
   }
-  disconnect(peer: NodeAddress): void { this.inner.disconnect(peer); }
-  peers(): NodeAddress[] { return this.inner.peers(); }
+  disconnect(peer: NodeAddress): void {
+    this.inner.disconnect(peer);
+  }
+  peers(): NodeAddress[] {
+    return this.inner.peers();
+  }
 }
 
 /**
@@ -153,16 +169,15 @@ function answerFor(query: Buffer, octets: readonly number[]): Buffer {
  * host before they can stamp the port on it, and a fake provider bypasses the
  * port entirely.
  */
-async function withDnsAnswering(
-  octets: readonly number[],
-  body: () => Promise<void>,
-): Promise<void> {
+async function withDnsAnswering(octets: readonly number[], body: () => Promise<void>): Promise<void> {
   const dns = await import('node:dns/promises');
   const socket: Socket = createSocket('udp4');
   socket.on('message', (message, remote) => {
     socket.send(answerFor(message, octets), remote.port, remote.address);
   });
-  await new Promise<void>((resolve) => { socket.bind(0, '127.0.0.1', resolve); });
+  await new Promise<void>((resolve) => {
+    socket.bind(0, '127.0.0.1', resolve);
+  });
   // `setServers` is process-wide, so the restore below is not optional — and
   // neither is closing the socket, which would otherwise hold the loop open.
   const savedServers = dns.getServers();
@@ -263,9 +278,7 @@ describe('bootstrapCluster takes the advertised identity from HOCON before the j
       actor-ts.remote.tcp.advertised-port = 3000
       actor-ts.cluster.bootstrap.discovery.service-name = "nodes.actor-ts.test"
     `);
-    const transport = new DiallingTransport(
-      new InMemoryTransport(new NodeAddress(name, '127.0.0.1', 3000)),
-    );
+    const transport = new DiallingTransport(new InMemoryTransport(new NodeAddress(name, '127.0.0.1', 3000)));
 
     await withDnsAnswering([10, 0, 0, 9], async () => {
       const bootstrapOptions = ClusterBootstrapOptions.create(name)
@@ -504,8 +517,7 @@ describe('bootstrapCluster binds the address the config names (#1435)', () => {
     started.push(bootstrapped.system);
 
     expect(bootstrapped.cluster.selfAddress.toString()).toBe(`${name}@127.0.0.1:2552`);
-    expect(log.records.some((record) => record.level === 'warn'
-      && record.message.includes('advertised address'))).toBe(true);
+    expect(log.records.some((record) => record.level === 'warn' && record.message.includes('advertised address'))).toBe(true);
   });
 
   test('the HOCON pair is what the transport listens on', async () => {
@@ -666,17 +678,19 @@ describe('pin lists set on ClusterBootstrapOptions (#1107)', () => {
     const transport = new DiallingTransport(new InMemoryTransport(new NodeAddress(name, '127.0.0.1', 3000)));
     let dialled: string[] = [];
     await withDnsAnswering([10, 0, 0, 9], async () => {
-      const bootstrapOptions = explicit(ClusterBootstrapOptions.create(name)
-        .withHost('127.0.0.1')
-        .withPort(3000)
-        .withDiscovery('dns')
-        .withConfig(config)
-        .withStableObservation(FAST_OBSERVATION)
-        .withAwaitReady(false)
-        .withTransport(transport)
-        .withReceptionist(false)
-        .withShutdownOnSignals(false)
-        .withLogger(new NoopLogger()));
+      const bootstrapOptions = explicit(
+        ClusterBootstrapOptions.create(name)
+          .withHost('127.0.0.1')
+          .withPort(3000)
+          .withDiscovery('dns')
+          .withConfig(config)
+          .withStableObservation(FAST_OBSERVATION)
+          .withAwaitReady(false)
+          .withTransport(transport)
+          .withReceptionist(false)
+          .withShutdownOnSignals(false)
+          .withLogger(new NoopLogger()),
+      );
       const bootstrapped = await bootstrapCluster(bootstrapOptions);
       started.push(bootstrapped.system);
       dialled = [...transport.dialled];
@@ -687,30 +701,31 @@ describe('pin lists set on ClusterBootstrapOptions (#1107)', () => {
   test('the option reaches the DNS provider the shorthand builds', async () => {
     // The answer is discarded, so the observation never sees a contact point.
     const name = 'pins-option-reaches-provider';
-    await expect(dialledUnder(name, '', (options) => options.withDnsPinnedAddresses(['192.168.0.0/16'])))
-      .rejects.toThrow(DISCARDED_EVERYTHING);
+    await expect(dialledUnder(name, '', (options) => options.withDnsPinnedAddresses(['192.168.0.0/16']))).rejects.toThrow(
+      DISCARDED_EVERYTHING,
+    );
   }, 15_000);
 
   test('the option outranks actor-ts.discovery.dns.pinned-addresses', async () => {
     const name = 'pins-option-over-config';
-    const dialled = await dialledUnder(
-      name,
-      'actor-ts.discovery.dns.pinned-addresses = ["192.168.0.0/16"]',
-      (options) => options.withDnsPinnedAddresses(['10.0.0.0/8']),
+    const dialled = await dialledUnder(name, 'actor-ts.discovery.dns.pinned-addresses = ["192.168.0.0/16"]', (options) =>
+      options.withDnsPinnedAddresses(['10.0.0.0/8']),
     );
     expect(dialled).toContain(`${name}@10.0.0.9:3000`);
   }, 15_000);
 
   test('unset, the config layer still applies', async () => {
     const name = 'pins-config-only';
-    await expect(dialledUnder(name, 'actor-ts.discovery.dns.pinned-addresses = ["192.168.0.0/16"]', (options) => options))
-      .rejects.toThrow(DISCARDED_EVERYTHING);
+    await expect(
+      dialledUnder(name, 'actor-ts.discovery.dns.pinned-addresses = ["192.168.0.0/16"]', (options) => options),
+    ).rejects.toThrow(DISCARDED_EVERYTHING);
   }, 15_000);
 
   test('an option that could only discard everything is refused before the join, as on the provider', async () => {
     const name = 'pins-option-refused';
-    await expect(dialledUnder(name, '', (options) => options.withDnsPinnedAddresses(['2001:db8::/32'])))
-      .rejects.toThrow(/at least one IPv4 CIDR/);
+    await expect(dialledUnder(name, '', (options) => options.withDnsPinnedAddresses(['2001:db8::/32']))).rejects.toThrow(
+      /at least one IPv4 CIDR/,
+    );
   }, 15_000);
 
   test('the Kubernetes pin reaches the provider the shorthand builds, whose own rules then apply', async () => {
@@ -731,7 +746,7 @@ describe('pin lists set on ClusterBootstrapOptions (#1107)', () => {
     await expect(bootstrapCluster(bootstrapOptions)).rejects.toThrow(/CIDRs only/);
   });
 
-  test('a pin with an explicit seeds list, or with a SeedProvider of the caller\'s own, is refused', async () => {
+  test("a pin with an explicit seeds list, or with a SeedProvider of the caller's own, is refused", async () => {
     const withSeeds = ClusterBootstrapOptions.create('pins-with-seeds')
       .withSeeds(['10.0.0.1:2552'])
       .withDnsPinnedAddresses(['10.0.0.0/8']);

@@ -116,7 +116,7 @@ describe('every repository path a documentation page cites exists as spelled (fo
     expect(
       missing,
       'cite the file under its current name, drop a sentence about a file that is gone, or move an illustrative '
-      + 'path into a fence',
+        + 'path into a fence',
     ).toEqual([]);
   });
 

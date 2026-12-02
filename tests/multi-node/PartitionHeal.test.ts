@@ -43,11 +43,16 @@ const PARTITION_MS = 4_000;
 /** What healing may take: a few heartbeats and gossip rounds, with margin. */
 const HEAL_BUDGET_MS = 5_000;
 
-type Role = typeof ROLES[number];
+type Role = (typeof ROLES)[number];
 
 function statusOf(spec: MultiNodeSpec, observer: Role, subject: Role): string {
   const address = spec.addressFor(subject);
-  return spec.clusterFor(observer).getMembers().find((member) => member.address.equals(address))?.status ?? 'absent';
+  return (
+    spec
+      .clusterFor(observer)
+      .getMembers()
+      .find((member) => member.address.equals(address))?.status ?? 'absent'
+  );
 }
 
 function everyoneSeesEveryoneUp(spec: MultiNodeSpec): boolean {
@@ -85,14 +90,16 @@ describe('a symmetric partition heals without a restart (#930)', () => {
     try {
       await spec.start();
       await spec.advanceUntil(() => everyoneSeesEveryoneUp(spec), {
-        budgetMs: 30_000, description: 'every node sees all three members up',
+        budgetMs: 30_000,
+        description: 'every node sees all three members up',
       });
 
       // Episode 1: c alone against a and b.
       const firstOthers = await isolate(spec, 'c');
       for (const other of firstOthers) spec.heal('c', other);
       await spec.advanceUntil(() => everyoneSeesEveryoneUp(spec), {
-        budgetMs: HEAL_BUDGET_MS, description: 'the first partition healed: every node sees all three up',
+        budgetMs: HEAL_BUDGET_MS,
+        description: 'the first partition healed: every node sees all three up',
       });
 
       // Episode 2, on the recovered cluster: a alone this time, so the leader
@@ -100,11 +107,20 @@ describe('a symmetric partition heals without a restart (#930)', () => {
       const secondOthers = await isolate(spec, 'a');
       for (const other of secondOthers) spec.heal('a', other);
       await spec.advanceUntil(() => everyoneSeesEveryoneUp(spec), {
-        budgetMs: HEAL_BUDGET_MS, description: 'the second partition healed: every node sees all three up',
+        budgetMs: HEAL_BUDGET_MS,
+        description: 'the second partition healed: every node sees all three up',
       });
 
       // One cluster again, not three views that happen to agree on statuses.
-      const leaders = ROLES.map((role) => spec.clusterFor(role).leader().fold(() => 'none', (member) => member.address.toString()));
+      const leaders = ROLES.map((role) =>
+        spec
+          .clusterFor(role)
+          .leader()
+          .fold(
+            () => 'none',
+            (member) => member.address.toString(),
+          ),
+      );
       expect(new Set(leaders).size).toBe(1);
     } finally {
       await spec.stop();

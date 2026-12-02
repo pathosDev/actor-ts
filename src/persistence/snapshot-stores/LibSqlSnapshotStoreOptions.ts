@@ -61,9 +61,7 @@ export class LibSqlSnapshotStoreOptionsBuilder extends SealedPayloadOptionsBuild
  * {@link LibSqlSnapshotStoreOptionsBuilder} OR a plain
  * {@link LibSqlSnapshotStoreOptionsType} object.
  */
-export type LibSqlSnapshotStoreOptions =
-  | LibSqlSnapshotStoreOptionsBuilder
-  | Partial<LibSqlSnapshotStoreOptionsType>;
+export type LibSqlSnapshotStoreOptions = LibSqlSnapshotStoreOptionsBuilder | Partial<LibSqlSnapshotStoreOptionsType>;
 /** Value alias so `LibSqlSnapshotStoreOptions.create()` resolves to the builder. */
 export const LibSqlSnapshotStoreOptions = LibSqlSnapshotStoreOptionsBuilder;
 
@@ -75,7 +73,9 @@ export const LibSqlSnapshotStoreOptions = LibSqlSnapshotStoreOptionsBuilder;
  * value is a mistake.
  */
 export class LibSqlSnapshotStoreOptionsValidator extends OptionsValidator<LibSqlSnapshotStoreOptionsType> {
-  constructor() { super('LibSqlSnapshotStoreOptions'); }
+  constructor() {
+    super('LibSqlSnapshotStoreOptions');
+  }
 
   protected rules(s: Partial<LibSqlSnapshotStoreOptionsType>): void {
     assertRemoteLibSqlUrl('LibSqlSnapshotStoreOptions', s.url);

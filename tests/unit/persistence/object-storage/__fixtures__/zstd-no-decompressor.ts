@@ -60,11 +60,9 @@ plugin({
   },
 });
 
-const {
-  compressorFor,
-  resetCompressionCache,
-  setNativeZstdDecompressCandidatesOverride,
-} = await import('../../../../../src/persistence/object-storage/Compression.js');
+const { compressorFor, resetCompressionCache, setNativeZstdDecompressCandidatesOverride } = await import(
+  '../../../../../src/persistence/object-storage/Compression.js'
+);
 
 const PAYLOAD = new TextEncoder().encode('actor-ts zstd read fallback '.repeat(64));
 

@@ -19,11 +19,7 @@
  * e.g. you already use `defaultsAdapter` and just want shape
  * checks layered on top.
  */
-import {
-  Actor,
-  ActorSystem,
-  ActorSystemOptions,
-} from '../../src/index.js';
+import { Actor, ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import {
   PersistentActor,
   InMemorySchemaRegistry,
@@ -35,7 +31,9 @@ import {
 /* ------------------- Domain types (three versions) ------------------- */
 
 type DepositedV1 = { kind: 'deposited'; amount: number };
-interface DepositedV2 extends DepositedV1 { currency: 'USD' | 'EUR' }
+interface DepositedV2 extends DepositedV1 {
+  currency: 'USD' | 'EUR';
+}
 type DepositedV3 = { kind: 'deposited'; cents: number; currency: 'USD' | 'EUR' };
 
 const v1Schema: ParserLike<DepositedV1> = {
@@ -82,7 +80,9 @@ registry.register('BankAccount.Deposited', 3, {
   compatibility: 'sample',
   sample: { kind: 'deposited', amount: 100, currency: 'USD' },
   upcastFromPrev: (v: DepositedV2): DepositedV3 => ({
-    kind: v.kind, cents: v.amount * 100, currency: v.currency,
+    kind: v.kind,
+    cents: v.amount * 100,
+    currency: v.currency,
   }),
 });
 
@@ -93,9 +93,13 @@ type AccountState = { cents: number; currency: 'USD' | 'EUR' | '' };
 class Account extends PersistentActor<{ kind: 'deposit'; cents: number }, DepositedV3, AccountState> {
   readonly persistenceId = 'account-1';
 
-  override eventAdapter() { return registry.eventAdapter<DepositedV3>('BankAccount.Deposited'); }
+  override eventAdapter() {
+    return registry.eventAdapter<DepositedV3>('BankAccount.Deposited');
+  }
 
-  initialState(): AccountState { return { cents: 0, currency: '' }; }
+  initialState(): AccountState {
+    return { cents: 0, currency: '' };
+  }
   onEvent(s: AccountState, e: DepositedV3): AccountState {
     return { cents: s.cents + e.cents, currency: e.currency };
   }
@@ -117,9 +121,11 @@ async function main(): Promise<void> {
   // Pre-seed the journal with a v1-shaped event (representing data
   // written before the schema evolved) — wrapped in the standard
   // envelope so the adapter sees it.
-  await journal.append('account-1', [
-    { event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 50 } } },
-  ], 0);
+  await journal.append(
+    'account-1',
+    [{ event: { _v: 1, _t: 'BankAccount.Deposited', _e: { kind: 'deposited', amount: 50 } } }],
+    0,
+  );
 
   const ref = sys.spawn(Account, 'acct');
   // Recovery: replays the v1 event through the registry's upcasters

@@ -10,11 +10,7 @@ import { HonoBackend } from '../../../src/http/backend/HonoBackend.js';
 import { HonoBackendOptions } from '../../../src/http/backend/HonoBackendOptions.js';
 import { NativeHttpBackend } from '../../../src/http/backend/NativeHttpBackend.js';
 import { NativeHttpBackendOptions } from '../../../src/http/backend/NativeHttpBackendOptions.js';
-import {
-  bodyCapOf,
-  contentLengthExceeds,
-  PAYLOAD_TOO_LARGE_RESPONSE,
-} from '../../../src/http/backend/HttpServerBackend.js';
+import { bodyCapOf, contentLengthExceeds, PAYLOAD_TOO_LARGE_RESPONSE } from '../../../src/http/backend/HttpServerBackend.js';
 import type { HttpServerBackend, ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
 import { HttpServerOptions } from '../../../src/http/HttpServerOptions.js';
@@ -33,15 +29,10 @@ afterEach(async () => {
 });
 
 async function start(backend: HttpServerBackend, routes: Route): Promise<string> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('http-body-size-parity', systemOptions);
   try {
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .useBackend(backend)
-      .bind(routes);
+    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).useBackend(backend).bind(routes);
     live.push({ binding, system });
     return `http://${binding.host}:${binding.port}`;
   } catch (e) {
@@ -52,10 +43,13 @@ async function start(backend: HttpServerBackend, routes: Route): Promise<string>
 
 /** Route that reports how many bytes of body actually reached the handler. */
 function echoLength(seen?: { called: boolean }): Route {
-  return path('up', post((request) => {
-    if (seen) seen.called = true;
-    return completeJson(Status.OK, { length: request.body?.byteLength ?? 0 });
-  }));
+  return path(
+    'up',
+    post((request) => {
+      if (seen) seen.called = true;
+      return completeJson(Status.OK, { length: request.body?.byteLength ?? 0 });
+    }),
+  );
 }
 
 async function postBytes(url: string, byteLength: number): Promise<Response> {
@@ -98,11 +92,21 @@ describe('FastifyBackend — error handling around the cap', () => {
     // now installed for every server, so this is what proves it still
     // delegates everything that is not a body-size refusal.
     const backend = new FastifyBackend({ logger: false });
-    backend.setErrorHandler((err) => completeJson(Status.InternalServerError, {
-      custom: true,
-      name: (err as Error).name,
-    }));
-    const url = await start(backend, path('boom', post(() => { throw new Error('x'); })));
+    backend.setErrorHandler((err) =>
+      completeJson(Status.InternalServerError, {
+        custom: true,
+        name: (err as Error).name,
+      }),
+    );
+    const url = await start(
+      backend,
+      path(
+        'boom',
+        post(() => {
+          throw new Error('x');
+        }),
+      ),
+    );
 
     const response = await fetch(`${url}/boom`, { method: 'POST' });
 
@@ -114,7 +118,15 @@ describe('FastifyBackend — error handling around the cap', () => {
     // The hook is installed for every server now, including ones that never
     // called withErrorHandler — this pins that it changed nothing about the
     // shape a bare server answers a thrown handler error with.
-    const url = await start(new FastifyBackend({ logger: false }), path('boom', post(() => { throw new Error('leaky detail'); })));
+    const url = await start(
+      new FastifyBackend({ logger: false }),
+      path(
+        'boom',
+        post(() => {
+          throw new Error('leaky detail');
+        }),
+      ),
+    );
 
     const response = await fetch(`${url}/boom`, { method: 'POST' });
 
@@ -212,7 +224,7 @@ describe.each(['native', 'fastify', 'express', 'hono'])('max-content-length — 
     await expectRefusedBeforeTheHandler(url, seen);
   });
 
-  test('a body exactly at the key\'s cap is accepted', async () => {
+  test("a body exactly at the key's cap is accepted", async () => {
     const url = await startWith({ hocon: onBackend(name, KEY_CAP_BYTES) }, echoLength());
 
     const response = await postBytes(url, KEY_CAP_BYTES);
@@ -263,7 +275,9 @@ describe('bodyCapOf — how the Express and Hono readers resolve their cap at li
   });
 
   test('a withMaxBodyBytes looser than a set key is refused too', () => {
-    expect(() => bodyCapOf('ExpressBackend', OVER_KEY_CAP_BYTES, KEY_CAP_BYTES)).toThrow(`withMaxBodyBytes(${OVER_KEY_CAP_BYTES})`);
+    expect(() => bodyCapOf('ExpressBackend', OVER_KEY_CAP_BYTES, KEY_CAP_BYTES)).toThrow(
+      `withMaxBodyBytes(${OVER_KEY_CAP_BYTES})`,
+    );
   });
 });
 
@@ -279,10 +293,13 @@ describe('max-content-length — a backend built with a different cap of its own
   test('a Fastify built by hand from fastifyFactoryOptions(serverOptions) binds and caps', async () => {
     const serverOptions = HttpServerOptions.create().withMaxContentLength(KEY_CAP_BYTES);
     const seen = { called: false };
-    const url = await startWith({
-      serverOptions,
-      backend: new FastifyBackend(fastifyFactoryOptions(serverOptions)),
-    }, echoLength(seen));
+    const url = await startWith(
+      {
+        serverOptions,
+        backend: new FastifyBackend(fastifyFactoryOptions(serverOptions)),
+      },
+      echoLength(seen),
+    );
 
     await expectRefusedBeforeTheHandler(url, seen);
   });
@@ -321,14 +338,28 @@ describe('max-content-length — a backend built with a different cap of its own
    * 1 KiB body to an endpoint built for 16 bytes.
    */
   test.each([
-    ['ExpressBackend', () => new ExpressBackend(ExpressBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)), `withMaxBodyBytes(${KEY_CAP_BYTES})`],
-    ['HonoBackend', () => new HonoBackend(HonoBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)), `withMaxBodyBytes(${KEY_CAP_BYTES})`],
+    [
+      'ExpressBackend',
+      () => new ExpressBackend(ExpressBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)),
+      `withMaxBodyBytes(${KEY_CAP_BYTES})`,
+    ],
+    [
+      'HonoBackend',
+      () => new HonoBackend(HonoBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)),
+      `withMaxBodyBytes(${KEY_CAP_BYTES})`,
+    ],
     ['FastifyBackend', () => new FastifyBackend({ bodyLimit: KEY_CAP_BYTES }), `bodyLimit ${KEY_CAP_BYTES}`],
-    ['NativeHttpBackend', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)), `withMaxBodyBytes(${KEY_CAP_BYTES})`],
+    [
+      'NativeHttpBackend',
+      () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)),
+      `withMaxBodyBytes(${KEY_CAP_BYTES})`,
+    ],
   ] as const)('%s built tighter than a looser key is refused, never widened to it', async (name, make, ownCap) => {
     const refusal = await bindRefusal({ hocon: `${MAX_CONTENT_LENGTH} = ${OVER_KEY_CAP_BYTES * 4}`, backend: make() });
 
-    expect(refusal, `${name} built for ${KEY_CAP_BYTES} bytes bound under a ${OVER_KEY_CAP_BYTES * 4}-byte key`).toBeInstanceOf(Error);
+    expect(refusal, `${name} built for ${KEY_CAP_BYTES} bytes bound under a ${OVER_KEY_CAP_BYTES * 4}-byte key`).toBeInstanceOf(
+      Error,
+    );
     expect(refusal!.message).toContain(name);
     expect(refusal!.message).toContain(MAX_CONTENT_LENGTH);
     expect(refusal!.message).toContain(ownCap);

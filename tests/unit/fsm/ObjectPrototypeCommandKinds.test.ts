@@ -17,11 +17,7 @@ import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { PersistenceExtensionId } from '../../../src/persistence/PersistenceExtension.js';
 import { InMemoryJournal } from '../../../src/persistence/journals/InMemoryJournal.js';
 import { InMemorySnapshotStore } from '../../../src/persistence/snapshot-stores/InMemorySnapshotStore.js';
-import {
-  PersistentFSM,
-  type FsmStateData,
-  type FsmTransitionMap,
-} from '../../../src/fsm/PersistentFSM.js';
+import { PersistentFSM, type FsmStateData, type FsmTransitionMap } from '../../../src/fsm/PersistentFSM.js';
 
 const OBJECT_PROTOTYPE_NAMES = [
   'constructor',
@@ -58,8 +54,12 @@ class DoorFsm extends PersistentFSM<DoorCommand, DoorEvent, string, DoorData> {
     this.invalid = invalid;
   }
 
-  initialFsmState(): string { return this.initial; }
-  initialData(): DoorData { return { opened: 0 }; }
+  initialFsmState(): string {
+    return this.initial;
+  }
+  initialData(): DoorData {
+    return { opened: 0 };
+  }
 
   transitions: FsmTransitionMap<string, DoorCommand, DoorEvent, DoorData> = {
     closed: {
@@ -85,9 +85,7 @@ class DoorFsm extends PersistentFSM<DoorCommand, DoorEvent, string, DoorData> {
 }
 
 function buildSystem(name: string): { sys: ActorSystem; journal: InMemoryJournal } {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(name, sysOptions);
   const journal = new InMemoryJournal();
   const ext = sys.extension(PersistenceExtensionId);

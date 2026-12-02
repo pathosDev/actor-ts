@@ -45,7 +45,10 @@
 import { CLUSTER_WIRE_VERSION, MIN_CLUSTER_WIRE_VERSION, wireVersionRefusal } from './WireVersion.js';
 import { getTcpBackend, type TcpBackend, type TcpSocketLike, type TlsTransportOptionsType } from '../runtime/tcp/index.js';
 import { Config } from '../config/Config.js';
-import { readReadConstraintsOptionsFromConfig, type ReadConstraintsOptionsType } from '../serialization/ReadConstraintsOptions.js';
+import {
+  readReadConstraintsOptionsFromConfig,
+  type ReadConstraintsOptionsType,
+} from '../serialization/ReadConstraintsOptions.js';
 import {
   readWireDecodeOptionsFromConfig,
   WireDecodeOptionsValidator,
@@ -59,12 +62,16 @@ import { OptionsError } from '../util/OptionsValidator.js';
 import { randomUuid } from '../util/RandomString.js';
 import { safeStringify } from '../util/SafeStringify.js';
 import { NodeAddress } from './NodeAddress.js';
-import { encodeFrame, FrameDecoder, type WireMessage, type HelloMessage, type HelloAcknowledgmentMessage, type HelloRefusedMessage } from './Protocol.js';
+import {
+  encodeFrame,
+  FrameDecoder,
+  type WireMessage,
+  type HelloMessage,
+  type HelloAcknowledgmentMessage,
+  type HelloRefusedMessage,
+} from './Protocol.js';
 import { validateWireFrame } from './WireValidation.js';
-import type {
-  ClusterClientEnvelopeMessage,
-  ClusterClientReplyMessage,
-} from './ClusterClientReceptionist.js';
+import type { ClusterClientEnvelopeMessage, ClusterClientReplyMessage } from './ClusterClientReceptionist.js';
 import {
   ClusterClientOptionsValidator,
   DEFAULT_CLUSTER_CLIENT_CONNECT_TIMEOUT_MS,
@@ -140,7 +147,9 @@ function abandonSocket(socket: TcpSocketLike): void {
   try {
     if (socket.destroy !== undefined) socket.destroy();
     else socket.end();
-  } catch { /* already gone */ }
+  } catch {
+    /* already gone */
+  }
 }
 
 /**
@@ -187,8 +196,8 @@ function assertAskTimeout(timeoutMs: number): void {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new OptionsError(
       'ClusterClient.ask: timeoutMs must be a positive finite number'
-      + ` (got ${OptionsError.renderValue(timeoutMs)})`
-      + ' — an ask that arms no deadline can never settle',
+        + ` (got ${OptionsError.renderValue(timeoutMs)})`
+        + ' — an ask that arms no deadline can never settle',
       'ClusterClient.ask',
       'timeoutMs',
       timeoutMs,
@@ -212,7 +221,7 @@ function assertAskTimeout(timeoutMs: number): void {
  * matter on its own.
  */
 function syntheticClientPort(): number {
-  const EPHEMERAL_FIRST = 49_152;                    // IANA dynamic/private range
+  const EPHEMERAL_FIRST = 49_152; // IANA dynamic/private range
   const EPHEMERAL_COUNT = 65_535 - EPHEMERAL_FIRST + 1;
   const draw = new Uint16Array(1);
   globalThis.crypto.getRandomValues(draw);
@@ -277,10 +286,7 @@ export class ClusterClient {
     // Loaded once, here: three readers take it, and a second `Config.load`
     // could see an `application.conf` that changed in between.
     const resolvedConfig = config ?? Config.load();
-    const resolvedOptions = withClusterClientConfigDefaults(
-      options as Partial<ClusterClientOptionsType>,
-      resolvedConfig,
-    );
+    const resolvedOptions = withClusterClientConfigDefaults(options as Partial<ClusterClientOptionsType>, resolvedConfig);
     this.wireDecode = mergeOptions<WireDecodeOptionsType>(
       {},
       readWireDecodeOptionsFromConfig(resolvedConfig),
@@ -303,15 +309,15 @@ export class ClusterClient {
     this.identity = new NodeAddress(sysName, id.host, id.port, NodeAddress.mintIncarnation());
     this.tls = resolvedOptions.tls ?? null;
     this.askTimeoutMs = resolvedOptions.askTimeoutMs ?? DEFAULT_ASK_TIMEOUT_MS;
-    this.connectTimeoutMs =
-      resolvedOptions.connectTimeoutMs ?? DEFAULT_CLUSTER_CLIENT_CONNECT_TIMEOUT_MS;
-    this.outboundQueueSize =
-      resolvedOptions.outboundQueueSize ?? DEFAULT_CLUSTER_CLIENT_OUTBOUND_QUEUE_SIZE;
+    this.connectTimeoutMs = resolvedOptions.connectTimeoutMs ?? DEFAULT_CLUSTER_CLIENT_CONNECT_TIMEOUT_MS;
+    this.outboundQueueSize = resolvedOptions.outboundQueueSize ?? DEFAULT_CLUSTER_CLIENT_OUTBOUND_QUEUE_SIZE;
     this.log = resolvedOptions.logger ?? new ConsoleLogger(LogLevel.Warn, 'cluster-client');
   }
 
   /** The synthetic identity this client uses in its `hello` handshake. */
-  get clientAddress(): NodeAddress { return this.identity; }
+  get clientAddress(): NodeAddress {
+    return this.identity;
+  }
 
   /**
    * Fire-and-forget tell to the actor at `targetPath` on the cluster.
@@ -341,11 +347,7 @@ export class ClusterClient {
    * value, `NaN` and `Infinity` are refused with an {@link OptionsError}
    * before anything is dialled or sent (#1763).
    */
-  async ask<R = unknown>(
-    targetPath: string,
-    message: unknown,
-    timeoutMs?: number,
-  ): Promise<R> {
+  async ask<R = unknown>(targetPath: string, message: unknown, timeoutMs?: number): Promise<R> {
     if (timeoutMs !== undefined) assertAskTimeout(timeoutMs);
     await this.ensureConnected();
     // Drawn against the map it is about to key (#1146).  `pending.set` below
@@ -374,13 +376,18 @@ export class ClusterClient {
       // chain arms one host timer for anything shorter, so the common case
       // keeps the timer it had; a network round trip dwarfs the one object
       // more it allocates.
-      const timer = armChainedTimeout(() => {
-        this.pending.delete(askId);
-        reject(new Error(`ClusterClient.ask timed out after ${ms}ms (path=${targetPath})`));
-      }, ms, this.hostTimers);
+      const timer = armChainedTimeout(
+        () => {
+          this.pending.delete(askId);
+          reject(new Error(`ClusterClient.ask timed out after ${ms}ms (path=${targetPath})`));
+        },
+        ms,
+        this.hostTimers,
+      );
       this.pending.set(askId, {
         resolve: (v: unknown) => resolve(v as R),
-        reject, timer,
+        reject,
+        timer,
       });
     });
   }
@@ -409,7 +416,11 @@ export class ClusterClient {
         // so its caller believes it sent.  Bounded already, and the socket
         // queues it whatever it answers.
         for (const frame of connection.outbox.splice(0)) connection.socket.write(frame);
-        try { connection.socket.end(); } catch { /* ignore */ }
+        try {
+          connection.socket.end();
+        } catch {
+          /* ignore */
+        }
       }
     }
   }
@@ -442,16 +453,14 @@ export class ClusterClient {
   }
 
   private async connect(): Promise<void> {
-    const backend = this.backend ?? await getTcpBackend();
+    const backend = this.backend ?? (await getTcpBackend());
     const errors: Error[] = [];
     // Try each contact-point in order, advancing the round-robin index
     // so a future reconnect prefers the next one.
     for (let attempt = 0; attempt < this.contactPoints.length; attempt++) {
       // `close()` ends the attempt in flight; it must not start the next one.
       if (this.stopped) throw new Error('ClusterClient closed');
-      const target = this.contactPoints[
-        (this.nextContactIndex + attempt) % this.contactPoints.length
-      ]!;
+      const target = this.contactPoints[(this.nextContactIndex + attempt) % this.contactPoints.length]!;
       try {
         await this.dialContactPoint(backend, target);
         // Move the round-robin index past the successful contact-point
@@ -465,7 +474,7 @@ export class ClusterClient {
     if (this.stopped) throw new Error('ClusterClient closed');
     throw new Error(
       `ClusterClient: failed to connect to any of ${this.contactPoints.length} `
-      + `contact-point(s).  Errors: ${errors.map((e) => e.message).join('; ')}`,
+        + `contact-point(s).  Errors: ${errors.map((e) => e.message).join('; ')}`,
     );
   }
 
@@ -522,31 +531,35 @@ export class ClusterClient {
       // point a millisecond into a 30-day wait.  It covers the `hello-ack` as
       // well as the dial, so a peer that accepts and then goes quiet is given
       // up on too.
-      const deadline = armChainedTimeout(() => connection.fail(new Error(
-        `ClusterClient connect to ${target} timed out after ${this.connectTimeoutMs}ms`,
-      )), this.connectTimeoutMs, this.hostTimers);
-
-      backend.connect({
-        host: target.host,
-        port: target.port,
-        ...(this.tls ? { tls: this.tls } : {}),
-        signal: connection.dial.signal,
-        handlers: {
-          onOpen: (s) => this.onConnectionOpen(connection, s),
-          onData: (s, chunk) => this.onData(connection, s, chunk),
-          onClose: () => this.onConnectionClose(connection),
-          onError: (_s, err) => this.onConnectionError(connection, err),
-          onDrain: () => this.onConnectionDrain(connection),
-        },
-      }).then(
-        (s) => {
-          // A backend that cannot honour the abort — Deno over TLS, a backend
-          // of the caller's own — resolves a dial that was given up.
-          if (connection.ended) abandonSocket(s);
-          else connection.socket ??= s;
-        },
-        (err: unknown) => connection.fail(err instanceof Error ? err : new Error(String(err))),
+      const deadline = armChainedTimeout(
+        () => connection.fail(new Error(`ClusterClient connect to ${target} timed out after ${this.connectTimeoutMs}ms`)),
+        this.connectTimeoutMs,
+        this.hostTimers,
       );
+
+      backend
+        .connect({
+          host: target.host,
+          port: target.port,
+          ...(this.tls ? { tls: this.tls } : {}),
+          signal: connection.dial.signal,
+          handlers: {
+            onOpen: (s) => this.onConnectionOpen(connection, s),
+            onData: (s, chunk) => this.onData(connection, s, chunk),
+            onClose: () => this.onConnectionClose(connection),
+            onError: (_s, err) => this.onConnectionError(connection, err),
+            onDrain: () => this.onConnectionDrain(connection),
+          },
+        })
+        .then(
+          (s) => {
+            // A backend that cannot honour the abort — Deno over TLS, a backend
+            // of the caller's own — resolves a dial that was given up.
+            if (connection.ended) abandonSocket(s);
+            else connection.socket ??= s;
+          },
+          (err: unknown) => connection.fail(err instanceof Error ? err : new Error(String(err))),
+        );
     });
   }
 
@@ -578,9 +591,7 @@ export class ClusterClient {
    */
   private onConnectionClose(connection: ContactPointConnection): void {
     if (connection.peer === null) {
-      connection.fail(new Error(
-        `ClusterClient: contact point ${connection.target} closed the connection before its hello-ack`,
-      ));
+      connection.fail(new Error(`ClusterClient: contact point ${connection.target} closed the connection before its hello-ack`));
       return;
     }
     if (this.connection === connection) this.onSocketClose();
@@ -618,10 +629,15 @@ export class ClusterClient {
     } catch (e) {
       this.log.warn(
         `ClusterClient: frame-decoder error from a contact point; dropping the connection: `
-        + `${e instanceof Error ? e.message : String(e)}`,
+          + `${e instanceof Error ? e.message : String(e)}`,
       );
       if (connection.peer === null) connection.fail(e instanceof Error ? e : new Error(String(e)));
-      else try { sock.end(); } catch { /* already gone */ }
+      else
+        try {
+          sock.end();
+        } catch {
+          /* already gone */
+        }
       return;
     }
     // A frame using a tag outside the wire's allow-list was refused on its own
@@ -640,7 +656,7 @@ export class ClusterClient {
         const refused = checked.message as HelloRefusedMessage;
         this.log.warn(
           `ClusterClient: contact point ${NodeAddress.fromJSON(refused.self)} refused the handshake `
-          + `(it speaks cluster wire v${refused.minWireVersion}..v${refused.wireVersion}): ${refused.reason}`,
+            + `(it speaks cluster wire v${refused.minWireVersion}..v${refused.wireVersion}): ${refused.reason}`,
         );
         continue;
       }
@@ -690,9 +706,7 @@ export class ClusterClient {
       // but this is the one place the framework re-stringifies data it
       // received rather than data it authored, and the guarantee should not
       // depend on the frame codec staying JSON-only.
-      pending.reject(new Error(
-        typeof reply.body === 'string' ? reply.body : safeStringify(reply.body),
-      ));
+      pending.reject(new Error(typeof reply.body === 'string' ? reply.body : safeStringify(reply.body)));
     }
   }
 
@@ -739,8 +753,8 @@ export class ClusterClient {
     if (connection.outbox.length >= this.outboundQueueSize) {
       throw new Error(
         `ClusterClient: contact point ${connection.peer ?? connection.target} is not reading; `
-        + `${this.outboundQueueSize} frame(s) are already held for it, so this one is refused `
-        + '(actor-ts.cluster.client.outbound-queue-size)',
+          + `${this.outboundQueueSize} frame(s) are already held for it, so this one is refused `
+          + '(actor-ts.cluster.client.outbound-queue-size)',
       );
     }
     connection.outbox.push(frame);
@@ -760,4 +774,3 @@ export class ClusterClient {
     }
   }
 }
-

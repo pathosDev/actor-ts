@@ -30,7 +30,7 @@ import { PNCounter } from '../../../src/crdt/PNCounter.js';
 const REMOVED = 'removed';
 const INTO = 'node-a';
 const REPLICAS = [INTO, 'node-b', 'node-c', REMOVED] as const;
-type Replica = typeof REPLICAS[number];
+type Replica = (typeof REPLICAS)[number];
 
 const replica = fc.constantFrom(...REPLICAS);
 
@@ -49,10 +49,13 @@ type PruningSubject<C extends Crdt<C>, P> = {
 };
 
 function history<P>(payload: fc.Arbitrary<P>): fc.Arbitrary<ReadonlyArray<Step<P>>> {
-  return fc.array(fc.oneof(
-    fc.record({ kind: fc.constant('operation' as const), replica, payload }),
-    fc.record({ kind: fc.constant('gossip' as const), from: replica, to: replica }),
-  ), { maxLength: 30 });
+  return fc.array(
+    fc.oneof(
+      fc.record({ kind: fc.constant('operation' as const), replica, payload }),
+      fc.record({ kind: fc.constant('gossip' as const), from: replica, to: replica }),
+    ),
+    { maxLength: 30 },
+  );
 }
 
 /** Every replica's state after `steps`. */
@@ -74,18 +77,20 @@ function mergedState<C extends Crdt<C>>(states: ReadonlyMap<Replica, C>): C {
 }
 
 function checkPruningPreservesValue<C extends Crdt<C>, P>(subject: PruningSubject<C, P>): void {
-  fc.assert(fc.property(history(subject.payload), replica, (steps, staleHolder) => {
-    const states = run(subject, steps);
-    const owner = mergedState(states);
-    const pruned = owner.prune!(REMOVED, INTO);
-    expect(subject.read(pruned)).toEqual(subject.read(owner));
-    expect(pruned.replicaIds!().has(REMOVED)).toBe(false);
+  fc.assert(
+    fc.property(history(subject.payload), replica, (steps, staleHolder) => {
+      const states = run(subject, steps);
+      const owner = mergedState(states);
+      const pruned = owner.prune!(REMOVED, INTO);
+      expect(subject.read(pruned)).toEqual(subject.read(owner));
+      expect(pruned.replicaIds!().has(REMOVED)).toBe(false);
 
-    const stale = states.get(staleHolder)!.pruningCleanup!(REMOVED);
-    expect(subject.read(pruned.merge(stale))).toEqual(subject.read(owner));
-    expect(subject.read(stale.merge(pruned))).toEqual(subject.read(owner));
-    expect(pruned.merge(stale).replicaIds!().has(REMOVED)).toBe(false);
-  }));
+      const stale = states.get(staleHolder)!.pruningCleanup!(REMOVED);
+      expect(subject.read(pruned.merge(stale))).toEqual(subject.read(owner));
+      expect(subject.read(stale.merge(pruned))).toEqual(subject.read(owner));
+      expect(pruned.merge(stale).replicaIds!().has(REMOVED)).toBe(false);
+    }),
+  );
 }
 
 /* ------------------------------- subjects ------------------------------- */
@@ -105,7 +110,7 @@ const pncounter: PruningSubject<PNCounter, PNCounterPayload> = {
   name: 'PNCounter',
   empty: PNCounter.empty,
   payload: fc.record({ up: fc.boolean(), amount: delta }),
-  apply: (state, writer, { up, amount }) => up ? state.increment(writer, amount) : state.decrement(writer, amount),
+  apply: (state, writer, { up, amount }) => (up ? state.increment(writer, amount) : state.decrement(writer, amount)),
   read: (state) => state.value(),
 };
 
@@ -135,12 +140,13 @@ const orMap: PruningSubject<ORMap<string, GCounter>, ORMapPayload> = {
   name: 'ORMap of GCounter',
   empty: () => ORMap.empty<string, GCounter>(),
   payload: fc.record({ remove: fc.boolean(), key: fc.constantFrom('x', 'y'), amount: delta }),
-  apply: (state, writer, { remove, key, amount }) => remove
-    ? state.remove(key)
-    : state.update(writer, key, GCounter.empty, (counter) => counter.increment(writer, amount)),
-  read: (state) => state.entriesArray()
-    .map(([key, counter]) => [key, counter.value()] as const)
-    .sort(([left], [right]) => left.localeCompare(right)),
+  apply: (state, writer, { remove, key, amount }) =>
+    remove ? state.remove(key) : state.update(writer, key, GCounter.empty, (counter) => counter.increment(writer, amount)),
+  read: (state) =>
+    state
+      .entriesArray()
+      .map(([key, counter]) => [key, counter.value()] as const)
+      .sort(([left], [right]) => left.localeCompare(right)),
 };
 
 /* ------------------------------ properties ------------------------------ */

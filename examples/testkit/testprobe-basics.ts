@@ -22,10 +22,10 @@ async function main(): Promise<void> {
   counter.tell('inc');
   counter.tell('inc');
   counter.tell('inc');
-  counter.tell('report', probe);     // probe is the sender
+  counter.tell('report', probe); // probe is the sender
 
   const reply = await probe.receiveOne(100);
-  console.log('counter replied:', reply);          // → { kind: 'count', value: 3 }
+  console.log('counter replied:', reply); // → { kind: 'count', value: 3 }
   console.log('reply sender was :', probe.sender?.path.toString());
 
   await tk.shutdown();

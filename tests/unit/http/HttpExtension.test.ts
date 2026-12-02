@@ -10,14 +10,13 @@ import { Status } from '../../../src/http/Types.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 
 const newSystem = (name = 'http-ext-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
 async function bindOk(system: ActorSystem): Promise<ServerBinding> {
-  return system.extension(HttpExtensionId)
+  return system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .useBackend(new FastifyBackend({ logger: false }))
     .bind(get(() => complete(Status.OK, 'ok')));
@@ -54,7 +53,10 @@ describe('HttpExtension — CoordinatedShutdown auto-registration', () => {
     // ordering, not the end state, is what the pipeline adds to a teardown.
     const refusedWhileUp: boolean[] = [];
     system.extension(CoordinatedShutdownId).addTask(Phases.BeforeActorSystemTerminate, 'probe-port', async () => {
-      const refused = await fetch(url).then(() => false, () => true);
+      const refused = await fetch(url).then(
+        () => false,
+        () => true,
+      );
       refusedWhileUp.push(refused && !system.isTerminated);
     });
 
@@ -87,11 +89,9 @@ describe('HttpExtension — CoordinatedShutdown auto-registration', () => {
 
     const cs = system.extension(CoordinatedShutdownId);
     // Registering the SAME name again must throw — proves the auto-task is there.
-    expect(() => cs.addTask(
-      Phases.ServiceUnbind,
-      `http-unbind-${binding.host}:${binding.port}`,
-      () => {},
-    )).toThrow(/already registered/);
+    expect(() => cs.addTask(Phases.ServiceUnbind, `http-unbind-${binding.host}:${binding.port}`, () => {})).toThrow(
+      /already registered/,
+    );
 
     await binding.unbind();
     await system.terminate();
@@ -100,12 +100,14 @@ describe('HttpExtension — CoordinatedShutdown auto-registration', () => {
   test('two servers on different ports get distinct task names', async () => {
     const system = newSystem();
     const ext = system.extension(HttpExtensionId);
-    const b1 = await ext.newServerAt('127.0.0.1', 0).useBackend(new FastifyBackend({ logger: false })).bind(
-      get(() => complete(Status.OK, 'a')),
-    );
-    const b2 = await ext.newServerAt('127.0.0.1', 0).useBackend(new FastifyBackend({ logger: false })).bind(
-      get(() => complete(Status.OK, 'b')),
-    );
+    const b1 = await ext
+      .newServerAt('127.0.0.1', 0)
+      .useBackend(new FastifyBackend({ logger: false }))
+      .bind(get(() => complete(Status.OK, 'a')));
+    const b2 = await ext
+      .newServerAt('127.0.0.1', 0)
+      .useBackend(new FastifyBackend({ logger: false }))
+      .bind(get(() => complete(Status.OK, 'b')));
     expect(b1.port).not.toBe(b2.port);
 
     // Both should close when shutdown fires.
@@ -124,7 +126,8 @@ describe('HttpExtension — error paths', () => {
       // shape is platform / backend dependent (EADDRINUSE on Linux,
       // AddressInUse on Bun), so just assert that bind rejects.
       await expect(
-        system.extension(HttpExtensionId)
+        system
+          .extension(HttpExtensionId)
           .newServerAt(b1.host, b1.port)
           .useBackend(new FastifyBackend({ logger: false }))
           .bind(get(() => complete(Status.OK, ''))),
@@ -141,10 +144,15 @@ describe('HttpExtension — error paths', () => {
     // surfaces as a 500 from the backend (Fastify's default error
     // translator).
     const system = newSystem();
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new FastifyBackend({ logger: false }))
-      .bind(get(() => { throw new Error('boom'); }));
+      .bind(
+        get(() => {
+          throw new Error('boom');
+        }),
+      );
     try {
       const result = await fetch(`http://${binding.host}:${binding.port}/`);
       expect(result.status).toBeGreaterThanOrEqual(500);
@@ -160,7 +168,8 @@ describe('HttpExtension — server builder + client', () => {
     // Use a custom backend with a distinct name and verify it's the
     // one that ends up handling the request.
     const system = newSystem();
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new FastifyBackend({ logger: false }))
       .bind(get(() => complete(Status.OK, 'used')));
@@ -208,7 +217,8 @@ describe('HttpExtension — server builder + client', () => {
     // a health-check-less liveness probe).
     const { concat: cat } = await import('../../../src/http/Route.js');
     const system = newSystem();
-    const binding = await system.extension(HttpExtensionId)
+    const binding = await system
+      .extension(HttpExtensionId)
       .newServerAt('127.0.0.1', 0)
       .useBackend(new FastifyBackend({ logger: false }))
       .bind(cat());
@@ -231,7 +241,8 @@ describe('HttpExtension — rebinding an address', () => {
     // Re-binding the very same address used to throw "task … already
     // registered": the shutdown task is named after the address and
     // outlived the server it belonged to.
-    const second = await system.extension(HttpExtensionId)
+    const second = await system
+      .extension(HttpExtensionId)
       .newServerAt(first.host, first.port)
       .useBackend(new FastifyBackend({ logger: false }))
       .bind(get(() => complete(Status.OK, 'ok')));

@@ -82,8 +82,12 @@ afterEach(async () => {
 /** An HTTP/2 client session, verified against the test CA and destroyed after the test whatever happened. */
 function http2Client(port: number): ClientHttp2Session {
   const session = http2Connect(`https://127.0.0.1:${port}`, { ca: CA });
-  session.on('error', () => { /* observed as the 'close' that follows */ });
-  cleanups.push(() => { session.destroy(); });
+  session.on('error', () => {
+    /* observed as the 'close' that follows */
+  });
+  cleanups.push(() => {
+    session.destroy();
+  });
   return session;
 }
 
@@ -94,9 +98,15 @@ function requestOnce(session: ClientHttp2Session): Promise<{ status: unknown; bo
     let status: unknown;
     let body = '';
     request.setEncoding('utf8');
-    request.on('response', (headers) => { status = headers[':status']; });
-    request.on('data', (chunk: string) => { body += chunk; });
-    request.on('end', () => { resolve({ status, body, endedAt: performance.now() }); });
+    request.on('response', (headers) => {
+      status = headers[':status'];
+    });
+    request.on('data', (chunk: string) => {
+      body += chunk;
+    });
+    request.on('end', () => {
+      resolve({ status, body, endedAt: performance.now() });
+    });
     request.on('error', reject);
   });
 }
@@ -108,7 +118,9 @@ function closedAfter(session: ClientHttp2Session, since: number, withinMs: numbe
       resolve(performance.now() - since);
       return;
     }
-    const timer = setTimeout(() => { resolve(null); }, withinMs);
+    const timer = setTimeout(() => {
+      resolve(null);
+    }, withinMs);
     (timer as { unref?: () => void }).unref?.();
     session.once('close', () => {
       clearTimeout(timer);
@@ -124,12 +136,18 @@ async function bareHttp2Server(idleTimeoutMs: number, handlerDelayMs = 0): Promi
       response.end('ok');
       return;
     }
-    const timer = setTimeout(() => { response.end('late but whole'); }, handlerDelayMs);
+    const timer = setTimeout(() => {
+      response.end('late but whole');
+    }, handlerDelayMs);
     (timer as { unref?: () => void }).unref?.();
   });
-  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   applyServerOptions(server as unknown as NodeHttpServerLike, { idleTimeoutMs });
-  cleanups.push(() => { server.close(); });
+  cleanups.push(() => {
+    server.close();
+  });
   return (server.address() as { port: number }).port;
 }
 
@@ -145,10 +163,16 @@ async function fastifyHttp2(name: string, backend = 'fastify'): Promise<number> 
     .withTls({ cert: CERT, key: KEY })
     .withHttp2()
     .withIdleTimeoutMs(IDLE_TIMEOUT_MS);
-  const binding = await system.extension(HttpExtensionId)
+  const binding = await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .withServerOptions(serverOptions)
-    .bind(path('', get(() => completeText(200, 'ok'))));
+    .bind(
+      path(
+        '',
+        get(() => completeText(200, 'ok')),
+      ),
+    );
   cleanups.push(() => binding.unbind());
   return binding.port;
 }
@@ -160,83 +184,120 @@ function expectClosedInsideTheWindow(closedAfterMs: number | null): void {
 }
 
 describe('idle-timeout bounds an idle HTTP/2 session', () => {
-  test('on the framework-built Fastify backend, bound with withTls + withHttp2', async () => {
-    const session = http2Client(await fastifyHttp2('http2-session-idle-fastify'));
-    const answered = await requestOnce(session);
-    const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
+  test(
+    'on the framework-built Fastify backend, bound with withTls + withHttp2',
+    async () => {
+      const session = http2Client(await fastifyHttp2('http2-session-idle-fastify'));
+      const answered = await requestOnce(session);
+      const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
 
-    // Over h2, or the case proves nothing about sessions: HTTP/1.1 on the same
-    // port was already bounded by keepAliveTimeout.
-    expect(session.alpnProtocol).toBe('h2');
-    expect(answered.status).toBe(200);
-    expectClosedInsideTheWindow(closedAfterMs);
-  }, LIVE_TEST_TIMEOUT_MS);
+      // Over h2, or the case proves nothing about sessions: HTTP/1.1 on the same
+      // port was already bounded by keepAliveTimeout.
+      expect(session.alpnProtocol).toBe('h2');
+      expect(answered.status).toBe(200);
+      expectClosedInsideTheWindow(closedAfterMs);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('on the framework-built native backend — its node listener — bound with withTls + withHttp2 (#413)', async () => {
-    const session = http2Client(await fastifyHttp2('http2-session-idle-native', 'native'));
-    const answered = await requestOnce(session);
-    const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
+  test(
+    'on the framework-built native backend — its node listener — bound with withTls + withHttp2 (#413)',
+    async () => {
+      const session = http2Client(await fastifyHttp2('http2-session-idle-native', 'native'));
+      const answered = await requestOnce(session);
+      const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
 
-    expect(session.alpnProtocol).toBe('h2');
-    expect(answered.status).toBe(200);
-    expectClosedInsideTheWindow(closedAfterMs);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(session.alpnProtocol).toBe('h2');
+      expect(answered.status).toBe(200);
+      expectClosedInsideTheWindow(closedAfterMs);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('on a bare http2.createSecureServer handed to applyServerOptions', async () => {
-    // The shape Hono on Node hands back, and a backend built by hand: the bound
-    // has to reach a server whose construction actor-ts never saw.
-    const port = await bareHttp2Server(IDLE_TIMEOUT_MS);
+  test(
+    'on a bare http2.createSecureServer handed to applyServerOptions',
+    async () => {
+      // The shape Hono on Node hands back, and a backend built by hand: the bound
+      // has to reach a server whose construction actor-ts never saw.
+      const port = await bareHttp2Server(IDLE_TIMEOUT_MS);
 
-    const session = http2Client(port);
-    const answered = await requestOnce(session);
-    const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
+      const session = http2Client(port);
+      const answered = await requestOnce(session);
+      const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
 
-    expect(session.alpnProtocol).toBe('h2');
-    expect(answered.status).toBe(200);
-    expectClosedInsideTheWindow(closedAfterMs);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(session.alpnProtocol).toBe('h2');
+      expect(answered.status).toBe(200);
+      expectClosedInsideTheWindow(closedAfterMs);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a client that sends PINGs more often than idle-timeout still has its idle session closed', async () => {
-    // A PING carries no request.  Counted as activity — which Bun's own session
-    // timer does — it let a client hold a connection open with no request on
-    // it for a few bytes a second.
-    const session = http2Client(await fastifyHttp2('http2-session-idle-ping'));
-    const answered = await requestOnce(session);
-    const pinger = setInterval(() => {
-      if (!session.closed && !session.destroyed) session.ping(() => { /* the answer is not the point */ });
-    }, PING_INTERVAL_MS);
-    cleanups.push(() => { clearInterval(pinger); });
-    const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
+  test(
+    'a client that sends PINGs more often than idle-timeout still has its idle session closed',
+    async () => {
+      // A PING carries no request.  Counted as activity — which Bun's own session
+      // timer does — it let a client hold a connection open with no request on
+      // it for a few bytes a second.
+      const session = http2Client(await fastifyHttp2('http2-session-idle-ping'));
+      const answered = await requestOnce(session);
+      const pinger = setInterval(() => {
+        if (!session.closed && !session.destroyed)
+          session.ping(() => {
+            /* the answer is not the point */
+          });
+      }, PING_INTERVAL_MS);
+      cleanups.push(() => {
+        clearInterval(pinger);
+      });
+      const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
 
-    expectClosedInsideTheWindow(closedAfterMs);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expectClosedInsideTheWindow(closedAfterMs);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a session that never opens a stream is closed at idle-timeout too', async () => {
-    const port = await bareHttp2Server(IDLE_TIMEOUT_MS);
-    const session = http2Client(port);
-    await new Promise<void>((resolve) => { session.once('connect', () => { resolve(); }); });
+  test(
+    'a session that never opens a stream is closed at idle-timeout too',
+    async () => {
+      const port = await bareHttp2Server(IDLE_TIMEOUT_MS);
+      const session = http2Client(port);
+      await new Promise<void>((resolve) => {
+        session.once('connect', () => {
+          resolve();
+        });
+      });
 
-    expectClosedInsideTheWindow(await closedAfter(session, performance.now(), WATCH_MS));
-  }, LIVE_TEST_TIMEOUT_MS);
+      expectClosedInsideTheWindow(await closedAfter(session, performance.now(), WATCH_MS));
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 
-  test('a handler that outlasts idle-timeout is answered with no GOAWAY under it, and the session closes after it', async () => {
-    // An open stream is a request in flight, not idleness — the HTTP/1.1 rule,
-    // where keepAliveTimeout counts only between requests.  The runtime's own
-    // session timer counted quiet time on the connection instead, fired while
-    // the handler was still working, and sent the GOAWAY mid-request.
-    const port = await bareHttp2Server(IDLE_TIMEOUT_MS, SLOW_HANDLER_MS);
+  test(
+    'a handler that outlasts idle-timeout is answered with no GOAWAY under it, and the session closes after it',
+    async () => {
+      // An open stream is a request in flight, not idleness — the HTTP/1.1 rule,
+      // where keepAliveTimeout counts only between requests.  The runtime's own
+      // session timer counted quiet time on the connection instead, fired while
+      // the handler was still working, and sent the GOAWAY mid-request.
+      const port = await bareHttp2Server(IDLE_TIMEOUT_MS, SLOW_HANDLER_MS);
 
-    const session = http2Client(port);
-    let goawayAt: number | null = null;
-    session.on('goaway', () => { goawayAt ??= performance.now(); });
-    const answered = await requestOnce(session);
-    const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
+      const session = http2Client(port);
+      let goawayAt: number | null = null;
+      session.on('goaway', () => {
+        goawayAt ??= performance.now();
+      });
+      const answered = await requestOnce(session);
+      const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
 
-    expect(answered.status, 'a request in flight was cut by the session closing').toBe(200);
-    expect(answered.body).toBe('late but whole');
-    expect(goawayAt === null || goawayAt >= answered.endedAt, 'a GOAWAY arrived while the handler was still working').toBe(true);
-    expectClosedInsideTheWindow(closedAfterMs);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(answered.status, 'a request in flight was cut by the session closing').toBe(200);
+      expect(answered.body).toBe('late but whole');
+      expect(goawayAt === null || goawayAt >= answered.endedAt, 'a GOAWAY arrived while the handler was still working').toBe(
+        true,
+      );
+      expectClosedInsideTheWindow(closedAfterMs);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 });
 
 /**
@@ -254,26 +315,47 @@ describe('the idle timer counts open streams', () => {
     const runtimeTimeouts: number[] = [];
     let closes = 0;
     const session: Http2SessionLike = {
-      setTimeout: (milliseconds: number) => { runtimeTimeouts.push(milliseconds); },
-      close: () => { closes++; },
-      destroy: () => { /* not the idle timer's to call */ },
-      on: (_event, listener) => { streamListeners.push(listener); return session; },
-      once: (_event, listener) => { closeListeners.push(listener); return session; },
+      setTimeout: (milliseconds: number) => {
+        runtimeTimeouts.push(milliseconds);
+      },
+      close: () => {
+        closes++;
+      },
+      destroy: () => {
+        /* not the idle timer's to call */
+      },
+      on: (_event, listener) => {
+        streamListeners.push(listener);
+        return session;
+      },
+      once: (_event, listener) => {
+        closeListeners.push(listener);
+        return session;
+      },
     };
     return {
       session,
       runtimeTimeouts,
-      get closes() { return closes; },
+      get closes() {
+        return closes;
+      },
       openStream: (): FakeStream => {
         const listeners: Array<() => void> = [];
         const stream: FakeStream = {
-          once: (_event, listener) => { listeners.push(listener); return stream; },
-          close: () => { for (const listener of listeners) listener(); },
+          once: (_event, listener) => {
+            listeners.push(listener);
+            return stream;
+          },
+          close: () => {
+            for (const listener of listeners) listener();
+          },
         };
         for (const listener of streamListeners) listener(stream, {}, 0);
         return stream;
       },
-      end: (): void => { for (const listener of closeListeners) listener(); },
+      end: (): void => {
+        for (const listener of closeListeners) listener();
+      },
     };
   }
 
@@ -288,10 +370,20 @@ describe('the idle timer counts open streams', () => {
     const pending = new Map<number, () => void>();
     let nextHandle = 0;
     const hostTimers: HostTimers = {
-      setTimeout: (callback) => { nextHandle++; pending.set(nextHandle, callback); return nextHandle; },
-      clearTimeout: (handle) => { pending.delete(handle as number); },
-      setInterval: () => { throw new Error('the idle timer arms no interval'); },
-      clearInterval: () => { /* nothing to clear */ },
+      setTimeout: (callback) => {
+        nextHandle++;
+        pending.set(nextHandle, callback);
+        return nextHandle;
+      },
+      clearTimeout: (handle) => {
+        pending.delete(handle as number);
+      },
+      setInterval: () => {
+        throw new Error('the idle timer arms no interval');
+      },
+      clearInterval: () => {
+        /* nothing to clear */
+      },
     };
     enforceSessionIdleTimeout(server, idleTimeoutMs, hostTimers);
     return {
@@ -300,7 +392,9 @@ describe('the idle timer counts open streams', () => {
         for (const listener of sessionListeners) listener(fake.session);
         return fake;
       },
-      get armed(): number { return pending.size; },
+      get armed(): number {
+        return pending.size;
+      },
       fire: (): void => {
         const due = [...pending];
         pending.clear();
@@ -344,7 +438,7 @@ describe('the idle timer counts open streams', () => {
     expect(server.armed).toBe(1);
   });
 
-  test('the runtime\'s own session timer is cleared, so the configured value is the one that governs', () => {
+  test("the runtime's own session timer is cleared, so the configured value is the one that governs", () => {
     // Fastify arms one at construction — 72 s, which Bun runs at 144 s — and a
     // value longer than that would otherwise be cut short by it.
     const connection = guarded(IDLE_TIMEOUT_MS).connect();
@@ -352,7 +446,7 @@ describe('the idle timer counts open streams', () => {
     expect(connection.runtimeTimeouts).toEqual([0]);
   });
 
-  test('0 arms nothing and clears the runtime\'s timer: no idle bound at all', () => {
+  test("0 arms nothing and clears the runtime's timer: no idle bound at all", () => {
     const server = guarded(0);
     const connection = server.connect();
 
@@ -388,10 +482,21 @@ describe('the idle timer counts open streams', () => {
     const pending = new Map<number, () => void>();
     let nextHandle = 0;
     const hostTimers: HostTimers = {
-      setTimeout: (callback, milliseconds) => { delays.push(milliseconds ?? 0); nextHandle++; pending.set(nextHandle, callback); return nextHandle; },
-      clearTimeout: (handle) => { pending.delete(handle as number); },
-      setInterval: () => { throw new Error('the idle timer arms no interval'); },
-      clearInterval: () => { /* nothing to clear */ },
+      setTimeout: (callback, milliseconds) => {
+        delays.push(milliseconds ?? 0);
+        nextHandle++;
+        pending.set(nextHandle, callback);
+        return nextHandle;
+      },
+      clearTimeout: (handle) => {
+        pending.delete(handle as number);
+      },
+      setInterval: () => {
+        throw new Error('the idle timer arms no interval');
+      },
+      clearInterval: () => {
+        /* nothing to clear */
+      },
     };
     const report = applyServerOptions(server, { requestTimeoutMs: 0 }, hostTimers);
     return {
@@ -411,7 +516,11 @@ describe('the idle timer counts open streams', () => {
   }
 
   test('unset on an HTTP/2 listener, the framework arms its own timer at the default, and the report says so (#1757)', () => {
-    const server = appliedUnset({ updateSettings: () => { /* an HTTP/2 listener */ } });
+    const server = appliedUnset({
+      updateSettings: () => {
+        /* an HTTP/2 listener */
+      },
+    });
     const connection = server.connect();
 
     expect(server.report.http2SessionIdleDefaultMs).toBe(DEFAULT_HTTP2_SESSION_IDLE_TIMEOUT_MS);
@@ -433,22 +542,30 @@ describe('the idle timer counts open streams', () => {
 });
 
 describe('unset idle-timeout on a live HTTP/2 listener (#1757)', () => {
-  test.each(['fastify', 'native'])('the framework-built %s backend reports the session default in effect', async (backend) => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-      .withConfig({ 'actor-ts': { http: { backend } } });
-    const system = ActorSystem.create('http2-session-idle-default', systemOptions);
-    cleanups.push(() => system.terminate());
-    const serverOptions = HttpServerOptions.create()
-      .withTls({ cert: CERT, key: KEY })
-      .withHttp2();
-    const binding = await system.extension(HttpExtensionId)
-      .newServerAt('127.0.0.1', 0)
-      .withServerOptions(serverOptions)
-      .bind(path('', get(() => completeText(200, 'ok'))));
-    cleanups.push(() => binding.unbind(0));
+  test.each(['fastify', 'native'])(
+    'the framework-built %s backend reports the session default in effect',
+    async (backend) => {
+      const systemOptions = ActorSystemOptions.create()
+        .withLogger(new NoopLogger())
+        .withLogLevel(LogLevel.Off)
+        .withConfig({ 'actor-ts': { http: { backend } } });
+      const system = ActorSystem.create('http2-session-idle-default', systemOptions);
+      cleanups.push(() => system.terminate());
+      const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
+      const binding = await system
+        .extension(HttpExtensionId)
+        .newServerAt('127.0.0.1', 0)
+        .withServerOptions(serverOptions)
+        .bind(
+          path(
+            '',
+            get(() => completeText(200, 'ok')),
+          ),
+        );
+      cleanups.push(() => binding.unbind(0));
 
-    expect(binding.serverOptionsReport?.http2SessionIdleDefaultMs).toBe(DEFAULT_HTTP2_SESSION_IDLE_TIMEOUT_MS);
-  }, LIVE_TEST_TIMEOUT_MS);
+      expect(binding.serverOptionsReport?.http2SessionIdleDefaultMs).toBe(DEFAULT_HTTP2_SESSION_IDLE_TIMEOUT_MS);
+    },
+    LIVE_TEST_TIMEOUT_MS,
+  );
 });

@@ -29,14 +29,8 @@
  * keeps the snapshot policy consistent across the two actor types.
  */
 import { match } from 'ts-pattern';
-import {
-  type ActorRef,
-} from '../../../../src/index.js';
-import {
-  PersistentActor,
-  everyNEvents,
-  type SnapshotPolicy,
-} from '../../../../src/persistence/index.js';
+import { type ActorRef } from '../../../../src/index.js';
+import { PersistentActor, everyNEvents, type SnapshotPolicy } from '../../../../src/persistence/index.js';
 import { DistributedPubSubId } from '../../../../src/cluster/pubsub/index.js';
 import { Publish } from '../../../../src/cluster/pubsub/Messages.js';
 import type { ChatMessage } from '../../shared/protocol.js';
@@ -129,13 +123,9 @@ export class DirectMessageChannelActor extends PersistentActor<
       .exhaustive();
   }
 
-  private onDirectMessagePosted(
-    state: DirectMessageState,
-    m: DirectMessagePostedEvent,
-  ): DirectMessageState {
+  private onDirectMessagePosted(state: DirectMessageState, m: DirectMessagePostedEvent): DirectMessageState {
     const next = [...state.history, { from: m.from, text: m.text, ts: m.ts }];
-    const trimmed =
-      next.length > HISTORY_LIMIT ? next.slice(next.length - HISTORY_LIMIT) : next;
+    const trimmed = next.length > HISTORY_LIMIT ? next.slice(next.length - HISTORY_LIMIT) : next;
     return { history: trimmed };
   }
 
@@ -183,10 +173,7 @@ export class DirectMessageChannelActor extends PersistentActor<
     });
   }
 
-  private onGetDirectMessageHistory(
-    state: DirectMessageState,
-    command: GetDirectMessageHistoryCommand,
-  ): void {
+  private onGetDirectMessageHistory(state: DirectMessageState, command: GetDirectMessageHistoryCommand): void {
     const messages = state.history.slice(-Math.max(1, command.limit));
     command.replyTo.tell({ kind: 'DirectMessageHistoryReply', pairId: command.pairId, messages });
   }

@@ -34,9 +34,13 @@ class CounterEntity extends Actor<Command> {
       .exhaustive();
   }
 
-  private onIncrement(): void { this.value++; }
+  private onIncrement(): void {
+    this.value++;
+  }
 
-  private onGet(): void { this.sender.forEach((s) => s.tell(this.value)); }
+  private onGet(): void {
+    this.sender.forEach((s) => s.tell(this.value));
+  }
 }
 
 /**
@@ -62,9 +66,7 @@ type Node = Member & {
 };
 
 async function joinNode(systemName: string, port: number, seeds: string[] = []): Promise<Member> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -91,16 +93,23 @@ async function startNode(systemName: string, port: number, seeds: string[] = [])
 }
 
 async function stopAll(nodes: Member[]): Promise<void> {
-  for (const node of nodes) { await node.cluster.leave(); await node.system.terminate(); }
+  for (const node of nodes) {
+    await node.cluster.leave();
+    await node.system.terminate();
+  }
 }
 
 /** Which of the given nodes currently hosts `entityId` as a live actor. */
 function nodesHosting(nodes: Node[], entityId: string): Node[] {
-  return nodes.filter((node) => node.system._resolvePath([
-    ...regionSegments(node.system.name, TYPE_NAME),
-    `shard-${hashShardId(entityId, NUM_SHARDS)}`,
-    `entity-${entityId}`,
-  ]).isSome());
+  return nodes.filter((node) =>
+    node.system
+      ._resolvePath([
+        ...regionSegments(node.system.name, TYPE_NAME),
+        `shard-${hashShardId(entityId, NUM_SHARDS)}`,
+        `entity-${entityId}`,
+      ])
+      .isSome(),
+  );
 }
 
 describe('Shard actors', () => {
@@ -146,7 +155,10 @@ describe('ShardMapChanged', () => {
     const other = await startNode(systemName, base + 1, [`${systemName}@h:${base}`]);
     const nodes = [seed, other];
 
-    const seen = new Map<Node, ShardMapChanged[]>([[seed, []], [other, []]]);
+    const seen = new Map<Node, ShardMapChanged[]>([
+      [seed, []],
+      [other, []],
+    ]);
     for (const node of nodes) {
       node.cluster.subscribe((event) => {
         if (event instanceof ShardMapChanged) seen.get(node)!.push(event);
@@ -173,7 +185,10 @@ describe('ShardMapChanged', () => {
     await waitFor(() => nodes.every((node) => seen.get(node)!.some((e) => e.shards.size > 0)));
 
     for (const node of nodes) {
-      const last = seen.get(node)!.filter((e) => e.shards.size > 0).at(-1)!;
+      const last = seen
+        .get(node)!
+        .filter((e) => e.shards.size > 0)
+        .at(-1)!;
       expect(last.type).toBe(TYPE_NAME);
       expect(last.version).toBeGreaterThan(0);
       expect(last.shards.size).toBeGreaterThan(0);
@@ -249,8 +264,7 @@ describe('ClusterSharding.shards', () => {
     const base = 46_500;
     const seed = await startNode(systemName, base);
 
-    await expect(seed.cluster.sharding.shards('never-started'))
-      .rejects.toThrow(/no region for type 'never-started'/);
+    await expect(seed.cluster.sharding.shards('never-started')).rejects.toThrow(/no region for type 'never-started'/);
 
     await stopAll([seed]);
   }, 20_000);
@@ -279,7 +293,7 @@ describe('ClusterSharding.shardRefFor', () => {
     await stopAll([seed]);
   }, 20_000);
 
-  test('refuses a shard id outside the type\'s range at once, with a RangeError (#1436)', async () => {
+  test("refuses a shard id outside the type's range at once, with a RangeError (#1436)", async () => {
     const systemName = 'shard-ref-range';
     const base = 46_650;
     const seed = await startNode(systemName, base);
@@ -322,7 +336,8 @@ describe('ClusterSharding.shardRefFor', () => {
     await waitFor(() => nodesHosting([seed], entityId).length === 1);
 
     const filled = await shard.ask<{ entityCount: number; entityIds: ReadonlyArray<string> }>(
-      { kind: 'sharding.GetShardStats' }, 3_000,
+      { kind: 'sharding.GetShardStats' },
+      3_000,
     );
     expect(filled.entityCount).toBe(1);
     expect(filled.entityIds).toEqual([entityId]);
@@ -354,12 +369,8 @@ describe('ClusterSharding.shardRefFor', () => {
     await waitFor(() => candidates.some((id) => nodesHosting([other], id).length === 1));
 
     const remoteId = candidates.find((id) => nodesHosting([other], id).length === 1)!;
-    const shard = await seed.cluster.sharding.shardRefFor<Command>(
-      TYPE_NAME, hashShardId(remoteId, NUM_SHARDS),
-    );
-    expect(shard.path.toString()).toContain(
-      `${shardRegionName(TYPE_NAME)}/shard-${hashShardId(remoteId, NUM_SHARDS)}`,
-    );
+    const shard = await seed.cluster.sharding.shardRefFor<Command>(TYPE_NAME, hashShardId(remoteId, NUM_SHARDS));
+    expect(shard.path.toString()).toContain(`${shardRegionName(TYPE_NAME)}/shard-${hashShardId(remoteId, NUM_SHARDS)}`);
 
     shard.tell({
       kind: 'sharding.EntityEnvelope',
@@ -374,10 +385,11 @@ describe('ClusterSharding.shardRefFor', () => {
     // sent exactly two increments and the counter only grows, so 2 is the
     // terminal value rather than one a later arrival could exceed.
     let value = 0;
-    await awaitCondition(
-      async () => (value = await entity.ask<number>({ kind: 'get' } as Command, 3_000)) === 2,
-      { timeoutMs: 5_000, intervalMs: 25, label: 'both increments reached the remote entity' },
-    );
+    await awaitCondition(async () => (value = await entity.ask<number>({ kind: 'get' } as Command, 3_000)) === 2, {
+      timeoutMs: 5_000,
+      intervalMs: 25,
+      label: 'both increments reached the remote entity',
+    });
     expect(value).toBe(2);
 
     await stopAll(nodes);
@@ -501,8 +513,7 @@ describe('ClusterSharding.entityRefFor', () => {
     const base = 46_300;
     const seed = await startNode(systemName, base);
 
-    expect(() => seed.cluster.sharding.entityRefFor('never-started', 'x'))
-      .toThrow(/no region for type 'never-started'/);
+    expect(() => seed.cluster.sharding.entityRefFor('never-started', 'x')).toThrow(/no region for type 'never-started'/);
 
     await stopAll([seed]);
   }, 20_000);

@@ -29,7 +29,11 @@ import { DEFAULT_MAX_PENDING_REQUEST_MESSAGES } from '../../../../src/io/broker/
 
 /** Records everything the implementation tells the handler actor. */
 function recordingRef<T>(sink: T[]): ActorRef<T> {
-  return { tell: (message: T) => { sink.push(message); } } as unknown as ActorRef<T>;
+  return {
+    tell: (message: T) => {
+      sink.push(message);
+    },
+  } as unknown as ActorRef<T>;
 }
 
 /**
@@ -70,12 +74,22 @@ function fakeReadableCall(metadata?: GrpcCallMetadata): {
         if (event === 'data') dataListeners.push(listener);
         else endListeners.push(listener);
       }) as never,
-      write: (chunk: unknown) => { written.push(chunk); },
-      end: () => { ended.push(true); },
-      emit: (_event: 'error', err: { code: number; message: string }) => { errors.push(err); },
+      write: (chunk: unknown) => {
+        written.push(chunk);
+      },
+      end: () => {
+        ended.push(true);
+      },
+      emit: (_event: 'error', err: { code: number; message: string }) => {
+        errors.push(err);
+      },
     },
-    pushData: (chunk) => { for (const listener of dataListeners) listener(chunk); },
-    pushEnd: () => { for (const listener of endListeners) listener(); },
+    pushData: (chunk) => {
+      for (const listener of dataListeners) listener(chunk);
+    },
+    pushEnd: () => {
+      for (const listener of endListeners) listener();
+    },
     written,
     ended,
     errors,
@@ -84,20 +98,20 @@ function fakeReadableCall(metadata?: GrpcCallMetadata): {
 
 type ClientStreamImplementation = (call: unknown, callback: GrpcUnaryCallback) => void;
 type ReadableImplementation = (call: unknown) => void;
-type UnaryImplementation = (
-  call: { request: unknown; metadata?: GrpcCallMetadata },
-  callback: GrpcUnaryCallback,
-) => void;
+type UnaryImplementation = (call: { request: unknown; metadata?: GrpcCallMetadata }, callback: GrpcUnaryCallback) => void;
 
 describe('buildGrpcMethodImplementation — client-stream (#5)', () => {
   test('hands the handler a call with the method name and no request message', () => {
     const calls: GrpcClientStreamCall[] = [];
-    const implementation = buildGrpcMethodImplementation(
-      'Collect', { kind: 'clientStream', target: recordingRef(calls) },
-    ) as ClientStreamImplementation;
+    const implementation = buildGrpcMethodImplementation('Collect', {
+      kind: 'clientStream',
+      target: recordingRef(calls),
+    }) as ClientStreamImplementation;
     const fake = fakeReadableCall();
 
-    implementation(fake.call, () => { /* unused */ });
+    implementation(fake.call, () => {
+      /* unused */
+    });
 
     expect(calls).toHaveLength(1);
     expect(calls[0]!.method).toBe('Collect');
@@ -111,11 +125,14 @@ describe('buildGrpcMethodImplementation — client-stream (#5)', () => {
 
   test('replays chunks that arrived before the handler subscribed', () => {
     const calls: GrpcClientStreamCall[] = [];
-    const implementation = buildGrpcMethodImplementation(
-      'Collect', { kind: 'clientStream', target: recordingRef(calls) },
-    ) as ClientStreamImplementation;
+    const implementation = buildGrpcMethodImplementation('Collect', {
+      kind: 'clientStream',
+      target: recordingRef(calls),
+    }) as ClientStreamImplementation;
     const fake = fakeReadableCall();
-    implementation(fake.call, () => { /* unused */ });
+    implementation(fake.call, () => {
+      /* unused */
+    });
 
     // The real handler actor runs a turn later, so grpc-js can push
     // before `onData` ever happens.  Those chunks are the request.
@@ -141,11 +158,14 @@ describe('buildGrpcMethodImplementation — client-stream (#5)', () => {
 
   test('respond answers the unary callback exactly once', () => {
     const calls: GrpcClientStreamCall[] = [];
-    const implementation = buildGrpcMethodImplementation(
-      'Collect', { kind: 'clientStream', target: recordingRef(calls) },
-    ) as ClientStreamImplementation;
+    const implementation = buildGrpcMethodImplementation('Collect', {
+      kind: 'clientStream',
+      target: recordingRef(calls),
+    }) as ClientStreamImplementation;
     const answers: Array<[unknown, unknown]> = [];
-    implementation(fakeReadableCall().call, (err, response) => { answers.push([err, response]); });
+    implementation(fakeReadableCall().call, (err, response) => {
+      answers.push([err, response]);
+    });
 
     calls[0]!.respond({ total: 3 });
     calls[0]!.respond({ total: 99 });
@@ -156,20 +176,26 @@ describe('buildGrpcMethodImplementation — client-stream (#5)', () => {
 
   test('respondError defaults to INTERNAL and honours an explicit code', () => {
     const failing: GrpcClientStreamCall[] = [];
-    const defaulted = buildGrpcMethodImplementation(
-      'Collect', { kind: 'clientStream', target: recordingRef(failing) },
-    ) as ClientStreamImplementation;
+    const defaulted = buildGrpcMethodImplementation('Collect', {
+      kind: 'clientStream',
+      target: recordingRef(failing),
+    }) as ClientStreamImplementation;
     const defaultedAnswers: unknown[] = [];
-    defaulted(fakeReadableCall().call, (err) => { defaultedAnswers.push(err); });
+    defaulted(fakeReadableCall().call, (err) => {
+      defaultedAnswers.push(err);
+    });
     failing[0]!.respondError('boom');
     expect(defaultedAnswers).toEqual([{ code: 13, message: 'boom' }]);
 
     const explicit: GrpcClientStreamCall[] = [];
-    const coded = buildGrpcMethodImplementation(
-      'Collect', { kind: 'clientStream', target: recordingRef(explicit) },
-    ) as ClientStreamImplementation;
+    const coded = buildGrpcMethodImplementation('Collect', {
+      kind: 'clientStream',
+      target: recordingRef(explicit),
+    }) as ClientStreamImplementation;
     const codedAnswers: unknown[] = [];
-    coded(fakeReadableCall().call, (err) => { codedAnswers.push(err); });
+    coded(fakeReadableCall().call, (err) => {
+      codedAnswers.push(err);
+    });
     explicit[0]!.respondError('nope', 7);
     expect(codedAnswers).toEqual([{ code: 7, message: 'nope' }]);
   });
@@ -178,12 +204,15 @@ describe('buildGrpcMethodImplementation — client-stream (#5)', () => {
 describe('buildGrpcMethodImplementation — the other three call classes still hold', () => {
   test('unary forwards the request and replies through the callback', () => {
     const calls: GrpcUnaryCall[] = [];
-    const implementation = buildGrpcMethodImplementation(
-      'Get', { kind: 'unary', target: recordingRef(calls) },
-    ) as UnaryImplementation;
+    const implementation = buildGrpcMethodImplementation('Get', {
+      kind: 'unary',
+      target: recordingRef(calls),
+    }) as UnaryImplementation;
     const answers: Array<[unknown, unknown]> = [];
 
-    implementation({ request: { id: 'rt-7' } }, (err, response) => { answers.push([err, response]); });
+    implementation({ request: { id: 'rt-7' } }, (err, response) => {
+      answers.push([err, response]);
+    });
     expect(calls[0]!.request).toEqual({ id: 'rt-7' });
     calls[0]!.respond({ label: 'sensor' });
     expect(answers).toEqual([[null, { label: 'sensor' }]]);
@@ -191,9 +220,10 @@ describe('buildGrpcMethodImplementation — the other three call classes still h
 
   test('server-stream sends chunks and completes once', () => {
     const calls: GrpcServerStreamCall[] = [];
-    const implementation = buildGrpcMethodImplementation(
-      'Watch', { kind: 'serverStream', target: recordingRef(calls) },
-    ) as ReadableImplementation;
+    const implementation = buildGrpcMethodImplementation('Watch', {
+      kind: 'serverStream',
+      target: recordingRef(calls),
+    }) as ReadableImplementation;
     const fake = fakeReadableCall();
 
     implementation({ ...fake.call, request: { limit: 2 } });
@@ -208,9 +238,10 @@ describe('buildGrpcMethodImplementation — the other three call classes still h
 
   test('bidi buffers pre-subscription chunks the same way client-stream does', () => {
     const calls: GrpcBidiCall[] = [];
-    const implementation = buildGrpcMethodImplementation(
-      'Chat', { kind: 'bidi', target: recordingRef(calls) },
-    ) as ReadableImplementation;
+    const implementation = buildGrpcMethodImplementation('Chat', {
+      kind: 'bidi',
+      target: recordingRef(calls),
+    }) as ReadableImplementation;
     const fake = fakeReadableCall();
 
     implementation(fake.call);
@@ -244,10 +275,13 @@ const CALL_CLASSES: CallClassCase[] = [
     kind: 'unary',
     observe: (metadata) => {
       const calls: GrpcUnaryCall[] = [];
-      const implementation = buildGrpcMethodImplementation(
-        'Get', { kind: 'unary', target: recordingRef(calls) },
-      ) as UnaryImplementation;
-      implementation({ request: { id: 'rt-7' }, ...(metadata ? { metadata } : {}) }, () => { /* unused */ });
+      const implementation = buildGrpcMethodImplementation('Get', {
+        kind: 'unary',
+        target: recordingRef(calls),
+      }) as UnaryImplementation;
+      implementation({ request: { id: 'rt-7' }, ...(metadata ? { metadata } : {}) }, () => {
+        /* unused */
+      });
       return calls[0]!.metadata;
     },
   },
@@ -255,9 +289,10 @@ const CALL_CLASSES: CallClassCase[] = [
     kind: 'serverStream',
     observe: (metadata) => {
       const calls: GrpcServerStreamCall[] = [];
-      const implementation = buildGrpcMethodImplementation(
-        'Watch', { kind: 'serverStream', target: recordingRef(calls) },
-      ) as ReadableImplementation;
+      const implementation = buildGrpcMethodImplementation('Watch', {
+        kind: 'serverStream',
+        target: recordingRef(calls),
+      }) as ReadableImplementation;
       implementation({ ...fakeReadableCall(metadata).call, request: { limit: 2 } });
       return calls[0]!.metadata;
     },
@@ -266,10 +301,13 @@ const CALL_CLASSES: CallClassCase[] = [
     kind: 'clientStream',
     observe: (metadata) => {
       const calls: GrpcClientStreamCall[] = [];
-      const implementation = buildGrpcMethodImplementation(
-        'Collect', { kind: 'clientStream', target: recordingRef(calls) },
-      ) as ClientStreamImplementation;
-      implementation(fakeReadableCall(metadata).call, () => { /* unused */ });
+      const implementation = buildGrpcMethodImplementation('Collect', {
+        kind: 'clientStream',
+        target: recordingRef(calls),
+      }) as ClientStreamImplementation;
+      implementation(fakeReadableCall(metadata).call, () => {
+        /* unused */
+      });
       return calls[0]!.metadata;
     },
   },
@@ -277,9 +315,10 @@ const CALL_CLASSES: CallClassCase[] = [
     kind: 'bidi',
     observe: (metadata) => {
       const calls: GrpcBidiCall[] = [];
-      const implementation = buildGrpcMethodImplementation(
-        'Chat', { kind: 'bidi', target: recordingRef(calls) },
-      ) as ReadableImplementation;
+      const implementation = buildGrpcMethodImplementation('Chat', {
+        kind: 'bidi',
+        target: recordingRef(calls),
+      }) as ReadableImplementation;
       implementation(fakeReadableCall(metadata).call);
       return calls[0]!.metadata;
     },
@@ -307,10 +346,12 @@ describe('buildGrpcMethodImplementation — request metadata (#611)', () => {
   });
 
   test('binary (`-bin`) headers are dropped, text headers beside them survive', () => {
-    const seen = CALL_CLASSES[0]!.observe(grpcMetadata({
-      'x-trace-bin': Buffer.from([0x01, 0x02]),
-      'x-trace': 'readable',
-    }));
+    const seen = CALL_CLASSES[0]!.observe(
+      grpcMetadata({
+        'x-trace-bin': Buffer.from([0x01, 0x02]),
+        'x-trace': 'readable',
+      }),
+    );
 
     // `Readonly<Record<string, string>>` cannot hold a Buffer, so carrying
     // the key would make the declared type a lie.
@@ -403,11 +444,15 @@ describe('buildGrpcMethodImplementation — the pre-subscribe buffer is capped (
   test('a client stream past the cap is answered RESOURCE_EXHAUSTED and its buffer dropped', () => {
     const calls: GrpcClientStreamCall[] = [];
     const implementation = buildGrpcMethodImplementation(
-      'Collect', { kind: 'clientStream', target: recordingRef(calls) }, 3,
+      'Collect',
+      { kind: 'clientStream', target: recordingRef(calls) },
+      3,
     ) as ClientStreamImplementation;
     const fake = fakeReadableCall();
     const answers: unknown[] = [];
-    implementation(fake.call, (err) => { answers.push(err); });
+    implementation(fake.call, (err) => {
+      answers.push(err);
+    });
 
     for (let i = 0; i < 3; i++) fake.pushData({ i });
     // Exactly at the cap is still a request being held for its handler.
@@ -432,7 +477,9 @@ describe('buildGrpcMethodImplementation — the pre-subscribe buffer is capped (
   test('a bidi call past the cap fails with RESOURCE_EXHAUSTED once', () => {
     const calls: GrpcBidiCall[] = [];
     const implementation = buildGrpcMethodImplementation(
-      'Chat', { kind: 'bidi', target: recordingRef(calls) }, 2,
+      'Chat',
+      { kind: 'bidi', target: recordingRef(calls) },
+      2,
     ) as ReadableImplementation;
     const fake = fakeReadableCall();
     implementation(fake.call);
@@ -451,11 +498,15 @@ describe('buildGrpcMethodImplementation — the pre-subscribe buffer is capped (
   test('the cap bounds only the hold: a subscribed stream takes any number of frames', () => {
     const calls: GrpcClientStreamCall[] = [];
     const implementation = buildGrpcMethodImplementation(
-      'Collect', { kind: 'clientStream', target: recordingRef(calls) }, 2,
+      'Collect',
+      { kind: 'clientStream', target: recordingRef(calls) },
+      2,
     ) as ClientStreamImplementation;
     const fake = fakeReadableCall();
     const answers: unknown[] = [];
-    implementation(fake.call, (err) => { answers.push(err); });
+    implementation(fake.call, (err) => {
+      answers.push(err);
+    });
 
     fake.pushData({ i: 0 });
     const received: GrpcRequestStreamInbound[] = [];
@@ -468,9 +519,10 @@ describe('buildGrpcMethodImplementation — the pre-subscribe buffer is capped (
 
   test('without an explicit cap the built-in default applies', () => {
     const calls: GrpcBidiCall[] = [];
-    const implementation = buildGrpcMethodImplementation(
-      'Chat', { kind: 'bidi', target: recordingRef(calls) },
-    ) as ReadableImplementation;
+    const implementation = buildGrpcMethodImplementation('Chat', {
+      kind: 'bidi',
+      target: recordingRef(calls),
+    }) as ReadableImplementation;
     const fake = fakeReadableCall();
     implementation(fake.call);
 

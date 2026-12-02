@@ -32,7 +32,9 @@ import { expectExactOptions } from '../../util/ExactOptions.js';
 
 class Deposit {
   constructor(readonly amount: number) {}
-  double(): number { return this.amount * 2; }
+  double(): number {
+    return this.amount * 2;
+  }
 }
 
 class NotAnError extends Error {}
@@ -54,17 +56,28 @@ function systemOptions(): ReturnType<typeof ActorSystemOptions.create> {
 
 describe('structuredCloneProblem — what a worker hop would do to a message', () => {
   test('plain data, and everything the clone algorithm preserves, arrives intact', () => {
-    const probe = { kind: 'ok', when: new Date(), pattern: /x/, tags: new Set(['a']), byName: new Map([['k', { n: 1 }]]),
-      bytes: new Uint8Array(2), big: new BigInt64Array(1), error: new RangeError('r'), nested: [{ deep: [1, 2] }] };
+    const probe = {
+      kind: 'ok',
+      when: new Date(),
+      pattern: /x/,
+      tags: new Set(['a']),
+      byName: new Map([['k', { n: 1 }]]),
+      bytes: new Uint8Array(2),
+      big: new BigInt64Array(1),
+      error: new RangeError('r'),
+      nested: [{ deep: [1, 2] }],
+    };
     expect(structuredCloneProblem(probe)).toBeNull();
   });
 
   test('a class instance is reported as losing its prototype, at the top and at any depth', () => {
     expect(structuredCloneProblem(new Deposit(1))).toMatch(/instance of Deposit.*plain object without its prototype/);
-    expect(structuredCloneProblem({ kind: 'wrap', payload: { items: [new Deposit(2)] } }))
-      .toMatch(/value at \$\.payload\.items\[0\] is an instance of Deposit/);
-    expect(structuredCloneProblem({ kind: 'map', byId: new Map([[7, new Deposit(3)]]) }))
-      .toMatch(/\$\.byId\.get\(7\) is an instance of Deposit/);
+    expect(structuredCloneProblem({ kind: 'wrap', payload: { items: [new Deposit(2)] } })).toMatch(
+      /value at \$\.payload\.items\[0\] is an instance of Deposit/,
+    );
+    expect(structuredCloneProblem({ kind: 'map', byId: new Map([[7, new Deposit(3)]]) })).toMatch(
+      /\$\.byId\.get\(7\) is an instance of Deposit/,
+    );
     // A custom Error comes back as a plain Error — a subclass is lost too.
     expect(structuredCloneProblem({ kind: 'failed', cause: new NotAnError('x') })).toMatch(/instance of NotAnError/);
   });
@@ -126,7 +139,11 @@ describe('MessageBoundaryCheck on a system', () => {
     try {
       const counter = system.spawn(Counter, 'counter');
       let caught: unknown;
-      try { counter.tell(new Deposit(1)); } catch (error) { caught = error; }
+      try {
+        counter.tell(new Deposit(1));
+      } catch (error) {
+        caught = error;
+      }
       expect(caught).toBeInstanceOf(MessageBoundaryError);
       const error = caught as MessageBoundaryError;
       expect(error.boundary).toBe('structured-clone');
@@ -147,12 +164,20 @@ describe('MessageBoundaryCheck on a system', () => {
     try {
       const probe = new TestProbe(system);
       const watched = system.spawn(Counter, 'watched');
-      const watcher = system.spawnAnonymous(class extends Actor<unknown> {
-        override preStart(): void { this.context.watch(watched); }
-        override onReceive(): void { /* nothing else is sent to it */ }
-        // Since #662 a watch's `Terminated` reaches the hook, not `onReceive`.
-        override onTerminated(): void { probe.tell('terminated'); }
-      });
+      const watcher = system.spawnAnonymous(
+        class extends Actor<unknown> {
+          override preStart(): void {
+            this.context.watch(watched);
+          }
+          override onReceive(): void {
+            /* nothing else is sent to it */
+          }
+          // Since #662 a watch's `Terminated` reaches the hook, not `onReceive`.
+          override onTerminated(): void {
+            probe.tell('terminated');
+          }
+        },
+      );
       expect(watcher).toBeDefined();
       expect(() => watched.tell(PoisonPill.instance)).not.toThrow();
       expect(await probe.receiveOne()).toBe('terminated');
@@ -175,9 +200,7 @@ describe('MessageBoundaryCheck on a system', () => {
 
   test('warn: one line per message type, and delivery goes ahead', async () => {
     const logger = new RecordingLogger(LogLevel.Warn);
-    const options = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withMessageBoundary({ structuredClone: 'warn' });
+    const options = ActorSystemOptions.create().withLogger(logger).withMessageBoundary({ structuredClone: 'warn' });
     const system = ActorSystem.create('lenient', options);
     try {
       const counter = system.spawn(Counter, 'counter');
@@ -201,7 +224,11 @@ describe('MessageBoundaryCheck on a system', () => {
       const cyclic: Record<string, unknown> = { kind: 'loop' };
       cyclic.self = cyclic;
       let caught: unknown;
-      try { counter.tell(cyclic); } catch (error) { caught = error; }
+      try {
+        counter.tell(cyclic);
+      } catch (error) {
+        caught = error;
+      }
       expect(caught).toBeInstanceOf(MessageBoundaryError);
       expect((caught as MessageBoundaryError).boundary).toBe('serializer-round-trip');
       expect(() => counter.tell({ kind: 'count' })).not.toThrow();
@@ -248,16 +275,21 @@ describe('actor-ts.diagnostics.message-boundary config block', () => {
   });
 
   test('both leaves are read, and an unknown mode is refused', () => {
-    const config = Config.parseString('actor-ts.diagnostics.message-boundary { structured-clone = warn, serializer-round-trip = fail }');
+    const config = Config.parseString(
+      'actor-ts.diagnostics.message-boundary { structured-clone = warn, serializer-round-trip = fail }',
+    );
     expectExactOptions(readMessageBoundaryOptionsFromConfig(config), { structuredClone: 'warn', serializerRoundTrip: 'fail' });
     expectExactOptions(readMessageBoundaryOptionsFromConfig(Config.parseString('actor-ts.system.name = x')), {});
     expect(() => new MessageBoundaryOptionsValidator().validate({ structuredClone: 'loud' as never })).toThrow(OptionsError);
-    expect(() => ActorSystem.create('bad', systemOptions().withMessageBoundary({ serializerRoundTrip: 'maybe' as never })))
-      .toThrow(OptionsError);
+    expect(() =>
+      ActorSystem.create('bad', systemOptions().withMessageBoundary({ serializerRoundTrip: 'maybe' as never })),
+    ).toThrow(OptionsError);
   });
 
   test('HOCON turns it on for a plain system', async () => {
-    const options = systemOptions().withConfig({ 'actor-ts': { diagnostics: { 'message-boundary': { 'structured-clone': 'fail' } } } });
+    const options = systemOptions().withConfig({
+      'actor-ts': { diagnostics: { 'message-boundary': { 'structured-clone': 'fail' } } },
+    });
     const system = ActorSystem.create('hocon', options);
     try {
       expect(system._messageBoundary?.structuredClone).toBe('fail');

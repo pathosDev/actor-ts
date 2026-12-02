@@ -29,8 +29,13 @@ import { SerializationError, type Serializer } from '../../../../src/serializati
  */
 
 class Money {
-  constructor(readonly currency: string, readonly cents: number) {}
-  formatted(): string { return `${this.currency} ${(this.cents / 100).toFixed(2)}`; }
+  constructor(
+    readonly currency: string,
+    readonly cents: number,
+  ) {}
+  formatted(): string {
+    return `${this.currency} ${(this.cents / 100).toFixed(2)}`;
+  }
 }
 
 const moneySerializer = (id: number): Serializer => ({
@@ -88,7 +93,11 @@ describe('PayloadCodec with a serializer registry', () => {
 const roots: string[] = [];
 afterAll(() => {
   for (const dir of roots) {
-    try { rmSync(dir, { recursive: true, force: true }); } catch { /* still locked on Windows */ }
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      /* still locked on Windows */
+    }
   }
 });
 
@@ -124,7 +133,10 @@ function systemWith(config: ConfigObject, plugin: PersistencePlugin): ActorSyste
 async function storedPayloads(file: string): Promise<string[]> {
   const database = (await getSqliteDriver()).open(file);
   try {
-    return database.prepare('SELECT payload FROM events').all<{ payload: string }>().map((row) => row.payload);
+    return database
+      .prepare('SELECT payload FROM events')
+      .all<{ payload: string }>()
+      .map((row) => row.payload);
   } finally {
     database.close();
   }
@@ -173,9 +185,8 @@ describe('actor-ts.persistence.serializer-from-registry', () => {
   test('on, with a serializer given to the helper: the explicit one wins', async () => {
     const file = tempDatabase();
     const explicit = moneySerializer(4_521);
-    const system = systemWith(
-      sqliteSelected(file, true),
-      (persistence) => registerSqlitePlugins(persistence, { serializer: explicit }),
+    const system = systemWith(sqliteSelected(file, true), (persistence) =>
+      registerSqlitePlugins(persistence, { serializer: explicit }),
     );
     try {
       const registry = system.extension(SerializationExtensionId);

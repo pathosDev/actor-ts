@@ -133,7 +133,9 @@ class HoconParser {
    */
   private depth = 0;
 
-  constructor(src: string) { this.src = src; }
+  constructor(src: string) {
+    this.src = src;
+  }
 
   /** Entry point — allows both an explicit `{…}` root and an implicit one. */
   parseRoot(): ConfigObject {
@@ -246,13 +248,19 @@ class HoconParser {
       const pieceEnd = this.pos;
       while (this.peekChar() === ' ' || this.peekChar() === '\t') this.pos++;
       const gap = this.src.slice(pieceEnd, this.pos);
-      if (this.endsSimpleValue()) { this.pos = pieceEnd; break; }
+      if (this.endsSimpleValue()) {
+        this.pos = pieceEnd;
+        break;
+      }
       const next = this.peekChar();
       if (next === '{' || next === '[') {
         const before = isSubstitution(pieces[pieces.length - 1]) ? 'a substitution' : 'a string';
         throw this.error(`Concatenating ${before} with ${next === '{' ? 'an object' : 'a list'} is not supported (#537)`);
       }
-      if (gap !== '' && this.startsField()) { this.pos = pieceEnd; break; }
+      if (gap !== '' && this.startsField()) {
+        this.pos = pieceEnd;
+        break;
+      }
       if (gap !== '') pieces.push({ text: gap, unquoted: false });
     }
     return this.valueOfPieces(pieces);
@@ -271,19 +279,22 @@ class HoconParser {
     // trailing unquoted run loses its trailing whitespace, as a single one does.
     const last = pieces[pieces.length - 1]!;
     const trimmed = pieces.map((piece) =>
-      piece === last && !isSubstitution(piece) && piece.unquoted ? { ...piece, text: piece.text.trimEnd() } : piece);
+      piece === last && !isSubstitution(piece) && piece.unquoted ? { ...piece, text: piece.text.trimEnd() } : piece,
+    );
     if (!trimmed.some(isSubstitution)) {
       return trimmed.map((piece) => (piece as { readonly text: string }).text).join('');
     }
     const folded: Array<string | Substitution> = [];
     for (const piece of trimmed) {
-      if (isSubstitution(piece)) { folded.push(piece); continue; }
+      if (isSubstitution(piece)) {
+        folded.push(piece);
+        continue;
+      }
       const previous = folded[folded.length - 1];
       if (typeof previous === 'string') folded[folded.length - 1] = previous + piece.text;
       else folded.push(piece.text);
     }
-    const optional = folded.every((piece) =>
-      typeof piece === 'string' ? piece.trim() === '' : piece.optional);
+    const optional = folded.every((piece) => (typeof piece === 'string' ? piece.trim() === '' : piece.optional));
     return { __concatenation: true, pieces: folded.filter((piece) => piece !== ''), optional };
   }
 
@@ -321,11 +332,17 @@ class HoconParser {
     const out: ConfigValue[] = [];
     while (true) {
       this.skipInsignificant();
-      if (this.peekChar() === ']') { this.pos++; return out; }
+      if (this.peekChar() === ']') {
+        this.pos++;
+        return out;
+      }
       out.push(this.nested(1, () => this.parseValue()));
       this.skipSeparator();
       this.skipInsignificant();
-      if (this.peekChar() === ']') { this.pos++; return out; }
+      if (this.peekChar() === ']') {
+        this.pos++;
+        return out;
+      }
     }
   }
 
@@ -334,20 +351,39 @@ class HoconParser {
     let result = '';
     while (!this.isAtEnd()) {
       const char = this.src[this.pos]!;
-      if (char === '"') { this.pos++; return result; }
+      if (char === '"') {
+        this.pos++;
+        return result;
+      }
       if (char === '\\') {
         this.pos++;
         const esc = this.src[this.pos]!;
         this.pos++;
         switch (esc) {
-          case '"': result += '"'; break;
-          case '\\': result += '\\'; break;
-          case '/': result += '/'; break;
-          case 'b': result += '\b'; break;
-          case 'f': result += '\f'; break;
-          case 'n': result += '\n'; break;
-          case 'r': result += '\r'; break;
-          case 't': result += '\t'; break;
+          case '"':
+            result += '"';
+            break;
+          case '\\':
+            result += '\\';
+            break;
+          case '/':
+            result += '/';
+            break;
+          case 'b':
+            result += '\b';
+            break;
+          case 'f':
+            result += '\f';
+            break;
+          case 'n':
+            result += '\n';
+            break;
+          case 'r':
+            result += '\r';
+            break;
+          case 't':
+            result += '\t';
+            break;
           case 'u': {
             const hex = this.src.slice(this.pos, this.pos + 4);
             if (!/^[0-9a-fA-F]{4}$/.test(hex)) throw this.error(`Invalid \\u escape: ${hex}`);
@@ -361,7 +397,8 @@ class HoconParser {
       } else if (char === '\n') {
         throw this.error('Unterminated string literal (newline)');
       } else {
-        result += char; this.pos++;
+        result += char;
+        this.pos++;
       }
     }
     throw this.error('Unterminated string literal');
@@ -462,7 +499,10 @@ class HoconParser {
     const start = this.pos;
     while (!this.isAtEnd()) {
       const ch = this.src[this.pos]!;
-      if (/[A-Za-z0-9_\-]/.test(ch)) { this.pos++; continue; }
+      if (/[A-Za-z0-9_\-]/.test(ch)) {
+        this.pos++;
+        continue;
+      }
       break;
     }
     const segment = this.src.slice(start, this.pos);
@@ -504,9 +544,7 @@ class HoconParser {
     const key = path[0]!;
     const existing = ownValue(into, key);
     if (path.length === 1) {
-      if (
-        isPlainObject(existing) && isPlainObject(value)
-      ) {
+      if (isPlainObject(existing) && isPlainObject(value)) {
         into[key] = deepMerge(existing, value);
       } else {
         into[key] = overrideKeepingPrevious(existing, value);
@@ -521,9 +559,18 @@ class HoconParser {
   private skipInsignificant(): void {
     while (!this.isAtEnd()) {
       const char = this.src[this.pos]!;
-      if (char === ' ' || char === '\t' || char === '\r' || char === '\n') { this.pos++; continue; }
-      if (char === '#') { this.skipToEol(); continue; }
-      if (char === '/' && this.src[this.pos + 1] === '/') { this.skipToEol(); continue; }
+      if (char === ' ' || char === '\t' || char === '\r' || char === '\n') {
+        this.pos++;
+        continue;
+      }
+      if (char === '#') {
+        this.skipToEol();
+        continue;
+      }
+      if (char === '/' && this.src[this.pos + 1] === '/') {
+        this.skipToEol();
+        continue;
+      }
       break;
     }
   }
@@ -532,9 +579,18 @@ class HoconParser {
   private skipInsignificantInline(): void {
     while (!this.isAtEnd()) {
       const char = this.src[this.pos]!;
-      if (char === ' ' || char === '\t' || char === '\r') { this.pos++; continue; }
-      if (char === '#') { this.skipToEol(); continue; }
-      if (char === '/' && this.src[this.pos + 1] === '/') { this.skipToEol(); continue; }
+      if (char === ' ' || char === '\t' || char === '\r') {
+        this.pos++;
+        continue;
+      }
+      if (char === '#') {
+        this.skipToEol();
+        continue;
+      }
+      if (char === '/' && this.src[this.pos + 1] === '/') {
+        this.skipToEol();
+        continue;
+      }
       break;
     }
   }
@@ -612,10 +668,25 @@ class HoconParser {
     let consumed = false;
     while (!this.isAtEnd()) {
       const char = this.src[this.pos]!;
-      if (char === ',' || char === '\n') { this.pos++; consumed = true; continue; }
-      if (char === ' ' || char === '\t' || char === '\r') { this.pos++; continue; }
-      if (char === '#') { this.skipToEol(); consumed = true; continue; }
-      if (char === '/' && this.src[this.pos + 1] === '/') { this.skipToEol(); consumed = true; continue; }
+      if (char === ',' || char === '\n') {
+        this.pos++;
+        consumed = true;
+        continue;
+      }
+      if (char === ' ' || char === '\t' || char === '\r') {
+        this.pos++;
+        continue;
+      }
+      if (char === '#') {
+        this.skipToEol();
+        consumed = true;
+        continue;
+      }
+      if (char === '/' && this.src[this.pos + 1] === '/') {
+        this.skipToEol();
+        consumed = true;
+        continue;
+      }
       break;
     }
     // Separator is optional inside arrays and at end — no throw.
@@ -626,13 +697,19 @@ class HoconParser {
     while (!this.isAtEnd() && this.src[this.pos] !== '\n') this.pos++;
   }
 
-  private peekChar(): string | undefined { return this.src[this.pos]; }
+  private peekChar(): string | undefined {
+    return this.src[this.pos];
+  }
   private consumeChar(char: string): void {
     if (this.src[this.pos] !== char) throw this.error(`Expected '${char}'`);
     this.pos++;
   }
-  private expect(char: string): void { this.consumeChar(char); }
-  private isAtEnd(): boolean { return this.pos >= this.src.length; }
+  private expect(char: string): void {
+    this.consumeChar(char);
+  }
+  private isAtEnd(): boolean {
+    return this.pos >= this.src.length;
+  }
 
   /**
    * `include` gets its own refusal rather than the loop's generic
@@ -659,11 +736,11 @@ class HoconParser {
     // (#1071).
     return this.error(
       `${directive} is not supported — actor-ts resolves no include targets, so a config `
-      + 'source can never name another file or URL to pull into the process. Merge the '
-      + `sources in code instead: Config.parseFile(${base}).merge(Config.parseFile`
-      + '("application.conf")). Substitutions resolve per source, so a value the base '
-      + 'file refers to must live in that file or in the environment. Pasting the '
-      + 'included content in here works too.',
+        + 'source can never name another file or URL to pull into the process. Merge the '
+        + `sources in code instead: Config.parseFile(${base}).merge(Config.parseFile`
+        + '("application.conf")). Substitutions resolve per source, so a value the base '
+        + 'file refers to must live in that file or in the environment. Pasting the '
+        + 'included content in here works too.',
     );
   }
 
@@ -716,10 +793,7 @@ class HoconParser {
  * is data from then on: nothing walks it again, so nothing inside it is
  * resolved as config.
  */
-export function resolveSubstitutions(
-  obj: ConfigObject,
-  env: Record<string, string | undefined> = getProcessEnv(),
-): ConfigObject {
+export function resolveSubstitutions(obj: ConfigObject, env: Record<string, string | undefined> = getProcessEnv()): ConfigObject {
   return new SubstitutionResolver(obj, { environment: [env] }).resolveRoot().tree;
 }
 
@@ -986,7 +1060,10 @@ class SubstitutionResolver {
     return match(node)
       .when(isSubstitution, (substitution) => this.resolveSubstitution(substitution, path))
       .when(isConcatenation, (concatenation) => this.resolveConcatenation(concatenation, path))
-      .when((value): value is ConfigValue[] => Array.isArray(value), (list) => this.resolveList(list, path))
+      .when(
+        (value): value is ConfigValue[] => Array.isArray(value),
+        (list) => this.resolveList(list, path),
+      )
       .when(isPlainObject, (object) => this.resolveObject(object, path, addressable))
       .otherwise((primitive): Resolved => ({ value: primitive, provenance: NO_PROVENANCE }));
   }
@@ -997,13 +1074,11 @@ class SubstitutionResolver {
     for (const [key, child] of Object.entries(object)) {
       if (isForbiddenConfigKey(key)) continue;
       const childPath = [...path, key];
-      const resolved = addressable
-        ? this.resolveField(childPath, child)
-        : this.resolveNode(child, childPath, false);
+      const resolved = addressable ? this.resolveField(childPath, child) : this.resolveNode(child, childPath, false);
       if (resolved.value === undefined) continue;
       out[key] = resolved.value;
       for (const [relative, variables] of resolved.provenance) {
-        provenance.set(pathKey([key, ...JSON.parse(relative) as string[]]), variables);
+        provenance.set(pathKey([key, ...(JSON.parse(relative) as string[])]), variables);
       }
     }
     return { value: out, provenance };
@@ -1055,15 +1130,14 @@ class SubstitutionResolver {
       return { value, provenance: everyLeafFrom(value, fromEnvironment.name) };
     }
     if (substitution.optional) {
-      return substitution.previous === undefined
-        ? NOTHING
-        : this.resolveNode(substitution.previous, path, false);
+      return substitution.previous === undefined ? NOTHING : this.resolveNode(substitution.previous, path, false);
     }
     // The prefix stays the same whichever way the lookup missed: callers
     // match on it, and only the reason after it differs.
-    const reason = fromEnvironment === EMPTY_VARIABLE
-      ? ` — the environment variable that would answer it is set but empty, which counts as not set`
-      : '';
+    const reason =
+      fromEnvironment === EMPTY_VARIABLE
+        ? ` — the environment variable that would answer it is set but empty, which counts as not set`
+        : '';
     throw new Error(`Unresolved substitution: \${${substitution.path}}${reason}`);
   }
 
@@ -1088,7 +1162,10 @@ class SubstitutionResolver {
     let answered = false;
     const variables = new Set<string>();
     for (const piece of concatenation.pieces) {
-      if (typeof piece === 'string') { text += piece; continue; }
+      if (typeof piece === 'string') {
+        text += piece;
+        continue;
+      }
       const resolved = this.resolveSubstitution(piece, path, 'text');
       const value = resolved.value;
       if (value === undefined) continue;
@@ -1103,9 +1180,7 @@ class SubstitutionResolver {
     if (answered || !concatenation.optional) {
       return { value: text, provenance: variables.size === 0 ? NO_PROVENANCE : new Map([[pathKey([]), variables]]) };
     }
-    return concatenation.previous === undefined
-      ? NOTHING
-      : this.resolveNode(concatenation.previous, path, false);
+    return concatenation.previous === undefined ? NOTHING : this.resolveNode(concatenation.previous, path, false);
   }
 
   /**
@@ -1191,7 +1266,10 @@ class SubstitutionResolver {
       for (const source of this.environment) {
         const raw = readOwnEnvironmentEntry(source, name);
         if (raw === undefined) continue;
-        if (raw === '') { sawEmpty = true; continue; }
+        if (raw === '') {
+          sawEmpty = true;
+          continue;
+        }
         return { name, raw };
       }
     }
@@ -1248,7 +1326,8 @@ function everyLeafFrom(value: ConfigValue, name: string): Provenance {
 function leafPaths(value: ConfigValue): string[][] {
   if (!isPlainObject(value)) return [[]];
   return Object.entries(value).flatMap(([key, child]) =>
-    isForbiddenConfigKey(key) ? [] : leafPaths(child).map((rest) => [key, ...rest]));
+    isForbiddenConfigKey(key) ? [] : leafPaths(child).map((rest) => [key, ...rest]),
+  );
 }
 
 /**
@@ -1304,10 +1383,7 @@ function withoutForbiddenKeys(value: unknown): ConfigValue {
  * Bun happens to return `undefined` there, so the bare read looked correct on
  * the primary runtime and failed on the other two.
  */
-function readOwnEnvironmentEntry(
-  env: Record<string, string | undefined>,
-  name: string,
-): string | undefined {
+function readOwnEnvironmentEntry(env: Record<string, string | undefined>, name: string): string | undefined {
   return Object.hasOwn(env, name) ? env[name] : undefined;
 }
 
@@ -1387,9 +1463,7 @@ function overrideKeepingPrevious(existing: ConfigValue | undefined, incoming: Co
   if (!isUnresolved(incoming) || !incoming.optional || existing === undefined) return incoming;
   return {
     ...incoming,
-    previous: incoming.previous === undefined
-      ? existing
-      : overrideKeepingPrevious(existing, incoming.previous),
+    previous: incoming.previous === undefined ? existing : overrideKeepingPrevious(existing, incoming.previous),
   };
 }
 
@@ -1399,7 +1473,7 @@ export function stripUndefined(obj: ConfigObject): ConfigObject {
   for (const [key, value] of Object.entries(obj)) {
     if (value === undefined || isForbiddenConfigKey(key)) continue;
     if (isPlainObject(value)) out[key] = stripUndefined(value as ConfigObject);
-    else if (Array.isArray(value)) out[key] = value.filter(x => x !== undefined) as ConfigValue[];
+    else if (Array.isArray(value)) out[key] = value.filter((x) => x !== undefined) as ConfigValue[];
     else out[key] = value;
   }
   return out;

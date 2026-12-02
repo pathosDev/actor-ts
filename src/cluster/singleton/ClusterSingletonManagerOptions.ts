@@ -121,8 +121,7 @@ export class ClusterSingletonManagerOptionsBuilder<T> extends OptionsBuilder<Clu
  * the same up-front `OptionsError` as everyone else instead of a
  * `Cannot read properties of undefined` from inside `preStart`.
  */
-export class ClusterSingletonManagerOptionsValidator<T>
-  extends OptionsValidator<ClusterSingletonManagerOptionsType<T>> {
+export class ClusterSingletonManagerOptionsValidator<T> extends OptionsValidator<ClusterSingletonManagerOptionsType<T>> {
   constructor() {
     super('ClusterSingletonManagerOptions');
   }

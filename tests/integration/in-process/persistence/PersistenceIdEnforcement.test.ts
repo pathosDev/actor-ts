@@ -17,29 +17,17 @@ import { DynamoDbSnapshotStoreOptions } from '../../../../src/persistence/snapsh
 import { MongoSnapshotStore } from '../../../../src/persistence/snapshot-stores/MongoSnapshotStore.js';
 import { MongoSnapshotStoreOptions } from '../../../../src/persistence/snapshot-stores/MongoSnapshotStoreOptions.js';
 import { ObjectStorageSnapshotStore } from '../../../../src/persistence/snapshot-stores/ObjectStorageSnapshotStore.js';
-import {
-  ObjectStorageSnapshotStoreOptions,
-} from '../../../../src/persistence/snapshot-stores/ObjectStorageSnapshotStoreOptions.js';
+import { ObjectStorageSnapshotStoreOptions } from '../../../../src/persistence/snapshot-stores/ObjectStorageSnapshotStoreOptions.js';
 import { SqliteSnapshotStore } from '../../../../src/persistence/snapshot-stores/SqliteSnapshotStore.js';
 import { SqliteSnapshotStoreOptions } from '../../../../src/persistence/snapshot-stores/SqliteSnapshotStoreOptions.js';
 import { D1DurableStateStore } from '../../../../src/persistence/durable-state-stores/D1DurableStateStore.js';
-import {
-  D1DurableStateStoreOptions,
-} from '../../../../src/persistence/durable-state-stores/D1DurableStateStoreOptions.js';
+import { D1DurableStateStoreOptions } from '../../../../src/persistence/durable-state-stores/D1DurableStateStoreOptions.js';
 import { DynamoDbDurableStateStore } from '../../../../src/persistence/durable-state-stores/DynamoDbDurableStateStore.js';
-import {
-  DynamoDbDurableStateStoreOptions,
-} from '../../../../src/persistence/durable-state-stores/DynamoDbDurableStateStoreOptions.js';
+import { DynamoDbDurableStateStoreOptions } from '../../../../src/persistence/durable-state-stores/DynamoDbDurableStateStoreOptions.js';
 import { MongoDurableStateStore } from '../../../../src/persistence/durable-state-stores/MongoDurableStateStore.js';
-import {
-  MongoDurableStateStoreOptions,
-} from '../../../../src/persistence/durable-state-stores/MongoDurableStateStoreOptions.js';
-import {
-  ObjectStorageDurableStateStore,
-} from '../../../../src/persistence/durable-state-stores/ObjectStorageDurableStateStore.js';
-import {
-  ObjectStorageDurableStateStoreOptions,
-} from '../../../../src/persistence/durable-state-stores/ObjectStorageDurableStateStoreOptions.js';
+import { MongoDurableStateStoreOptions } from '../../../../src/persistence/durable-state-stores/MongoDurableStateStoreOptions.js';
+import { ObjectStorageDurableStateStore } from '../../../../src/persistence/durable-state-stores/ObjectStorageDurableStateStore.js';
+import { ObjectStorageDurableStateStoreOptions } from '../../../../src/persistence/durable-state-stores/ObjectStorageDurableStateStoreOptions.js';
 import { FilesystemObjectStorageBackend } from '../../../../src/persistence/object-storage/FilesystemObjectStorageBackend.js';
 import { FilesystemObjectStorageOptions } from '../../../../src/persistence/object-storage/FilesystemObjectStorageOptions.js';
 import { FakeCassandraClient } from './FakeCassandraClient.js';
@@ -83,26 +71,34 @@ type Observations = {
   recoveryFailures: Error[];
 };
 
-const newObservations = (): Observations =>
-  ({ incarnations: 0, recovered: [], recoveryFailures: [] });
+const newObservations = (): Observations => ({ incarnations: 0, recovered: [], recoveryFailures: [] });
 
 class Account extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
-  constructor(persistenceId: string, private readonly observations: Observations) {
+  constructor(
+    persistenceId: string,
+    private readonly observations: Observations,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
-  initialState(): State { return { balance: 0 }; }
+  initialState(): State {
+    return { balance: 0 };
+  }
   onEvent(state: State, event: Event): State {
     return { balance: state.balance + event.amount };
   }
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
   /**
    * Records instead of rethrowing — the point of the test below is that a
    * rejected id never reaches this hook, and a hook that rethrew would
    * make "never reached" and "reached and rethrew" indistinguishable.
    */
-  override onRecoveryFailure(reason: Error): void { this.observations.recoveryFailures.push(reason); }
+  override onRecoveryFailure(reason: Error): void {
+    this.observations.recoveryFailures.push(reason);
+  }
   async onCommand(_state: State, command: Command): Promise<void> {
     await this.persist({ kind: 'deposited', amount: command.amount });
   }
@@ -123,20 +119,23 @@ const settingOptions = (persistenceId: string): DurableStateOptions<{ value: str
     .withEmptyState(() => ({ value: '' }));
 
 class LifecycleListener extends Actor<ActorLifecycleEvent> {
-  constructor(private readonly seen: ActorLifecycleEvent[], private readonly ready: { value: boolean }) {
+  constructor(
+    private readonly seen: ActorLifecycleEvent[],
+    private readonly ready: { value: boolean },
+  ) {
     super();
   }
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, ActorLifecycleEvent);
     this.ready.value = true;
   }
-  override onReceive(event: ActorLifecycleEvent): void { this.seen.push(event); }
+  override onReceive(event: ActorLifecycleEvent): void {
+    this.seen.push(event);
+  }
 }
 
 function makeSystem(name: string): { system: ActorSystem; journal: InMemoryJournal } {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   const journal = new InMemoryJournal();
   const extension = system.extension(PersistenceExtensionId);
@@ -150,16 +149,16 @@ function makeSystem(name: string): { system: ActorSystem; journal: InMemoryJourn
 describe('journal append — the last line of defence', () => {
   test('refuses an id with a path separator and writes nothing', async () => {
     const journal = new InMemoryJournal();
-    await expect(journal.append('tenant/../root', [{ event: { kind: 'deposited', amount: 1 } }], 0))
-      .rejects.toThrow(/path separator/);
+    await expect(journal.append('tenant/../root', [{ event: { kind: 'deposited', amount: 1 } }], 0)).rejects.toThrow(
+      /path separator/,
+    );
     expect(await journal.highestSeq('tenant/../root')).toBe(0);
     expect(await journal.read('tenant/../root', 1)).toEqual([]);
   });
 
   test('refuses an empty id, which every stream would otherwise share', async () => {
     const journal = new InMemoryJournal();
-    await expect(journal.append('', [{ event: { kind: 'deposited', amount: 1 } }], 0))
-      .rejects.toThrow(/non-empty string/);
+    await expect(journal.append('', [{ event: { kind: 'deposited', amount: 1 } }], 0)).rejects.toThrow(/non-empty string/);
   });
 
   test('leaves the READ path open, so pre-existing data stays reachable', async () => {
@@ -174,9 +173,7 @@ describe('journal append — the last line of defence', () => {
 
   test('accepts the pipe-separated id the chat example ships', async () => {
     const journal = new InMemoryJournal();
-    const written = await journal.append(
-      'dm-channel-alice|bob', [{ event: { kind: 'deposited', amount: 1 } }], 0,
-    );
+    const written = await journal.append('dm-channel-alice|bob', [{ event: { kind: 'deposited', amount: 1 } }], 0);
     expect(written.map((e) => e.sequenceNr)).toEqual([1]);
   });
 });
@@ -192,23 +189,20 @@ describe('PersistentActor — an id that cannot be a storage key', () => {
     await awaitCondition(() => ready.value, { label: 'the lifecycle listener subscribed' });
 
     const observations = newObservations();
-    const ref = system.spawn(
-      () => {
-        observations.incarnations++;
-        return new Account('snapshots/../../etc', observations);
-      },
-      'account',
-    );
+    const ref = system.spawn(() => {
+      observations.incarnations++;
+      return new Account('snapshots/../../etc', observations);
+    }, 'account');
 
     // The assert sits outside the recovery guard, so supervision — not the
     // hook — owns the failure, and the restart budget eventually stops it.
     await awaitCondition(() => observations.incarnations > 1, {
       label: 'supervision restarted the actor with the rejected id',
     });
-    await awaitCondition(
-      () => lifecycle.some((e) => e instanceof ActorStopped && e.actor.equals(ref)),
-      { label: 'the restart budget ran out and the actor stopped', timeoutMs: 5_000 },
-    );
+    await awaitCondition(() => lifecycle.some((e) => e instanceof ActorStopped && e.actor.equals(ref)), {
+      label: 'the restart budget ran out and the actor stopped',
+      timeoutMs: 5_000,
+    });
     // An id this class refuses is a bug in the class, not a journal
     // failure — routing it through the recovery hook would let an override
     // that swallows journal errors swallow this too.
@@ -242,7 +236,11 @@ describe('DurableStateActor — the id arrives as an option', () => {
     // and before the actor is wired to a store, which is earlier than a
     // preStart check could manage.
     let caught: unknown = null;
-    try { new Setting(settingOptions('cart/../admin')); } catch (e) { caught = e; }
+    try {
+      new Setting(settingOptions('cart/../admin'));
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(OptionsError);
     expect((caught as OptionsError).field).toBe('persistenceId');
     expect((caught as Error).message).toMatch(/path separator/);
@@ -261,7 +259,11 @@ describe('DurableStateActor — the id arrives as an option', () => {
       .withStore(new InMemoryDurableStateStore())
       .withEmptyState(() => ({ value: '' }));
     let caught: unknown = null;
-    try { new Setting(withoutId); } catch (e) { caught = e; }
+    try {
+      new Setting(withoutId);
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(OptionsError);
     expect((caught as OptionsError).field).toBe('persistenceId');
     expect((caught as Error).message).toContain('withPersistenceId()');
@@ -402,10 +404,11 @@ function escapeRegularExpression(text: string): string {
 }
 
 /** The validator's message for `persistenceId` raised at `origin`. */
-const refusalFor = (persistenceId: string, origin: string): RegExp => new RegExp(
-  `Invalid persistenceId ${escapeRegularExpression(JSON.stringify(persistenceId))} `
-  + `\\(${escapeRegularExpression(origin)}\\)`,
-);
+const refusalFor = (persistenceId: string, origin: string): RegExp =>
+  new RegExp(
+    `Invalid persistenceId ${escapeRegularExpression(JSON.stringify(persistenceId))} `
+      + `\\(${escapeRegularExpression(origin)}\\)`,
+  );
 
 describe('snapshot store save — the rules journal append enforces (#1632, #1070)', () => {
   for (const { origin, open } of snapshotStores) {
@@ -464,13 +467,22 @@ type AddedEvent = { kind: 'added'; amount: number };
 /** Records what `preStart` threw — the actor itself is unreachable after it. */
 class ReplicatedAccount extends ReplicatedEventSourcedActor<AddCommand, AddedEvent, State> {
   readonly persistenceId: string;
-  constructor(persistenceId: string, private readonly failures: Error[]) {
+  constructor(
+    persistenceId: string,
+    private readonly failures: Error[],
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
-  override get replicaId(): string { return 'eu-west'; }
-  initialState(): State { return { balance: 0 }; }
-  onEvent(state: State, event: AddedEvent): State { return { balance: state.balance + event.amount }; }
+  override get replicaId(): string {
+    return 'eu-west';
+  }
+  initialState(): State {
+    return { balance: 0 };
+  }
+  onEvent(state: State, event: AddedEvent): State {
+    return { balance: state.balance + event.amount };
+  }
   async onCommand(_state: State, command: AddCommand): Promise<void> {
     await this.persist({ kind: 'added', amount: command.amount });
   }

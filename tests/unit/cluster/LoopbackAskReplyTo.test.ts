@@ -37,8 +37,12 @@ let running: { readonly system: ActorSystem; readonly cluster: Cluster } | null 
 
 afterEach(async () => {
   if (running === null) return;
-  await running.cluster.leave().catch(() => { /* best-effort */ });
-  await running.system.terminate().catch(() => { /* best-effort */ });
+  await running.cluster.leave().catch(() => {
+    /* best-effort */
+  });
+  await running.system.terminate().catch(() => {
+    /* best-effort */
+  });
   running = null;
 });
 

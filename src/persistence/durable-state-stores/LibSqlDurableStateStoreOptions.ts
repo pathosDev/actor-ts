@@ -54,16 +54,15 @@ export class LibSqlDurableStateStoreOptionsBuilder extends SealedPayloadOptionsB
  * {@link LibSqlDurableStateStoreOptionsBuilder} OR a plain
  * {@link LibSqlDurableStateStoreOptionsType} object.
  */
-export type LibSqlDurableStateStoreOptions =
-  | LibSqlDurableStateStoreOptionsBuilder
-  | Partial<LibSqlDurableStateStoreOptionsType>;
+export type LibSqlDurableStateStoreOptions = LibSqlDurableStateStoreOptionsBuilder | Partial<LibSqlDurableStateStoreOptionsType>;
 /** Value alias so `LibSqlDurableStateStoreOptions.create()` resolves to the builder. */
 export const LibSqlDurableStateStoreOptions = LibSqlDurableStateStoreOptionsBuilder;
 
 /** Same URL rule as the journal — remote schemes only. */
-export class LibSqlDurableStateStoreOptionsValidator
-  extends OptionsValidator<LibSqlDurableStateStoreOptionsType> {
-  constructor() { super('LibSqlDurableStateStoreOptions'); }
+export class LibSqlDurableStateStoreOptionsValidator extends OptionsValidator<LibSqlDurableStateStoreOptionsType> {
+  constructor() {
+    super('LibSqlDurableStateStoreOptions');
+  }
 
   protected rules(s: Partial<LibSqlDurableStateStoreOptionsType>): void {
     assertRemoteLibSqlUrl('LibSqlDurableStateStoreOptions', s.url);

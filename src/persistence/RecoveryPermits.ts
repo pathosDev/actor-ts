@@ -27,10 +27,14 @@ export class RecoveryPermits {
   }
 
   /** Permits currently held. */
-  get inFlight(): number { return this.permits - this.available; }
+  get inFlight(): number {
+    return this.permits - this.available;
+  }
 
   /** Callers queued behind a permit. */
-  get queued(): number { return this.waiting.length; }
+  get queued(): number {
+    return this.waiting.length;
+  }
 
   /**
    * The largest {@link inFlight} seen so far.
@@ -40,7 +44,9 @@ export class RecoveryPermits {
    * sampled `inFlight` would only ever see the value at the moments it
    * happened to look.
    */
-  get peakInFlight(): number { return this._peakInFlight; }
+  get peakInFlight(): number {
+    return this._peakInFlight;
+  }
 
   /**
    * Run `work` holding one permit, releasing it however `work` settles.
@@ -65,7 +71,9 @@ export class RecoveryPermits {
     } else {
       // The permit is handed over by `release`, which does not put it back
       // into `available` first — see there.
-      await new Promise<void>((resolve) => { this.waiting.push(resolve); });
+      await new Promise<void>((resolve) => {
+        this.waiting.push(resolve);
+      });
     }
     if (this.inFlight > this._peakInFlight) this._peakInFlight = this.inFlight;
   }
@@ -78,7 +86,10 @@ export class RecoveryPermits {
     // continuation a fresh `acquire` would find a free permit and take the
     // one that was just handed over — leaving two callers inside a cap of
     // one, with `available` gone negative and no assertion to notice.
-    if (next) { next(); return; }
+    if (next) {
+      next();
+      return;
+    }
     this.available++;
   }
 }

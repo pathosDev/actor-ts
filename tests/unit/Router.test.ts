@@ -28,12 +28,9 @@ import { OptionsError } from '../../src/util/OptionsValidator.js';
 import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 
 /** Total deliveries recorded by the counting/registering routees. */
-const totalHits = (hits: Map<string, number>): number =>
-  Array.from(hits.values()).reduce((sum, count) => sum + count, 0);
+const totalHits = (hits: Map<string, number>): number => Array.from(hits.values()).reduce((sum, count) => sum + count, 0);
 const newSystem = (name = 'router-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -49,12 +46,10 @@ function countingWorker(hits: Map<string, number>) {
 
 describe('roundRobinStrategy', () => {
   test('cycles through routees deterministically', () => {
-    const routees = ['a', 'b', 'c'].map(name => ({ path: { name } }) as unknown as ActorRef);
+    const routees = ['a', 'b', 'c'].map((name) => ({ path: { name } }) as unknown as ActorRef);
     const strategy = roundRobinStrategy();
-    const chosen = [0, 1, 2, 3, 4, 5].map(i =>
-      Array.from(strategy(routees, { messageIndex: i }))[0]!,
-    );
-    expect((chosen.map((r: any) => r.path.name))).toEqual(['a', 'b', 'c', 'a', 'b', 'c']);
+    const chosen = [0, 1, 2, 3, 4, 5].map((i) => Array.from(strategy(routees, { messageIndex: i }))[0]!);
+    expect(chosen.map((r: any) => r.path.name)).toEqual(['a', 'b', 'c', 'a', 'b', 'c']);
   });
 
   test('returns empty for empty routees', () => {
@@ -64,7 +59,7 @@ describe('roundRobinStrategy', () => {
 
 describe('randomStrategy', () => {
   test('returns one routee per call from the given set', () => {
-    const routees = ['a', 'b', 'c'].map(name => ({ path: { name } }) as unknown as ActorRef);
+    const routees = ['a', 'b', 'c'].map((name) => ({ path: { name } }) as unknown as ActorRef);
     for (let i = 0; i < 20; i++) {
       const picked = Array.from(randomStrategy()(routees, { messageIndex: i }));
       expect(picked.length).toBe(1);
@@ -79,7 +74,7 @@ describe('randomStrategy', () => {
 
 describe('broadcastStrategy', () => {
   test('returns every routee', () => {
-    const routees = ['a', 'b', 'c'].map(name => ({ path: { name } }) as unknown as ActorRef);
+    const routees = ['a', 'b', 'c'].map((name) => ({ path: { name } }) as unknown as ActorRef);
     const out = Array.from(broadcastStrategy()(routees, { messageIndex: 0 }));
     expect(out).toEqual(routees);
   });
@@ -90,11 +85,7 @@ describe('broadcastStrategy', () => {
  * on purpose: the first message is in flight (depth 0) and everything told
  * afterwards stays queued until the gate is released.
  */
-function gatedWorker(
-  handled: Map<string, string[]>,
-  started: Set<string>,
-  gate: Promise<void>,
-) {
+function gatedWorker(handled: Map<string, string[]>, started: Set<string>, gate: Promise<void>) {
   return class extends Actor<string> {
     override async onReceive(message: string): Promise<void> {
       const name = this.self.path.name;
@@ -110,7 +101,9 @@ function gatedWorker(
 /** A gate plus the function that opens it — every gated test must release. */
 function newGate(): { gate: Promise<void>; release: () => void } {
   let release!: () => void;
-  const gate = new Promise<void>((resolve) => { release = resolve; });
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   return { gate, release };
 }
 
@@ -124,8 +117,12 @@ function newGate(): { gate: Promise<void>; release: () => void } {
  */
 function terminationObserver(terminatedNames: Set<string>) {
   return class extends Actor<ActorStopped> {
-    override preStart(): void { this.system.eventStream.subscribe(this.self, ActorStopped); }
-    override onReceive(event: ActorStopped): void { terminatedNames.add(event.actor.path.name); }
+    override preStart(): void {
+      this.system.eventStream.subscribe(this.self, ActorStopped);
+    }
+    override onReceive(event: ActorStopped): void {
+      terminatedNames.add(event.actor.path.name);
+    }
   };
 }
 
@@ -134,11 +131,8 @@ function terminationObserver(terminatedNames: Set<string>) {
  * ref keeps a failure diff to one word, where `toBe(ref)` dumps a whole
  * `LocalActorRef` and its system.
  */
-const chosenName = (
-  strategy: RoutingStrategy,
-  routees: ReadonlyArray<ActorRef>,
-  messageIndex: number,
-): string | undefined => Array.from(strategy(routees, { messageIndex }))[0]?.path.name;
+const chosenName = (strategy: RoutingStrategy, routees: ReadonlyArray<ActorRef>, messageIndex: number): string | undefined =>
+  Array.from(strategy(routees, { messageIndex }))[0]?.path.name;
 
 describe('smallestMailboxStrategy (#154)', () => {
   test('returns empty for empty routees', () => {
@@ -149,11 +143,9 @@ describe('smallestMailboxStrategy (#154)', () => {
     // A ref that is not locally hosted has no mailbox this process can read.
     // The strategy must still route — silently dropping would be worse than
     // degrading to round-robin.
-    const routees = ['a', 'b', 'c'].map(name => ({ path: { name } }) as unknown as ActorRef);
+    const routees = ['a', 'b', 'c'].map((name) => ({ path: { name } }) as unknown as ActorRef);
     const strategy = smallestMailboxStrategy();
-    const chosen = [0, 1, 2, 3, 4, 5].map(i =>
-      Array.from(strategy(routees, { messageIndex: i }))[0]!,
-    );
+    const chosen = [0, 1, 2, 3, 4, 5].map((i) => Array.from(strategy(routees, { messageIndex: i }))[0]!);
     expect(chosen.map((r: any) => r.path.name)).toEqual(['a', 'b', 'c', 'a', 'b', 'c']);
   });
 
@@ -194,9 +186,7 @@ describe('smallestMailboxStrategy (#154)', () => {
     const { gate, release } = newGate();
     const sys = newSystem('smallest-tie');
     const names = ['one', 'two', 'three'];
-    const refs = names.map(name =>
-      sys.spawn(() => new (gatedWorker(handled, started, gate))(), name),
-    );
+    const refs = names.map((name) => sys.spawn(() => new (gatedWorker(handled, started, gate))(), name));
     for (const ref of refs) ref.tell('inflight');
     await awaitCondition(() => started.size === 3, {
       timeoutMs: 4_000,
@@ -207,10 +197,8 @@ describe('smallestMailboxStrategy (#154)', () => {
     // "first minimum wins" scan would hand all six to `one`.
     const pool: ReadonlyArray<ActorRef> = refs;
     const strategy = smallestMailboxStrategy();
-    const chosen = [0, 1, 2, 3, 4, 5].map(i =>
-      Array.from(strategy(pool, { messageIndex: i }))[0]!,
-    );
-    expect(chosen.map(r => r.path.name)).toEqual(['one', 'two', 'three', 'one', 'two', 'three']);
+    const chosen = [0, 1, 2, 3, 4, 5].map((i) => Array.from(strategy(pool, { messageIndex: i }))[0]!);
+    expect(chosen.map((r) => r.path.name)).toEqual(['one', 'two', 'three', 'one', 'two', 'three']);
 
     release();
     await sys.terminate();
@@ -326,8 +314,7 @@ describe('Router.smallestMailbox (integration, #154)', () => {
     for (let i = 0; i < 4; i++) pool.tell('go');
 
     release();
-    const totalHandled = (): number =>
-      Array.from(handled.values()).reduce((sum, list) => sum + list.length, 0);
+    const totalHandled = (): number => Array.from(handled.values()).reduce((sum, list) => sum + list.length, 0);
     await awaitCondition(() => totalHandled() === 3 + 3 + 4, {
       timeoutMs: 4_000,
       label: 'every message was handled',
@@ -336,8 +323,7 @@ describe('Router.smallestMailbox (integration, #154)', () => {
     // The backed-up routee is three messages deep while the other two are
     // empty, and four routed messages are not enough to level that out — so
     // it must receive none of them, and the other two must split them evenly.
-    const routedTo = (name: string): number =>
-      (handled.get(name) ?? []).filter(m => m === 'go').length;
+    const routedTo = (name: string): number => (handled.get(name) ?? []).filter((m) => m === 'go').length;
     expect(handled.get('routee-2')).toEqual(['warmup', 'direct', 'direct', 'direct']);
     expect(routedTo('routee-2')).toBe(0);
     expect(routedTo('routee-1') + routedTo('routee-3')).toBe(4);
@@ -398,8 +384,7 @@ describe('Router.smallestMailbox (integration, #154)', () => {
     await sleep(100);
     release();
 
-    const totalHandled = (): number =>
-      Array.from(handled.values()).reduce((sum, list) => sum + list.length, 0);
+    const totalHandled = (): number => Array.from(handled.values()).reduce((sum, list) => sum + list.length, 0);
     const parkAndBacklog = 2 + 4;
     await awaitCondition(() => totalHandled() + deadLetters.length >= burst + parkAndBacklog, {
       timeoutMs: 8_000,
@@ -411,11 +396,10 @@ describe('Router.smallestMailbox (integration, #154)', () => {
     // all 200 messages became dead letters — a routee death cost far more
     // under smallest-mailbox than under round-robin, which would have lost
     // only its 1-in-N share of the same window.
-    const routedTo = (name: string): number =>
-      (handled.get(name) ?? []).filter(m => m === 'go').length;
+    const routedTo = (name: string): number => (handled.get(name) ?? []).filter((m) => m === 'go').length;
     // Counted, not compared as a list: the pre-fix failure is 200 identical
     // strings, and a count says how bad it is where a diff only says "not []".
-    expect(deadLetters.filter(m => m === 'go').length).toBe(0);
+    expect(deadLetters.filter((m) => m === 'go').length).toBe(0);
     expect(routedTo('routee-1') + routedTo('routee-3')).toBe(burst);
     expect(handled.has('routee-2')).toBe(false);
 
@@ -451,7 +435,8 @@ describe('Router.roundRobin (integration)', () => {
       Router.roundRobin(2, () => new (countingWorker(hits))()),
       'pool',
     );
-    pool.tell('x'); pool.tell('y');
+    pool.tell('x');
+    pool.tell('y');
     await awaitCondition(() => totalHits(hits) === 2, {
       timeoutMs: 4_000,
       label: 'both messages reached a routee',
@@ -503,11 +488,7 @@ describe('Router.broadcast (explicit Broadcast message)', () => {
 });
 
 /** Routee that also records its own ref, so a test can stop one by name. */
-function registeringWorker(
-  hits: Map<string, number>,
-  refs: Map<string, ActorRef>,
-  stopped: Set<string> = new Set(),
-) {
+function registeringWorker(hits: Map<string, number>, refs: Map<string, ActorRef>, stopped: Set<string> = new Set()) {
   return class extends Actor<string> {
     override preStart(): void {
       refs.set(this.self.path.name, this.self as unknown as ActorRef);
@@ -516,15 +497,21 @@ function registeringWorker(
       const name = this.self.path.name;
       hits.set(name, (hits.get(name) ?? 0) + 1);
     }
-    override postStop(): void { stopped.add(this.self.path.name); }
+    override postStop(): void {
+      stopped.add(this.self.path.name);
+    }
   };
 }
 
 /** Collects every dead letter the system reports, which is where the loss shows. */
 function deadLetterCollector(seen: unknown[]) {
   return class extends Actor<DeadLetter> {
-    override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
-    override onReceive(letter: DeadLetter): void { seen.push(letter.message); }
+    override preStart(): void {
+      this.system.eventStream.subscribe(this.self, DeadLetter);
+    }
+    override onReceive(letter: DeadLetter): void {
+      seen.push(letter.message);
+    }
   };
 }
 
@@ -665,7 +652,8 @@ describe('Router — pool size (#455)', () => {
       Router.roundRobin(1, () => new (countingWorker(hits))()),
       'pool',
     );
-    pool.tell('x'); pool.tell('y');
+    pool.tell('x');
+    pool.tell('y');
     await awaitCondition(() => hits.get('routee-1') === 2, {
       timeoutMs: 4_000,
       label: 'the single routee handled both messages',
@@ -696,9 +684,15 @@ function scheduledReplier(delaysMs: Map<string, number>, log: ReplierLog = newRe
       const reply = `${name}:${message}`;
       log.seen.push(reply);
       const replyTo = this.sender.toNullable();
-      const answer = (): void => { log.replied.push(reply); replyTo?.tell(reply); };
+      const answer = (): void => {
+        log.replied.push(reply);
+        replyTo?.tell(reply);
+      };
       const delayMs = delaysMs.get(name) ?? 0;
-      if (delayMs === 0) { answer(); return; }
+      if (delayMs === 0) {
+        answer();
+        return;
+      }
       setTimeout(answer, delayMs);
     }
   };
@@ -706,7 +700,9 @@ function scheduledReplier(delaysMs: Map<string, number>, log: ReplierLog = newRe
 
 /** Routee that never answers — drives the timeout and the shutdown paths. */
 class SilentRoutee extends Actor<string> {
-  override onReceive(_message: string): void { /* deliberately no reply */ }
+  override onReceive(_message: string): void {
+    /* deliberately no reply */
+  }
 }
 
 /** Routee that answers with an `Error`, which rejects the router's own ask. */
@@ -737,27 +733,32 @@ class RecordingLogger implements Logger {
   constructor(readonly warnings: string[]) {}
   debug(): void {}
   info(): void {}
-  warn(message: string): void { this.warnings.push(message); }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
   error(): void {}
-  withSource(): Logger { return this; }
-  withFields(): Logger { return this; }
+  withSource(): Logger {
+    return this;
+  }
+  withFields(): Logger {
+    return this;
+  }
 }
 
 /** Value of `router_scatter_gather_resolved_total` for one outcome label. */
 const resolvedCount = (registry: MetricsRegistry, outcome: string): number | undefined =>
-  registry.collect().find(
-    (s) => s.name === 'router_scatter_gather_resolved_total' && s.labels.outcome === outcome,
-  )?.value;
+  registry.collect().find((s) => s.name === 'router_scatter_gather_resolved_total' && s.labels.outcome === outcome)?.value;
 
 describe('Router.scatterGatherFirstCompleted (#153)', () => {
   test('scatters to every routee and answers with the first reply', async () => {
     const log = newReplierLog();
-    const delays = new Map([['routee-1', 300], ['routee-2', 0], ['routee-3', 300]]);
+    const delays = new Map([
+      ['routee-1', 300],
+      ['routee-2', 0],
+      ['routee-3', 300],
+    ]);
     const sys = newSystem('scatter-first');
-    const pool = sys.spawn(
-      Router.scatterGatherFirstCompleted(3, scheduledReplier(delays, log)),
-      'replicas',
-    );
+    const pool = sys.spawn(Router.scatterGatherFirstCompleted(3, scheduledReplier(delays, log)), 'replicas');
 
     // routee-2 is the only one that answers in this turn, and it is not the
     // first routee — so a pool that merely picked routee-1 would fail here.
@@ -777,16 +778,16 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
 
   test('a late reply from a loser never reaches the caller a second time', async () => {
     const log = newReplierLog();
-    const delays = new Map([['routee-1', 40], ['routee-2', 0]]);
+    const delays = new Map([
+      ['routee-1', 40],
+      ['routee-2', 0],
+    ]);
     const records: ProbeRecord[] = [];
     const deadLetters: unknown[] = [];
     const sys = newSystem('scatter-losers');
     sys.spawn(() => new (deadLetterCollector(deadLetters))(), 'dead-letters');
     const probe = sys.spawn(() => new (probeActor(records))(), 'probe');
-    const pool = sys.spawn(
-      Router.scatterGatherFirstCompleted(2, scheduledReplier(delays, log)),
-      'replicas',
-    );
+    const pool = sys.spawn(Router.scatterGatherFirstCompleted(2, scheduledReplier(delays, log)), 'replicas');
 
     // The tell-with-sender shape: no `ask`, the caller is a real actor.
     pool.tell('q', probe);
@@ -817,18 +818,25 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
     const pool = sys.spawn(Router.scatterGatherFirstCompleted(3, refusingRoutee(log)), 'replicas');
 
     let caught: unknown = null;
-    try { await pool.ask<string>('q'); } catch (e) { caught = e; }
+    try {
+      await pool.ask<string>('q');
+    } catch (e) {
+      caught = e;
+    }
 
     expect(caught).toBeInstanceOf(AggregateError);
     const aggregate = caught as AggregateError;
-    expect((aggregate.errors as Error[]).map((e) => e.message).sort())
-      .toEqual(['routee-1 refused', 'routee-2 refused', 'routee-3 refused']);
+    expect((aggregate.errors as Error[]).map((e) => e.message).sort()).toEqual([
+      'routee-1 refused',
+      'routee-2 refused',
+      'routee-3 refused',
+    ]);
     expect(aggregate.message).toMatch(/all 3 routees failed/);
 
     await sys.terminate();
   });
 
-  test('the default deadline stays under ask\'s, so the router reports first (#1088)', () => {
+  test("the default deadline stays under ask's, so the router reports first (#1088)", () => {
     // Not a wall-clock test on purpose: proving it end to end costs the full
     // 4.5 s, and every other case in this suite pins both timeouts by hand —
     // which is exactly how the two defaults came to be equal without anything
@@ -859,15 +867,16 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
   test('nobody answering in time rejects with the per-routee ask timeouts', async () => {
     const sys = newSystem('scatter-timeout');
     const hedgeOptions = ScatterGatherOptions.create().withTimeoutMs(80);
-    const pool = sys.spawn(
-      Router.scatterGatherFirstCompleted(3, SilentRoutee, hedgeOptions),
-      'replicas',
-    );
+    const pool = sys.spawn(Router.scatterGatherFirstCompleted(3, SilentRoutee, hedgeOptions), 'replicas');
 
     // The caller's own budget is far wider, so the router's deadline is what
     // fires — not the ask wrapped around it.
     let caught: unknown = null;
-    try { await pool.ask<string>('q', 4_000); } catch (e) { caught = e; }
+    try {
+      await pool.ask<string>('q', 4_000);
+    } catch (e) {
+      caught = e;
+    }
 
     expect(caught).toBeInstanceOf(AggregateError);
     const aggregate = caught as AggregateError;
@@ -881,10 +890,7 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
   test('stopping the router fails the open scatter instead of running out the clock', async () => {
     const sys = newSystem('scatter-stop');
     const hedgeOptions = ScatterGatherOptions.create().withTimeoutMs(2_000);
-    const pool = sys.spawn(
-      Router.scatterGatherFirstCompleted(2, SilentRoutee, hedgeOptions),
-      'replicas',
-    );
+    const pool = sys.spawn(Router.scatterGatherFirstCompleted(2, SilentRoutee, hedgeOptions), 'replicas');
 
     const answer = pool.ask<string>('q', 4_000);
     // Both are user messages on one FIFO mailbox, so the scatter is already
@@ -892,7 +898,11 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
     pool.stop();
 
     let caught: unknown = null;
-    try { await answer; } catch (e) { caught = e; }
+    try {
+      await answer;
+    } catch (e) {
+      caught = e;
+    }
 
     // The message *is* the proof, and it is a stronger one than the elapsed
     // bound that used to sit beside it: only `postStop` produces this text.
@@ -909,10 +919,7 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
     const sysOptions = ActorSystemOptions.create().withLogger(new RecordingLogger(warnings));
     const sys = ActorSystem.create('scatter-no-reply-target', sysOptions);
     const registry = sys.extension(MetricsExtensionId).enable();
-    const pool = sys.spawn(
-      Router.scatterGatherFirstCompleted(2, scheduledReplier(new Map(), log)),
-      'replicas',
-    );
+    const pool = sys.spawn(Router.scatterGatherFirstCompleted(2, scheduledReplier(new Map(), log)), 'replicas');
 
     pool.tell('q');
     await awaitCondition(() => warnings.some((w) => w.includes('no reply target')), {
@@ -932,19 +939,17 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
     const sys = newSystem('scatter-metrics');
     const registry = sys.extension(MetricsExtensionId).enable();
 
-    const fast = sys.spawn(
-      Router.scatterGatherFirstCompleted(1, scheduledReplier(new Map())),
-      'fast',
-    );
+    const fast = sys.spawn(Router.scatterGatherFirstCompleted(1, scheduledReplier(new Map())), 'fast');
     expect(await fast.ask<string>('q')).toBe('routee-1:q');
 
     const hedgeOptions = ScatterGatherOptions.create().withTimeoutMs(60);
-    const slow = sys.spawn(
-      Router.scatterGatherFirstCompleted(1, SilentRoutee, hedgeOptions),
-      'slow',
-    );
+    const slow = sys.spawn(Router.scatterGatherFirstCompleted(1, SilentRoutee, hedgeOptions), 'slow');
     let caught: unknown = null;
-    try { await slow.ask<string>('q', 4_000); } catch (e) { caught = e; }
+    try {
+      await slow.ask<string>('q', 4_000);
+    } catch (e) {
+      caught = e;
+    }
     expect(caught).toBeInstanceOf(AggregateError);
 
     expect(resolvedCount(registry, 'first')).toBe(1);
@@ -958,16 +963,15 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
   test('concurrent scatters overlap — the handler never awaits the fan-out', async () => {
     const delayMs = 20;
     const scatters = 500;
-    const delays = new Map([['routee-1', delayMs], ['routee-2', delayMs], ['routee-3', delayMs]]);
+    const delays = new Map([
+      ['routee-1', delayMs],
+      ['routee-2', delayMs],
+      ['routee-3', delayMs],
+    ]);
     const sys = newSystem('scatter-parallel');
-    const pool = sys.spawn(
-      Router.scatterGatherFirstCompleted(3, scheduledReplier(delays)),
-      'replicas',
-    );
+    const pool = sys.spawn(Router.scatterGatherFirstCompleted(3, scheduledReplier(delays)), 'replicas');
 
-    const answers = await Promise.all(
-      Array.from({ length: scatters }, (_, i) => pool.ask<string>(`q${i}`, 4_000)),
-    );
+    const answers = await Promise.all(Array.from({ length: scatters }, (_, i) => pool.ask<string>(`q${i}`, 4_000)));
 
     // Each caller got the answer to its own question, from some routee.
     expect(answers.filter((a, i) => a.endsWith(`:q${i}`))).toHaveLength(scatters);
@@ -988,12 +992,10 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
     // caller — a bad timeout must not first surface inside `preStart`.
     for (const timeoutMs of [0, -1, Number.POSITIVE_INFINITY]) {
       const badOptions = ScatterGatherOptions.create().withTimeoutMs(timeoutMs);
-      expect(() => Router.scatterGatherFirstCompleted(2, SilentRoutee, badOptions))
-        .toThrow(OptionsError);
+      expect(() => Router.scatterGatherFirstCompleted(2, SilentRoutee, badOptions)).toThrow(OptionsError);
     }
     // A plain object is the same input as the builder.
-    expect(() => Router.scatterGatherFirstCompleted(2, SilentRoutee, { timeoutMs: -5 }))
-      .toThrow(OptionsError);
+    expect(() => Router.scatterGatherFirstCompleted(2, SilentRoutee, { timeoutMs: -5 })).toThrow(OptionsError);
   });
 
   test('a pool whose routees have all stopped fails the scatter instead of hanging', async () => {
@@ -1025,7 +1027,11 @@ describe('Router.scatterGatherFirstCompleted (#153)', () => {
     await sleep(30);
 
     let caught: unknown = null;
-    try { await pool.ask<string>('q', 4_000); } catch (e) { caught = e; }
+    try {
+      await pool.ask<string>('q', 4_000);
+    } catch (e) {
+      caught = e;
+    }
 
     expect(caught).toBeInstanceOf(AggregateError);
     expect((caught as AggregateError).errors).toEqual([]);

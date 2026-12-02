@@ -77,7 +77,9 @@ export class DurableStateOptionsBuilder<S> extends OptionsBuilder<DurableStateOp
  * the two to drift.
  */
 export class DurableStateOptionsValidator<S> extends OptionsValidator<DurableStateOptionsType<S>> {
-  constructor() { super('DurableStateOptions'); }
+  constructor() {
+    super('DurableStateOptions');
+  }
 
   protected rules(s: Partial<DurableStateOptionsType<S>>): void {
     if (s.persistenceId === undefined) this.fail('persistenceId', 'is required (call withPersistenceId())');

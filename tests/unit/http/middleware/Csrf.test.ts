@@ -7,7 +7,12 @@ import { HttpError, Status, type HttpRequest, type HttpResponse } from '../../..
 
 const ok: HttpResponse = { status: Status.OK, body: 'ok' };
 const request = (method: HttpRequest['method'], headers: Record<string, string> = {}): HttpRequest => ({
-  method, path: '/', headers, query: {}, params: {}, body: null,
+  method,
+  path: '/',
+  headers,
+  query: {},
+  params: {},
+  body: null,
 });
 
 const SECRET = 'a-very-long-test-secret-key-0123456789';
@@ -67,14 +72,17 @@ describe('csrfProtection', () => {
     const other = await mint(mw);
     await expect(mw(request('POST', { cookie: cookieHeader(token) }), async () => ok)).rejects.toThrow(HttpError);
     await expect(mw(request('POST', { 'x-csrf-token': token }), async () => ok)).rejects.toThrow(HttpError);
-    await expect(mw(request('POST', { cookie: cookieHeader(token), 'x-csrf-token': other }), async () => ok)).rejects.toThrow(HttpError);
+    await expect(mw(request('POST', { cookie: cookieHeader(token), 'x-csrf-token': other }), async () => ok)).rejects.toThrow(
+      HttpError,
+    );
   });
 
   test('a planted unsigned token pair is rejected (the HMAC binding)', async () => {
     const mw = csrfProtection({ secret: SECRET });
     const planted = 'attacker.forged';
-    await expect(mw(request('POST', { cookie: cookieHeader(planted), 'x-csrf-token': planted }), async () => ok))
-      .rejects.toThrow(/CSRF verification failed/);
+    await expect(mw(request('POST', { cookie: cookieHeader(planted), 'x-csrf-token': planted }), async () => ok)).rejects.toThrow(
+      /CSRF verification failed/,
+    );
   });
 
   // #605 — pins what the HMAC actually buys.  A token this server minted
@@ -91,12 +99,17 @@ describe('csrfProtection', () => {
     );
     expect(response.status).toBe(Status.OK);
     // Planting it cross-site is what fails: the origin gate rejects it …
-    await expect(victimFacing(request('POST', {
-      cookie: cookieHeader(planted),
-      'x-csrf-token': planted,
-      origin: 'https://evil.app.example',
-      host: 'app.example',
-    }), async () => ok)).rejects.toThrow(/CSRF verification failed/);
+    await expect(
+      victimFacing(
+        request('POST', {
+          cookie: cookieHeader(planted),
+          'x-csrf-token': planted,
+          origin: 'https://evil.app.example',
+          host: 'app.example',
+        }),
+        async () => ok,
+      ),
+    ).rejects.toThrow(/CSRF verification failed/);
     // … and the cookie a sibling subdomain would have to write is __Host-.
     expect(DEFAULT_CSRF_COOKIE_NAME.startsWith('__Host-')).toBe(true);
   });
@@ -109,22 +122,24 @@ describe('csrfProtection', () => {
     expect(() => csrfProtection({ secret: SECRET, cookie: { path: '/app' } })).toThrow(/cookie.path/);
     expect(() => csrfProtection({ secret: SECRET, cookie: { domain: 'app.example' } })).toThrow(/cookie.domain/);
     // The documented opt-out for a plain-HTTP deployment.
-    const plainHttp = CsrfOptions.create()
-      .withSecret(SECRET)
-      .withCookieName('csrf-token')
-      .withCookie({ secure: false });
+    const plainHttp = CsrfOptions.create().withSecret(SECRET).withCookieName('csrf-token').withCookie({ secure: false });
     expect(() => csrfProtection(plainHttp)).not.toThrow();
   });
 
   test('a cross-origin POST is rejected even with a valid token pair', async () => {
     const mw = csrfProtection({ secret: SECRET });
     const token = await mint(mw);
-    await expect(mw(request('POST', {
-      cookie: cookieHeader(token),
-      'x-csrf-token': token,
-      origin: 'https://evil.example',
-      host: 'app.example',
-    }), async () => ok)).rejects.toThrow(/CSRF verification failed/);
+    await expect(
+      mw(
+        request('POST', {
+          cookie: cookieHeader(token),
+          'x-csrf-token': token,
+          origin: 'https://evil.example',
+          host: 'app.example',
+        }),
+        async () => ok,
+      ),
+    ).rejects.toThrow(/CSRF verification failed/);
   });
 
   // #604 — the origin gate compares whole origins, so a plaintext origin is
@@ -133,22 +148,21 @@ describe('csrfProtection', () => {
     const mw = csrfProtection({ secret: SECRET });
     const token = await mint(mw);
     const pair = { cookie: cookieHeader(token), 'x-csrf-token': token, host: 'app.example' };
-    await expect(mw(request('POST', { ...pair, origin: 'http://app.example' }), async () => ok))
-      .rejects.toThrow(/CSRF verification failed/);
+    await expect(mw(request('POST', { ...pair, origin: 'http://app.example' }), async () => ok)).rejects.toThrow(
+      /CSRF verification failed/,
+    );
     expect((await mw(request('POST', { ...pair, origin: 'https://app.example' }), async () => ok)).status).toBe(Status.OK);
   });
 
   test('a plain-HTTP app (non-Secure cookie) expects http:// origins instead', async () => {
-    const plainHttpOptions = CsrfOptions.create()
-      .withSecret(SECRET)
-      .withCookieName('csrf-token')
-      .withCookie({ secure: false });
+    const plainHttpOptions = CsrfOptions.create().withSecret(SECRET).withCookieName('csrf-token').withCookie({ secure: false });
     const mw = csrfProtection(plainHttpOptions);
     const token = await mint(mw, 'csrf-token');
     const pair = { cookie: cookieHeader(token, 'csrf-token'), 'x-csrf-token': token, host: 'app.example' };
     expect((await mw(request('POST', { ...pair, origin: 'http://app.example' }), async () => ok)).status).toBe(Status.OK);
-    await expect(mw(request('POST', { ...pair, origin: 'https://app.example' }), async () => ok))
-      .rejects.toThrow(/CSRF verification failed/);
+    await expect(mw(request('POST', { ...pair, origin: 'https://app.example' }), async () => ok)).rejects.toThrow(
+      /CSRF verification failed/,
+    );
   });
 
   test('reads the token from a urlencoded form field when configured', async () => {
@@ -156,7 +170,10 @@ describe('csrfProtection', () => {
     const token = await mint(mw);
     const body = new TextEncoder().encode(`_csrf=${encodeURIComponent(token)}&x=1`);
     const r: HttpRequest = {
-      method: 'POST', path: '/', query: {}, params: {},
+      method: 'POST',
+      path: '/',
+      query: {},
+      params: {},
       headers: { cookie: cookieHeader(token), 'content-type': 'application/x-www-form-urlencoded' },
       body,
     };
@@ -165,7 +182,11 @@ describe('csrfProtection', () => {
 
   test('does not overwrite a Set-Cookie the handler already sent', async () => {
     const mw = csrfProtection({ secret: SECRET });
-    const response = await mw(request('GET'), async () => ({ status: Status.OK, body: 'x', headers: { 'set-cookie': 'other=1' } }));
+    const response = await mw(request('GET'), async () => ({
+      status: Status.OK,
+      body: 'x',
+      headers: { 'set-cookie': 'other=1' },
+    }));
     expect(response.headers?.['set-cookie']).toBe('other=1');
   });
 });
@@ -183,7 +204,9 @@ describe('requireSameOrigin', () => {
 
   test('cross-origin POST is rejected', async () => {
     const mw = requireSameOrigin();
-    await expect(mw(request('POST', { origin: 'https://evil.example', host: 'app.example' }), async () => ok)).rejects.toThrow(HttpError);
+    await expect(mw(request('POST', { origin: 'https://evil.example', host: 'app.example' }), async () => ok)).rejects.toThrow(
+      HttpError,
+    );
   });
 
   test('missing Origin/Referer is rejected by default, allowed when opted in', async () => {
@@ -194,31 +217,38 @@ describe('requireSameOrigin', () => {
 
   test('falls back to the Referer host', async () => {
     const mw = requireSameOrigin();
-    expect((await mw(request('POST', { referer: 'https://app.example/page', host: 'app.example' }), async () => ok)).status).toBe(200);
+    expect((await mw(request('POST', { referer: 'https://app.example/page', host: 'app.example' }), async () => ok)).status).toBe(
+      200,
+    );
   });
 
   // #604 — the whole origin is compared, not just the host.
   test('a same-host POST on another scheme is rejected', async () => {
     const mw = requireSameOrigin();
-    await expect(mw(request('POST', { origin: 'http://app.example', host: 'app.example' }), async () => ok))
-      .rejects.toThrow(HttpError);
+    await expect(mw(request('POST', { origin: 'http://app.example', host: 'app.example' }), async () => ok)).rejects.toThrow(
+      HttpError,
+    );
     // Any scheme that parses an authority used to pass the host compare.
-    await expect(mw(request('POST', { origin: 'foo://app.example', host: 'app.example' }), async () => ok))
-      .rejects.toThrow(HttpError);
-    await expect(mw(request('POST', { origin: 'null', host: 'app.example' }), async () => ok))
-      .rejects.toThrow(HttpError);
+    await expect(mw(request('POST', { origin: 'foo://app.example', host: 'app.example' }), async () => ok)).rejects.toThrow(
+      HttpError,
+    );
+    await expect(mw(request('POST', { origin: 'null', host: 'app.example' }), async () => ok)).rejects.toThrow(HttpError);
   });
 
   test('expectedScheme names the scheme the site is served over', async () => {
     const sameOriginOptions = SameOriginOptions.create().withExpectedScheme('http');
     const mw = requireSameOrigin(sameOriginOptions);
     expect((await mw(request('POST', { origin: 'http://app.example', host: 'app.example' }), async () => ok)).status).toBe(200);
-    await expect(mw(request('POST', { origin: 'https://app.example', host: 'app.example' }), async () => ok))
-      .rejects.toThrow(HttpError);
+    await expect(mw(request('POST', { origin: 'https://app.example', host: 'app.example' }), async () => ok)).rejects.toThrow(
+      HttpError,
+    );
   });
 
   test('an allowlisted origin is matched whole — scheme included, case and default port normalised', async () => {
-    const sameOriginOptions = SameOriginOptions.create().withAllowedOrigins('https://Partner.example/', 'https://other.example:8443');
+    const sameOriginOptions = SameOriginOptions.create().withAllowedOrigins(
+      'https://Partner.example/',
+      'https://other.example:8443',
+    );
     const mw = requireSameOrigin(sameOriginOptions);
     const pass = async (origin: string): Promise<number> =>
       (await mw(request('POST', { origin, host: 'app.example' }), async () => ok)).status;
@@ -226,16 +256,20 @@ describe('requireSameOrigin', () => {
     expect(await pass('https://partner.example:443')).toBe(200);
     expect(await pass('https://other.example:8443')).toBe(200);
     // The host-only fallback that used to accept these is gone.
-    await expect(mw(request('POST', { origin: 'http://partner.example', host: 'app.example' }), async () => ok))
-      .rejects.toThrow(HttpError);
-    await expect(mw(request('POST', { origin: 'https://other.example', host: 'app.example' }), async () => ok))
-      .rejects.toThrow(HttpError);
+    await expect(mw(request('POST', { origin: 'http://partner.example', host: 'app.example' }), async () => ok)).rejects.toThrow(
+      HttpError,
+    );
+    await expect(mw(request('POST', { origin: 'https://other.example', host: 'app.example' }), async () => ok)).rejects.toThrow(
+      HttpError,
+    );
   });
 
   test('a case-differing Host header still matches its own origin', async () => {
     const mw = requireSameOrigin();
     expect((await mw(request('POST', { origin: 'https://app.example', host: 'APP.example' }), async () => ok)).status).toBe(200);
-    expect((await mw(request('POST', { origin: 'https://app.example', host: 'app.example:443' }), async () => ok)).status).toBe(200);
+    expect((await mw(request('POST', { origin: 'https://app.example', host: 'app.example:443' }), async () => ok)).status).toBe(
+      200,
+    );
   });
 
   test('an allowedOrigins entry that is not a full origin is rejected at construction', () => {

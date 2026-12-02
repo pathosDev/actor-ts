@@ -124,7 +124,11 @@ describe('the app version on the member record', () => {
     // and a spread that dropped an earlier one would stay invisible until a
     // cluster ran all three at once.
     const member = new Member(
-      ADDRESS, 'up', 3, [], undefined,
+      ADDRESS,
+      'up',
+      3,
+      [],
+      undefined,
       { journal: 'database-a' },
       { 'actor-ts.remote.max-frame-bytes': '16777216' },
       '2.4.0',
@@ -158,7 +162,11 @@ describe('the app version on the member record', () => {
     // reason: a version bump would race the leader's `joining → up` promotion
     // to the same `version + 1`, which `mergeMember` has no tie-break for.
     const member = new Member(
-      ADDRESS, 'up', 3, ['backend'], undefined,
+      ADDRESS,
+      'up',
+      3,
+      ['backend'],
+      undefined,
       { journal: 'database-a' },
       { 'actor-ts.remote.max-frame-bytes': '1' },
     );
@@ -218,10 +226,12 @@ describe('the app version on the member record', () => {
   });
 
   test('toString prints the label, and nothing for a member that states none', () => {
-    expect(new Member(ADDRESS, 'up', 3, ['backend'], undefined, undefined, undefined, '2.4.0').toString())
-      .toBe('Member(app-version-record@h:4713, up, v3 roles=[backend] app-version=2.4.0)');
-    expect(new Member(ADDRESS, 'up', 3, ['backend']).toString())
-      .toBe('Member(app-version-record@h:4713, up, v3 roles=[backend])');
+    expect(new Member(ADDRESS, 'up', 3, ['backend'], undefined, undefined, undefined, '2.4.0').toString()).toBe(
+      'Member(app-version-record@h:4713, up, v3 roles=[backend] app-version=2.4.0)',
+    );
+    expect(new Member(ADDRESS, 'up', 3, ['backend']).toString()).toBe(
+      'Member(app-version-record@h:4713, up, v3 roles=[backend])',
+    );
   });
 });
 
@@ -253,10 +263,18 @@ const clusters: Cluster[] = [];
 
 afterEach(async () => {
   for (const cluster of clusters.splice(0)) {
-    try { await cluster.leave(); } catch { /* teardown is best-effort */ }
+    try {
+      await cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const system of systems.splice(0)) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -324,22 +342,22 @@ describe('Cluster.join states the configured label on the self member (#843)', (
     // Refused in `Cluster.join`, before the constructor and before any socket,
     // and naming the field — the alternative is a node that starts, gossips a
     // label, and has it dropped by every peer without a word.
-    await expect(startNode({ port: 59_404, hocon: 'actor-ts.cluster.app-version = "2.4.0 beta"' }))
-      .rejects.toThrow(OptionsError);
+    await expect(startNode({ port: 59_404, hocon: 'actor-ts.cluster.app-version = "2.4.0 beta"' })).rejects.toThrow(OptionsError);
   });
 
-  test('two nodes on different releases each read the other\'s label off gossip', async () => {
+  test("two nodes on different releases each read the other's label off gossip", async () => {
     // The rolling-update window itself: old and new code in one cluster, and
     // the label is what tells an operator which node runs which.
     const older = await startNode({ port: 59_411, appVersion: '2.4.0' });
     const newer = await startNode({ port: 59_412, seeds: [addressOf(59_411)], appVersion: '2.5.0' });
 
     await awaitCondition(
-      () => labelHeldBy(older, newer.cluster.selfAddress) === '2.5.0'
+      () =>
+        labelHeldBy(older, newer.cluster.selfAddress) === '2.5.0'
         && labelHeldBy(newer, older.cluster.selfAddress) === '2.4.0'
         && older.cluster.upMembers().length === 2
         && newer.cluster.upMembers().length === 2,
-      { timeoutMs: 4_000, intervalMs: 20, label: 'both up, each holding the other\'s label' },
+      { timeoutMs: 4_000, intervalMs: 20, label: "both up, each holding the other's label" },
     );
   });
 
@@ -347,10 +365,11 @@ describe('Cluster.join states the configured label on the self member (#843)', (
     const stating = await startNode({ port: 59_421, appVersion: '2.4.0' });
     const silent = await startNode({ port: 59_422, seeds: [addressOf(59_421)] });
 
-    await awaitCondition(
-      () => stating.cluster.upMembers().length === 2 && silent.cluster.upMembers().length === 2,
-      { timeoutMs: 4_000, intervalMs: 20, label: 'both up' },
-    );
+    await awaitCondition(() => stating.cluster.upMembers().length === 2 && silent.cluster.upMembers().length === 2, {
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'both up',
+    });
     const held = stating.cluster.getMembers().find((member) => member.address.equals(silent.cluster.selfAddress));
     expect('appVersion' in (held?.toData() ?? { appVersion: 'missing member' })).toBe(false);
     expect(labelHeldBy(silent, stating.cluster.selfAddress)).toBe('2.4.0');
@@ -487,11 +506,14 @@ function gossipClaim(spec: ClaimSpec): void {
     ...(spec.appVersion === undefined ? {} : { appVersion: spec.appVersion }),
   };
   (spec.node.cluster as unknown as ClusterInternals).handleWire(spec.sender, {
-    kind: 'gossip', from: spec.sender.toJSON(), sequence: spec.sequence, members: [record],
+    kind: 'gossip',
+    from: spec.sender.toJSON(),
+    sequence: spec.sequence,
+    members: [record],
   });
 }
 
-describe('a peer\'s label survives the release that introduces the field (#843)', () => {
+describe("a peer's label survives the release that introduces the field (#843)", () => {
   /**
    * A node of the previous release drops the label from every record it
    * relays and every record it re-versions, and `mergeMember` stores a first
@@ -500,7 +522,7 @@ describe('a peer\'s label survives the release that introduces the field (#843)'
    * frame restates it at an unchanged version, and that frame is what fills a
    * slot a relay left empty.
    */
-  test('a record first learned from a node that predates the field fills on the subject\'s own frame', async () => {
+  test("a record first learned from a node that predates the field fills on the subject's own frame", async () => {
     const node = await startNode({ port: 59_431 });
     const subject = new NodeAddress(SYSTEM, HOST, 59_432, 'test-run');
     const relay = new NodeAddress(SYSTEM, HOST, 59_433, 'test-run');
@@ -516,7 +538,7 @@ describe('a peer\'s label survives the release that introduces the field (#843)'
     expect(labelHeldBy(node, subject)).toBe('2.4.0');
   });
 
-  test('a re-version by a node that predates the field strips the label, and the subject\'s next frame restores it', async () => {
+  test("a re-version by a node that predates the field strips the label, and the subject's next frame restores it", async () => {
     const node = await startNode({ port: 59_441 });
     const subject = new NodeAddress(SYSTEM, HOST, 59_442, 'test-run');
     const relay = new NodeAddress(SYSTEM, HOST, 59_443, 'test-run');
@@ -530,7 +552,12 @@ describe('a peer\'s label survives the release that introduces the field (#843)'
     // observation every node has to converge on, so it merges wholesale at the
     // higher version, and the relay's release knows no label to carry.
     gossipClaim({
-      node, sender: relay, subject, version: version + 1, sequence: version + 1, status: 'unreachable',
+      node,
+      sender: relay,
+      subject,
+      version: version + 1,
+      sequence: version + 1,
+      status: 'unreachable',
     });
     expect(labelHeldBy(node, subject)).toBeUndefined();
 
@@ -539,8 +566,11 @@ describe('a peer\'s label survives the release that introduces the field (#843)'
     gossipClaim({ node, sender: subject, subject, version, sequence: version + 1, appVersion: '2.4.0' });
 
     const held = node.cluster.getMembers().find((member) => member.address.equals(subject));
-    expect({ status: held?.status, version: held?.version, appVersion: held?.appVersion })
-      .toEqual({ status: 'unreachable', version: version + 1, appVersion: '2.4.0' });
+    expect({ status: held?.status, version: held?.version, appVersion: held?.appVersion }).toEqual({
+      status: 'unreachable',
+      version: version + 1,
+      appVersion: '2.4.0',
+    });
   });
 
   test('a third party cannot overwrite the label the subject stated', async () => {
@@ -559,7 +589,7 @@ describe('a peer\'s label survives the release that introduces the field (#843)'
     expect(labelHeldBy(node, subject)).toBe('2.4.0');
   });
 
-  test('a third party naming the subject\'s own run cannot overwrite its label either', async () => {
+  test("a third party naming the subject's own run cannot overwrite its label either", async () => {
     // The relay above names no run, so it is refused by the run rule before
     // the restate rule is ever asked.  Here every record names the subject's
     // run, and the only thing between a relay's copy and the held label is
@@ -581,7 +611,7 @@ describe('a peer\'s label survives the release that introduces the field (#843)'
     expect(heldRunOf(node, subject)).toBe('subject-run');
   });
 
-  test('a label a third party put in an empty slot is corrected by the subject\'s own frame', async () => {
+  test("a label a third party put in an empty slot is corrected by the subject's own frame", async () => {
     // What separates "only the subject may restate" from fill-only: the label
     // never changes within one incarnation, but the first copy to fill a slot
     // need not be the subject's.  Fill-only would keep a relay's invention
@@ -618,7 +648,7 @@ describe('a peer\'s label survives the release that introduces the field (#843)'
   });
 });
 
-describe('this node\'s own label survives a promotion merged from a peer\'s view (#843)', () => {
+describe("this node's own label survives a promotion merged from a peer's view (#843)", () => {
   // A promotion out of `joining` is merged wholesale, so without the
   // substitution in `withLocalSelfIdentity` the self record — what
   // `selfMember()`, `getMembers()` and every membership event report — would
@@ -634,7 +664,11 @@ describe('this node\'s own label survives a promotion merged from a peer\'s view
 
     gossipClaim({ node, sender: leader, subject: leader, version, sequence: version });
     gossipClaim({
-      node, sender: leader, subject: node.cluster.selfAddress, version: version + 1, sequence: version + 1,
+      node,
+      sender: leader,
+      subject: node.cluster.selfAddress,
+      version: version + 1,
+      sequence: version + 1,
     });
 
     const self = node.cluster.selfMember();
@@ -691,9 +725,7 @@ function heldRunOf(node: Node, address: NodeAddress): string | undefined {
 /** The record `node` would gossip about `address` — what it passes on, not just what it shows. */
 function gossipedRecordOf(node: Node, address: NodeAddress): MemberData | undefined {
   const held = node.cluster.getMembers().find((member) => member.address.equals(address));
-  return held === undefined
-    ? undefined
-    : (node.cluster as unknown as ClusterInternals).memberDataForGossip(held);
+  return held === undefined ? undefined : (node.cluster as unknown as ClusterInternals).memberDataForGossip(held);
 }
 
 describe('a label belongs to the run that stated it (#843)', () => {
@@ -724,8 +756,14 @@ describe('a label belongs to the run that stated it (#843)', () => {
     expect(labelHeldBy(node, nextRun)).toBeUndefined();
 
     gossipClaim({
-      node, sender: relay, subject: previousRun, version: version + 1, sequence: version + 1,
-      status: 'removed', removedAt: Date.now(), appVersion: '2.5.0',
+      node,
+      sender: relay,
+      subject: previousRun,
+      version: version + 1,
+      sequence: version + 1,
+      status: 'removed',
+      removedAt: Date.now(),
+      appVersion: '2.5.0',
     });
 
     expect(labelHeldBy(node, nextRun)).toBeUndefined();
@@ -871,17 +909,19 @@ describe('a member restarted without a label is shown without one, cluster-wide 
     // The subject's own view too: its leave goes to the peers *it* knows, and
     // the peers can converge on it before it has heard of both of them.
     await awaitCondition(
-      () => [...peers, subject].every((node) => node.cluster.upMembers().length === 3)
+      () =>
+        [...peers, subject].every((node) => node.cluster.upMembers().length === 3)
         && peers.every((peer) => labelHeldBy(peer, firstRun) === '2.5.0'),
-      { timeoutMs: 3_000, intervalMs: 10, label: 'three members up everywhere, both peers showing the first run\'s label' },
+      { timeoutMs: 3_000, intervalMs: 10, label: "three members up everywhere, both peers showing the first run's label" },
     );
 
     if (mode === 'leave') {
       await subject.cluster.leave();
-      await awaitCondition(
-        () => peers.every((peer) => heldRunOf(peer, firstRun) === undefined),
-        { timeoutMs: 3_000, intervalMs: 10, label: 'both peers holding the first run as left' },
-      );
+      await awaitCondition(() => peers.every((peer) => heldRunOf(peer, firstRun) === undefined), {
+        timeoutMs: 3_000,
+        intervalMs: 10,
+        label: 'both peers holding the first run as left',
+      });
     } else {
       // A crash: the transport goes first, so not even a leave frame gets out.
       await subject.transport.shutdown();
@@ -893,7 +933,8 @@ describe('a member restarted without a label is shown without one, cluster-wide 
     const nextRun = restarted.cluster.selfAddress;
     expect(nextRun.incarnation).not.toBe(firstRun.incarnation);
     await awaitCondition(
-      () => [...peers, restarted].every((node) => node.cluster.upMembers().length === 3)
+      () =>
+        [...peers, restarted].every((node) => node.cluster.upMembers().length === 3)
         && peers.every((peer) => heldRunOf(peer, nextRun) === nextRun.incarnation),
       { timeoutMs: 3_000, intervalMs: 10, label: 'the restarted run up on every node' },
     );
@@ -905,12 +946,15 @@ describe('a member restarted without a label is shown without one, cluster-wide 
     const sentSoFar = (restarted.cluster as unknown as { readonly gossipSequence: number }).gossipSequence;
     const key = restarted.cluster.selfAddress.toString();
     await awaitCondition(
-      () => peers.every((peer) => {
-        const accepted = (peer.cluster as unknown as {
-          readonly acceptedGossipSequences: ReadonlyMap<string, number>;
-        }).acceptedGossipSequences.get(key);
-        return accepted !== undefined && accepted > sentSoFar;
-      }),
+      () =>
+        peers.every((peer) => {
+          const accepted = (
+            peer.cluster as unknown as {
+              readonly acceptedGossipSequences: ReadonlyMap<string, number>;
+            }
+          ).acceptedGossipSequences.get(key);
+          return accepted !== undefined && accepted > sentSoFar;
+        }),
       { timeoutMs: 3_000, intervalMs: 10, label: 'a fresh frame from the restarted node on both peers' },
     );
   }

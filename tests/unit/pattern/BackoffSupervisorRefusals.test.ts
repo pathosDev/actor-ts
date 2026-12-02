@@ -53,9 +53,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'bun:test';
 
-const SUPERVISOR_SOURCE = join(
-  import.meta.dir, '..', '..', '..', 'src', 'pattern', 'BackoffSupervisor.ts',
-);
+const SUPERVISOR_SOURCE = join(import.meta.dir, '..', '..', '..', 'src', 'pattern', 'BackoffSupervisor.ts');
 
 const source = (): string => readFileSync(SUPERVISOR_SOURCE, 'utf8');
 
@@ -77,8 +75,8 @@ const sentencesOf = (block: string): readonly string[] =>
     .replace(/^[ \t]*\*[ \t]?/gm, '')
     .replace(/\s+/g, ' ')
     .split(/(?<=\.)\s+/)
-    .map(s => s.trim())
-    .filter(s => s.length > 0);
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
 
 /**
  * The one sentence carrying `token`, asserted to be a sentence and not a
@@ -87,7 +85,7 @@ const sentencesOf = (block: string): readonly string[] =>
  * that merely names the identifier.
  */
 const argumentSentenceFor = (sentences: readonly string[], token: string): string => {
-  const hits = sentences.filter(s => s.includes(token));
+  const hits = sentences.filter((s) => s.includes(token));
   expect(hits.length).toBeGreaterThan(0);
   const longest = hits.reduce((a, b) => (b.length > a.length ? b : a));
   expect(longest.length).toBeGreaterThan(120);
@@ -95,8 +93,7 @@ const argumentSentenceFor = (sentences: readonly string[], token: string): strin
 };
 
 /** Source with comments removed — what the module actually executes. */
-const codeOnly = (text: string): string =>
-  text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
+const codeOnly = (text: string): string => text.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
 
 describe('the #770 refusal covers both halves of what it refuses', () => {
   test('neither refused design is built', () => {
@@ -126,7 +123,7 @@ describe('the #770 refusal covers both halves of what it refuses', () => {
   test('the control-tick block argues why a dedicated internal channel is not taken', () => {
     const sentences = sentencesOf(blockOpeningWith(source(), 'The two control ticks'));
 
-    expect(sentences.some(s => s.includes('#770'))).toBe(true);
+    expect(sentences.some((s) => s.includes('#770'))).toBe(true);
 
     // The issue asked for provenance "verified (`this.sender` is `self`), or
     // route the ticks through a dedicated internal channel".  The commit
@@ -145,9 +142,7 @@ describe('the #770 refusal covers both halves of what it refuses', () => {
 
 describe('the unconditional stash eviction says where its cost is bounded', () => {
   test('the eviction really is unconditional', () => {
-    const body = codeOnly(source()).slice(
-      codeOnly(source()).indexOf('private evictOldestStashed('),
-    ).split('\n  }')[0];
+    const body = codeOnly(source()).slice(codeOnly(source()).indexOf('private evictOldestStashed(')).split('\n  }')[0];
 
     // What the whole argument is *about*: this path dead-letters every
     // eviction, with no option gating it.  If a knob ever appears here the
@@ -177,6 +172,6 @@ describe('the unconditional stash eviction says where its cost is bounded', () =
     const bound = argumentSentenceFor(sentences, '#1179');
     expect(asymmetry).not.toBe(bound);
 
-    expect(sentences.some(s => s.includes('#773'))).toBe(true);
+    expect(sentences.some((s) => s.includes('#773'))).toBe(true);
   });
 });

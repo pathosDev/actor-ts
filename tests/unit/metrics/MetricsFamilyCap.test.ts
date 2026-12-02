@@ -16,10 +16,7 @@ import { Config } from '../../../src/config/Config.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { DefaultMetricsRegistry, type MetricsRegistry } from '../../../src/metrics/Metrics.js';
 import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
-import {
-  DEFAULT_MAX_FAMILIES,
-  MetricsRegistryOptions,
-} from '../../../src/metrics/MetricsRegistryOptions.js';
+import { DEFAULT_MAX_FAMILIES, MetricsRegistryOptions } from '../../../src/metrics/MetricsRegistryOptions.js';
 import { promClientRegistry } from '../../../src/metrics/PromClientAdapter.js';
 import { PromClientAdapterOptions } from '../../../src/metrics/PromClientAdapterOptions.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
@@ -27,7 +24,9 @@ import { OptionsError } from '../../../src/util/OptionsValidator.js';
 function captureWarnings<T>(body: () => T): { readonly result: T; readonly warnings: ReadonlyArray<string> } {
   const warnings: string[] = [];
   const originalWarn = console.warn;
-  console.warn = (...args: unknown[]): void => { warnings.push(args.map((a) => String(a)).join(' ')); };
+  console.warn = (...args: unknown[]): void => {
+    warnings.push(args.map((a) => String(a)).join(' '));
+  };
   try {
     return { result: body(), warnings };
   } finally {
@@ -57,7 +56,11 @@ describe('DefaultMetricsRegistry — family cap', () => {
       const gauge = registry.gauge('refused_gauge');
       const histogram = registry.histogram('refused_seconds', {}, { buckets: [1] });
       expect(() => counter.inc(3)).not.toThrow();
-      expect(() => { gauge.set(5); gauge.inc(); gauge.dec(); }).not.toThrow();
+      expect(() => {
+        gauge.set(5);
+        gauge.inc();
+        gauge.dec();
+      }).not.toThrow();
       expect(() => histogram.observe(0.5)).not.toThrow();
       expect(counter.value).toBe(0);
       expect(gauge.value).toBe(0);
@@ -78,7 +81,12 @@ describe('DefaultMetricsRegistry — family cap', () => {
     });
 
     const samples = registry.collect();
-    expect(samples.filter((s) => s.name === 'a_total').map((s) => s.value).sort()).toEqual([1, 4]);
+    expect(
+      samples
+        .filter((s) => s.name === 'a_total')
+        .map((s) => s.value)
+        .sort(),
+    ).toEqual([1, 4]);
     expect(samples.find((s) => s.name === 'b')!.value).toBe(9);
   });
 
@@ -160,10 +168,18 @@ function fakeClient(constructed: FakeMetric[]): Record<string, unknown> {
     const metric: FakeMetric = { name: options.name, calls: [] };
     constructed.push(metric);
     const child = {
-      inc: (v = 1): void => { metric.calls.push(v); },
-      dec: (v = 1): void => { metric.calls.push(-v); },
-      set: (v: number): void => { metric.calls.push(v); },
-      observe: (v: number): void => { metric.calls.push(v); },
+      inc: (v = 1): void => {
+        metric.calls.push(v);
+      },
+      dec: (v = 1): void => {
+        metric.calls.push(-v);
+      },
+      set: (v: number): void => {
+        metric.calls.push(v);
+      },
+      observe: (v: number): void => {
+        metric.calls.push(v);
+      },
     };
     this['labels'] = (): typeof child => child;
     this['remove'] = (): void => {};
@@ -187,9 +203,7 @@ describe('promClientRegistry — family cap', () => {
       expect(() => bridge.histogram('late_seconds').observe(1)).not.toThrow();
     });
 
-    expect(constructed.map((m) => m.name)).toEqual([
-      'http_requests_0_total', 'http_requests_1_total', 'http_requests_2_total',
-    ]);
+    expect(constructed.map((m) => m.name)).toEqual(['http_requests_0_total', 'http_requests_1_total', 'http_requests_2_total']);
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('maxFamilies=3');
   });
@@ -197,7 +211,9 @@ describe('promClientRegistry — family cap', () => {
   test('a family minted before the cap keeps writing through', () => {
     const constructed: FakeMetric[] = [];
     const bridge = promClientRegistry({
-      client: fakeClient(constructed) as never, registry: fakeRegistry, maxFamilies: 1,
+      client: fakeClient(constructed) as never,
+      registry: fakeRegistry,
+      maxFamilies: 1,
     });
     captureWarnings(() => {
       bridge.counter('a_total').inc();
@@ -212,7 +228,9 @@ describe('promClientRegistry — family cap', () => {
   test('maxFamilies 0 disables the cap on the bridge too', () => {
     const constructed: FakeMetric[] = [];
     const bridge = promClientRegistry({
-      client: fakeClient(constructed) as never, registry: fakeRegistry, maxFamilies: 0,
+      client: fakeClient(constructed) as never,
+      registry: fakeRegistry,
+      maxFamilies: 0,
     });
     for (let i = 0; i < DEFAULT_MAX_FAMILIES + 5; i++) bridge.counter(`f_${i}_total`).inc();
     expect(constructed).toHaveLength(DEFAULT_MAX_FAMILIES + 5);
@@ -228,8 +246,9 @@ describe('promClientRegistry — family cap', () => {
   });
 
   test('rejects a negative cap', () => {
-    expect(() => promClientRegistry({ client: fakeClient([]) as never, registry: fakeRegistry, maxFamilies: -1 }))
-      .toThrow(OptionsError);
+    expect(() => promClientRegistry({ client: fakeClient([]) as never, registry: fakeRegistry, maxFamilies: -1 })).toThrow(
+      OptionsError,
+    );
   });
 });
 

@@ -6,15 +6,8 @@ import {
 } from '../Constants.js';
 import { JournalError } from '../JournalTypes.js';
 import { DEFAULT_MAX_DECOMPRESSED_BYTES, encodeBody, decodeBody } from '../object-storage/BodyCodec.js';
-import {
-  activeEncryptKey,
-  isVersionedKeyShape,
-  resolveDecryptSubkey,
-} from '../object-storage/Encryption.js';
-import {
-  ObjectStorageConcurrencyError,
-  type ObjectStorageBackend,
-} from '../object-storage/ObjectStorageBackend.js';
+import { activeEncryptKey, isVersionedKeyShape, resolveDecryptSubkey } from '../object-storage/Encryption.js';
+import { ObjectStorageConcurrencyError, type ObjectStorageBackend } from '../object-storage/ObjectStorageBackend.js';
 import {
   resolveCompression,
   resolveEncryption,
@@ -26,11 +19,7 @@ import {
   type IntegrityConfig,
   type IntegrityResolver,
 } from '../object-storage/PluginConfig.js';
-import {
-  DurableStateConcurrencyError,
-  type DurableStateRecord,
-  type DurableStateStore,
-} from '../DurableStateStore.js';
+import { DurableStateConcurrencyError, type DurableStateRecord, type DurableStateStore } from '../DurableStateStore.js';
 import type { PersistenceOptionSupport } from '../PersistenceCapabilities.js';
 import type { PersistenceOptions } from '../PersistenceOptions.js';
 import type { StorageLocality } from '../StorageLocality.js';
@@ -38,7 +27,10 @@ import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { none, some, type Option } from '../../util/Option.js';
 import { ObjectStorageDurableStateStoreOptionsValidator } from './ObjectStorageDurableStateStoreOptions.js';
-import type { ObjectStorageDurableStateStoreOptions, ObjectStorageDurableStateStoreOptionsType } from './ObjectStorageDurableStateStoreOptions.js';
+import type {
+  ObjectStorageDurableStateStoreOptions,
+  ObjectStorageDurableStateStoreOptionsType,
+} from './ObjectStorageDurableStateStoreOptions.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
 
 /**
@@ -82,7 +74,9 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
   private readonly backend: ObjectStorageBackend;
 
   /** Locality is the backend's property — a store wrapper adds none of its own (#1356). */
-  get storageLocality(): StorageLocality | undefined { return this.backend.storageLocality; }
+  get storageLocality(): StorageLocality | undefined {
+    return this.backend.storageLocality;
+  }
 
   /**
    * The one durable-state store that acts on all three fields, on both
@@ -131,8 +125,9 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
   private readonly serializer?: SerializerSource;
 
   constructor(options: ObjectStorageDurableStateStoreOptions) {
-    const resolvedOptions = (options as ObjectStorageDurableStateStoreOptionsType);
-    if (resolvedOptions.backend === undefined) throw new Error('ObjectStorageDurableStateStore: backend is required (call withBackend()).');
+    const resolvedOptions = options as ObjectStorageDurableStateStoreOptionsType;
+    if (resolvedOptions.backend === undefined)
+      throw new Error('ObjectStorageDurableStateStore: backend is required (call withBackend()).');
     new ObjectStorageDurableStateStoreOptionsValidator().validate(resolvedOptions);
     this.backend = resolvedOptions.backend;
     this.ownsBackend = resolvedOptions.ownsBackend ?? true;
@@ -153,10 +148,9 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
     const fetched = await this.backend.get(storageKey);
     if (fetched.isNone()) return none;
     // Per-call encryption (from the actor) wins over the plugin default.
-    const encryption = options?.encryption
-      ?? resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE });
-    const integrity = options?.integrity
-      ?? resolveIntegrity(this.integrity, persistenceId, { mode: 'none' });
+    const encryption =
+      options?.encryption ?? resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE });
+    const integrity = options?.integrity ?? resolveIntegrity(this.integrity, persistenceId, { mode: 'none' });
     const subKeyFor = resolveDecryptSubkey(encryption, persistenceId);
     // Handing `decodeBody` the key is what demands a tag — an untagged
     // body is refused unless the operator opened the migration window
@@ -177,23 +171,19 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
       // store with neither encryption nor integrity has no bound bodies
       // of its own to read back, so the demand there would reject
       // everything including its own writes (#612).
-      ...(this.requireContextBinding && authenticates(encryption, integrity)
-        ? { requireContextBinding: true }
-        : {}),
+      ...(this.requireContextBinding && authenticates(encryption, integrity) ? { requireContextBinding: true } : {}),
       maxOutputBytes: this.maxDecompressedBytes,
     };
     let decoded: import('../object-storage/BodyCodec.js').DecodedBody;
     try {
       decoded = await decodeBody(fetched.value.body, decodeOptions);
     } catch (e) {
-      throw new JournalError(
-        `ObjectStorageDurableStateStore.load: integrity / decode failure for ${persistenceId}`,
-        e,
-      );
+      throw new JournalError(`ObjectStorageDurableStateStore.load: integrity / decode failure for ${persistenceId}`, e);
     }
     let parsed: { persistenceId?: unknown; revision: number; state: S; timestamp: number };
-    try { parsed = decodePayload(utf8Decoder.decode(decoded.payload), this.serializer) as typeof parsed; }
-    catch (e) {
+    try {
+      parsed = decodePayload(utf8Decoder.decode(decoded.payload), this.serializer) as typeof parsed;
+    } catch (e) {
       throw new JournalError(`ObjectStorageDurableStateStore.load: malformed JSON for ${persistenceId}`, e);
     }
     // The body names its entity (#1417), so a record copied or restored onto
@@ -207,8 +197,8 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
     if (parsed.persistenceId !== persistenceId) {
       throw new JournalError(
         `ObjectStorageDurableStateStore.load: the record at the key of ${persistenceId} does not name `
-        + 'the entity it was read for — it was copied from another key, or written by a version '
-        + 'before the body carried its persistenceId (#1417) and has to be rewritten',
+          + 'the entity it was read for — it was copied from another key, or written by a version '
+          + 'before the body carried its persistenceId (#1417) and has to be rewritten',
       );
     }
     this.assertNoRollback(persistenceId, parsed.revision);
@@ -237,12 +227,12 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
     }
     // Per-call options take precedence over plugin defaults / resolver —
     // matches the SnapshotStore precedence order.
-    const compression = options?.compression
+    const compression =
+      options?.compression
       ?? resolveCompression(this.compression, persistenceId, { algorithm: DEFAULT_OBJECT_STORAGE_COMPRESSION_ALGORITHM });
-    const encryption = options?.encryption
-      ?? resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE });
-    const integrity = options?.integrity
-      ?? resolveIntegrity(this.integrity, persistenceId, { mode: 'none' });
+    const encryption =
+      options?.encryption ?? resolveEncryption(this.encryption, persistenceId, { mode: DEFAULT_OBJECT_STORAGE_ENCRYPTION_MODE });
+    const integrity = options?.integrity ?? resolveIntegrity(this.integrity, persistenceId, { mode: 'none' });
 
     const now = Date.now();
     const newRevision = expectedRevision + 1;
@@ -259,9 +249,7 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
             ...(stampVersion ? { keyVersion: active.keyVersion } : {}),
           }
         : undefined,
-      ...(integrity.mode === 'hmac-sha256'
-        ? { integrity: { integrityKey: integrity.integrityKey } }
-        : {}),
+      ...(integrity.mode === 'hmac-sha256' ? { integrity: { integrityKey: integrity.integrityKey } } : {}),
       context: storageKey,
     });
 
@@ -276,7 +264,7 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
 
     const ifMatch = expectedRevision === 0 ? undefined : cached?.etag;
     const ifNoneMatch: '*' | undefined = expectedRevision === 0 ? '*' : undefined;
-    void ifMatch;  // re-read after possible refresh below
+    void ifMatch; // re-read after possible refresh below
 
     if (expectedRevision > 0 && cached === undefined) {
       // We were asked to expect revision N>0 but have no etag in cache.  Two
@@ -306,9 +294,8 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
         contentEncoding: compression.algorithm === 'none' ? undefined : compression.algorithm,
         ifMatch: effectiveIfMatch,
         ifNoneMatch,
-        sse: encryption.mode === 'sse-s3' ? 'AES256'
-           : encryption.mode === 'sse-kms' ? { kmsKeyId: encryption.kmsKeyId }
-           : undefined,
+        sse:
+          encryption.mode === 'sse-s3' ? 'AES256' : encryption.mode === 'sse-kms' ? { kmsKeyId: encryption.kmsKeyId } : undefined,
       });
       etag = result.etag;
     } catch (e) {
@@ -387,11 +374,11 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
     if (floor === undefined || revision >= floor) return;
     throw new JournalError(
       `ObjectStorageDurableStateStore.load: revision rollback for ${persistenceId} — the `
-      + `stored body claims revision ${revision} but this process has already seen `
-      + `${floor}.  An authentic older body was replayed over a newer one, or the bucket `
-      + `was restored from a backup underneath a running process.  Restart the process `
-      + `after a deliberate restore, or set rejectRevisionRollback: false if this store `
-      + `shares a bucket with a writer that recreates records from scratch.`,
+        + `stored body claims revision ${revision} but this process has already seen `
+        + `${floor}.  An authentic older body was replayed over a newer one, or the bucket `
+        + `was restored from a backup underneath a running process.  Restart the process `
+        + `after a deliberate restore, or set rejectRevisionRollback: false if this store `
+        + `shares a bucket with a writer that recreates records from scratch.`,
     );
   }
 
@@ -402,8 +389,7 @@ export class ObjectStorageDurableStateStore implements DurableStateStore {
   }
 
   private keyFor(persistenceId: string): string {
-    return `${this.prefix}${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}`
-      + `${persistenceId}/${OBJECT_STORAGE_DURABLE_STATE_LEAF}`;
+    return `${this.prefix}${OBJECT_STORAGE_DURABLE_STATE_NAMESPACE}` + `${persistenceId}/${OBJECT_STORAGE_DURABLE_STATE_LEAF}`;
   }
 }
 

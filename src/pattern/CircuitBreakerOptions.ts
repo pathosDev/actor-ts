@@ -231,10 +231,10 @@ export class CircuitBreakerOptionsValidator extends OptionsValidator<CircuitBrea
     this.numberInRange('randomFactor', 0, 1);
     // `>= 1` has no helper, and `numberInRange(field, 1, Infinity)` would not
     // be one either — its upper bound has to be finite to reject a NaN.
-    if (s.backoffFactor !== undefined
-      && (typeof s.backoffFactor !== 'number'
-        || !Number.isFinite(s.backoffFactor)
-        || s.backoffFactor < 1)) {
+    if (
+      s.backoffFactor !== undefined
+      && (typeof s.backoffFactor !== 'number' || !Number.isFinite(s.backoffFactor) || s.backoffFactor < 1)
+    ) {
       this.fail('backoffFactor', 'must be a finite number >= 1', s.backoffFactor);
     }
     // `nonEmptyArray` is the wrong helper here: `[]` is the neutral value and
@@ -257,11 +257,7 @@ export class CircuitBreakerOptionsValidator extends OptionsValidator<CircuitBrea
     // first open with nothing to see it happen.
     const ceiling = s.maxResetTimeoutMs ?? DEFAULT_CIRCUIT_BREAKER_MAX_RESET_TIMEOUT_MS;
     if (s.resetTimeoutMs !== undefined && Number.isFinite(s.resetTimeoutMs) && ceiling < s.resetTimeoutMs) {
-      this.fail(
-        'maxResetTimeoutMs',
-        `must be at least resetTimeoutMs (${s.resetTimeoutMs})`,
-        s.maxResetTimeoutMs,
-      );
+      this.fail('maxResetTimeoutMs', `must be at least resetTimeoutMs (${s.resetTimeoutMs})`, s.maxResetTimeoutMs);
     }
   }
 }

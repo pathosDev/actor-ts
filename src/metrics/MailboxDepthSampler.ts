@@ -17,13 +17,9 @@
 import type { ActorSystem } from '../ActorSystem.js';
 import type { Cancellable } from '../Scheduler.js';
 import type { MetricsRegistry } from './Metrics.js';
-import {
-  DEFAULT_MAILBOX_DEPTH_SAMPLE_INTERVAL_MS,
-  MAILBOX_DEPTH_REPORTING_FLOOR,
-} from './Constants.js';
+import { DEFAULT_MAILBOX_DEPTH_SAMPLE_INTERVAL_MS, MAILBOX_DEPTH_REPORTING_FLOOR } from './Constants.js';
 
-const HELP = 'Queued user messages per actor, sampled. '
-  + 'Only actors at or above the reporting floor are represented.';
+const HELP = 'Queued user messages per actor, sampled. ' + 'Only actors at or above the reporting floor are represented.';
 
 export class MailboxDepthSampler {
   private ticker: Cancellable | null = null;
@@ -58,11 +54,7 @@ export class MailboxDepthSampler {
 
   start(): void {
     if (this.ticker !== null) return;
-    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.intervalMs,
-      this.intervalMs,
-      () => this.sample(),
-    );
+    this.ticker = this.system.scheduler.scheduleAtFixedRateFunction(this.intervalMs, this.intervalMs, () => this.sample());
   }
 
   /**

@@ -47,19 +47,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string): void {
     this.sink.records.push({ level, message });
   }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 type NodeHandle = {
@@ -78,14 +92,10 @@ type NodeHandle = {
  * self-elect it to `up` on the spot, and a non-empty one would start a retry
  * loop dialling addresses nothing answers on.
  */
-async function startNode(
-  systemName: string, port: number, selfElection?: SelfElectionPolicy,
-): Promise<NodeHandle> {
+async function startNode(systemName: string, port: number, selfElection?: SelfElectionPolicy): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, '10.0.135.1', port);
   const logger = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -112,11 +122,12 @@ function internals(cluster: Cluster): ClusterInternals {
   return cluster as unknown as ClusterInternals;
 }
 
-function gossipFrom(
-  cluster: Cluster, from: NodeAddress, sequence: number, members: MemberData[],
-): void {
+function gossipFrom(cluster: Cluster, from: NodeAddress, sequence: number, members: MemberData[]): void {
   internals(cluster).handleWire(from, {
-    kind: 'gossip', from: from.toJSON(), sequence, members,
+    kind: 'gossip',
+    from: from.toJSON(),
+    sequence,
+    members,
   });
 }
 
@@ -152,16 +163,23 @@ function warningsOf(node: NodeHandle): string[] {
 }
 
 function selfClaimsRefused(node: NodeHandle): number {
-  return metricsOf(node.system)
-    .counter('cluster_gossip_records_refused_total', { reason: 'self-claim' }).value;
+  return metricsOf(node.system).counter('cluster_gossip_records_refused_total', { reason: 'self-claim' }).value;
 }
 
 let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -177,9 +195,7 @@ describe('a peer echoing the status we already hold is refused in silence', () =
     const base = Date.now();
     gossipFrom(node.cluster, peer, base, [selfRecord(peer)]);
     const before = warningsOf(node).length;
-    gossipFrom(node.cluster, peer, base + 1, [
-      selfRecord(peer), claimAbout(node.address, 'up'),
-    ]);
+    gossipFrom(node.cluster, peer, base + 1, [selfRecord(peer), claimAbout(node.address, 'up')]);
 
     expect(warningsOf(node).slice(before)).toEqual([]);
     expect(selfClaimsRefused(node)).toBe(0);
@@ -200,9 +216,7 @@ describe('a peer echoing the status we already hold is refused in silence', () =
     gossipFrom(node.cluster, peer, base, [selfRecord(peer)]);
     const before = warningsOf(node).length;
     for (let round = 1; round <= 5; round++) {
-      gossipFrom(node.cluster, peer, base + round, [
-        selfRecord(peer), claimAbout(node.address, 'joining'),
-      ]);
+      gossipFrom(node.cluster, peer, base + round, [selfRecord(peer), claimAbout(node.address, 'joining')]);
     }
 
     expect(warningsOf(node).slice(before)).toEqual([]);

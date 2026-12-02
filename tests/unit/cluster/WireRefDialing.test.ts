@@ -65,8 +65,16 @@ let closers: Array<() => Promise<void>> = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const close of closers) await close();
   nodes = [];
@@ -82,9 +90,7 @@ async function startNode(
   seeds: readonly NodeAddress[] = [],
 ): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, host, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost(host)
@@ -166,12 +172,18 @@ describe('which destinations a decoded ref can still reach (#936)', () => {
     node.system.spawn(RefUser, 'user');
     const member = new NodeAddress('wire-ref-member', 'h', 47_372);
     const record: MemberData = { address: member.toJSON(), status: 'up', version: Date.now(), roles: [] };
-    internals(node.cluster).handleWire(member, { kind: 'gossip', from: member.toJSON(), sequence: Date.now(), members: [record] });
+    internals(node.cluster).handleWire(member, {
+      kind: 'gossip',
+      from: member.toJSON(),
+      sequence: Date.now(),
+      members: [record],
+    });
 
     deliverUse(node, member, 'reply', marker({ system: member.systemName, host: member.host, port: member.port }));
 
     await awaitCondition(() => sent.includes(`envelope → ${member.toString()}`), {
-      label: 'the reply left for the member', timeoutMs: 2_000,
+      label: 'the reply left for the member',
+      timeoutMs: 2_000,
     });
   });
 
@@ -182,7 +194,12 @@ describe('which destinations a decoded ref can still reach (#936)', () => {
     node.system.spawn(RefUser, 'user');
     const departed = new NodeAddress('wire-ref-tombstone', 'h', 47_382);
     const record: MemberData = { address: departed.toJSON(), status: 'up', version: Date.now(), roles: [] };
-    internals(node.cluster).handleWire(departed, { kind: 'gossip', from: departed.toJSON(), sequence: Date.now(), members: [record] });
+    internals(node.cluster).handleWire(departed, {
+      kind: 'gossip',
+      from: departed.toJSON(),
+      sequence: Date.now(),
+      members: [record],
+    });
     expect(node.cluster.down(departed)).toBe(true);
     const sender = new NodeAddress('wire-ref-tombstone', 'h', 47_383);
 
@@ -211,7 +228,8 @@ describe('which destinations a decoded ref can still reach (#936)', () => {
     deliverUse(node, peer, 'reply', marker({ system: peer.systemName, host: peer.host, port: peer.port }));
 
     await awaitCondition(() => sent.includes(`envelope → ${peer.toString()}`), {
-      label: 'the reply left for the connected peer', timeoutMs: 2_000,
+      label: 'the reply left for the connected peer',
+      timeoutMs: 2_000,
     });
   });
 
@@ -223,7 +241,9 @@ describe('which destinations a decoded ref can still reach (#936)', () => {
     const seed = await startNode('wire-ref-handshake', '127.0.0.1', 47_431);
     const received: unknown[] = [];
     class Receiver extends Actor<unknown> {
-      override onReceive(message: unknown): void { received.push(message); }
+      override onReceive(message: unknown): void {
+        received.push(message);
+      }
     }
     seed.system.spawn(Receiver, 'receiver');
     const joiner = await startNode('wire-ref-handshake', '127.0.0.1', 47_432, undefined, [seed.address]);
@@ -231,7 +251,8 @@ describe('which destinations a decoded ref can still reach (#936)', () => {
     new RemoteActorRef(seed.address, '/user/receiver', joiner.cluster).tell('right after join');
 
     await awaitCondition(() => received.includes('right after join'), {
-      label: 'the seed received the tell', timeoutMs: 3_000,
+      label: 'the seed received the tell',
+      timeoutMs: 3_000,
     });
   });
 
@@ -254,7 +275,12 @@ describe('which destinations a decoded ref can still reach (#936)', () => {
 
 describe('a marker is validated as a node address (#936)', () => {
   test('a marker that names no valid node decodes to Nobody', async () => {
-    const node = await startNode('wire-ref-validate', 'h', 47_411, new InMemoryTransport(new NodeAddress('wire-ref-validate', 'h', 47_411)));
+    const node = await startNode(
+      'wire-ref-validate',
+      'h',
+      47_411,
+      new InMemoryTransport(new NodeAddress('wire-ref-validate', 'h', 47_411)),
+    );
     const invalid: ReadonlyArray<Record<string, unknown>> = [
       { $ref: 'actor', path: '/user/x', host: 'h', port: 0, system: 's' },
       { $ref: 'actor', path: '/user/x', host: 'h', port: -1, system: 's' },
@@ -269,7 +295,12 @@ describe('a marker is validated as a node address (#936)', () => {
   });
 
   test('a valid marker for another node still decodes to a remote ref', async () => {
-    const node = await startNode('wire-ref-valid', 'h', 47_421, new InMemoryTransport(new NodeAddress('wire-ref-valid', 'h', 47_421)));
+    const node = await startNode(
+      'wire-ref-valid',
+      'h',
+      47_421,
+      new InMemoryTransport(new NodeAddress('wire-ref-valid', 'h', 47_421)),
+    );
     const decoded = decodeRefs(marker({ system: 's', host: 'elsewhere', port: 2552 }), node.cluster);
     expect(decoded).toBeInstanceOf(RemoteActorRef);
   });
@@ -280,21 +311,16 @@ describe('how a refusal is reported (#936)', () => {
     const scheduler = new ManualScheduler();
     const logger = new RecordingLogger();
     const address = new NodeAddress('wire-ref-clock', 'h', 47_441);
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug)
-      .withScheduler(scheduler);
+    const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug).withScheduler(scheduler);
     const system = ActorSystem.create('wire-ref-clock', systemOptions);
-    const clusterOptions = ClusterOptions.create()
-      .withHost('h')
-      .withPort(47_441)
-      .withTransport(new InMemoryTransport(address));
+    const clusterOptions = ClusterOptions.create().withHost('h').withPort(47_441).withTransport(new InMemoryTransport(address));
     const cluster = await Cluster.join(system, clusterOptions);
     nodes.push({ system, cluster, address });
     const stranger = new RemoteActorRef(new NodeAddress('s', '169.254.169.254', 80), '/user/x', cluster);
-    const refusals = (): string[] => logger.records
-      .filter((record) => record.level === 'warn' && record.message.includes('refused to send'))
-      .map((record) => record.message);
+    const refusals = (): string[] =>
+      logger.records
+        .filter((record) => record.level === 'warn' && record.message.includes('refused to send'))
+        .map((record) => record.message);
 
     stranger.tell('first');
     expect(refusals()).toHaveLength(1);
@@ -315,14 +341,9 @@ describe('how a refusal is reported (#936)', () => {
   test('the line names the host and port however long the system name, escaped', async () => {
     const logger = new RecordingLogger();
     const address = new NodeAddress('wire-ref-render', 'h', 47_451);
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('wire-ref-render', systemOptions);
-    const clusterOptions = ClusterOptions.create()
-      .withHost('h')
-      .withPort(47_451)
-      .withTransport(new InMemoryTransport(address));
+    const clusterOptions = ClusterOptions.create().withHost('h').withPort(47_451).withTransport(new InMemoryTransport(address));
     const cluster = await Cluster.join(system, clusterOptions);
     nodes.push({ system, cluster, address });
     // A system name is the marker author's free choice: long enough to push the
@@ -338,17 +359,12 @@ describe('how a refusal is reported (#936)', () => {
     expect(line.length).toBeLessThan(1_000);
   });
 
-  test('a hostile host is escaped too — it is the marker author\'s choice as much as the system name', async () => {
+  test("a hostile host is escaped too — it is the marker author's choice as much as the system name", async () => {
     const logger = new RecordingLogger();
     const address = new NodeAddress('wire-ref-host', 'h', 47_452);
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug);
+    const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
     const system = ActorSystem.create('wire-ref-host', systemOptions);
-    const clusterOptions = ClusterOptions.create()
-      .withHost('h')
-      .withPort(47_452)
-      .withTransport(new InMemoryTransport(address));
+    const clusterOptions = ClusterOptions.create().withHost('h').withPort(47_452).withTransport(new InMemoryTransport(address));
     const cluster = await Cluster.join(system, clusterOptions);
     nodes.push({ system, cluster, address });
     // A line break to forge a record, and an `@` so the line would name a

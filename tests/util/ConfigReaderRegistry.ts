@@ -276,17 +276,20 @@ const loggerReaders: readonly ReaderEntry[] = [
   { name: 'readSyslogSinkOptionsFromConfig', read: readSyslogSinkOptionsFromConfig, suite: LOGGER_SUITE },
   // One shared reader, handed each sink's block root by that sink's reader —
   // the root no runtime path supplies once that reader stops calling it.
-  ...DELIVERING_SINKS.map((sink): ReaderEntry => ({
-    name: 'readDeliveryOptionsFromConfig',
-    variant: sink,
-    read: (config) => readDeliveryOptionsFromConfig(config, `actor-ts.logger.sinks.${sink}`),
-    suite: LOGGER_SUITE,
-    calledBy: [DELIVERY_CALLERS[sink]],
-  })),
+  ...DELIVERING_SINKS.map(
+    (sink): ReaderEntry => ({
+      name: 'readDeliveryOptionsFromConfig',
+      variant: sink,
+      read: (config) => readDeliveryOptionsFromConfig(config, `actor-ts.logger.sinks.${sink}`),
+      suite: LOGGER_SUITE,
+      calledBy: [DELIVERY_CALLERS[sink]],
+    }),
+  ),
 ];
 
-const RETRY_TEMPLATE = 'the retry and backoff tunables of a sink\'s delivery block are documented as a template '
-  + '(observability/logging/multi-sink) rather than shipped in every sink\'s block';
+const RETRY_TEMPLATE =
+  "the retry and backoff tunables of a sink's delivery block are documented as a template "
+  + "(observability/logging/multi-sink) rather than shipped in every sink's block";
 
 const loggerUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = DELIVERING_SINKS.flatMap((sink) => {
   const delivery = `actor-ts.logger.sinks.${sink}.delivery`;
@@ -297,10 +300,13 @@ const loggerUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]>
     [`${delivery}.random-factor`, { value: 0.3, reason: RETRY_TEMPLATE }],
   ];
   if (sink !== 'file') {
-    leaves.push([`${delivery}.overflow`, {
-      value: 'drop-head',
-      reason: 'only the file sink ships overflow; a network sink keeps the built-in drop-new unless one is written',
-    }]);
+    leaves.push([
+      `${delivery}.overflow`,
+      {
+        value: 'drop-head',
+        reason: 'only the file sink ships overflow; a network sink keeps the built-in drop-new unless one is written',
+      },
+    ]);
   }
   return leaves;
 });
@@ -338,11 +344,15 @@ const deploymentReaders: readonly ReaderEntry[] = [
  * reader that ignored the block would pass it.
  */
 const deploymentUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
-  [ConfigKeys.deployment.root, {
-    value: { '/user/ingest': { throughput: 7 } },
-    reason: 'comment-only in reference.conf: its keys are the application\'s actor paths, so there is no fixed set '
-      + 'of leaves to publish, and a shipped entry would be a live default in every deployment',
-  }],
+  [
+    ConfigKeys.deployment.root,
+    {
+      value: { '/user/ingest': { throughput: 7 } },
+      reason:
+        "comment-only in reference.conf: its keys are the application's actor paths, so there is no fixed set "
+        + 'of leaves to publish, and a shipped entry would be a live default in every deployment',
+    },
+  ],
 ];
 
 /* ---------------------- actor-ts.dead-letters / diagnostics ---------------------- */
@@ -492,77 +502,112 @@ const clusterReaders: readonly ReaderEntry[] = [
   },
 ];
 
-const ADVERTISED = 'comment-only in reference.conf: unset advertises the bind host and port themselves, '
+const ADVERTISED =
+  'comment-only in reference.conf: unset advertises the bind host and port themselves, '
   + 'and a value always present would shadow the host it falls back to';
-const BIND_PAIR = 'comment-only in reference.conf: a shipped value would sit above the bootstrap\'s environment '
+const BIND_PAIR =
+  "comment-only in reference.conf: a shipped value would sit above the bootstrap's environment "
   + 'stage (CLUSTER_HOST / POD_IP / HOSTNAME, CLUSTER_PORT) and shadow it on every node';
 
 const clusterUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
   // The root itself, as one role's block: the role name is the deployment's,
   // so the leaf beneath it has no path of its own to introduce.
-  [ConfigKeys.cluster.role, {
-    value: { backend: { 'minimum-members-before-up': 2 } },
-    reason: 'comment-only in reference.conf: the role names belong to the deployment, so no leaf under the root '
-      + 'could name one',
-  }],
-  [ConfigKeys.cluster.splitBrainResolver.keepReferee.refereeAddress, {
-    value: 'sys@h:3',
-    reason: 'comment-only in reference.conf: the referee is one node\'s address, and no default could stand for one',
-    override: {
-      value: 'sys@h:4',
-      reason: 'the reader refuses anything that is not a member address as it prints (#1758), and a refusal '
-        + 'alone is not a read, so only another address gives an answer to compare',
+  [
+    ConfigKeys.cluster.role,
+    {
+      value: { backend: { 'minimum-members-before-up': 2 } },
+      reason:
+        'comment-only in reference.conf: the role names belong to the deployment, so no leaf under the root ' + 'could name one',
     },
-  }],
+  ],
+  [
+    ConfigKeys.cluster.splitBrainResolver.keepReferee.refereeAddress,
+    {
+      value: 'sys@h:3',
+      reason: "comment-only in reference.conf: the referee is one node's address, and no default could stand for one",
+      override: {
+        value: 'sys@h:4',
+        reason:
+          'the reader refuses anything that is not a member address as it prints (#1758), and a refusal '
+          + 'alone is not a read, so only another address gives an answer to compare',
+      },
+    },
+  ],
   [ConfigKeys.cluster.splitBrainResolver.keepReferee.downAllIfBelowQuorum, { value: 2, reason: COMMENT_ONLY }],
-  [ConfigKeys.cluster.splitBrainResolver.staticQuorum.quorumSize, {
-    value: 5,
-    reason: 'comment-only in reference.conf: the quorum is the size a deployment refuses to run below, '
-      + 'which no default can guess',
-  }],
-  [ConfigKeys.cluster.bootstrap.awaitReady, {
-    value: '30s',
-    reason: 'comment-only in reference.conf: unset selects the grace-aware computed default',
-  }],
-  [ConfigKeys.cluster.client.contactPoints, {
-    value: ['sys@10.0.0.1:2552'],
-    reason: 'comment-only in reference.conf: contact points are per-deployment, and [] is refused rather than '
-      + 'read as unset',
-  }],
+  [
+    ConfigKeys.cluster.splitBrainResolver.staticQuorum.quorumSize,
+    {
+      value: 5,
+      reason:
+        'comment-only in reference.conf: the quorum is the size a deployment refuses to run below, '
+        + 'which no default can guess',
+    },
+  ],
+  [
+    ConfigKeys.cluster.bootstrap.awaitReady,
+    {
+      value: '30s',
+      reason: 'comment-only in reference.conf: unset selects the grace-aware computed default',
+    },
+  ],
+  [
+    ConfigKeys.cluster.client.contactPoints,
+    {
+      value: ['sys@10.0.0.1:2552'],
+      reason:
+        'comment-only in reference.conf: contact points are per-deployment, and [] is refused rather than ' + 'read as unset',
+    },
+  ],
   // The TLS material is the deployment's own: no default path could stand for
   // a certificate (#1854).  Two different files, so the two values read apart.
-  [ConfigKeys.remote.tls.certFile, {
-    value: TLS_CERT_FILE,
-    reason: 'comment-only in reference.conf: the certificate is per deployment',
-    override: { value: TLS_CA_FILE, reason: 'another readable PEM file, so the read answers differently' },
-  }],
-  [ConfigKeys.remote.tls.keyFile, {
-    value: TLS_KEY_FILE,
-    reason: 'comment-only in reference.conf: the key is per deployment',
-    override: { value: TLS_CA_FILE, reason: 'another readable PEM file, so the read answers differently' },
-  }],
-  [ConfigKeys.remote.tls.caFile, {
-    value: TLS_CA_FILE,
-    reason: 'comment-only in reference.conf: the trust anchor is per deployment',
-    override: { value: TLS_CERT_FILE, reason: 'another readable PEM file, so the read answers differently' },
-  }],
+  [
+    ConfigKeys.remote.tls.certFile,
+    {
+      value: TLS_CERT_FILE,
+      reason: 'comment-only in reference.conf: the certificate is per deployment',
+      override: { value: TLS_CA_FILE, reason: 'another readable PEM file, so the read answers differently' },
+    },
+  ],
+  [
+    ConfigKeys.remote.tls.keyFile,
+    {
+      value: TLS_KEY_FILE,
+      reason: 'comment-only in reference.conf: the key is per deployment',
+      override: { value: TLS_CA_FILE, reason: 'another readable PEM file, so the read answers differently' },
+    },
+  ],
+  [
+    ConfigKeys.remote.tls.caFile,
+    {
+      value: TLS_CA_FILE,
+      reason: 'comment-only in reference.conf: the trust anchor is per deployment',
+      override: { value: TLS_CERT_FILE, reason: 'another readable PEM file, so the read answers differently' },
+    },
+  ],
   [ConfigKeys.remote.tls.serverName, { value: 'cluster.internal', reason: COMMENT_ONLY }],
   [ConfigKeys.remote.tls.requestClientCert, { value: true, reason: COMMENT_ONLY }],
   [ConfigKeys.remote.tls.rejectUnauthorized, { value: true, reason: COMMENT_ONLY }],
   [ConfigKeys.remote.tls.requirePeerIdentity, { value: true, reason: COMMENT_ONLY }],
-  [ConfigKeys.cluster.appVersion, {
-    value: '2.4.0',
-    reason: 'comment-only in reference.conf: unset states no version and puts nothing on the wire',
-  }],
+  [
+    ConfigKeys.cluster.appVersion,
+    {
+      value: '2.4.0',
+      reason: 'comment-only in reference.conf: unset states no version and puts nothing on the wire',
+    },
+  ],
   [ConfigKeys.remote.tcp.advertisedHost, { value: 'node-1.example', reason: ADVERTISED }],
   [ConfigKeys.remote.tcp.advertisedPort, { value: 2553, reason: ADVERTISED }],
   [ConfigKeys.remote.tcp.host, { value: '10.0.0.7', reason: BIND_PAIR }],
   [ConfigKeys.remote.tcp.port, { value: 2554, reason: BIND_PAIR }],
-  [ConfigKeys.remote.connectTimeout, {
-    value: '2s',
-    reason: 'comment-only in reference.conf: unset follows remote.handshake-timeout, and a shipped value would be '
-      + 'refused beside any lower handshake-timeout a deployment sets alone',
-  }],
+  [
+    ConfigKeys.remote.connectTimeout,
+    {
+      value: '2s',
+      reason:
+        'comment-only in reference.conf: unset follows remote.handshake-timeout, and a shipped value would be '
+        + 'refused beside any lower handshake-timeout a deployment sets alone',
+    },
+  ],
 ];
 
 /* ------------------------ actor-ts.distributed-data ------------------------ */
@@ -585,7 +630,8 @@ const discoveryReaders: readonly ReaderEntry[] = [
   },
 ];
 
-const DISCOVERY_LAYER = 'comment-only in reference.conf: a published value would occupy the config layer on every '
+const DISCOVERY_LAYER =
+  'comment-only in reference.conf: a published value would occupy the config layer on every '
   + 'node and shadow the environment variable beneath it';
 
 const discoveryUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
@@ -618,16 +664,20 @@ const coordinationReaders: readonly ReaderEntry[] = [
   },
 ];
 
-const LEASE_TIMING = 'deliberately comment-only: an unset ttl is what keeps "ttlMs is required" (#596) reachable, '
+const LEASE_TIMING =
+  'deliberately comment-only: an unset ttl is what keeps "ttlMs is required" (#596) reachable, '
   + 'and an unset renewal-interval is derived from the ttl';
 
 const coordinationUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
   ['actor-ts.coordination.lease.ttl', { value: '30s', reason: LEASE_TIMING }],
   ['actor-ts.coordination.lease.renewal-interval', { value: '10s', reason: LEASE_TIMING }],
-  [ConfigKeys.coordination.lease.kubernetes.namespace, {
-    value: 'leases',
-    reason: 'comment-only in reference.conf: unset reads the namespace from the service-account file',
-  }],
+  [
+    ConfigKeys.coordination.lease.kubernetes.namespace,
+    {
+      value: 'leases',
+      reason: 'comment-only in reference.conf: unset reads the namespace from the service-account file',
+    },
+  ],
 ];
 
 /* ------------------------- actor-ts.reliable-delivery ------------------------- */
@@ -665,16 +715,20 @@ const serializationReaders: readonly ReaderEntry[] = [
   },
 ];
 
-const BINDINGS_UNSET = 'comment-only in reference.conf: unset leaves JSON the fallback and binds nothing — '
-  + 'the class names are the application\'s own';
+const BINDINGS_UNSET =
+  'comment-only in reference.conf: unset leaves JSON the fallback and binds nothing — '
+  + "the class names are the application's own";
 
 const serializationUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
   [ConfigKeys.serialization.defaultSerializer, { value: 'cbor', reason: BINDINGS_UNSET }],
-  [ConfigKeys.serialization.bindings, {
-    value: { 'order-placed': 'cbor' },
-    reason: BINDINGS_UNSET,
-    override: { value: { 'order-placed': 'json' }, reason: 'the second value is another serializer name for the same class' },
-  }],
+  [
+    ConfigKeys.serialization.bindings,
+    {
+      value: { 'order-placed': 'cbor' },
+      reason: BINDINGS_UNSET,
+      override: { value: { 'order-placed': 'json' }, reason: 'the second value is another serializer name for the same class' },
+    },
+  ],
 ];
 
 /* ------------------------------ actor-ts.http ------------------------------ */
@@ -697,20 +751,30 @@ const httpReaders: readonly ReaderEntry[] = [
     suite: HTTP_SUITE,
     // The tls block is read only once it names a certificate or a key, so
     // `ca-file` and the two client-certificate switches need the pair beside them.
-    contexts: [{
-      name: 'tls',
-      overlay: {
-        [ConfigKeys.http.server.tls.certFile]: `${TLS_FIXTURES}/localhost-cert.pem`,
-        [ConfigKeys.http.server.tls.keyFile]: `${TLS_FIXTURES}/localhost-key.pem`,
+    contexts: [
+      {
+        name: 'tls',
+        overlay: {
+          [ConfigKeys.http.server.tls.certFile]: `${TLS_FIXTURES}/localhost-cert.pem`,
+          [ConfigKeys.http.server.tls.keyFile]: `${TLS_FIXTURES}/localhost-key.pem`,
+        },
       },
-    }],
+    ],
   },
   { name: 'readHttpClientOptionsFromConfig', read: readHttpClientOptionsFromConfig, suite: HTTP_SUITE },
   { name: 'readCorsOptionsFromConfig', read: readCorsOptionsFromConfig, suite: HTTP_SUITE },
   { name: 'readHstsOptionsFromConfig', read: readHstsOptionsFromConfig, suite: HTTP_SUITE },
   { name: 'readRequestTimeoutOptionsFromConfig', read: readRequestTimeoutOptionsFromConfig, suite: HTTP_SUITE },
-  { name: 'readJwtAuthOptionsFromConfig', read: readJwtAuthOptionsFromConfig, suite: 'tests/unit/http/middleware/JwtAuthConfig.test.ts' },
-  { name: 'readStreamedBodyOptionsFromConfig', read: readStreamedBodyOptionsFromConfig, suite: 'tests/unit/http/StreamedBody.test.ts' },
+  {
+    name: 'readJwtAuthOptionsFromConfig',
+    read: readJwtAuthOptionsFromConfig,
+    suite: 'tests/unit/http/middleware/JwtAuthConfig.test.ts',
+  },
+  {
+    name: 'readStreamedBodyOptionsFromConfig',
+    read: readStreamedBodyOptionsFromConfig,
+    suite: 'tests/unit/http/StreamedBody.test.ts',
+  },
   {
     name: 'readWebsocketPolicyOptionsFromConfig',
     read: readWebsocketPolicyOptionsFromConfig,
@@ -720,16 +784,19 @@ const httpReaders: readonly ReaderEntry[] = [
 
 const PLAIN_HTTP = 'comment-only in reference.conf: a block naming no certificate serves plain HTTP';
 const CORS_OFF = 'comment-only in reference.conf: unset leaves the CORS policy to code';
-const JWT_UNSET = 'comment-only in reference.conf: no default exists — algorithms and key material are the '
+const JWT_UNSET =
+  'comment-only in reference.conf: no default exists — algorithms and key material are the '
   + "application's to name, and the key material belongs in the secrets file";
-const JWT_ENTRIES = 'every entry of the list must be an object with the fields an entry takes, and the inferred '
+const JWT_ENTRIES =
+  'every entry of the list must be an object with the fields an entry takes, and the inferred '
   + 'second value appends a bare word the reader refuses, so the second value is another entry';
 
 /** A `*-file` leaf changes to another real PEM file, since a path to nothing is refused rather than read. */
 function anotherPemFile(name: string): PerturbationOverride {
   return {
     value: `${TLS_FIXTURES}/${name}`,
-    reason: 'the reader opens the file it is given and refuses a path to nothing, so the second value is '
+    reason:
+      'the reader opens the file it is given and refuses a path to nothing, so the second value is '
       + 'another fixture rather than the first one suffixed',
   };
 }
@@ -739,21 +806,30 @@ const httpUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> =
   [ConfigKeys.http.server.maxConnections, { value: 100, reason: COMMENT_ONLY }],
   [ConfigKeys.http.server.maxContentLength, { value: '2M', reason: COMMENT_ONLY }],
   [ConfigKeys.http.server.maxHeaderBytes, { value: '16K', reason: COMMENT_ONLY }],
-  [ConfigKeys.http.server.tls.certFile, {
-    value: `${TLS_FIXTURES}/localhost-cert.pem`,
-    reason: PLAIN_HTTP,
-    override: anotherPemFile('test-ca.pem'),
-  }],
-  [ConfigKeys.http.server.tls.keyFile, {
-    value: `${TLS_FIXTURES}/localhost-key.pem`,
-    reason: PLAIN_HTTP,
-    override: anotherPemFile('localhost-cert.pem'),
-  }],
-  [ConfigKeys.http.server.tls.caFile, {
-    value: `${TLS_FIXTURES}/test-ca.pem`,
-    reason: PLAIN_HTTP,
-    override: anotherPemFile('localhost-cert.pem'),
-  }],
+  [
+    ConfigKeys.http.server.tls.certFile,
+    {
+      value: `${TLS_FIXTURES}/localhost-cert.pem`,
+      reason: PLAIN_HTTP,
+      override: anotherPemFile('test-ca.pem'),
+    },
+  ],
+  [
+    ConfigKeys.http.server.tls.keyFile,
+    {
+      value: `${TLS_FIXTURES}/localhost-key.pem`,
+      reason: PLAIN_HTTP,
+      override: anotherPemFile('localhost-cert.pem'),
+    },
+  ],
+  [
+    ConfigKeys.http.server.tls.caFile,
+    {
+      value: `${TLS_FIXTURES}/test-ca.pem`,
+      reason: PLAIN_HTTP,
+      override: anotherPemFile('localhost-cert.pem'),
+    },
+  ],
   [ConfigKeys.http.server.tls.requestClientCert, { value: true, reason: PLAIN_HTTP }],
   [ConfigKeys.http.server.tls.rejectUnauthorized, { value: false, reason: PLAIN_HTTP }],
   [ConfigKeys.http.cors.origins, { value: ['https://app.example'], reason: CORS_OFF }],
@@ -764,19 +840,25 @@ const httpUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> =
   [ConfigKeys.http.jwt.issuer, { value: 'https://auth.example/', reason: JWT_UNSET }],
   [ConfigKeys.http.jwt.audience, { value: 'orders-api', reason: JWT_UNSET }],
   [ConfigKeys.http.jwt.jwksUrl, { value: 'https://auth.example/jwks', reason: JWT_UNSET }],
-  [ConfigKeys.http.jwt.secrets, {
-    value: [{ 'key-id': 'main', secret: 's'.repeat(32) }],
-    reason: JWT_UNSET,
-    override: { value: [{ 'key-id': 'next', secret: 't'.repeat(32) }], reason: JWT_ENTRIES },
-  }],
-  [ConfigKeys.http.jwt.publicKeys, {
-    value: [{ 'key-id': 'rsa-1', algorithm: 'RS256', key: '-----BEGIN PUBLIC KEY-----AAAA-----END PUBLIC KEY-----' }],
-    reason: JWT_UNSET,
-    override: {
-      value: [{ 'key-id': 'rsa-2', algorithm: 'RS256', key: '-----BEGIN PUBLIC KEY-----BBBB-----END PUBLIC KEY-----' }],
-      reason: JWT_ENTRIES,
+  [
+    ConfigKeys.http.jwt.secrets,
+    {
+      value: [{ 'key-id': 'main', secret: 's'.repeat(32) }],
+      reason: JWT_UNSET,
+      override: { value: [{ 'key-id': 'next', secret: 't'.repeat(32) }], reason: JWT_ENTRIES },
     },
-  }],
+  ],
+  [
+    ConfigKeys.http.jwt.publicKeys,
+    {
+      value: [{ 'key-id': 'rsa-1', algorithm: 'RS256', key: '-----BEGIN PUBLIC KEY-----AAAA-----END PUBLIC KEY-----' }],
+      reason: JWT_UNSET,
+      override: {
+        value: [{ 'key-id': 'rsa-2', algorithm: 'RS256', key: '-----BEGIN PUBLIC KEY-----BBBB-----END PUBLIC KEY-----' }],
+        reason: JWT_ENTRIES,
+      },
+    },
+  ],
   [ConfigKeys.http.websocket.maxConnections, { value: 10, reason: COMMENT_ONLY }],
   [ConfigKeys.http.websocket.connectionMailboxCapacity, { value: 3, reason: COMMENT_ONLY }],
   [ConfigKeys.http.websocket.connectionMailboxOverflow, { value: 'drop-new', reason: COMMENT_ONLY }],
@@ -793,11 +875,14 @@ const circuitBreakerReaders: readonly ReaderEntry[] = [
 ];
 
 const circuitBreakerUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
-  [ConfigKeys.circuitBreaker.default.callTimeout, {
-    value: '3s',
-    reason: 'comment-only in reference.conf: omitting it is what disables the per-call deadline, and the '
-      + 'validator refuses 0',
-  }],
+  [
+    ConfigKeys.circuitBreaker.default.callTimeout,
+    {
+      value: '3s',
+      reason:
+        'comment-only in reference.conf: omitting it is what disables the per-call deadline, and the ' + 'validator refuses 0',
+    },
+  ],
 ];
 
 /* --------------------------- actor-ts.projection --------------------------- */
@@ -841,10 +926,13 @@ const cacheReaders: readonly ReaderEntry[] = [
 ];
 
 const cacheUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
-  [ConfigKeys.cache.inMemoryOptions.prefixQuotas, {
-    value: { 'rsp:': 7000 },
-    reason: 'comment-only in reference.conf: unset is one undivided map, and the prefixes are the application\'s own',
-  }],
+  [
+    ConfigKeys.cache.inMemoryOptions.prefixQuotas,
+    {
+      value: { 'rsp:': 7000 },
+      reason: "comment-only in reference.conf: unset is one undivided map, and the prefixes are the application's own",
+    },
+  ],
   [ConfigKeys.cache.redisOptions.host, { value: 'cache.local', reason: COMMENT_ONLY }],
   [ConfigKeys.cache.redisOptions.port, { value: 6380, reason: COMMENT_ONLY }],
 ];
@@ -889,16 +977,24 @@ const tracingReaders: readonly ReaderEntry[] = [
 ];
 
 const tracingUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
-  [ConfigKeys.tracing.tracerVersion, {
-    value: '2.4.0',
-    reason: 'comment-only in reference.conf: unset passes no version to getTracer, and no default could stand '
-      + 'for the version of whatever is being traced',
-  }],
-  [ConfigKeys.tracing.loggerVersion, {
-    value: '2.4.0',
-    reason: 'comment-only in reference.conf: unset passes no version to getLogger, and no default could stand '
-      + 'for the version of whatever is logging',
-  }],
+  [
+    ConfigKeys.tracing.tracerVersion,
+    {
+      value: '2.4.0',
+      reason:
+        'comment-only in reference.conf: unset passes no version to getTracer, and no default could stand '
+        + 'for the version of whatever is being traced',
+    },
+  ],
+  [
+    ConfigKeys.tracing.loggerVersion,
+    {
+      value: '2.4.0',
+      reason:
+        'comment-only in reference.conf: unset passes no version to getLogger, and no default could stand '
+        + 'for the version of whatever is logging',
+    },
+  ],
 ];
 
 /* --------------------------- actor-ts.persistence --------------------------- */
@@ -918,32 +1014,132 @@ const persistenceReaders: readonly ReaderEntry[] = [
     read: (config) => readInMemorySnapshotStoreOptionsFromConfig(config),
     suite: PERSISTENCE_SUITE,
   },
-  { name: 'readSqliteJournalOptionsFromConfig', read: (config) => readSqliteJournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readSqliteSnapshotStoreOptionsFromConfig', read: (config) => readSqliteSnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readSqliteDurableStateStoreOptionsFromConfig', read: (config) => readSqliteDurableStateStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readPostgresJournalOptionsFromConfig', read: (config) => readPostgresJournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readPostgresSnapshotStoreOptionsFromConfig', read: (config) => readPostgresSnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readPostgresDurableStateStoreOptionsFromConfig', read: (config) => readPostgresDurableStateStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMariaDbJournalOptionsFromConfig', read: (config) => readMariaDbJournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMariaDbSnapshotStoreOptionsFromConfig', read: (config) => readMariaDbSnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMariaDbDurableStateStoreOptionsFromConfig', read: (config) => readMariaDbDurableStateStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMsSqlJournalOptionsFromConfig', read: (config) => readMsSqlJournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMsSqlSnapshotStoreOptionsFromConfig', read: (config) => readMsSqlSnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMsSqlDurableStateStoreOptionsFromConfig', read: (config) => readMsSqlDurableStateStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readLibSqlJournalOptionsFromConfig', read: (config) => readLibSqlJournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readLibSqlSnapshotStoreOptionsFromConfig', read: (config) => readLibSqlSnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readLibSqlDurableStateStoreOptionsFromConfig', read: (config) => readLibSqlDurableStateStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
+  {
+    name: 'readSqliteJournalOptionsFromConfig',
+    read: (config) => readSqliteJournalOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readSqliteSnapshotStoreOptionsFromConfig',
+    read: (config) => readSqliteSnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readSqliteDurableStateStoreOptionsFromConfig',
+    read: (config) => readSqliteDurableStateStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readPostgresJournalOptionsFromConfig',
+    read: (config) => readPostgresJournalOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readPostgresSnapshotStoreOptionsFromConfig',
+    read: (config) => readPostgresSnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readPostgresDurableStateStoreOptionsFromConfig',
+    read: (config) => readPostgresDurableStateStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMariaDbJournalOptionsFromConfig',
+    read: (config) => readMariaDbJournalOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMariaDbSnapshotStoreOptionsFromConfig',
+    read: (config) => readMariaDbSnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMariaDbDurableStateStoreOptionsFromConfig',
+    read: (config) => readMariaDbDurableStateStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMsSqlJournalOptionsFromConfig',
+    read: (config) => readMsSqlJournalOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMsSqlSnapshotStoreOptionsFromConfig',
+    read: (config) => readMsSqlSnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMsSqlDurableStateStoreOptionsFromConfig',
+    read: (config) => readMsSqlDurableStateStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readLibSqlJournalOptionsFromConfig',
+    read: (config) => readLibSqlJournalOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readLibSqlSnapshotStoreOptionsFromConfig',
+    read: (config) => readLibSqlSnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readLibSqlDurableStateStoreOptionsFromConfig',
+    read: (config) => readLibSqlDurableStateStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
   { name: 'readD1JournalOptionsFromConfig', read: (config) => readD1JournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readD1SnapshotStoreOptionsFromConfig', read: (config) => readD1SnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readD1DurableStateStoreOptionsFromConfig', read: (config) => readD1DurableStateStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMongoJournalOptionsFromConfig', read: (config) => readMongoJournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMongoSnapshotStoreOptionsFromConfig', read: (config) => readMongoSnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readMongoDurableStateStoreOptionsFromConfig', read: (config) => readMongoDurableStateStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readDynamoDbJournalOptionsFromConfig', read: (config) => readDynamoDbJournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readDynamoDbSnapshotStoreOptionsFromConfig', read: (config) => readDynamoDbSnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readDynamoDbDurableStateStoreOptionsFromConfig', read: (config) => readDynamoDbDurableStateStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readCassandraJournalOptionsFromConfig', read: (config) => readCassandraJournalOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
-  { name: 'readCassandraSnapshotStoreOptionsFromConfig', read: (config) => readCassandraSnapshotStoreOptionsFromConfig(config), suite: PERSISTENCE_SUITE },
+  {
+    name: 'readD1SnapshotStoreOptionsFromConfig',
+    read: (config) => readD1SnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readD1DurableStateStoreOptionsFromConfig',
+    read: (config) => readD1DurableStateStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMongoJournalOptionsFromConfig',
+    read: (config) => readMongoJournalOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMongoSnapshotStoreOptionsFromConfig',
+    read: (config) => readMongoSnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readMongoDurableStateStoreOptionsFromConfig',
+    read: (config) => readMongoDurableStateStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readDynamoDbJournalOptionsFromConfig',
+    read: (config) => readDynamoDbJournalOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readDynamoDbSnapshotStoreOptionsFromConfig',
+    read: (config) => readDynamoDbSnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readDynamoDbDurableStateStoreOptionsFromConfig',
+    read: (config) => readDynamoDbDurableStateStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readCassandraJournalOptionsFromConfig',
+    read: (config) => readCassandraJournalOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
+  {
+    name: 'readCassandraSnapshotStoreOptionsFromConfig',
+    read: (config) => readCassandraSnapshotStoreOptionsFromConfig(config),
+    suite: PERSISTENCE_SUITE,
+  },
   {
     name: 'readObjectStoragePluginOptionsFromConfig',
     read: readObjectStoragePluginOptionsFromConfig,
@@ -958,15 +1154,19 @@ const persistenceReaders: readonly ReaderEntry[] = [
   },
 ];
 
-const TAGS_TABLE = 'comment-only in reference.conf: unset derives the name from the events table '
-  + '(<events-table>_tags)';
-const POOL_DEFAULT = 'comment-only in reference.conf: unset keeps the driver\'s own default';
+const TAGS_TABLE = 'comment-only in reference.conf: unset derives the name from the events table ' + '(<events-table>_tags)';
+const POOL_DEFAULT = "comment-only in reference.conf: unset keeps the driver's own default";
 const DRIVER_CONSISTENCY = 'comment-only in reference.conf: unset leaves the consistency level to the driver';
-const PROVISIONED_PAIR = 'comment-only in reference.conf: published, the pair would be refused under the default '
-  + 'billing mode, pay-per-request';
+const PROVISIONED_PAIR =
+  'comment-only in reference.conf: published, the pair would be refused under the default ' + 'billing mode, pay-per-request';
 
 /** The pool leaves every relational backend documents, and the one each adds. */
-const POOL_LEAVES = [['ca-file', '/etc/ssl/db-ca.pem'], ['connect-timeout', '7s'], ['idle-timeout', '45s'], ['max-pool-size', 7]] as const;
+const POOL_LEAVES = [
+  ['ca-file', '/etc/ssl/db-ca.pem'],
+  ['connect-timeout', '7s'],
+  ['idle-timeout', '45s'],
+  ['max-pool-size', 7],
+] as const;
 const POOL_EXTRAS = { postgres: [], mariadb: [['acquire-timeout', '9s']], mssql: [['request-timeout', '11s']] } as const;
 /**
  * The MongoDB client leaves every block documents.  `ca-file` is a path the
@@ -980,7 +1180,8 @@ const MONGO_CLIENT_LEAVES = [
   ['min-pool-size', 2],
   ['server-selection-timeout', '9s'],
 ] as const;
-const SDK_RESOLUTION = 'comment-only in reference.conf: unset leaves the AWS SDK its own resolution (an AWS_* '
+const SDK_RESOLUTION =
+  'comment-only in reference.conf: unset leaves the AWS SDK its own resolution (an AWS_* '
   + 'environment variable, then the shared config file, then its default), which a shipped value would overrule';
 /** The DynamoDB client leaves every block documents, `retry-mode` aside: an enum, it needs a second member. */
 const DYNAMODB_CLIENT_LEAVES = [
@@ -990,27 +1191,38 @@ const DYNAMODB_CLIENT_LEAVES = [
 ] as const;
 
 const persistenceUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
-  ...(['postgres', 'mariadb', 'mssql', 'libsql', 'cloudflare-d1'] as const).map((backend) =>
-    [`actor-ts.persistence.journal.${backend}.tags-table`, { value: 'event_tags', reason: TAGS_TABLE }] as const),
+  ...(['postgres', 'mariadb', 'mssql', 'libsql', 'cloudflare-d1'] as const).map(
+    (backend) => [`actor-ts.persistence.journal.${backend}.tags-table`, { value: 'event_tags', reason: TAGS_TABLE }] as const,
+  ),
   ...(['journal', 'snapshot-store', 'durable-state'] as const).flatMap((store) =>
     (['postgres', 'mariadb', 'mssql'] as const).flatMap((backend) =>
-      [...POOL_LEAVES, ...POOL_EXTRAS[backend]].map(([leaf, value]) =>
-        [`actor-ts.persistence.${store}.${backend}.${leaf}`, { value, reason: POOL_DEFAULT }] as const))),
+      [...POOL_LEAVES, ...POOL_EXTRAS[backend]].map(
+        ([leaf, value]) => [`actor-ts.persistence.${store}.${backend}.${leaf}`, { value, reason: POOL_DEFAULT }] as const,
+      ),
+    ),
+  ),
   ...(['journal', 'snapshot-store', 'durable-state'] as const).flatMap((store) =>
-    MONGO_CLIENT_LEAVES.map(([leaf, value]) =>
-      [`actor-ts.persistence.${store}.mongodb.${leaf}`, { value, reason: POOL_DEFAULT }] as const)),
+    MONGO_CLIENT_LEAVES.map(
+      ([leaf, value]) => [`actor-ts.persistence.${store}.mongodb.${leaf}`, { value, reason: POOL_DEFAULT }] as const,
+    ),
+  ),
   ...(['journal', 'snapshot-store', 'durable-state'] as const).flatMap((store) => [
-    ...DYNAMODB_CLIENT_LEAVES.map(([leaf, value, reason]) =>
-      [`actor-ts.persistence.${store}.dynamodb.${leaf}`, { value, reason }] as const),
-    [`actor-ts.persistence.${store}.dynamodb.retry-mode`, {
-      value: 'standard',
-      reason: SDK_RESOLUTION,
-      override: {
-        value: 'adaptive',
-        reason: 'the reader refuses any word outside standard | adaptive, and a refusal alone is not a read, '
-          + 'so only the other mode gives an answer to compare',
+    ...DYNAMODB_CLIENT_LEAVES.map(
+      ([leaf, value, reason]) => [`actor-ts.persistence.${store}.dynamodb.${leaf}`, { value, reason }] as const,
+    ),
+    [
+      `actor-ts.persistence.${store}.dynamodb.retry-mode`,
+      {
+        value: 'standard',
+        reason: SDK_RESOLUTION,
+        override: {
+          value: 'adaptive',
+          reason:
+            'the reader refuses any word outside standard | adaptive, and a refusal alone is not a read, '
+            + 'so only the other mode gives an answer to compare',
+        },
       },
-    }] as const,
+    ] as const,
   ]),
   [ConfigKeys.persistence.journal.cassandra.consistency, { value: 6, reason: DRIVER_CONSISTENCY }],
   [ConfigKeys.persistence.journal.cassandra.serialConsistency, { value: 9, reason: DRIVER_CONSISTENCY }],
@@ -1025,15 +1237,24 @@ const persistenceUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedL
   // read. DeadKeyGateGuidance shows those two would be enough; nobody has
   // written them.
   ...(['journal', 'snapshot-store', 'durable-state'] as const).flatMap((store) =>
-    (['read-capacity-units', 'write-capacity-units'] as const).map((leaf) =>
-      [`actor-ts.persistence.${store}.dynamodb.provisioned-throughput.${leaf}`, {
-        value: 7,
-        reason: PROVISIONED_PAIR,
-      }] as const)),
-  [ConfigKeys.persistence.snapshotStore.objectStorage.compressionLevel, {
-    value: 3,
-    reason: 'comment-only in reference.conf: unset keeps the algorithm\'s own default level',
-  }],
+    (['read-capacity-units', 'write-capacity-units'] as const).map(
+      (leaf) =>
+        [
+          `actor-ts.persistence.${store}.dynamodb.provisioned-throughput.${leaf}`,
+          {
+            value: 7,
+            reason: PROVISIONED_PAIR,
+          },
+        ] as const,
+    ),
+  ),
+  [
+    ConfigKeys.persistence.snapshotStore.objectStorage.compressionLevel,
+    {
+      value: 3,
+      reason: "comment-only in reference.conf: unset keeps the algorithm's own default level",
+    },
+  ],
 ];
 
 /* ---------------------- actor-ts.sharding / sharded-daemon-process ---------------------- */
@@ -1114,11 +1335,15 @@ const coordinatedStartupReaders: readonly ReaderEntry[] = [
  * answer of its own.
  */
 const coordinatedStartupUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
-  [ConfigKeys.coordinatedStartup.phases, {
-    value: { 'persistence-start': { timeout: '7s' } },
-    reason: 'comment-only in reference.conf: its children are named after the phases a deployment retimes or adds, '
-      + 'so there is no fixed set of leaves to publish',
-  }],
+  [
+    ConfigKeys.coordinatedStartup.phases,
+    {
+      value: { 'persistence-start': { timeout: '7s' } },
+      reason:
+        'comment-only in reference.conf: its children are named after the phases a deployment retimes or adds, '
+        + 'so there is no fixed set of leaves to publish',
+    },
+  ],
 ];
 
 /* ------------------------ actor-ts.coordinated-shutdown ------------------------ */
@@ -1284,13 +1509,15 @@ const brokerReaders: readonly ReaderEntry[] = [
     suite: BROKER_SUITE,
     // A consumer group is read whole and needs both names, so its leaves are
     // only read beside each other.
-    contexts: [{
-      name: 'consumer-group',
-      overlay: {
-        [ConfigKeys.io.broker.redisStreams.consumerGroup.group]: 'orders',
-        [ConfigKeys.io.broker.redisStreams.consumerGroup.consumer]: 'worker-1',
+    contexts: [
+      {
+        name: 'consumer-group',
+        overlay: {
+          [ConfigKeys.io.broker.redisStreams.consumerGroup.group]: 'orders',
+          [ConfigKeys.io.broker.redisStreams.consumerGroup.consumer]: 'worker-1',
+        },
       },
-    }],
+    ],
   },
   { name: 'readSseOptionsFromConfig', read: (config) => readSseOptionsFromConfig(config), suite: BROKER_SUITE },
   {
@@ -1320,8 +1547,10 @@ const brokerReaders: readonly ReaderEntry[] = [
 function brokerLeaves(
   ...leaves: ReadonlyArray<readonly [string, ConfigValue] | readonly [string, ConfigValue, PerturbationOverride]>
 ): Array<readonly [string, UnpublishedLeaf]> {
-  return leaves.map(([leaf, value, override]) =>
-    [leaf, { value, reason: BROKER_BLOCK, ...(override === undefined ? {} : { override }) }] as const);
+  return leaves.map(
+    ([leaf, value, override]) =>
+      [leaf, { value, reason: BROKER_BLOCK, ...(override === undefined ? {} : { override }) }] as const,
+  );
 }
 
 /*
@@ -1410,10 +1639,14 @@ const brokerUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]>
     [ConfigKeys.io.broker.jetstream.consumer.durable, 'order-processor'],
     [ConfigKeys.io.broker.jetstream.consumer.mode, 'pull'],
     [ConfigKeys.io.broker.jetstream.consumer.deliverPolicy.root, 'last'],
-    [ConfigKeys.io.broker.jetstream.consumer.deliverPolicy.kind, 'by-start-sequence', {
-      value: 'by-start-time',
-      reason: 'the reader refuses any kind but the two object arms, so only the other arm gives an answer to compare',
-    }],
+    [
+      ConfigKeys.io.broker.jetstream.consumer.deliverPolicy.kind,
+      'by-start-sequence',
+      {
+        value: 'by-start-time',
+        reason: 'the reader refuses any kind but the two object arms, so only the other arm gives an answer to compare',
+      },
+    ],
     [ConfigKeys.io.broker.jetstream.consumer.deliverPolicy.startSeq, 4242],
     [ConfigKeys.io.broker.jetstream.consumer.deliverPolicy.startTime, 1_767_225_600_000],
     [ConfigKeys.io.broker.jetstream.consumer.ackPolicy, 'explicit'],
@@ -1593,7 +1826,10 @@ export const CONFIG_READER_REGISTRY: readonly ReaderEntry[] = [
  * be added without deciding whether the gate runs it.
  */
 export const READERS_OUTSIDE_THE_REGISTRY: ReadonlyMap<string, string> = new Map([
-  ['readFramingFromConfig', 'the shared framing reader the tcp and tcp-server readers hand their own framing keys; those two are entries'],
+  [
+    'readFramingFromConfig',
+    'the shared framing reader the tcp and tcp-server readers hand their own framing keys; those two are entries',
+  ],
   ['isSinkEnabled', 'the shared helper each per-sink is…SinkEnabled calls with its own block root; those nine are entries'],
 ]);
 

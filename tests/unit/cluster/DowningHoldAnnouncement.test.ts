@@ -32,16 +32,8 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
-import {
-  MemberDown,
-  MemberRemoved,
-  MemberUnreachable,
-  type ClusterEvent,
-} from '../../../src/cluster/ClusterEvents.js';
-import type {
-  DowningProvider,
-  SplitBrainResolverOptionsType,
-} from '../../../src/cluster/downing/index.js';
+import { MemberDown, MemberRemoved, MemberUnreachable, type ClusterEvent } from '../../../src/cluster/ClusterEvents.js';
+import type { DowningProvider, SplitBrainResolverOptionsType } from '../../../src/cluster/downing/index.js';
 import type { FailureDetectorLike } from '../../../src/cluster/FailureDetector.js';
 import type { Member } from '../../../src/cluster/Member.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
@@ -114,11 +106,7 @@ type MemberRemovedAnnouncement = { readonly kind: 'member-removed'; readonly mem
 /** Everything else a subscriber is told — real, and none of it this file's subject. */
 type OtherAnnouncement = { readonly kind: 'other'; readonly event: ClusterEvent };
 
-type Announcement =
-  | MemberUnreachableAnnouncement
-  | MemberDownAnnouncement
-  | MemberRemovedAnnouncement
-  | OtherAnnouncement;
+type Announcement = MemberUnreachableAnnouncement | MemberDownAnnouncement | MemberRemovedAnnouncement | OtherAnnouncement;
 
 /**
  * Restate one cluster event as a `kind`-tagged variant, so the recorder below
@@ -164,10 +152,7 @@ class DowningAnnouncementRecorder {
     // context every case is read against.
     this.announced.push(event);
     match(announcementOf(event))
-      .with(
-        { kind: 'member-unreachable' },
-        (announcement) => this.onMemberUnreachable(announcement),
-      )
+      .with({ kind: 'member-unreachable' }, (announcement) => this.onMemberUnreachable(announcement))
       .with({ kind: 'member-down' }, (announcement) => this.onMemberDown(announcement))
       .with({ kind: 'member-removed' }, (announcement) => this.onMemberRemoved(announcement))
       .with({ kind: 'other' }, (announcement) => this.onOther(announcement))
@@ -214,12 +199,13 @@ class DowningAnnouncementRecorder {
  * its sample, not by waiting for them.
  */
 async function startNode(
-  systemName: string, port: number, downing?: DowningProvider, failureDetectorAutoDown = false,
+  systemName: string,
+  port: number,
+  downing?: DowningProvider,
+  failureDetectorAutoDown = false,
 ): Promise<NodeHandle> {
   const address = new NodeAddress(systemName, SELF_HOST, port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(systemName, systemOptions);
   let clusterOptions = ClusterOptions.create()
     .withHost(address.host)
@@ -240,8 +226,7 @@ async function startNode(
   return { system, cluster, address };
 }
 
-const peerAddress = (systemName: string, port: number): NodeAddress =>
-  new NodeAddress(systemName, PEER_HOST, port);
+const peerAddress = (systemName: string, port: number): NodeAddress => new NodeAddress(systemName, PEER_HOST, port);
 
 /**
  * Merge a peer's own record, as its gossip would carry it.  `from` is the peer
@@ -250,7 +235,10 @@ const peerAddress = (systemName: string, port: number): NodeAddress =>
  */
 function gossipSelfRecord(cluster: Cluster, peer: NodeAddress, status: MemberStatus): void {
   internals(cluster).mergeMember(peer, 'up', {
-    address: peer.toJSON(), status, version: Date.now(), roles: [],
+    address: peer.toJSON(),
+    status,
+    version: Date.now(),
+    roles: [],
   });
 }
 
@@ -273,7 +261,12 @@ function lastHeardFrom(cluster: Cluster, peer: NodeAddress, agoMs: number): void
  */
 function recordFrom(cluster: Cluster): DowningAnnouncementRecorder {
   const recorder = new DowningAnnouncementRecorder();
-  cluster.subscribe((event) => { recorder.record(event); }, { replayMode: 'snapshot' });
+  cluster.subscribe(
+    (event) => {
+      recorder.record(event);
+    },
+    { replayMode: 'snapshot' },
+  );
   recorder.reset();
   return recorder;
 }
@@ -281,15 +274,22 @@ function recordFrom(cluster: Cluster): DowningAnnouncementRecorder {
 const statusOf = (cluster: Cluster, peer: NodeAddress): MemberStatus | undefined =>
   internals(cluster).members.get(peer.toString())?.status;
 
-const addressesOf = (members: ReadonlyArray<Member>): ReadonlyArray<string> =>
-  members.map((member) => member.address.toString());
+const addressesOf = (members: ReadonlyArray<Member>): ReadonlyArray<string> => members.map((member) => member.address.toString());
 
 let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });

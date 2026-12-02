@@ -11,11 +11,7 @@ import {
   DEFAULT_PRODUCER_IDLE_TTL_MS,
 } from './ConsumerControllerOptions.js';
 import type { ConsumerControllerOptions, ConsumerControllerOptionsType } from './ConsumerControllerOptions.js';
-import {
-  DEDUPLICATION_REPORT_INTERVAL_MS,
-  MAX_DELIVERY_IDENTIFIER_LENGTH,
-  UNHANDLED_REPORT_INTERVAL_MS,
-} from './Constants.js';
+import { DEDUPLICATION_REPORT_INTERVAL_MS, MAX_DELIVERY_IDENTIFIER_LENGTH, UNHANDLED_REPORT_INTERVAL_MS } from './Constants.js';
 
 type DeduplicationState = {
   /**
@@ -165,8 +161,7 @@ export class ConsumerController<T> extends Actor<Delivery<T>> {
     this.maxProducers = resolvedOptions.maxProducers ?? DEFAULT_MAX_PRODUCERS;
     this.producerIdleTtlMs = resolvedOptions.producerIdleTtlMs ?? DEFAULT_PRODUCER_IDLE_TTL_MS;
     this.maxOutOfOrder = resolvedOptions.maxOutOfOrder ?? DEFAULT_MAX_OUT_OF_ORDER;
-    this.maxIncarnationsPerProducer = resolvedOptions.maxIncarnationsPerProducer
-      ?? DEFAULT_MAX_INCARNATIONS_PER_PRODUCER;
+    this.maxIncarnationsPerProducer = resolvedOptions.maxIncarnationsPerProducer ?? DEFAULT_MAX_INCARNATIONS_PER_PRODUCER;
   }
 
   /**
@@ -219,10 +214,8 @@ export class ConsumerController<T> extends Actor<Delivery<T>> {
    */
   override preStart(): void {
     if (!Number.isFinite(this.producerIdleTtlMs)) return;
-    this.idleSweepTimer = this.system.scheduler.scheduleAtFixedRateFunction(
-      this.producerIdleTtlMs,
-      this.producerIdleTtlMs,
-      () => this.sweepIdleProducers(),
+    this.idleSweepTimer = this.system.scheduler.scheduleAtFixedRateFunction(this.producerIdleTtlMs, this.producerIdleTtlMs, () =>
+      this.sweepIdleProducers(),
     );
   }
 
@@ -310,8 +303,8 @@ export class ConsumerController<T> extends Actor<Delivery<T>> {
     this.unhandledSinceReport = 0;
     this.log.warn(
       `consumer declined ${count} message${count === 1 ? ' that was' : 's that were'} not a delivery — `
-      + 'each one is a dead letter now, and the deduplication state and the handler are untouched.  '
-      + 'A sender may speak a newer delivery protocol than this consumer',
+        + 'each one is a dead letter now, and the deduplication state and the handler are untouched.  '
+        + 'A sender may speak a newer delivery protocol than this consumer',
     );
   }
 
@@ -419,9 +412,7 @@ export class ConsumerController<T> extends Actor<Delivery<T>> {
   }
 
   private isIdentifier(value: string): boolean {
-    return typeof value === 'string'
-      && value.length > 0
-      && value.length <= MAX_DELIVERY_IDENTIFIER_LENGTH;
+    return typeof value === 'string' && value.length > 0 && value.length <= MAX_DELIVERY_IDENTIFIER_LENGTH;
   }
 
   private deadLetter(message: Delivery<T>): void {
@@ -586,9 +577,9 @@ export class ConsumerController<T> extends Actor<Delivery<T>> {
     this.refusedIncarnationsSinceReport = 0;
     this.log.warn(
       `consumer refused ${count} deliver${count === 1 ? 'y' : 'ies'} under one producer incarnation too many `
-      + `(maxIncarnationsPerProducer=${this.maxIncarnationsPerProducer}); each is a dead letter, unhandled and `
-      + 'unacknowledged, and is admitted on retransmit once a held incarnation has gone quiet for '
-      + `producerIdleTtlMs=${this.producerIdleTtlMs}`,
+        + `(maxIncarnationsPerProducer=${this.maxIncarnationsPerProducer}); each is a dead letter, unhandled and `
+        + 'unacknowledged, and is admitted on retransmit once a held incarnation has gone quiet for '
+        + `producerIdleTtlMs=${this.producerIdleTtlMs}`,
     );
   }
 
@@ -634,9 +625,9 @@ export class ConsumerController<T> extends Actor<Delivery<T>> {
     this.lastEvictionReportAtMs = now;
     this.log.warn(
       `consumer evicted ${this.evictedSinceReport} least-recently-used producer dedup `
-      + `entr${this.evictedSinceReport === 1 ? 'y' : 'ies'} (maxProducers=${this.maxProducers}) — `
-      + 'each one loses duplicate suppression for that producer, so a later retransmit '
-      + 'from it runs the handler again',
+        + `entr${this.evictedSinceReport === 1 ? 'y' : 'ies'} (maxProducers=${this.maxProducers}) — `
+        + 'each one loses duplicate suppression for that producer, so a later retransmit '
+        + 'from it runs the handler again',
     );
     this.evictedSinceReport = 0;
   }
@@ -660,10 +651,7 @@ export class ConsumerController<T> extends Actor<Delivery<T>> {
       swept++;
     }
     if (swept > 0) {
-      this.log.debug(
-        `consumer dropped ${swept} producer dedup entries idle for more than `
-        + `${this.producerIdleTtlMs} ms`,
-      );
+      this.log.debug(`consumer dropped ${swept} producer dedup entries idle for more than ` + `${this.producerIdleTtlMs} ms`);
     }
   }
 
@@ -714,10 +702,10 @@ export class ConsumerController<T> extends Actor<Delivery<T>> {
     this.lastRefusalReportAtMs = now;
     this.log.warn(
       `consumer refused ${this.refusedSinceReport} out-of-order deliver`
-      + `${this.refusedSinceReport === 1 ? 'y' : 'ies'} with a full out-of-order window `
-      + `(maxOutOfOrder=${this.maxOutOfOrder}); it is waiting for seq ${state.contiguous + 1} and `
-      + 'will not acknowledge past the cap until that arrives, so the producer stalls rather '
-      + 'than this consumer retaining sequences without bound',
+        + `${this.refusedSinceReport === 1 ? 'y' : 'ies'} with a full out-of-order window `
+        + `(maxOutOfOrder=${this.maxOutOfOrder}); it is waiting for seq ${state.contiguous + 1} and `
+        + 'will not acknowledge past the cap until that arrives, so the producer stalls rather '
+        + 'than this consumer retaining sequences without bound',
     );
     this.refusedSinceReport = 0;
   }

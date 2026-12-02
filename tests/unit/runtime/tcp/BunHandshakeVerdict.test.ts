@@ -19,7 +19,12 @@ const LOOPBACK_LEAF = {
 };
 
 /** A native socket as far as the verdict reads it. */
-function socketPresenting(certificate: unknown): { write(): number; end(): void; terminate(): void; getPeerCertificate(): unknown } {
+function socketPresenting(certificate: unknown): {
+  write(): number;
+  end(): void;
+  terminate(): void;
+  getPeerCertificate(): unknown;
+} {
   return { write: () => 0, end: () => {}, terminate: () => {}, getPeerCertificate: () => certificate };
 }
 
@@ -54,7 +59,7 @@ describe('a verifying native TLS dial decides the handshake itself (#1793)', () 
   });
 });
 
-describe('a dial that opted out of verification keeps Bun\'s verdict', () => {
+describe("a dial that opted out of verification keeps Bun's verdict", () => {
   test('a success with a verification error beside it opens', () => {
     const error = verificationError('UNABLE_TO_VERIFY_LEAF_SIGNATURE');
     expect(handshakeRefusal(socketPresenting(LOOPBACK_LEAF), true, error, 'wrong.example', undefined)).toBeUndefined();

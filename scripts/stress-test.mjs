@@ -67,7 +67,17 @@
  * entry point.
  */
 import { spawn } from 'node:child_process';
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  writeSync,
+} from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 const DEFAULT_RUNS = 10;
@@ -104,17 +114,11 @@ export function parseArguments(argv) {
   const options = {
     runs: Number(process.env.ACTOR_TS_STRESS_RUNS ?? DEFAULT_RUNS),
     concurrency: Number(process.env.ACTOR_TS_STRESS_CONCURRENCY ?? '1'),
-    maximumFlakyTests: Number(
-      process.env.ACTOR_TS_STRESS_MAX_FLAKY ?? DEFAULT_MAXIMUM_FLAKY_TESTS,
-    ),
-    runTimeoutMs: Number(
-      process.env.ACTOR_TS_STRESS_RUN_TIMEOUT_MS ?? DEFAULT_RUN_TIMEOUT_MS,
-    ),
+    maximumFlakyTests: Number(process.env.ACTOR_TS_STRESS_MAX_FLAKY ?? DEFAULT_MAXIMUM_FLAKY_TESTS),
+    runTimeoutMs: Number(process.env.ACTOR_TS_STRESS_RUN_TIMEOUT_MS ?? DEFAULT_RUN_TIMEOUT_MS),
     reportDirectory: process.env.ACTOR_TS_STRESS_REPORT_DIR ?? DEFAULT_REPORT_DIRECTORY,
     randomize: process.env.ACTOR_TS_STRESS_RANDOMIZE === '1',
-    seed: process.env.ACTOR_TS_STRESS_SEED === undefined
-      ? undefined
-      : Number(process.env.ACTOR_TS_STRESS_SEED),
+    seed: process.env.ACTOR_TS_STRESS_SEED === undefined ? undefined : Number(process.env.ACTOR_TS_STRESS_SEED),
     filters: [],
   };
   for (const argument of argv) {
@@ -125,16 +129,34 @@ export function parseArguments(argv) {
     }
     const [, name, value] = match;
     switch (name) {
-      case 'runs': options.runs = Number(value); break;
-      case 'concurrency': options.concurrency = Number(value); break;
-      case 'max-flaky': options.maximumFlakyTests = Number(value); break;
-      case 'run-timeout': options.runTimeoutMs = Number(value); break;
-      case 'report-dir': options.reportDirectory = value ?? DEFAULT_REPORT_DIRECTORY; break;
-      case 'randomize': options.randomize = true; break;
+      case 'runs':
+        options.runs = Number(value);
+        break;
+      case 'concurrency':
+        options.concurrency = Number(value);
+        break;
+      case 'max-flaky':
+        options.maximumFlakyTests = Number(value);
+        break;
+      case 'run-timeout':
+        options.runTimeoutMs = Number(value);
+        break;
+      case 'report-dir':
+        options.reportDirectory = value ?? DEFAULT_REPORT_DIRECTORY;
+        break;
+      case 'randomize':
+        options.randomize = true;
+        break;
       // A seed implies the shuffle it seeds: `--seed` alone would be silently
       // inert, which is the shape of a flag that looks obeyed and is not.
-      case 'seed': options.seed = Number(value); options.randomize = true; break;
-      case 'help': printUsage(); process.exit(0); break;
+      case 'seed':
+        options.seed = Number(value);
+        options.randomize = true;
+        break;
+      case 'help':
+        printUsage();
+        process.exit(0);
+        break;
       default:
         console.error(`stress-test: unknown option "${argument}" (try --help)`);
         process.exit(2);
@@ -165,9 +187,7 @@ report, and it cannot if the job is killed first.`);
 
 function validate(options) {
   const positiveInteger = (value, name) =>
-    Number.isInteger(value) && value > 0
-      ? undefined
-      : `stress-test: ${name} must be a positive integer, got ${value}`;
+    Number.isInteger(value) && value > 0 ? undefined : `stress-test: ${name} must be a positive integer, got ${value}`;
   const problems = [
     positiveInteger(options.runs, '--runs'),
     positiveInteger(options.concurrency, '--concurrency'),
@@ -358,11 +378,11 @@ function runOnce({ index, reportPath, logPath, filters, bunArguments, environmen
   return new Promise((resolveRun) => {
     const logDescriptor = openSync(logPath, 'w');
     const startedAt = Date.now();
-    const child = spawn(
-      'bun',
-      ['test', ...filters, ...bunArguments, '--reporter=junit', `--reporter-outfile=${reportPath}`],
-      { stdio: ['ignore', logDescriptor, logDescriptor], env: environment, shell: false },
-    );
+    const child = spawn('bun', ['test', ...filters, ...bunArguments, '--reporter=junit', `--reporter-outfile=${reportPath}`], {
+      stdio: ['ignore', logDescriptor, logDescriptor],
+      env: environment,
+      shell: false,
+    });
     // A failed spawn emits `error` and then `close`, so both handlers fire for
     // one run.  Without the guard the second `closeSync` throws `EBADF` from
     // inside an event handler and takes the whole harness down — turning "one
@@ -377,31 +397,45 @@ function runOnce({ index, reportPath, logPath, filters, bunArguments, environmen
       closeSync(logDescriptor);
       resolveRun({ index, status, spawnError, timedOut, durationMs: Date.now() - startedAt });
     };
-    timers.push(setTimeout(() => {
-      timedOut = true;
-      // Into the run's own log, so the artifact says why it stops mid-suite
-      // instead of just ending — the log is the only place the wedged test's
-      // name still exists.  Guarded because it is a nicety: a write that fails
-      // here must not skip the kill below and leave the harness stuck, which
-      // is the exact failure this watchdog exists to remove.
-      try {
-        writeSync(
-          logDescriptor,
-          `\n[stress-test] run ${index} exceeded --run-timeout=${timeoutMs}ms `
-          + 'and never exited; terminating.  The last test named above is where it wedged.\n',
+    timers.push(
+      setTimeout(() => {
+        timedOut = true;
+        // Into the run's own log, so the artifact says why it stops mid-suite
+        // instead of just ending — the log is the only place the wedged test's
+        // name still exists.  Guarded because it is a nicety: a write that fails
+        // here must not skip the kill below and leave the harness stuck, which
+        // is the exact failure this watchdog exists to remove.
+        try {
+          writeSync(
+            logDescriptor,
+            `\n[stress-test] run ${index} exceeded --run-timeout=${timeoutMs}ms `
+              + 'and never exited; terminating.  The last test named above is where it wedged.\n',
+          );
+        } catch {
+          /* the log is best-effort; the kill is not */
+        }
+        child.kill('SIGTERM');
+        timers.push(
+          setTimeout(() => {
+            child.kill('SIGKILL');
+            // Even SIGKILL can leave us waiting on a `close` that never comes if
+            // the child is stuck in an uninterruptible state.  Settle anyway: the
+            // whole point is that no single run can stall the loop.
+            timers.push(
+              setTimeout(() => {
+                finish(null, undefined);
+              }, KILL_GRACE_MS),
+            );
+          }, KILL_GRACE_MS),
         );
-      } catch { /* the log is best-effort; the kill is not */ }
-      child.kill('SIGTERM');
-      timers.push(setTimeout(() => {
-        child.kill('SIGKILL');
-        // Even SIGKILL can leave us waiting on a `close` that never comes if
-        // the child is stuck in an uninterruptible state.  Settle anyway: the
-        // whole point is that no single run can stall the loop.
-        timers.push(setTimeout(() => { finish(null, undefined); }, KILL_GRACE_MS));
-      }, KILL_GRACE_MS));
-    }, timeoutMs));
-    child.on('error', (error) => { finish(null, error); });
-    child.on('close', (status) => { finish(status, undefined); });
+      }, timeoutMs),
+    );
+    child.on('error', (error) => {
+      finish(null, error);
+    });
+    child.on('close', (status) => {
+      finish(status, undefined);
+    });
   });
 }
 
@@ -448,9 +482,7 @@ async function runAll(options, environment, reportDirectory) {
       reportRun(collected, logPath);
     }
   };
-  await Promise.all(
-    Array.from({ length: Math.min(options.concurrency, options.runs) }, () => worker()),
-  );
+  await Promise.all(Array.from({ length: Math.min(options.concurrency, options.runs) }, () => worker()));
   return results;
 }
 
@@ -459,22 +491,20 @@ function reportRun(run, logPath) {
   if (run.timedOut) {
     console.log(
       `  run ${run.index}: HUNG — still running after ${seconds}s, killed. `
-      + `Nothing can be said about the tests in it; see ${logPath} for where it stopped.`,
+        + `Nothing can be said about the tests in it; see ${logPath} for where it stopped.`,
     );
     return;
   }
   if (run.reportMissing) {
     console.log(
       `  run ${run.index}: NO REPORT after ${seconds}s `
-      + `(exit ${run.spawnError ? run.spawnError.message : run.status}) — see ${logPath}`,
+        + `(exit ${run.spawnError ? run.spawnError.message : run.status}) — see ${logPath}`,
     );
     return;
   }
   const verdict = run.failures.length === 0 ? 'green' : `${run.failures.length} failed`;
   const seed = run.seed === undefined ? '' : `, seed ${run.seed}`;
-  console.log(
-    `  run ${run.index}: ${verdict} — ${run.executed} executed, ${run.skipped} skipped, ${seconds}s${seed}`,
-  );
+  console.log(`  run ${run.index}: ${verdict} — ${run.executed} executed, ${run.skipped} skipped, ${seconds}s${seed}`);
   for (const failure of run.failures) console.log(`      ✗ ${identityOf(failure)}`);
 }
 
@@ -498,8 +528,7 @@ export function aggregate(results, runs) {
     const seenInRun = new Set();
     for (const failure of run.failures) {
       const key = identityOf(failure);
-      const entry = byIdentity.get(key)
-        ?? { ...failure, identity: key, failedRuns: [], failureCount: 0 };
+      const entry = byIdentity.get(key) ?? { ...failure, identity: key, failedRuns: [], failureCount: 0 };
       entry.failureCount += 1;
       if (!seenInRun.has(key)) {
         seenInRun.add(key);
@@ -525,9 +554,7 @@ export function aggregate(results, runs) {
     // A non-zero exit with no recorded failure is its own signal: an
     // unreleased handle, a crash in teardown, a bun-level error.  Naming it
     // separately stops it from reading as a green run.
-    runsRedWithoutFailures: reportedRuns
-      .filter((run) => run.status !== 0 && run.failures.length === 0)
-      .map((run) => run.index),
+    runsRedWithoutFailures: reportedRuns.filter((run) => run.status !== 0 && run.failures.length === 0).map((run) => run.index),
     totalExecuted,
     totalFailures,
     // A run that reported failing tests and yet is named by no offender means
@@ -554,11 +581,12 @@ function formatTable(entries, runs) {
       // that is the case a reader would otherwise mis-read: "failed 3 of 5
       // runs" and "produced 7 failing testcases" are different facts, and a
       // hook timeout collapsing a whole block is what makes them differ.
-      const occurrences = entry.failureCount > entry.failedRuns.length
-        ? ` — ${entry.failureCount} failing testcases in total`
-        : '';
-      return `  ${String(entry.failedRuns.length).padStart(3)}/${runs} (${percent.padStart(3)}%)  `
-        + `${entry.identity}${occurrences}\n        runs: ${entry.failedRuns.join(', ')}`;
+      const occurrences =
+        entry.failureCount > entry.failedRuns.length ? ` — ${entry.failureCount} failing testcases in total` : '';
+      return (
+        `  ${String(entry.failedRuns.length).padStart(3)}/${runs} (${percent.padStart(3)}%)  `
+        + `${entry.identity}${occurrences}\n        runs: ${entry.failedRuns.join(', ')}`
+      );
     })
     .join('\n');
 }
@@ -569,39 +597,38 @@ export function render(aggregated, options) {
   lines.push('===== stress summary =====');
   lines.push(`runs:            ${aggregated.greenRuns}/${aggregated.runs} green`);
   lines.push(`test executions: ${aggregated.totalExecuted}`);
-  const rate = aggregated.totalExecuted === 0
-    ? 'n/a'
-    : `${((aggregated.totalFailures / aggregated.totalExecuted) * 100).toFixed(4)}%`;
+  const rate =
+    aggregated.totalExecuted === 0 ? 'n/a' : `${((aggregated.totalFailures / aggregated.totalExecuted) * 100).toFixed(4)}%`;
   lines.push(`failure rate:    ${aggregated.totalFailures} / ${aggregated.totalExecuted} = ${rate}`);
   if (aggregated.runsTimedOut.length > 0) {
     lines.push('');
     lines.push(
       `!! ${aggregated.runsTimedOut.length} run(s) never exited `
-      + `(${aggregated.runsTimedOut.join(', ')}) — killed after --run-timeout=${options.runTimeoutMs}ms. `
-      + 'A hang, not a failure: the suite stopped making progress, so nothing '
-      + 'can be said about the tests in those runs. Read the matching .log for '
-      + 'the last test it reached.',
+        + `(${aggregated.runsTimedOut.join(', ')}) — killed after --run-timeout=${options.runTimeoutMs}ms. `
+        + 'A hang, not a failure: the suite stopped making progress, so nothing '
+        + 'can be said about the tests in those runs. Read the matching .log for '
+        + 'the last test it reached.',
     );
   }
   if (aggregated.runsWithoutReport.length > 0) {
     lines.push('');
     lines.push(
       `!! ${aggregated.runsWithoutReport.length} run(s) produced no JUnit report `
-      + `(${aggregated.runsWithoutReport.join(', ')}) — bun died before the reporter flushed. `
-      + 'Their failures are NOT in the counts above; read the matching .log.',
+        + `(${aggregated.runsWithoutReport.join(', ')}) — bun died before the reporter flushed. `
+        + 'Their failures are NOT in the counts above; read the matching .log.',
     );
   }
   if (aggregated.runsRedWithoutFailures.length > 0) {
     lines.push(
       `!! run(s) ${aggregated.runsRedWithoutFailures.join(', ')} exited non-zero with no failing `
-      + 'test — a crash, an unreleased handle, or an error outside a test body.',
+        + 'test — a crash, an unreleased handle, or an error outside a test body.',
     );
   }
   if (aggregated.unexplainedRedRuns.length > 0) {
     lines.push(
       `!! run(s) ${aggregated.unexplainedRedRuns.join(', ')} reported failing tests that no offender `
-      + 'below accounts for. That is a defect in this harness rather than in the suite: the identity '
-      + 'map lost a failure, so the tables and summary.json are smaller than the truth.',
+        + 'below accounts for. That is a defect in this harness rather than in the suite: the identity '
+        + 'map lost a failure, so the tables and summary.json are smaller than the truth.',
     );
   }
   if (aggregated.flaky.length > 0) {
@@ -613,7 +640,7 @@ export function render(aggregated, options) {
     lines.push('');
     lines.push(
       `CONSISTENTLY FAILING — failed in every run (${aggregated.consistent.length}). `
-      + 'Broken, not flaky; repetition tells you nothing more about these:',
+        + 'Broken, not flaky; repetition tells you nothing more about these:',
     );
     lines.push(formatTable(aggregated.consistent, aggregated.runs));
   }
@@ -745,16 +772,13 @@ function writeStepSummary(aggregated, options) {
     // so it belongs in the summary a human reads from the run list rather than
     // only in a log they would have to download to find it.
     ...(aggregated.runsTimedOut.length > 0
-      ? [`- ⛔ runs that never exited (killed after ${options.runTimeoutMs}ms): `
-        + `${aggregated.runsTimedOut.join(', ')}`]
+      ? [`- ⛔ runs that never exited (killed after ${options.runTimeoutMs}ms): ` + `${aggregated.runsTimedOut.join(', ')}`]
       : []),
     ...(aggregated.runsWithoutReport.length > 0
       ? [`- ⚠️ runs without a JUnit report: ${aggregated.runsWithoutReport.join(', ')}`]
       : []),
     '',
-    ...(rows === ''
-      ? ['No test failed in any run that reported.']
-      : ['| failed | test |', '| --- | --- |', rows]),
+    ...(rows === '' ? ['No test failed in any run that reported.'] : ['| failed | test |', '| --- | --- |', rows]),
     '',
   ].join('\n');
   appendFileSync(path, body);
@@ -788,9 +812,9 @@ async function main() {
   if (options.concurrency > 1) {
     console.log(
       'stress-test: concurrency > 1 puts real contention on the machine, which is what '
-      + 'a load-sensitive flake needs — but parallel runs also share ports, temp roots '
-      + 'and the filesystem, so cross-run interference can show up as a flake that a '
-      + 'single run never has.  Confirm anything it finds at concurrency 1.',
+        + 'a load-sensitive flake needs — but parallel runs also share ports, temp roots '
+        + 'and the filesystem, so cross-run interference can show up as a flake that a '
+        + 'single run never has.  Confirm anything it finds at concurrency 1.',
     );
   }
 
@@ -820,8 +844,7 @@ async function main() {
   // counted towards a green night — but they are not the same finding.
   if (aggregated.runsTimedOut.length > 0) {
     console.error(
-      `\nstress-test: FAIL — ${aggregated.runsTimedOut.length} run(s) never exited `
-      + `(${aggregated.runsTimedOut.join(', ')}).`,
+      `\nstress-test: FAIL — ${aggregated.runsTimedOut.length} run(s) never exited ` + `(${aggregated.runsTimedOut.join(', ')}).`,
     );
     process.exit(1);
   }
@@ -832,14 +855,13 @@ async function main() {
   if (aggregated.unexplainedRedRuns.length > 0) {
     console.error(
       `\nstress-test: FAIL — run(s) ${aggregated.unexplainedRedRuns.join(', ')} reported failing `
-      + 'tests that no offender accounts for. Fix the harness before believing this run.',
+        + 'tests that no offender accounts for. Fix the harness before believing this run.',
     );
     process.exit(1);
   }
   if (offenderCount > options.maximumFlakyTests) {
     console.error(
-      `\nstress-test: FAIL — ${offenderCount} test(s) failed at least once, budget is `
-      + `${options.maximumFlakyTests}.`,
+      `\nstress-test: FAIL — ${offenderCount} test(s) failed at least once, budget is ` + `${options.maximumFlakyTests}.`,
     );
     process.exit(1);
   }
@@ -849,14 +871,12 @@ async function main() {
   // exit criterion is written in ("greenRuns == runs") and the one the verdict
   // used to compute, print, and then not act on.  A run that was not green and
   // that no tolerated offender explains is red however the tables read (#1359).
-  const runsExplainedByOffenders = new Set(
-    [...aggregated.flaky, ...aggregated.consistent].flatMap((entry) => entry.failedRuns),
-  );
+  const runsExplainedByOffenders = new Set([...aggregated.flaky, ...aggregated.consistent].flatMap((entry) => entry.failedRuns));
   const unaccounted = aggregated.runs - aggregated.greenRuns - runsExplainedByOffenders.size;
   if (unaccounted > 0) {
     console.error(
       `\nstress-test: FAIL — only ${aggregated.greenRuns} of ${aggregated.runs} run(s) were green and `
-      + `${unaccounted} of the rest are explained by nothing this harness can name.`,
+        + `${unaccounted} of the rest are explained by nothing this harness can name.`,
     );
     process.exit(1);
   }

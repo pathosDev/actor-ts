@@ -1,8 +1,4 @@
-import type {
-  CompressionConfig,
-  EncryptionConfig,
-  IntegrityConfig,
-} from '../PersistenceOptions.js';
+import type { CompressionConfig, EncryptionConfig, IntegrityConfig } from '../PersistenceOptions.js';
 
 /**
  * Programmatic configuration for compression and encryption — used by
@@ -55,9 +51,7 @@ export type ResolverWithKnownConfigs<T> = {
 
 export const RESOLVER_KNOWN_CONFIGS_SYMBOL = KNOWN_CONFIGS;
 
-function attachKnownConfigs<T, F extends (persistenceId: string) => T | undefined>(
-  resolver: F, configs: ReadonlyArray<T>,
-): F {
+function attachKnownConfigs<T, F extends (persistenceId: string) => T | undefined>(resolver: F, configs: ReadonlyArray<T>): F {
   Object.defineProperty(resolver, KNOWN_CONFIGS, {
     value: Object.freeze(configs.slice()),
     enumerable: false,
@@ -71,9 +65,7 @@ function attachKnownConfigs<T, F extends (persistenceId: string) => T | undefine
  * Read the optional `__knownConfigs` metadata from a resolver.  Returns
  * `undefined` for opaque user-written resolvers.
  */
-export function knownConfigsOf<T>(
-  resolver: ((persistenceId: string) => T | undefined),
-): ReadonlyArray<T> | undefined {
+export function knownConfigsOf<T>(resolver: (persistenceId: string) => T | undefined): ReadonlyArray<T> | undefined {
   return (resolver as ResolverWithKnownConfigs<T>)[KNOWN_CONFIGS];
 }
 

@@ -33,7 +33,11 @@ function directoryWith(files: Readonly<Record<string, string>>): string {
 }
 
 const LOAD_VARIABLES = [
-  'ACTOR_TS_CONFIG', 'ACTOR_TS_PROFILE', 'ACTOR_TS_SECRETS_CONF', 'ACTOR_TS_REFERENCE_CONFIG', 'ACTOR_TS_ENV_FILE',
+  'ACTOR_TS_CONFIG',
+  'ACTOR_TS_PROFILE',
+  'ACTOR_TS_SECRETS_CONF',
+  'ACTOR_TS_REFERENCE_CONFIG',
+  'ACTOR_TS_ENV_FILE',
 ] as const;
 
 /** `body` with the load variables cleared and `variables` set, all restored afterwards. */
@@ -100,8 +104,9 @@ describe('Config.load — the project reference.conf (#1785)', () => {
 
   test('a profile no file defines is refused, naming every file it looked in', () => {
     const directory = directoryWith({ 'reference.conf': 'my-app.pool = 4' });
-    expect(() => load({ ...filesOf(directory), profile: 'production' }))
-      .toThrow(/the project reference file \(.*reference\.conf\) or the application file/);
+    expect(() => load({ ...filesOf(directory), profile: 'production' })).toThrow(
+      /the project reference file \(.*reference\.conf\) or the application file/,
+    );
   });
 
   test('records its layers and where it was looked for', () => {
@@ -131,8 +136,10 @@ describe('Config.load — the project reference.conf (#1785)', () => {
   test('a file that does not load is refused, naming itself and why it was read', () => {
     const directory = directoryWith({ 'reference.conf': 'server {\n  listen 80;\n}\n' });
     expect(() => load(filesOf(directory))).toThrow(
-      new RegExp(`The project reference file .*reference\\.conf could not be loaded: HOCON parse error.*`
-        + 'Config\\.load read it because withReferenceConfigFile / LoadOptions\\.referenceConfPath names it\\.'),
+      new RegExp(
+        `The project reference file .*reference\\.conf could not be loaded: HOCON parse error.*`
+          + 'Config\\.load read it because withReferenceConfigFile / LoadOptions\\.referenceConfPath names it\\.',
+      ),
     );
   });
 });
@@ -296,7 +303,10 @@ describe('Config.load — files read byte for byte', () => {
     const previous = process.cwd();
     process.chdir(directory);
     try {
-      const config = load({ secretsConfPath: false, referenceConfPath: false, environmentFilePath: false }, { ACTOR_TS_CONFIG: '' });
+      const config = load(
+        { secretsConfPath: false, referenceConfPath: false, environmentFilePath: false },
+        { ACTOR_TS_CONFIG: '' },
+      );
       expect(config.getString('my-app.x')).toBe('found');
     } finally {
       process.chdir(previous);
@@ -313,7 +323,7 @@ describe('Config.load — which variables supplied each leaf (#1788)', () => {
     return out;
   };
 
-  test('each file\'s layer keeps the variables behind its own leaves', () => {
+  test("each file's layer keeps the variables behind its own leaves", () => {
     const directory = directoryWith({
       '.env': 'DB_PASSWORD=pw\nAPI_TOKEN=t\n',
       'reference.conf': 'my-app.token = ${?API_TOKEN}',
@@ -342,20 +352,20 @@ describe('ActorSystemOptions — naming the files in code (#1769, #1785)', () =>
     for (const system of systems.splice(0)) await system.terminate();
   });
 
-  const quiet = (): ActorSystemOptionsBuilder => ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const quiet = (): ActorSystemOptionsBuilder =>
+    ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 
   /**
    * Quiet options naming every file of `directory` — absent unless a case
    * writes it — so nothing in the working directory answers.  A case names
    * its own file on top, which replaces the one named here.
    */
-  const namingFilesOf = (directory: string): ActorSystemOptionsBuilder => quiet()
-    .withReferenceConfigFile(join(directory, 'reference.conf'))
-    .withConfigFile(join(directory, 'application.conf'))
-    .withSecretsFile(join(directory, 'secrets.conf'))
-    .withEnvironmentFile(join(directory, '.env'));
+  const namingFilesOf = (directory: string): ActorSystemOptionsBuilder =>
+    quiet()
+      .withReferenceConfigFile(join(directory, 'reference.conf'))
+      .withConfigFile(join(directory, 'application.conf'))
+      .withSecretsFile(join(directory, 'secrets.conf'))
+      .withEnvironmentFile(join(directory, '.env'));
 
   /** A system built with the load variables cleared and `variables` set. */
   const systemOf = (
@@ -381,10 +391,7 @@ describe('ActorSystemOptions — naming the files in code (#1769, #1785)', () =>
 
   test('with withSecretsFile unset, ACTOR_TS_SECRETS_CONF still names the file', () => {
     const directory = directoryWith({ 'other.conf': 'my-app.db.password = "from-the-variable"' });
-    const systemOptions = quiet()
-      .withReferenceConfigFile(false)
-      .withConfigFile(false)
-      .withEnvironmentFile(false);
+    const systemOptions = quiet().withReferenceConfigFile(false).withConfigFile(false).withEnvironmentFile(false);
     const system = systemOf(systemOptions, { ACTOR_TS_SECRETS_CONF: join(directory, 'other.conf') });
     expect(system.config.getString('my-app.db.password')).toBe('from-the-variable');
   });
@@ -460,8 +467,12 @@ describe('ActorSystemOptions — naming the files in code (#1769, #1785)', () =>
       expect(system.config.hasPath(`my-app.${key}`)).toBe(false);
     }
     const layers = system.config._sources()!;
-    expect([layers.projectReferencePath, layers.applicationPath, layers.secretsPath, layers.environmentFilePath])
-      .toStrictEqual([null, null, null, null]);
+    expect([layers.projectReferencePath, layers.applicationPath, layers.secretsPath, layers.environmentFilePath]).toStrictEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   };
 
   test('false reads no such file, whatever the variables name', () => {
@@ -474,12 +485,14 @@ describe('ActorSystemOptions — naming the files in code (#1769, #1785)', () =>
   });
 
   test('createTestActorSystem forwards the four file options, false included', () => {
-    const system = withEnvironment(filesEveryVariableNames(), () => createTestActorSystem({
-      referenceConfigFile: false,
-      configFile: false,
-      secretsFile: false,
-      environmentFile: false,
-    }));
+    const system = withEnvironment(filesEveryVariableNames(), () =>
+      createTestActorSystem({
+        referenceConfigFile: false,
+        configFile: false,
+        secretsFile: false,
+        environmentFile: false,
+      }),
+    );
     systems.push(system);
     expectNoFileRead(system);
   });

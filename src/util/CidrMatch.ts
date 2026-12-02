@@ -59,10 +59,10 @@ const DECIMAL_PREFIX_LENGTH = /^(?:0|[1-9][0-9]*)$/;
 
 /** A single parsed CIDR — stored as a normalised bigint + prefix length. */
 export type ParsedCidr = {
-  readonly ipv6: boolean;          // true if the CIDR is an IPv6 net
-  readonly network: bigint;        // address with host-bits zeroed
-  readonly prefixBits: number;     // number of significant prefix bits
-  readonly totalBits: number;      // 32 for v4, 128 for v6
+  readonly ipv6: boolean; // true if the CIDR is an IPv6 net
+  readonly network: bigint; // address with host-bits zeroed
+  readonly prefixBits: number; // number of significant prefix bits
+  readonly totalBits: number; // 32 for v4, 128 for v6
 };
 
 /** A pin that admits IP addresses inside a network. */
@@ -120,7 +120,7 @@ export function cidrMatches(ip: string, cidr: ParsedCidr): boolean {
   try {
     candidate = ipToBigInt(stripped, candidateIpv6, 'cidrMatches');
   } catch {
-    return false;  // unparseable address can't match any CIDR
+    return false; // unparseable address can't match any CIDR
   }
   const fullMask = (BigInt(1) << BigInt(cidr.totalBits)) - BigInt(1);
   const hostMask = fullMask >> BigInt(cidr.prefixBits);
@@ -182,8 +182,10 @@ export function addressPinRejection(entry: string): string | null {
   // every name below it, so the fix is to drop the `*.`.
   if (trimmed.includes('*')) {
     const meant = trimmed.replace(/^[*.]+/, '');
-    return `must not contain "*" — a host suffix is matched on a label boundary, so "${meant}" `
-      + 'already matches every name under it';
+    return (
+      `must not contain "*" — a host suffix is matched on a label boundary, so "${meant}" `
+      + 'already matches every name under it'
+    );
   }
   // Anything else no hostname can hold would never match either.  The
   // underscore stays: SRV owner names (`_cluster._tcp.…`) carry it.
@@ -234,10 +236,12 @@ export function parseAddressPin(entry: string, errorSource: string): AddressPin 
 export function addressMatchesPins(host: string, pins: readonly AddressPin[]): boolean {
   const hostIsIp = isIpLiteral(host);
   const normalized = normalizeHost(host);
-  return pins.some((pin) => match(pin)
-    .with({ kind: 'cidr' }, (p) => hostIsIp && cidrMatches(host, p.cidr))
-    .with({ kind: 'hostSuffix' }, (p) => !hostIsIp && matchesSuffix(normalized, p.suffix))
-    .exhaustive());
+  return pins.some((pin) =>
+    match(pin)
+      .with({ kind: 'cidr' }, (p) => hostIsIp && cidrMatches(host, p.cidr))
+      .with({ kind: 'hostSuffix' }, (p) => !hostIsIp && matchesSuffix(normalized, p.suffix))
+      .exhaustive(),
+  );
 }
 
 /* ------------------------------- internals ------------------------------- */
@@ -313,7 +317,7 @@ function ipv6ToBigInt(ip: string, errorSource: string): bigint {
   const halves = ip.split('::');
   if (halves.length > 2) throw new Error(`${errorSource}: invalid IPv6 (multiple "::") in "${ip}"`);
   const left = halves[0] === '' ? [] : halves[0]!.split(':');
-  const right = halves[1] === undefined ? [] : (halves[1] === '' ? [] : halves[1]!.split(':'));
+  const right = halves[1] === undefined ? [] : halves[1] === '' ? [] : halves[1]!.split(':');
   // Fill the middle with zeros so total length is 8 groups.
   const missing = 8 - (left.length + right.length);
   if (missing < 0 && halves.length === 1) {
@@ -321,9 +325,7 @@ function ipv6ToBigInt(ip: string, errorSource: string): bigint {
   } else if (missing < 0) {
     throw new Error(`${errorSource}: IPv6 "${ip}" has too many groups`);
   }
-  const groups = halves.length === 1
-    ? ip.split(':')
-    : [...left, ...new Array(missing).fill('0'), ...right];
+  const groups = halves.length === 1 ? ip.split(':') : [...left, ...new Array(missing).fill('0'), ...right];
   if (groups.length !== 8) {
     throw new Error(`${errorSource}: IPv6 "${ip}" did not expand to 8 groups (got ${groups.length})`);
   }

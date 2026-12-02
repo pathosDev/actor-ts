@@ -31,8 +31,12 @@ async function sh(command: string, args: string[], allowFailure = false): Promis
     const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
-    child.stdout.on('data', (d) => { stdout += d.toString(); });
-    child.stderr.on('data', (d) => { stderr += d.toString(); });
+    child.stdout.on('data', (d) => {
+      stdout += d.toString();
+    });
+    child.stderr.on('data', (d) => {
+      stderr += d.toString();
+    });
     child.on('close', (code) => {
       if (code !== 0 && !allowFailure) {
         reject(new Error(`${command} ${args.join(' ')} exited with ${code}\n${stderr}`));
@@ -88,12 +92,16 @@ export async function healPeer(peerHost: string): Promise<void> {
   for (let i = 0; i < 8; i++) {
     try {
       await sh('iptables', ['-D', 'INPUT', '-s', ip, '-j', 'DROP']);
-    } catch { break; }
+    } catch {
+      break;
+    }
   }
   for (let i = 0; i < 8; i++) {
     try {
       await sh('iptables', ['-D', 'OUTPUT', '-d', ip, '-j', 'DROP']);
-    } catch { break; }
+    } catch {
+      break;
+    }
   }
 }
 

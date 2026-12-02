@@ -23,7 +23,9 @@ import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 /** A third-party backend that predates the hook — the DSL must say so, not ignore it. */
 class HookLessBackend implements HttpServerBackend {
   readonly name = 'hookless';
-  registerRoute(_route: RouteRegistration): void { /* never reached in this test */ }
+  registerRoute(_route: RouteRegistration): void {
+    /* never reached in this test */
+  }
   listen(): Promise<ServerBinding> {
     throw new Error('listen() must not be reached — bind() rejects before it');
   }
@@ -34,7 +36,8 @@ describe('withSecurityHeaders on a backend without the hook', () => {
     const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-response-headers-hookless', sysOptions);
     try {
-      const builder = system.extension(HttpExtensionId)
+      const builder = system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .useBackend(new HookLessBackend())
         .withSecurityHeaders(false);

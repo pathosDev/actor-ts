@@ -29,23 +29,14 @@ export class ManualScheduler extends Scheduler {
     return this.add({ fireAt: this._now + delayMs, run: task });
   }
 
-  override scheduleOnce<T>(
-    delayMs: number,
-    target: ActorRef<T>,
-    message: T,
-    sender: ActorRef | null = null,
-  ): Cancellable {
+  override scheduleOnce<T>(delayMs: number, target: ActorRef<T>, message: T, sender: ActorRef | null = null): Cancellable {
     return this.add({
       fireAt: this._now + delayMs,
       run: () => target.tell(message, sender),
     });
   }
 
-  override scheduleAtFixedRateFunction(
-    initialDelayMs: number,
-    intervalMs: number,
-    task: () => void,
-  ): Cancellable {
+  override scheduleAtFixedRateFunction(initialDelayMs: number, intervalMs: number, task: () => void): Cancellable {
     return this.add({
       fireAt: this._now + initialDelayMs,
       run: task,
@@ -80,14 +71,18 @@ export class ManualScheduler extends Scheduler {
    * The `Clock` half of the scheduler, and the reason a component that takes
    * `system.clock` becomes deterministic for free.
    */
-  override now(): number { return this._now; }
+  override now(): number {
+    return this._now;
+  }
 
   /** Time here moves only through {@link advance}, which is the whole point. */
-  override get isVirtual(): boolean { return true; }
+  override get isVirtual(): boolean {
+    return true;
+  }
 
   /** Number of scheduled non-cancelled tasks. */
   get pendingCount(): number {
-    return this.tasks.filter(t => !t.cancelled).length;
+    return this.tasks.filter((t) => !t.cancelled).length;
   }
 
   /**
@@ -114,7 +109,9 @@ export class ManualScheduler extends Scheduler {
       // the raw-console behaviour the framework just abandoned, and a double
       // that diverges from the real scheduler is a double that lets a
       // regression pass.
-      try { LogContext.runFresh(next.run); } catch (e) {
+      try {
+        LogContext.runFresh(next.run);
+      } catch (e) {
         this.reportTaskError(e);
       }
       if (next.repeat) {
@@ -148,7 +145,9 @@ export class ManualScheduler extends Scheduler {
         task.cancelled = true;
         return true;
       },
-      get isCancelled() { return task.cancelled; },
+      get isCancelled() {
+        return task.cancelled;
+      },
     };
   }
 
@@ -171,6 +170,6 @@ export class ManualScheduler extends Scheduler {
   }
 
   private pruneCancelled(): void {
-    this.tasks = this.tasks.filter(t => !t.cancelled);
+    this.tasks = this.tasks.filter((t) => !t.cancelled);
   }
 }

@@ -52,7 +52,11 @@ const accepted: TcpSocketLike[] = [];
 afterEach(async () => {
   for (const sink of sinks.splice(0)) await sink.close();
   for (const socket of accepted.splice(0)) {
-    try { socket.destroy?.(); } catch { /* already gone */ }
+    try {
+      socket.destroy?.();
+    } catch {
+      /* already gone */
+    }
   }
   for (const listener of listeners.splice(0)) await listener.close();
 });
@@ -66,8 +70,12 @@ async function tlsCollector(): Promise<{ readonly port: number; received(): stri
     port: 0,
     tls: material.withIpSan,
     handlers: {
-      onOpen: (socket) => { accepted.push(socket); },
-      onData: (_socket, chunk) => { received += decoder.decode(chunk, { stream: true }); },
+      onOpen: (socket) => {
+        accepted.push(socket);
+      },
+      onData: (_socket, chunk) => {
+        received += decoder.decode(chunk, { stream: true });
+      },
       onClose: () => {},
       onError: () => {},
     },
@@ -79,17 +87,30 @@ async function tlsCollector(): Promise<{ readonly port: number; received(): stri
 describe('the first batch over TLS reaches the collector (#1475)', () => {
   test('GELF over TCP and TLS', async () => {
     const collector = await tlsCollector();
-    const sink = new GelfSink({ protocol: 'tcp', host: '127.0.0.1', port: collector.port, tls: { ca: material.ca }, hostName: 'web-01' });
+    const sink = new GelfSink({
+      protocol: 'tcp',
+      host: '127.0.0.1',
+      port: collector.port,
+      tls: { ca: material.ca },
+      hostName: 'web-01',
+    });
     sinks.push(sink);
 
     for (const message of ['first', 'second', 'third']) sink.write(record(message));
     await sink.flush();
 
     await awaitCondition(
-      () => collector.received().split('\0').filter((document) => document !== '').length === 3,
+      () =>
+        collector
+          .received()
+          .split('\0')
+          .filter((document) => document !== '').length === 3,
       { label: 'the collector received all three GELF documents of the first batch' },
     );
-    const documents = collector.received().split('\0').filter((document) => document !== '');
+    const documents = collector
+      .received()
+      .split('\0')
+      .filter((document) => document !== '');
     expect(documents.map((document) => JSON.parse(document)['short_message'])).toEqual(['first', 'second', 'third']);
     expect(sink.droppedCount).toBe(0);
   });
@@ -97,7 +118,12 @@ describe('the first batch over TLS reaches the collector (#1475)', () => {
   test('syslog over TLS', async () => {
     const collector = await tlsCollector();
     const sink = new SyslogSink({
-      transport: 'tls', host: '127.0.0.1', port: collector.port, tls: { ca: material.ca }, hostName: 'web-01', appName: 'orders',
+      transport: 'tls',
+      host: '127.0.0.1',
+      port: collector.port,
+      tls: { ca: material.ca },
+      hostName: 'web-01',
+      appName: 'orders',
     });
     sinks.push(sink);
 
@@ -105,7 +131,9 @@ describe('the first batch over TLS reaches the collector (#1475)', () => {
     await sink.flush();
 
     const messages = (): string[] => octetCountedFrames(collector.received());
-    await awaitCondition(() => messages().length === 3, { label: 'the collector received all three syslog messages of the first batch' });
+    await awaitCondition(() => messages().length === 3, {
+      label: 'the collector received all three syslog messages of the first batch',
+    });
     expect(messages().map((message) => message.split(' - - ')[1])).toEqual(['first', 'second', 'third']);
     expect(sink.droppedCount).toBe(0);
   });
@@ -140,17 +168,28 @@ class UnansweredSocket {
     return this;
   }
 
-  write(): boolean { return true; }
-  end(): void { this.ended = true; }
-  destroy(): void { this.destroyed = true; }
+  write(): boolean {
+    return true;
+  }
+  end(): void {
+    this.ended = true;
+  }
+  destroy(): void {
+    this.destroyed = true;
+  }
 }
 
 /** Socket modules that hand every dial `socket`, and remember each dial. */
 function unansweredModules(socket: UnansweredSocket): { readonly modules: NodeSocketModules; readonly dialled: unknown[] } {
   const dialled: unknown[] = [];
   const module = {
-    createServer: (): never => { throw new Error('no listener in this test'); },
-    connect: (options: unknown): UnansweredSocket => { dialled.push(options); return socket; },
+    createServer: (): never => {
+      throw new Error('no listener in this test');
+    },
+    connect: (options: unknown): UnansweredSocket => {
+      dialled.push(options);
+      return socket;
+    },
   };
   return {
     dialled,
@@ -160,24 +199,38 @@ function unansweredModules(socket: UnansweredSocket): { readonly modules: NodeSo
 
 /** A GELF sink that dials through `backend`, and lets the test call `emitBatch` itself. */
 class DialingGelfSink extends GelfSink {
-  constructor(options: GelfSinkOptionsType, private readonly backend: TcpBackend) {
+  constructor(
+    options: GelfSinkOptionsType,
+    private readonly backend: TcpBackend,
+  ) {
     super(options);
   }
 
-  protected override tcpBackend(): Promise<TcpBackend> { return Promise.resolve(this.backend); }
+  protected override tcpBackend(): Promise<TcpBackend> {
+    return Promise.resolve(this.backend);
+  }
 
-  emitNow(records: readonly LogRecord[]): Promise<void> { return this.emitBatch(records); }
+  emitNow(records: readonly LogRecord[]): Promise<void> {
+    return this.emitBatch(records);
+  }
 }
 
 /** The same for syslog. */
 class DialingSyslogSink extends SyslogSink {
-  constructor(options: SyslogSinkOptionsType, private readonly backend: TcpBackend) {
+  constructor(
+    options: SyslogSinkOptionsType,
+    private readonly backend: TcpBackend,
+  ) {
     super(options);
   }
 
-  protected override tcpBackend(): Promise<TcpBackend> { return Promise.resolve(this.backend); }
+  protected override tcpBackend(): Promise<TcpBackend> {
+    return Promise.resolve(this.backend);
+  }
 
-  emitNow(records: readonly LogRecord[]): Promise<void> { return this.emitBatch(records); }
+  emitNow(records: readonly LogRecord[]): Promise<void> {
+    return this.emitBatch(records);
+  }
 }
 
 /** A batch being delivered; `settled` and `error` say how far it got. */
@@ -186,8 +239,13 @@ type Delivery = { readonly settled: boolean; readonly error: unknown };
 function watch(delivery: Promise<void>): Delivery {
   const seen = { settled: false, error: undefined as unknown };
   delivery.then(
-    () => { seen.settled = true; },
-    (error: unknown) => { seen.settled = true; seen.error = error; },
+    () => {
+      seen.settled = true;
+    },
+    (error: unknown) => {
+      seen.settled = true;
+      seen.error = error;
+    },
   );
   return seen;
 }
@@ -201,7 +259,7 @@ async function drainMicrotasks(): Promise<void> {
   for (let turn = 0; turn < 50; turn += 1) await Promise.resolve();
 }
 
-describe('a collector that never answers holds a batch for the sink\'s bound and no longer (#1475)', () => {
+describe("a collector that never answers holds a batch for the sink's bound and no longer (#1475)", () => {
   const cases = [
     {
       sink: 'GELF over TCP',

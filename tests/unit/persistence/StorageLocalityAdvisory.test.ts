@@ -28,7 +28,9 @@ class FakeClusterView implements ClusterStorageView {
   readonly publishedStorageIdentities: Array<{ readonly field: string; readonly identity: string }> = [];
   private listeners: Array<(event: unknown) => void> = [];
 
-  expectsRemotePeers(): boolean { return this.peers; }
+  expectsRemotePeers(): boolean {
+    return this.peers;
+  }
 
   publishStorageIdentity(field: string, identity: string): void {
     this.publishedStorageIdentities.push({ field, identity });
@@ -54,7 +56,9 @@ class FakeClusterSource implements ClusterStorageSource {
   cluster: FakeClusterView | null = null;
   private readonly listeners: Array<(cluster: ClusterStorageView) => void> = [];
 
-  current(): ClusterStorageView | null { return this.cluster; }
+  current(): ClusterStorageView | null {
+    return this.cluster;
+  }
 
   onRegister(listener: (cluster: ClusterStorageView) => void): void {
     this.listeners.push(listener);
@@ -66,9 +70,15 @@ class FakeClusterSource implements ClusterStorageSource {
   }
 }
 
-class NodeLocalJournal { readonly storageLocality = 'node-local' as const; }
-class NodeLocalSnapshotStore { readonly storageLocality = 'node-local' as const; }
-class SharedJournal { readonly storageLocality = 'shared' as const; }
+class NodeLocalJournal {
+  readonly storageLocality = 'node-local' as const;
+}
+class NodeLocalSnapshotStore {
+  readonly storageLocality = 'node-local' as const;
+}
+class SharedJournal {
+  readonly storageLocality = 'shared' as const;
+}
 class UndeclaredJournal {}
 
 class SharedJournalWithIdentity {
@@ -83,7 +93,9 @@ class SharedJournalWithIdentity {
 
 class JournalWithFailingIdentity {
   readonly storageLocality = 'shared' as const;
-  async storageIdentity(): Promise<string> { throw new Error('no DDL rights'); }
+  async storageIdentity(): Promise<string> {
+    throw new Error('no DDL rights');
+  }
 }
 
 function afterResolution(): Promise<void> {
@@ -254,9 +266,7 @@ describe('peers arriving late', () => {
     advisory.noteStoreUse('remember-entities', new SharedJournalWithIdentity('registry-journal'));
     await afterResolution();
 
-    expect(cluster.publishedStorageIdentities).toEqual([
-      { field: 'journal', identity: 'registry-journal' },
-    ]);
+    expect(cluster.publishedStorageIdentities).toEqual([{ field: 'journal', identity: 'registry-journal' }]);
   });
 
   test('a system that never joins a cluster never resolves — resolution writes, and nothing would read it', async () => {
@@ -304,8 +314,9 @@ describe('peers arriving late', () => {
     await afterResolution();
 
     expect(cluster.publishedStorageIdentities).toEqual([]);
-    const debugRecords = log.records.filter((record) => record.level === 'debug'
-      && record.message.includes('storage identity unresolved'));
+    const debugRecords = log.records.filter(
+      (record) => record.level === 'debug' && record.message.includes('storage identity unresolved'),
+    );
     expect(debugRecords).toHaveLength(1);
   });
 

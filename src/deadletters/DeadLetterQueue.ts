@@ -7,12 +7,7 @@ import type { Journal } from '../persistence/Journal.js';
 import type { DeadLetter } from '../SystemMessages.js';
 import { classNameOf } from '../util/ClassName.js';
 import { randomUuid } from '../util/RandomString.js';
-import type {
-  DeadLetterEntry,
-  DeadLetterFilter,
-  DeadLetterPayload,
-  DeadLetterReplayResult,
-} from './DeadLetterEntry.js';
+import type { DeadLetterEntry, DeadLetterFilter, DeadLetterPayload, DeadLetterReplayResult } from './DeadLetterEntry.js';
 import {
   DEFAULT_DEAD_LETTER_MAX_ENTRIES,
   DEFAULT_DEAD_LETTER_MAX_REPLAYS,
@@ -98,8 +93,7 @@ type StoredEntry = {
  * its plugin registry — into their bundle for a feature they left `off`.
  */
 export class DeadLetterQueue {
-  private readonly settings: Required<Omit<DeadLetterQueueOptionsType, 'persistenceId'>>
-    & { readonly persistenceId: string };
+  private readonly settings: Required<Omit<DeadLetterQueueOptionsType, 'persistenceId'>> & { readonly persistenceId: string };
 
   /** Live entries, oldest first — the ring's insertion order. */
   private readonly entries: StoredEntry[] = [];
@@ -147,7 +141,9 @@ export class DeadLetterQueue {
   }
 
   /** Where this queue keeps what it captures. */
-  get store(): DeadLetterStore { return this.settings.store; }
+  get store(): DeadLetterStore {
+    return this.settings.store;
+  }
 
   /**
    * How many letters the ring holds before it drops its oldest.
@@ -156,7 +152,9 @@ export class DeadLetterQueue {
    * queue is: a count alone cannot say whether 200 letters is a quiet
    * system or one that has already begun losing them.
    */
-  get capacity(): number { return this.settings.maxEntries; }
+  get capacity(): number {
+    return this.settings.maxEntries;
+  }
 
   /**
    * Captured letters, **newest first**, narrowed by `filter`.
@@ -299,7 +297,9 @@ export class DeadLetterQueue {
    * @internal Stop accepting letters.  Called once the system is down, so a
    * late emitter cannot start a write into a journal nobody will await.
    */
-  _close(): void { this.closed = true; }
+  _close(): void {
+    this.closed = true;
+  }
 
   /**
    * @internal The sink `DeadLetterRef` calls, ahead of publishing.
@@ -314,8 +314,7 @@ export class DeadLetterQueue {
       this.captureUnguarded(deadLetter);
     } catch (error) {
       this.system.log.warn(
-        `[dead-letters] capturing a letter for ${deadLetter.recipient.path} failed: `
-        + `${(error as Error).message}`,
+        `[dead-letters] capturing a letter for ${deadLetter.recipient.path} failed: ` + `${(error as Error).message}`,
       );
     }
   }
@@ -441,11 +440,13 @@ export class DeadLetterQueue {
    * rather than per-series, so they cost nothing permanent.
    */
   private count(outcome: 'captured' | 'replayed' | 'replay-failed'): void {
-    metricsOf(this.system).counter(
-      'actor_dead_letters_total',
-      { outcome },
-      { help: 'Undeliverable messages captured by the dead-letter queue, by outcome.' },
-    ).inc();
+    metricsOf(this.system)
+      .counter(
+        'actor_dead_letters_total',
+        { outcome },
+        { help: 'Undeliverable messages captured by the dead-letter queue, by outcome.' },
+      )
+      .inc();
   }
 
   /* ----------------------------- durability ---------------------------- */
@@ -456,9 +457,7 @@ export class DeadLetterQueue {
    * `flush` is what makes it observable.
    */
   private enqueueWrite(record: DeadLetterRecord, stored: StoredEntry | null): void {
-    this.writeTail = this.writeTail
-      .catch(() => {})
-      .then(() => this.write(record, stored));
+    this.writeTail = this.writeTail.catch(() => {}).then(() => this.write(record, stored));
   }
 
   private recordRemoval(id: string): void {
@@ -477,18 +476,13 @@ export class DeadLetterQueue {
       await this._restore();
       const journal = await this.journal();
       const encodable = await this.encodable(record);
-      const [written] = await journal.append(
-        this.settings.persistenceId,
-        [{ event: encodable }],
-        this.highestSequenceNr,
-      );
+      const [written] = await journal.append(this.settings.persistenceId, [{ event: encodable }], this.highestSequenceNr);
       this.highestSequenceNr = written?.sequenceNr ?? this.highestSequenceNr + 1;
       if (stored !== null) stored.sequenceNr = this.highestSequenceNr;
       await this.trim(journal);
     } catch (error) {
       this.system.log.warn(
-        `[dead-letters] persisting to '${this.settings.persistenceId}' failed: `
-        + `${(error as Error).message}`,
+        `[dead-letters] persisting to '${this.settings.persistenceId}' failed: ` + `${(error as Error).message}`,
       );
     }
   }
@@ -529,8 +523,7 @@ export class DeadLetterQueue {
    * count-based trim would take them with it.
    */
   private async trim(journal: Journal): Promise<void> {
-    const oldestLive = this.entries.find((stored) => stored.sequenceNr !== null)?.sequenceNr
-      ?? this.highestSequenceNr + 1;
+    const oldestLive = this.entries.find((stored) => stored.sequenceNr !== null)?.sequenceNr ?? this.highestSequenceNr + 1;
     const through = oldestLive - 1;
     if (through <= this.compactedThroughSequenceNr) return;
     await journal.delete(this.settings.persistenceId, through);
@@ -556,8 +549,7 @@ export class DeadLetterQueue {
       while (this.entries.length > this.settings.maxEntries) this.entries.shift();
     } catch (error) {
       this.system.log.warn(
-        `[dead-letters] restoring '${this.settings.persistenceId}' failed, starting empty: `
-        + `${(error as Error).message}`,
+        `[dead-letters] restoring '${this.settings.persistenceId}' failed, starting empty: ` + `${(error as Error).message}`,
       );
     }
   }
@@ -569,11 +561,7 @@ export class DeadLetterQueue {
    * compact the whole restored prefix away — deleting letters the queue is
    * still holding, and losing them for good on the restart after that.
    */
-  private onCapturedRecord(
-    record: CapturedRecord,
-    sequenceNr: number,
-    byId: Map<string, StoredEntry>,
-  ): void {
+  private onCapturedRecord(record: CapturedRecord, sequenceNr: number, byId: Map<string, StoredEntry>): void {
     byId.set(record.entry.id, { entry: record.entry, sequenceNr });
   }
 

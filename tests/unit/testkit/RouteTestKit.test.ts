@@ -46,11 +46,19 @@ const requireToken: Middleware = (request, next) => {
 
 describe('RouteTestKit', () => {
   test('answers through the route tree: params, query, headers, JSON body', async () => {
-    const routes = path('users', path(':id', get((request) => completeJson(Status.OK, {
-      id: request.params.id,
-      view: queryParam(request, 'view'),
-      agent: request.headers['user-agent'],
-    }))));
+    const routes = path(
+      'users',
+      path(
+        ':id',
+        get((request) =>
+          completeJson(Status.OK, {
+            id: request.params.id,
+            view: queryParam(request, 'view'),
+            agent: request.headers['user-agent'],
+          }),
+        ),
+      ),
+    );
     const kit = await RouteTestKit.of(routes, newSystem());
 
     const response = await kit.get('/users/7', { query: { view: 'full' }, headers: { 'user-agent': 'kit' } });
@@ -61,7 +69,9 @@ describe('RouteTestKit', () => {
   });
 
   test('sends an object body as JSON and a string body as text', async () => {
-    const routes = post((request) => complete(Status.OK, request.headers['content-type'] + '|' + new TextDecoder().decode(request.body!)));
+    const routes = post((request) =>
+      complete(Status.OK, request.headers['content-type'] + '|' + new TextDecoder().decode(request.body!)),
+    );
     const kit = await RouteTestKit.of(routes, newSystem());
 
     expect((await kit.post('/', { body: { a: 1 } })).text()).toBe('application/json|{"a":1}');
@@ -70,7 +80,13 @@ describe('RouteTestKit', () => {
   });
 
   test('an unmatched request gets the backend 404, with the default security headers', async () => {
-    const kit = await RouteTestKit.of(path('known', get(() => complete(Status.OK, 'yes'))), newSystem());
+    const kit = await RouteTestKit.of(
+      path(
+        'known',
+        get(() => complete(Status.OK, 'yes')),
+      ),
+      newSystem(),
+    );
 
     const response = await kit.get('/unknown');
 
@@ -81,7 +97,10 @@ describe('RouteTestKit', () => {
 
   test('fallback() answers what no route matched', async () => {
     const routes = concat(
-      path('known', get(() => complete(Status.OK, 'yes'))),
+      path(
+        'known',
+        get(() => complete(Status.OK, 'yes')),
+      ),
       fallback((request) => complete(Status.NotFound, `no ${request.method} ${request.path}`)),
     );
     const kit = await RouteTestKit.of(routes, newSystem());
@@ -93,10 +112,12 @@ describe('RouteTestKit', () => {
   });
 
   test('a throw that escapes the tree reaches withErrorHandler', async () => {
-    const routes = get(() => { throw new Error('boom'); });
-    const kit = await RouteTestKit.of(routes, newSystem(), (server) => server.withErrorHandler(
-      (err) => complete(Status.ServiceUnavailable, `handled ${(err as Error).message}`),
-    ));
+    const routes = get(() => {
+      throw new Error('boom');
+    });
+    const kit = await RouteTestKit.of(routes, newSystem(), (server) =>
+      server.withErrorHandler((err) => complete(Status.ServiceUnavailable, `handled ${(err as Error).message}`)),
+    );
 
     const response = await kit.get('/');
 
@@ -117,14 +138,20 @@ describe('RouteTestKit', () => {
 
   test('a body over the configured cap is refused 413, as on a bound server', async () => {
     const config = Config.parseString('actor-ts.http.server.max-content-length = 16');
-    const kit = await RouteTestKit.of(post(() => complete(Status.OK, 'took it')), newSystem(config));
+    const kit = await RouteTestKit.of(
+      post(() => complete(Status.OK, 'took it')),
+      newSystem(config),
+    );
 
     expect((await kit.post('/', { body: 'short' })).status).toBe(Status.OK);
     expect((await kit.post('/', { body: 'x'.repeat(64) })).status).toBe(Status.PayloadTooLarge);
   });
 
   test('a conflicting tree is refused when the kit binds, as bind() refuses it', async () => {
-    const routes = concat(get(() => complete(Status.OK, 'a')), get(() => complete(Status.OK, 'b')));
+    const routes = concat(
+      get(() => complete(Status.OK, 'a')),
+      get(() => complete(Status.OK, 'b')),
+    );
     await expect(RouteTestKit.of(routes, newSystem())).rejects.toThrow(/declared more than once/);
   });
 
@@ -140,8 +167,14 @@ describe('RouteTestKit', () => {
 
   test('two kits in one system bind side by side, and close() unbinds one', async () => {
     const system = newSystem();
-    const first = await RouteTestKit.of(get(() => complete(Status.OK, 'first')), system);
-    const second = await RouteTestKit.of(get(() => complete(Status.OK, 'second')), system);
+    const first = await RouteTestKit.of(
+      get(() => complete(Status.OK, 'first')),
+      system,
+    );
+    const second = await RouteTestKit.of(
+      get(() => complete(Status.OK, 'second')),
+      system,
+    );
 
     expect((await first.get('/')).text()).toBe('first');
     await first.close();
@@ -151,11 +184,15 @@ describe('RouteTestKit', () => {
 
   test('importing the testkit does not load Fastify', async () => {
     const probe = Bun.spawnSync({
-      cmd: [process.execPath, '-e', [
-        "await import('./src/testkit/index.ts');",
-        "const loaded = Object.keys(require.cache).some((k) => /[\\\\/]node_modules[\\\\/]fastify[\\\\/]/.test(k));",
-        'console.log(loaded ? "fastify-loaded" : "clean");',
-      ].join('\n')],
+      cmd: [
+        process.execPath,
+        '-e',
+        [
+          "await import('./src/testkit/index.ts');",
+          'const loaded = Object.keys(require.cache).some((k) => /[\\\\/]node_modules[\\\\/]fastify[\\\\/]/.test(k));',
+          'console.log(loaded ? "fastify-loaded" : "clean");',
+        ].join('\n'),
+      ],
       cwd: `${import.meta.dir}/../../..`,
     });
     expect(new TextDecoder().decode(probe.stdout).trim()).toBe('clean');

@@ -22,10 +22,8 @@ const CHILD_TIMEOUT_MS = 30_000;
 
 export async function run({ runtime }) {
   const fromBuild = readEnvironment('ACTOR_TS_SMOKE_USE_DIST') === '1';
-  const entry = (subsystem) => new URL(
-    fromBuild ? `../../../dist/${subsystem}index.js` : `../../../src/${subsystem}index.ts`,
-    import.meta.url,
-  ).href;
+  const entry = (subsystem) =>
+    new URL(fromBuild ? `../../../dist/${subsystem}index.js` : `../../../src/${subsystem}index.ts`, import.meta.url).href;
   const entries = [entry(''), entry('cluster/'), entry('http/')];
 
   const clean = await probe(runtime, entries);
@@ -34,7 +32,9 @@ export async function run({ runtime }) {
   }
   const canary = await probe(runtime, [entry(''), '--canary']);
   if (canary !== 'FASTIFY_RESOLVED=true') {
-    throw new Error(`the probe did not see an explicit import of fastify on ${runtime} (${canary}) — its silence above proves nothing`);
+    throw new Error(
+      `the probe did not see an explicit import of fastify on ${runtime} (${canary}) — its silence above proves nothing`,
+    );
   }
 }
 
@@ -42,26 +42,45 @@ export async function run({ runtime }) {
 function probe(runtime, probeArguments) {
   const fixture = (file) => urlToPath(new URL(`../fixtures/${file}`, import.meta.url));
   const probeScript = fixture('fastify-free-probe.mjs');
-  const [command, commandArguments] = runtime === 'deno'
-    ? [globalThis.Deno.execPath(), ['run', '-A', `--import-map=${fixture('fastify-import-map.json')}`, probeScript, ...probeArguments]]
-    : runtime === 'node'
-      ? [globalThis.process.execPath, ['--import', new URL('../fixtures/fastify-resolve-hook-node.mjs', import.meta.url).href, probeScript, ...probeArguments]]
-      : [globalThis.process.execPath, [probeScript, ...probeArguments]];
+  const [command, commandArguments] =
+    runtime === 'deno'
+      ? [
+          globalThis.Deno.execPath(),
+          ['run', '-A', `--import-map=${fixture('fastify-import-map.json')}`, probeScript, ...probeArguments],
+        ]
+      : runtime === 'node'
+        ? [
+            globalThis.process.execPath,
+            [
+              '--import',
+              new URL('../fixtures/fastify-resolve-hook-node.mjs', import.meta.url).href,
+              probeScript,
+              ...probeArguments,
+            ],
+          ]
+        : [globalThis.process.execPath, [probeScript, ...probeArguments]];
   return new Promise((resolve, reject) => {
     const child = spawn(command, commandArguments, { stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
+    child.stdout.on('data', (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk;
+    });
     // Every path ends the child: an abandoned one keeps a pipe open and the
     // harness then hangs after its last green line (#1196).
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
       reject(new Error(`the probe child did not finish within ${CHILD_TIMEOUT_MS}ms on ${runtime}: ${stdout} ${stderr}`));
     }, CHILD_TIMEOUT_MS);
-    child.on('error', (e) => { clearTimeout(timer); reject(e); });
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(e);
+    });
     child.on('exit', (code) => {
       clearTimeout(timer);
       if (code !== 0) reject(new Error(`the probe child exited ${code} on ${runtime}: ${stdout.trim()} ${stderr.trim()}`));

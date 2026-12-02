@@ -3,11 +3,7 @@ import { ConfigKeys } from '../config/ConfigKeys.js';
 import { LogLevel } from '../Logger.js';
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
-import {
-  readDeliveryOptionsFromConfig,
-  validateDeliveryOptions,
-  type DeliveryOptionsType,
-} from './DeliveryOptions.js';
+import { readDeliveryOptionsFromConfig, validateDeliveryOptions, type DeliveryOptionsType } from './DeliveryOptions.js';
 import type { FetchLike } from './HttpDelivery.js';
 import { isLogLevel, LOG_LEVEL_REASON } from './LogLevelName.js';
 import { isSinkEnabled, readSinkMinLevel, sinkLeaf } from './SinkConfig.js';
@@ -145,8 +141,12 @@ export function readSplunkSinkOptionsFromConfig(config: Config): Partial<SplunkS
   const minLevel = readSinkMinLevel(config, root);
   if (minLevel !== undefined) out.minLevel = minLevel;
   for (const [field, leaf] of [
-    ['url', 'url'], ['token', 'token'], ['index', 'index'],
-    ['source', 'source'], ['sourcetype', 'sourcetype'], ['hostName', 'host-name'],
+    ['url', 'url'],
+    ['token', 'token'],
+    ['index', 'index'],
+    ['source', 'source'],
+    ['sourcetype', 'sourcetype'],
+    ['hostName', 'host-name'],
   ] as const) {
     const value = text(leaf);
     if (value !== undefined) out[field] = value;

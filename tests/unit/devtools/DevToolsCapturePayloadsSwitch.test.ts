@@ -83,15 +83,23 @@ class RecordingLogger implements Logger {
 
   constructor(private readonly root: RecordingLogger | null = null) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   debug(): void {}
   info(): void {}
-  warn(message: string): void { this.sink.warnings.push(message); }
+  warn(message: string): void {
+    this.sink.warnings.push(message);
+  }
   error(): void {}
 
-  withSource(): Logger { return new RecordingLogger(this.sink); }
-  withFields(): Logger { return new RecordingLogger(this.sink); }
+  withSource(): Logger {
+    return new RecordingLogger(this.sink);
+  }
+  withFields(): Logger {
+    return new RecordingLogger(this.sink);
+  }
 }
 
 /**
@@ -99,12 +107,7 @@ class RecordingLogger implements Logger {
  * argument is exercised in the position the server passes it.
  */
 function newTap(system: ActorSystem, capturePayloads: boolean): SpanTap {
-  return new SpanTap(
-    system,
-    DEVTOOLS_DEFAULTS.spanBufferCapacity,
-    DEVTOOLS_DEFAULTS.spanFlushIntervalMs,
-    capturePayloads,
-  );
+  return new SpanTap(system, DEVTOOLS_DEFAULTS.spanBufferCapacity, DEVTOOLS_DEFAULTS.spanFlushIntervalMs, capturePayloads);
 }
 
 /**
@@ -117,9 +120,7 @@ function newTap(system: ActorSystem, capturePayloads: boolean): SpanTap {
 const settle = (ms = 80): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 function spansOf(payloads: ReadonlyArray<DevToolsStreamPayload>) {
-  return payloads
-    .filter((p): p is SpanBatchPayload => p.kind === 'span-batch')
-    .flatMap((p) => p.spans);
+  return payloads.filter((p): p is SpanBatchPayload => p.kind === 'span-batch').flatMap((p) => p.spans);
 }
 
 /**
@@ -146,10 +147,8 @@ describe('the capturePayloads option, in the lockstep the options family prescri
   });
 
   test('`withCapturePayloads` writes the field, and only that field', () => {
-    expect({ ...DevToolsOptions.create().withCapturePayloads(false) })
-      .toEqual({ capturePayloads: false });
-    expect({ ...DevToolsOptions.create().withCapturePayloads(true) })
-      .toEqual({ capturePayloads: true });
+    expect({ ...DevToolsOptions.create().withCapturePayloads(false) }).toEqual({ capturePayloads: false });
+    expect({ ...DevToolsOptions.create().withCapturePayloads(true) }).toEqual({ capturePayloads: true });
   });
 
   test('a builder that was never asked leaves the field unset', () => {
@@ -163,11 +162,9 @@ describe('the capturePayloads option, in the lockstep the options family prescri
   test('explicit beats the file beats the default, and the default is what fills the gap', () => {
     expect(mergeDevToolsOptions({}, {}).capturePayloads).toBe(true);
     expect(mergeDevToolsOptions({ capturePayloads: false }, {}).capturePayloads).toBe(false);
-    expect(mergeDevToolsOptions({ capturePayloads: false }, { capturePayloads: true })
-      .capturePayloads).toBe(true);
+    expect(mergeDevToolsOptions({ capturePayloads: false }, { capturePayloads: true }).capturePayloads).toBe(true);
     // `undefined` on the higher layer means "not set", not "cleared".
-    expect(mergeDevToolsOptions({ capturePayloads: false }, { capturePayloads: undefined })
-      .capturePayloads).toBe(false);
+    expect(mergeDevToolsOptions({ capturePayloads: false }, { capturePayloads: undefined }).capturePayloads).toBe(false);
   });
 });
 
@@ -346,11 +343,11 @@ describe('with the switch off the tee withholds nothing — DevTools flipped not
       ref.tell({ kind: 'place', id: 7 });
       await settle();
 
-      const exported = exporter.recorded()
+      const exported = exporter
+        .recorded()
         .filter((span) => span.attributes['actor.path']?.toString().endsWith('/orders') === true);
       expect(exported.length).toBeGreaterThan(0);
-      expect(exported.filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined).length)
-        .toBeGreaterThan(0);
+      expect(exported.filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined).length).toBeGreaterThan(0);
     } finally {
       tap.uninstall();
     }
@@ -369,12 +366,12 @@ describe('with the switch off the tee withholds nothing — DevTools flipped not
       ref.tell({ kind: 'place', id: 7 });
       await settle();
 
-      const exported = exporter.recorded()
+      const exported = exporter
+        .recorded()
         .filter((span) => span.attributes['actor.path']?.toString().endsWith('/orders') === true);
       expect(exported.length).toBeGreaterThan(0);
       // Nothing in the process captured a body, so none is there to withhold.
-      expect(exported.filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined))
-        .toHaveLength(0);
+      expect(exported.filter((span) => span.attributes[PAYLOAD_ATTRIBUTE] !== undefined)).toHaveLength(0);
     } finally {
       tap.uninstall();
     }
@@ -393,9 +390,7 @@ describe('DevTools.attach carries the setting down to the tap', () => {
    */
   test('`withCapturePayloads(false)` attaches with the panel live and the capture off', async () => {
     const system = newSystem('capture-switch-attach-off');
-    const options = DevToolsOptions.create()
-      .withPort(0)
-      .withCapturePayloads(false);
+    const options = DevToolsOptions.create().withPort(0).withCapturePayloads(false);
     const devtools = await DevTools.attach(system, options);
     try {
       expect(system.extension(TracingExtensionId).isCapturingMessagePayloads()).toBe(false);
@@ -426,9 +421,7 @@ describe('DevTools.attach carries the setting down to the tap', () => {
         capture-payloads = false
       }
     `);
-    const options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withConfig(config);
+    const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withConfig(config);
     const system = ActorSystem.create('capture-switch-attach-hocon', options);
     systems.push(system);
 

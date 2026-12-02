@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'bun:test';
-import { applyHeaders, applyHeadersToError, appendVary, headerDecorator, readHeader } from '../../../../src/http/middleware/Headers.js';
+import {
+  applyHeaders,
+  applyHeadersToError,
+  appendVary,
+  headerDecorator,
+  readHeader,
+} from '../../../../src/http/middleware/Headers.js';
 import type { Middleware } from '../../../../src/http/Route.js';
 import { HttpError, Status, type HttpRequest, type HttpResponse } from '../../../../src/http/Types.js';
 
@@ -9,7 +15,10 @@ const request: HttpRequest = { method: 'GET', path: '/', headers: {}, query: {},
 
 /** Drive `middleware` over a `next` that throws, and hand back whatever it rethrew. */
 const rethrownBy = (middleware: Middleware, error: unknown): Promise<unknown> =>
-  Promise.resolve(middleware(request, () => Promise.reject(error))).then(() => null, (rethrown: unknown) => rethrown);
+  Promise.resolve(middleware(request, () => Promise.reject(error))).then(
+    () => null,
+    (rethrown: unknown) => rethrown,
+  );
 
 describe('applyHeaders', () => {
   test('adds headers when the response has none', () => {
@@ -54,9 +63,16 @@ describe('applyHeadersToError', () => {
   });
 
   test("the error's own header wins, matched case-insensitively", () => {
-    const thrown = new HttpError(Status.Unauthorized, 'no', undefined, { 'WWW-Authenticate': 'Basic', 'X-Frame-Options': 'SAMEORIGIN' });
+    const thrown = new HttpError(Status.Unauthorized, 'no', undefined, {
+      'WWW-Authenticate': 'Basic',
+      'X-Frame-Options': 'SAMEORIGIN',
+    });
     const error = applyHeadersToError(thrown, { 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer' }) as HttpError;
-    expect(error.headers).toEqual({ 'WWW-Authenticate': 'Basic', 'X-Frame-Options': 'SAMEORIGIN', 'referrer-policy': 'no-referrer' });
+    expect(error.headers).toEqual({
+      'WWW-Authenticate': 'Basic',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'referrer-policy': 'no-referrer',
+    });
   });
 
   test('does not mutate the error it was handed', () => {

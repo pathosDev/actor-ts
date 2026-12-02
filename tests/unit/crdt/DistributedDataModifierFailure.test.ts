@@ -44,9 +44,11 @@ async function startNode(name: string, port: number): Promise<Node> {
   const system = ActorSystem.create(name, ActorSystemOptions.create().withLogger(log));
   systems.push(system);
   let restarts = 0;
-  unsubscribes.push(system.eventStream.subscribeFunction(ActorRestarted, (event) => {
-    if (event.actor.path.toString().endsWith('/cluster/crdt/data')) restarts++;
-  }));
+  unsubscribes.push(
+    system.eventStream.subscribeFunction(ActorRestarted, (event) => {
+      if (event.actor.path.toString().endsWith('/cluster/crdt/data')) restarts++;
+    }),
+  );
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
     .withPort(port)
@@ -62,9 +64,7 @@ async function startNode(name: string, port: number): Promise<Node> {
  * restart that followed the rejection is already counted: the replicator
  * handles its own restart before its next message.
  */
-async function rejectionOf(
-  data: DistributedDataHandle, promise: Promise<unknown>, label: string,
-): Promise<unknown> {
+async function rejectionOf(data: DistributedDataHandle, promise: Promise<unknown>, label: string): Promise<unknown> {
   const outcome = promise.then(
     () => ({ resolved: true as const, reason: undefined }),
     (reason: unknown) => ({ resolved: false as const, reason }),
@@ -97,7 +97,9 @@ describe('DistributedData: an update whose modifier throws', () => {
     const failure = new Error('modifier failed');
     const rejection = await rejectionOf(
       data,
-      data.updateAsync<GCounter>('hits', GCounter.empty, () => { throw failure; }),
+      data.updateAsync<GCounter>('hits', GCounter.empty, () => {
+        throw failure;
+      }),
       'the failed update settled',
     );
 
@@ -119,7 +121,9 @@ describe('DistributedData: an update whose modifier throws', () => {
     await data.updateAsync<GCounter>('hits', GCounter.empty, (c) => c.increment(self, 2));
     const held = encoded(data.get('hits'));
 
-    data.update<GCounter>('hits', GCounter.empty, () => { throw new Error('modifier failed'); });
+    data.update<GCounter>('hits', GCounter.empty, () => {
+      throw new Error('modifier failed');
+    });
     // Handled after the update: one mailbox, in order.
     await assertCompletesWithin(data.getAsync('hits', { consistency: 'local' }), 2_000, 'the next read settled');
 
@@ -157,7 +161,13 @@ describe('DistributedData: an update whose factory throws', () => {
     const failure = new Error('factory failed');
     const rejection = await rejectionOf(
       data,
-      data.updateAsync<GCounter>('fresh', () => { throw failure; }, (c) => c),
+      data.updateAsync<GCounter>(
+        'fresh',
+        () => {
+          throw failure;
+        },
+        (c) => c,
+      ),
       'the failed update settled',
     );
 

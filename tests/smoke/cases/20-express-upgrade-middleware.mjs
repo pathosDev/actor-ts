@@ -30,12 +30,12 @@ export async function run({ actorTs, loadEntry }) {
   }
 
   class Echo extends WebsocketServerActor {
-    onMessage(message) { this.reply({ pong: message.n }); }
+    onMessage(message) {
+      this.reply({ pong: message.n });
+    }
   }
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-express-upgrade', systemOptions);
 
   // One middleware, two jobs: record that it saw the handshake at all, and
@@ -45,7 +45,10 @@ export async function run({ actorTs, loadEntry }) {
   const application = express();
   application.use((request, response, next) => {
     seen.push(request.url);
-    if (!String(request.url).includes('token=good')) { response.status(401).end('denied'); return; }
+    if (!String(request.url).includes('token=good')) {
+      response.status(401).end('denied');
+      return;
+    }
     next();
   });
 
@@ -54,7 +57,8 @@ export async function run({ actorTs, loadEntry }) {
     const backendOptions = ExpressBackendOptions.create().withApp(application);
     const server = system.spawn(Echo, 'echo');
     try {
-      binding = await system.extension(HttpExtensionId)
+      binding = await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .useBackend(new ExpressBackend(backendOptions))
         .bind(websocket('/ws', server));
@@ -115,7 +119,11 @@ function settle(url, timeoutMs = 5000) {
       // Settle before closing, so the outcome is the one that actually
       // happened rather than the close we just asked for.
       resolve(outcome);
-      try { socket.close(); } catch { /* already closing, or never opened */ }
+      try {
+        socket.close();
+      } catch {
+        /* already closing, or never opened */
+      }
     };
     const timer = setTimeout(() => finish('closed'), timeoutMs);
     socket.onopen = () => finish('open');

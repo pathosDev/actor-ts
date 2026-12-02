@@ -105,13 +105,13 @@ export function durableStateContractScenarios(): ContractScenario<DurableStateHa
         const store = await harness.make();
         const persistenceId = harness.pid('stale');
         try {
-          await store.upsert(persistenceId, 0, { v: 'a' });   // revision 1
-          await store.upsert(persistenceId, 1, { v: 'b' });   // revision 2
-          const error = await expectThrows(
+          await store.upsert(persistenceId, 0, { v: 'a' }); // revision 1
+          await store.upsert(persistenceId, 1, { v: 'b' }); // revision 2
+          const error = (await expectThrows(
             () => store.upsert(persistenceId, 1, { v: 'c' }),
             'DurableStateConcurrencyError',
             'update with a stale expectedRevision',
-          ) as DurableStateConcurrencyError;
+          )) as DurableStateConcurrencyError;
           assertEqual(error.expected, 1, 'error reports the rejected revision');
           assertEqual(error.actual, 2, 'error reports the stored revision');
           // The rejected write must not have landed.
@@ -128,11 +128,11 @@ export function durableStateContractScenarios(): ContractScenario<DurableStateHa
         const persistenceId = harness.pid('reinsert');
         try {
           await store.upsert(persistenceId, 0, { v: 'a' });
-          const error = await expectThrows(
+          const error = (await expectThrows(
             () => store.upsert(persistenceId, 0, { v: 'duplicate' }),
             'DurableStateConcurrencyError',
             'insert over an existing record',
-          ) as DurableStateConcurrencyError;
+          )) as DurableStateConcurrencyError;
           assertEqual(error.actual, 1, 'error reports the stored revision');
           assertEqual((await store.load<{ v: string }>(persistenceId)).toNullable()?.state.v, 'a', 'state unchanged');
         } finally {
@@ -160,7 +160,7 @@ export function durableStateContractScenarios(): ContractScenario<DurableStateHa
           await store.upsert(persistenceId, 0, { v: 'a' });
           await store.delete(persistenceId);
           assert((await store.load(persistenceId)).toNullable() === null, 'the record is gone');
-          await store.delete(persistenceId);   // idempotent
+          await store.delete(persistenceId); // idempotent
           // The revision counter resets with the record — unlike a journal's
           // high-water mark, durable state has no history to protect.
           const reinserted = await store.upsert(persistenceId, 0, { v: 'b' });
@@ -204,9 +204,10 @@ export function durableStateContractScenarios(): ContractScenario<DurableStateHa
             assertEqual(keyed?.state.secret, 'probe', 'the keyed read recovers the state');
           } else {
             assertEqual(
-              plain, { secret: 'probe' },
+              plain,
+              { secret: 'probe' },
               'a store declaring no encryption support must have stored the state unchanged — '
-              + 'if this read failed, the store acts on options it declares it ignores',
+                + 'if this read failed, the store acts on options it declares it ignores',
             );
           }
         } finally {

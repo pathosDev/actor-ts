@@ -27,7 +27,11 @@ const started: ActorSystem[] = [];
 
 afterEach(async () => {
   for (const system of started.splice(0)) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -61,9 +65,15 @@ async function handshake(port: number, hello: object): Promise<{ replies: WireMe
   const decoder = new FrameDecoder();
   let closed = false;
   const socket = connectSocket(port, '127.0.0.1');
-  socket.on('data', (chunk: Buffer) => { for (const frame of decoder.push(new Uint8Array(chunk))) replies.push(frame as WireMessage); });
-  socket.on('close', () => { closed = true; });
-  socket.on('error', () => { closed = true; });
+  socket.on('data', (chunk: Buffer) => {
+    for (const frame of decoder.push(new Uint8Array(chunk))) replies.push(frame as WireMessage);
+  });
+  socket.on('close', () => {
+    closed = true;
+  });
+  socket.on('error', () => {
+    closed = true;
+  });
   await new Promise<void>((resolve) => socket.once('connect', () => resolve()));
   socket.write(encodeFrame(hello as WireMessage));
   await awaitCondition(() => closed || replies.length > 0, { timeoutMs: 3_000, label: 'the node answered' });
@@ -76,7 +86,10 @@ async function handshake(port: number, hello: object): Promise<{ replies: WireMe
 }
 
 const peerAddress = (port: number, incarnation?: string): object => ({
-  systemName: 'wire-version', host: '127.0.0.1', port, ...(incarnation === undefined ? {} : { incarnation }),
+  systemName: 'wire-version',
+  host: '127.0.0.1',
+  port,
+  ...(incarnation === undefined ? {} : { incarnation }),
 });
 
 describe('the cluster wire version is negotiated in the handshake (#823)', () => {
@@ -85,12 +98,14 @@ describe('the cluster wire version is negotiated in the handshake (#823)', () =>
     const cluster = await startNode(log);
 
     const { replies, closed } = await handshake(cluster.selfAddress.port, {
-      kind: 'hello', self: peerAddress(40_001),
+      kind: 'hello',
+      self: peerAddress(40_001),
     });
 
     expect(closed).toBe(true);
     const refusal = replies.find((reply) => reply.kind === 'hello-refused') as
-      | { wireVersion: number; minWireVersion: number; reason: string } | undefined;
+      | { wireVersion: number; minWireVersion: number; reason: string }
+      | undefined;
     expect(refusal?.wireVersion).toBe(CLUSTER_WIRE_VERSION);
     expect(refusal?.minWireVersion).toBe(MIN_CLUSTER_WIRE_VERSION);
     expect(refusal?.reason).toContain('v1..v1');
@@ -103,12 +118,16 @@ describe('the cluster wire version is negotiated in the handshake (#823)', () =>
     const cluster = await startNode(log);
 
     const { replies, closed } = await handshake(cluster.selfAddress.port, {
-      kind: 'hello', wireVersion: 2, minWireVersion: 2, self: peerAddress(40_004, 'v018-run'),
+      kind: 'hello',
+      wireVersion: 2,
+      minWireVersion: 2,
+      self: peerAddress(40_004, 'v018-run'),
     });
 
     expect(closed).toBe(true);
     const refusal = replies.find((reply) => reply.kind === 'hello-refused') as
-      | { wireVersion: number; reason: string } | undefined;
+      | { wireVersion: number; reason: string }
+      | undefined;
     expect(refusal?.wireVersion).toBe(4);
     expect(refusal?.reason).toContain('v2..v2');
     expect(refusal?.reason).toContain('v4..v4');
@@ -123,14 +142,18 @@ describe('the cluster wire version is negotiated in the handshake (#823)', () =>
     const cluster = await startNode(log);
 
     const { replies, closed } = await handshake(cluster.selfAddress.port, {
-      kind: 'hello', wireVersion: 3, minWireVersion: 3, self: peerAddress(40_005, 'v019-run'),
+      kind: 'hello',
+      wireVersion: 3,
+      minWireVersion: 3,
+      self: peerAddress(40_005, 'v019-run'),
     });
 
     // A version-3 node would hand a bound body's bytes to the actor as the
     // message, so it is refused at the handshake rather than half-working.
     expect(closed).toBe(true);
     const refusal = replies.find((reply) => reply.kind === 'hello-refused') as
-      | { wireVersion: number; reason: string } | undefined;
+      | { wireVersion: number; reason: string }
+      | undefined;
     expect(refusal?.reason).toContain('v3..v3');
     expect(refusal?.reason).toContain('v4..v4');
     expect(replies.some((reply) => reply.kind === 'hello-ack')).toBe(false);
@@ -141,7 +164,10 @@ describe('the cluster wire version is negotiated in the handshake (#823)', () =>
     const cluster = await startNode(new RecordingLogger());
 
     const { replies } = await handshake(cluster.selfAddress.port, {
-      kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peerAddress(40_002),
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: peerAddress(40_002),
     });
 
     const refusal = replies.find((reply) => reply.kind === 'hello-refused') as { reason: string } | undefined;
@@ -152,7 +178,10 @@ describe('the cluster wire version is negotiated in the handshake (#823)', () =>
     const cluster = await startNode(new RecordingLogger());
 
     const { replies } = await handshake(cluster.selfAddress.port, {
-      kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peerAddress(40_003, 'peer-run'),
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: peerAddress(40_003, 'peer-run'),
     });
 
     const ack = replies.find((reply) => reply.kind === 'hello-ack') as { wireVersion?: number } | undefined;
@@ -165,8 +194,9 @@ describe('wireVersionRefusal — the overlap rule (#823)', () => {
   const withRun = { systemName: 's', host: 'h', port: 1, incarnation: 'r' };
 
   test('a peer that speaks a range reaching the current version is taken', () => {
-    expect(wireVersionRefusal({ wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION }, withRun))
-      .toBeNull();
+    expect(
+      wireVersionRefusal({ wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION }, withRun),
+    ).toBeNull();
     expect(wireVersionRefusal({ wireVersion: CLUSTER_WIRE_VERSION + 1, minWireVersion: 1 }, withRun)).toBeNull();
   });
 

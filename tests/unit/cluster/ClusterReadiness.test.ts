@@ -44,15 +44,22 @@ interface ClusterInternals {
   readonly _listeners: ReadonlyArray<unknown>;
 }
 
-const internals = (cluster: Cluster): ClusterInternals =>
-  cluster as unknown as ClusterInternals;
+const internals = (cluster: Cluster): ClusterInternals => cluster as unknown as ClusterInternals;
 
 let nodes: NodeHandle[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -65,9 +72,7 @@ async function startNode(args: {
   readonly config?: NonNullable<ActorSystemOptionsType['config']>;
 }): Promise<NodeHandle> {
   const address = new NodeAddress(args.systemName, HOST, args.port);
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (args.config !== undefined) systemOptions.withConfig(args.config);
   const system = ActorSystem.create(args.systemName, systemOptions);
   const clusterOptions = ClusterOptions.create()
@@ -127,10 +132,10 @@ describe('selfElected', () => {
       port: 9_405,
       seeds: [seedNode.address.toString()],
     });
-    await awaitCondition(
-      () => joiner.cluster.selfMember()?.status === 'up',
-      { timeoutMs: 4_000, label: 'the seed node promoted the joiner' },
-    );
+    await awaitCondition(() => joiner.cluster.selfMember()?.status === 'up', {
+      timeoutMs: 4_000,
+      label: 'the seed node promoted the joiner',
+    });
     expect(joiner.cluster.selfElected).toBe(false);
     expect(seedNode.cluster.selfElected).toBe(true);
   });

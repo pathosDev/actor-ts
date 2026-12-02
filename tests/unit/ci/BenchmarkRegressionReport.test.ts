@@ -61,7 +61,11 @@ function environment(calibrationOpsPerSec: number): BenchmarkEnvironment {
 }
 
 /** A document of one case, measured over the given per-round throughputs. */
-function documentOf(rounds: ReadonlyArray<number>, calibration: number, overrides: Partial<RecordedCase> = {}): BenchmarkDocument {
+function documentOf(
+  rounds: ReadonlyArray<number>,
+  calibration: number,
+  overrides: Partial<RecordedCase> = {},
+): BenchmarkDocument {
   return {
     schemaVersion: BENCHMARK_DOCUMENT_SCHEMA_VERSION,
     environment: environment(calibration),
@@ -137,7 +141,9 @@ describe('compare', () => {
 
     expect(result.status).toBe('ok');
     expect(result.rows[0]!.regressed).toBe(false);
-    expect(compare([documentOf([1_000_000], 100)], documentOf([100_000, 100_000], 100), { minimumRounds: 2 }).status).toBe('breach');
+    expect(compare([documentOf([1_000_000], 100)], documentOf([100_000, 100_000], 100), { minimumRounds: 2 }).status).toBe(
+      'breach',
+    );
   });
 
   test('the threshold is a strict bound: exactly 25 % slower is not more than 25 %', () => {
@@ -180,8 +186,12 @@ describe('the report', () => {
   });
 
   test('a document of another schema version is refused', () => {
-    expect(() => assertDocument({ schemaVersion: 99, environment: environment(1), cases: [] }, 'x.json')).toThrow('schemaVersion 99');
-    expect(() => assertDocument({ schemaVersion: 1, environment: environment(0), cases: [] }, 'x.json')).toThrow('calibrationOpsPerSec');
+    expect(() => assertDocument({ schemaVersion: 99, environment: environment(1), cases: [] }, 'x.json')).toThrow(
+      'schemaVersion 99',
+    );
+    expect(() => assertDocument({ schemaVersion: 1, environment: environment(0), cases: [] }, 'x.json')).toThrow(
+      'calibrationOpsPerSec',
+    );
   });
 });
 
@@ -205,7 +215,11 @@ describe('the script, run as the workflow runs it', () => {
     const directory = scratch();
     writeFileSync(join(directory, 'current.json'), JSON.stringify(documentOf([1, 1, 1], 1)));
 
-    const result = run(`--baselines=${join(directory, 'missing')}`, `--current=${join(directory, 'current.json')}`, `--out=${join(directory, 'body.md')}`);
+    const result = run(
+      `--baselines=${join(directory, 'missing')}`,
+      `--current=${join(directory, 'current.json')}`,
+      `--out=${join(directory, 'body.md')}`,
+    );
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('status=no-baseline');
@@ -215,10 +229,17 @@ describe('the script, run as the workflow runs it', () => {
   test('a breach exits 0 too — it files an issue, it does not fail a run', () => {
     const directory = scratch();
     mkdirSync(join(directory, 'baselines', 'single-node'), { recursive: true });
-    writeFileSync(join(directory, 'baselines', 'single-node', 'tell-throughput.json'), JSON.stringify(documentOf([1_000_000], 100)));
+    writeFileSync(
+      join(directory, 'baselines', 'single-node', 'tell-throughput.json'),
+      JSON.stringify(documentOf([1_000_000], 100)),
+    );
     writeFileSync(join(directory, 'current.json'), JSON.stringify(documentOf([500_000, 500_000, 500_000], 100)));
 
-    const result = run(`--baselines=${join(directory, 'baselines')}`, `--current=${join(directory, 'current.json')}`, `--out=${join(directory, 'body.md')}`);
+    const result = run(
+      `--baselines=${join(directory, 'baselines')}`,
+      `--current=${join(directory, 'current.json')}`,
+      `--out=${join(directory, 'body.md')}`,
+    );
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('status=breach');

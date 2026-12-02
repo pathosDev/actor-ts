@@ -90,19 +90,22 @@ const SOURCE_FILES: ReadonlyArray<string> = readdirSync(SOURCE_ROOT, { recursive
   .filter((file) => file.endsWith('.ts'))
   .sort();
 
-const NAMED: ReadonlyArray<NamedPath & { readonly file: string }> = SOURCE_FILES
-  .filter((file) => file !== DECLARING_FILE)
-  .flatMap((file) => pathsNamedIn(readFileSync(join(SOURCE_ROOT, file), 'utf8')).map((named) => ({ ...named, file })));
+const NAMED: ReadonlyArray<NamedPath & { readonly file: string }> = SOURCE_FILES.filter(
+  (file) => file !== DECLARING_FILE,
+).flatMap((file) => pathsNamedIn(readFileSync(join(SOURCE_ROOT, file), 'utf8')).map((named) => ({ ...named, file })));
 
 describe('every actor-ts.io.broker path the source names is one the framework reads', () => {
   test('the scan matches a path whole, in any spelling, and nothing that is not one', () => {
     // Guards the guard: a pattern that matched nothing would pass every file.
-    expect(pathsNamedIn(' * `actor-ts.io.broker.redisStreams` > built-in defaults).'))
-      .toEqual([{ path: 'actor-ts.io.broker.redisStreams', line: 1 }]);
-    expect(pathsNamedIn('a\r\nunder actor-ts.io.broker.mqtt.broker_url.\r\n'))
-      .toEqual([{ path: 'actor-ts.io.broker.mqtt.broker_url', line: 2 }]);
-    expect(pathsNamedIn("const root = 'actor-ts.io.broker.tcp-server.framing.max-frame-bytes';"))
-      .toEqual([{ path: 'actor-ts.io.broker.tcp-server.framing.max-frame-bytes', line: 1 }]);
+    expect(pathsNamedIn(' * `actor-ts.io.broker.redisStreams` > built-in defaults).')).toEqual([
+      { path: 'actor-ts.io.broker.redisStreams', line: 1 },
+    ]);
+    expect(pathsNamedIn('a\r\nunder actor-ts.io.broker.mqtt.broker_url.\r\n')).toEqual([
+      { path: 'actor-ts.io.broker.mqtt.broker_url', line: 2 },
+    ]);
+    expect(pathsNamedIn("const root = 'actor-ts.io.broker.tcp-server.framing.max-frame-bytes';")).toEqual([
+      { path: 'actor-ts.io.broker.tcp-server.framing.max-frame-bytes', line: 1 },
+    ]);
     expect(pathsNamedIn('`actor-ts.io.broker.<name>`, `actor-ts.io.broker.${name}`, actor-ts.io.broker.')).toEqual([]);
   });
 
@@ -124,14 +127,14 @@ describe('every actor-ts.io.broker path the source names is one the framework re
   });
 
   test('no source file names a path nothing reads', () => {
-    const unread = NAMED
-      .filter((named) => !READ_PATHS.has(named.path))
-      .map((named) => `src/${named.file}:${named.line}: ${named.path}`);
+    const unread = NAMED.filter((named) => !READ_PATHS.has(named.path)).map(
+      (named) => `src/${named.file}:${named.line}: ${named.path}`,
+    );
     expect(
       unread,
       'each of these is spelled differently from every path ConfigKeys.io.broker declares and every shared '
-      + 'leaf brokerCommonKeysUnder composes, so an operator who copies it gets a block nothing reads, with no '
-      + 'error.  Name the path as its reader reads it.',
+        + 'leaf brokerCommonKeysUnder composes, so an operator who copies it gets a block nothing reads, with no '
+        + 'error.  Name the path as its reader reads it.',
     ).toEqual([]);
   });
 });

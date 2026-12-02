@@ -13,9 +13,7 @@ import { randomId } from './util/RandomString.js';
  * supply the `replyTo` field — the framework synthesises and injects
  * one on every call.
  */
-export type OmitReplyTo<TMessage> = TMessage extends { replyTo: ActorRef<unknown> }
-  ? Omit<TMessage, 'replyTo'>
-  : TMessage;
+export type OmitReplyTo<TMessage> = TMessage extends { replyTo: ActorRef<unknown> } ? Omit<TMessage, 'replyTo'> : TMessage;
 
 /**
  * Names the one-shot reply ref that `ask` creates.
@@ -101,8 +99,8 @@ function assertAskTimeout(timeoutMs: number): void {
   if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
     throw new OptionsError(
       'ActorRef.ask: timeoutMs must be a positive finite number'
-      + ` (got ${OptionsError.renderValue(timeoutMs)})`
-      + ' — an ask that arms no deadline can never settle',
+        + ` (got ${OptionsError.renderValue(timeoutMs)})`
+        + ' — an ask that arms no deadline can never settle',
       'ActorRef.ask',
       'timeoutMs',
       timeoutMs,
@@ -137,7 +135,9 @@ export abstract class ActorRef<TMessage = unknown> {
   abstract tell(message: TMessage, sender?: ActorRef | null): void;
 
   /** Alias for tell — useful if you want to pipe something. */
-  send(message: TMessage): void { this.tell(message, null); }
+  send(message: TMessage): void {
+    this.tell(message, null);
+  }
 
   /**
    * Request/response — send `message` and await the recipient's reply.
@@ -159,10 +159,7 @@ export abstract class ActorRef<TMessage = unknown> {
    * value, `NaN` and `Infinity` throw {@link OptionsError} — see
    * {@link assertAskTimeout} for why an ask has no "no deadline" mode.
    */
-  ask<TResponse = unknown>(
-    message: OmitReplyTo<TMessage>,
-    timeoutMs?: number,
-  ): Promise<TResponse> {
+  ask<TResponse = unknown>(message: OmitReplyTo<TMessage>, timeoutMs?: number): Promise<TResponse> {
     // `??`, so the override is consulted only when the caller said nothing —
     // an explicit argument never pays for the virtual call, and the resolved
     // value is what the reply ref and the error message both quote.
@@ -176,7 +173,11 @@ export abstract class ActorRef<TMessage = unknown> {
     const name = nextAskName();
     const systemName = this.path.systemName;
     const ref = new AskResponseRef<TResponse>(
-      systemName, name, resolvedTimeoutMs, this.path.toString(), this._virtualScheduler(),
+      systemName,
+      name,
+      resolvedTimeoutMs,
+      this.path.toString(),
+      this._virtualScheduler(),
     );
     // Inject `replyTo: ref` into a plain-object message so recipients that
     // read `msg.replyTo` work without the caller supplying it.  Recipients
@@ -231,7 +232,9 @@ export abstract class ActorRef<TMessage = unknown> {
    * region typed as a bare `ActorRef`, which TypeScript will not let a
    * sibling subclass reach a `protected` member on.
    */
-  _defaultAskTimeoutMs(): number { return DEFAULT_ASK_TIMEOUT_MS; }
+  _defaultAskTimeoutMs(): number {
+    return DEFAULT_ASK_TIMEOUT_MS;
+  }
 
   /**
    * @internal The scheduler an ask's deadline is armed on when that scheduler
@@ -255,15 +258,23 @@ export abstract class ActorRef<TMessage = unknown> {
    * was.  The lookup itself is free: keeping this call and bypassing the
    * scheduler restores the baseline figure.
    */
-  _virtualScheduler(): Scheduler | null { return null; }
+  _virtualScheduler(): Scheduler | null {
+    return null;
+  }
 
   /** Gracefully stop this actor after it drains its mailbox. */
-  stop(): void { this.tell(PoisonPill.instance as unknown as TMessage, null); }
+  stop(): void {
+    this.tell(PoisonPill.instance as unknown as TMessage, null);
+  }
 
   /** Kill this actor — raises ActorKilledError through the normal supervision path. */
-  kill(): void { this.tell(Kill.instance as unknown as TMessage, null); }
+  kill(): void {
+    this.tell(Kill.instance as unknown as TMessage, null);
+  }
 
-  toString(): string { return this.path.toString(); }
+  toString(): string {
+    return this.path.toString();
+  }
 
   equals(other: ActorRef): boolean {
     return this.path.toString() === other.path.toString();
@@ -319,13 +330,7 @@ export class AskResponseRef<T = unknown> extends ActorRef<unknown> {
    */
   private settleCallbacks: Array<() => void> | null = null;
 
-  constructor(
-    systemName: string,
-    name: string,
-    timeoutMs: number,
-    targetLabel: string,
-    scheduler: Scheduler | null = null,
-  ) {
+  constructor(systemName: string, name: string, timeoutMs: number, targetLabel: string, scheduler: Scheduler | null = null) {
     super();
     // Two of the three path constructions per ask were the same constant
     // prefix, rebuilt (and re-validated, character by character) every time.
@@ -355,9 +360,7 @@ export class AskResponseRef<T = unknown> extends ActorRef<unknown> {
       const expire = (): void => {
         if (this.settled) return;
         this.settle();
-        this.rejectFunction(new AskTimeoutError(
-          `Ask timed out after ${timeoutMs}ms waiting for reply from ${targetLabel}`,
-        ));
+        this.rejectFunction(new AskTimeoutError(`Ask timed out after ${timeoutMs}ms waiting for reply from ${targetLabel}`));
       };
       // The scheduler where the ref could reach one, so a `ManualScheduler`
       // makes the deadline virtual; a raw timer otherwise, unchanged (#1424).
@@ -396,7 +399,10 @@ export class AskResponseRef<T = unknown> extends ActorRef<unknown> {
    * careful to avoid.
    */
   _onSettled(callback: () => void): void {
-    if (this.settled) { callback(); return; }
+    if (this.settled) {
+      callback();
+      return;
+    }
     (this.settleCallbacks ??= []).push(callback);
   }
 
@@ -428,8 +434,12 @@ export class AskResponseRef<T = unknown> extends ActorRef<unknown> {
 export class NobodyRef extends ActorRef<unknown> {
   static readonly instance: NobodyRef = new NobodyRef();
   readonly path = new ActorPath('nobody', null, '<nobody>');
-  private constructor() { super(); }
-  tell(): void { /* drop */ }
+  private constructor() {
+    super();
+  }
+  tell(): void {
+    /* drop */
+  }
 }
 
 export const Nobody: ActorRef = NobodyRef.instance;

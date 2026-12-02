@@ -49,7 +49,9 @@ class RecordingTransport implements Transport {
 
   constructor(private readonly inner: InMemoryTransport) {}
 
-  get self(): NodeAddress { return this.inner.self; }
+  get self(): NodeAddress {
+    return this.inner.self;
+  }
   async start(): Promise<void> {
     this.startCalls++;
     await this.inner.start();
@@ -58,10 +60,18 @@ class RecordingTransport implements Transport {
     this.shutdownCalls++;
     await this.inner.shutdown();
   }
-  setHandler(handler: WireHandler): void { this.inner.setHandler(handler); }
-  send(to: NodeAddress, message: WireMessage): void { this.inner.send(to, message); }
-  disconnect(peer: NodeAddress): void { this.inner.disconnect(peer); }
-  peers(): NodeAddress[] { return this.inner.peers(); }
+  setHandler(handler: WireHandler): void {
+    this.inner.setHandler(handler);
+  }
+  send(to: NodeAddress, message: WireMessage): void {
+    this.inner.send(to, message);
+  }
+  disconnect(peer: NodeAddress): void {
+    this.inner.disconnect(peer);
+  }
+  peers(): NodeAddress[] {
+    return this.inner.peers();
+  }
 }
 
 /** The join's own deadline (#1500), named in full where a message must name it. */
@@ -146,9 +156,7 @@ describe('Cluster.bootstrap', () => {
       .withShutdownOnSignals(false)
       .withGossipIntervalMs(50)
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 });
-    const { system, cluster, receptionist, shutdown, formedNewCluster } = await Cluster.bootstrap(
-      clusterBootstrapOptions,
-    );
+    const { system, cluster, receptionist, shutdown, formedNewCluster } = await Cluster.bootstrap(clusterBootstrapOptions);
     try {
       expect(system.name).toBe('bootstrap-1');
       expect(cluster.selfAddress.toString()).toBe('bootstrap-1@127.0.0.1:50100');
@@ -159,7 +167,7 @@ describe('Cluster.bootstrap', () => {
       expect(receptionist).toBeNull();
     } finally {
       await shutdown();
-      await shutdown();   // idempotent
+      await shutdown(); // idempotent
     }
   });
 
@@ -191,8 +199,7 @@ describe('Cluster.bootstrap', () => {
     // Loopback is the last resort now: reachable from this machine only, which
     // is honest about an unconfigured node instead of colliding with every
     // other one.
-    const saved = ['CLUSTER_HOST', 'POD_IP', 'HOSTNAME']
-      .map((name) => [name, process.env[name]] as const);
+    const saved = ['CLUSTER_HOST', 'POD_IP', 'HOSTNAME'].map((name) => [name, process.env[name]] as const);
     for (const [name] of saved) delete process.env[name];
     const transport = new InMemoryTransport(new NodeAddress('bootstrap-wild', '127.0.0.1', 50121));
     const clusterBootstrapOptions = ClusterBootstrapOptions.create('bootstrap-wild')
@@ -227,9 +234,7 @@ describe('Cluster.bootstrap', () => {
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off)
       .withShutdownOnSignals(false);
-    const { receptionist, shutdown } = await Cluster.bootstrap(
-      clusterBootstrapOptions,
-    );
+    const { receptionist, shutdown } = await Cluster.bootstrap(clusterBootstrapOptions);
     try {
       expect(receptionist).not.toBeNull();
       expect(receptionist!.path.name).toBe('receptionist');
@@ -253,9 +258,7 @@ describe('Cluster.bootstrap', () => {
       .withShutdownOnSignals(false)
       .withGossipIntervalMs(50)
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 });
-    const nodeA = await Cluster.bootstrap(
-      clusterBootstrapOptions,
-    );
+    const nodeA = await Cluster.bootstrap(clusterBootstrapOptions);
     const clusterBootstrapOptions2 = ClusterBootstrapOptions.create('bootstrap-3')
       .withHost('127.0.0.1')
       .withPort(50103)
@@ -267,18 +270,16 @@ describe('Cluster.bootstrap', () => {
       .withShutdownOnSignals(false)
       .withGossipIntervalMs(50)
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 });
-    const nodeB = await Cluster.bootstrap(
-      clusterBootstrapOptions2,
-    );
+    const nodeB = await Cluster.bootstrap(clusterBootstrapOptions2);
     try {
       // Both nodes should converge — each sees two up members.  The
       // hand-rolled deadline loop this replaces fell through silently, so a
       // convergence that merely took longer than the budget failed as
       // "expected 2, got 1" — indistinguishable from never converging at all.
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-        { timeoutMs: 4_000, label: 'both bootstrapped nodes see a 2-member cluster' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+        timeoutMs: 4_000,
+        label: 'both bootstrapped nodes see a 2-member cluster',
+      });
       expect(nodeA.cluster.upMembers().length).toBe(2);
       expect(nodeB.cluster.upMembers().length).toBe(2);
       // Joined-vs-formed (#943): A founded the cluster, B was promoted into it.
@@ -423,7 +424,7 @@ describe('Cluster.bootstrap', () => {
     expect(reasons).toEqual([ClusterJoinUnsuccessfulReason.instance]);
   }, 10_000);
 
-  test('a give-up set on the bootstrap options outranks the file\'s (#1500, #860)', async () => {
+  test("a give-up set on the bootstrap options outranks the file's (#1500, #860)", async () => {
     // The file's deadline is past the readiness budget, so had the join armed
     // it, the wait's own deadline would have rejected first — and without the
     // key in its message.
@@ -457,7 +458,7 @@ describe('Cluster.bootstrap', () => {
     expect(reasons).toEqual([ClusterJoinUnsuccessfulReason.instance]);
   }, 10_000);
 
-  test('a give-up of 0 on the bootstrap options turns the file\'s off (#1500, #860)', async () => {
+  test("a give-up of 0 on the bootstrap options turns the file's off (#1500, #860)", async () => {
     // `0` is "no deadline", an answer of its own: forwarded, it outranks the
     // file's 300 ms and the readiness wait is the only deadline left.
     const awaitReadyMs = 1_000;
@@ -511,7 +512,8 @@ describe('Cluster.bootstrap', () => {
       expect(observed.reasons).toEqual([]);
 
       await awaitCondition(() => node.system.isTerminated, {
-        timeoutMs: 4_000, label: 'the join give-up to terminate the bootstrapped node',
+        timeoutMs: 4_000,
+        label: 'the join give-up to terminate the bootstrapped node',
       });
 
       expect(transport.shutdownCalls).toBe(1);
@@ -562,9 +564,7 @@ describe('Cluster.bootstrap', () => {
       .withShutdownOnSignals(false)
       .withGossipIntervalMs(50)
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 });
-    const nodeA = await Cluster.bootstrap(
-      clusterBootstrapOptions,
-    );
+    const nodeA = await Cluster.bootstrap(clusterBootstrapOptions);
     const clusterBootstrapOptions2 = ClusterBootstrapOptions.create('bootstrap-5')
       .withHost('127.0.0.1')
       .withPort(50106)
@@ -576,17 +576,16 @@ describe('Cluster.bootstrap', () => {
       .withShutdownOnSignals(false)
       .withGossipIntervalMs(50)
       .withFailureDetector({ heartbeatIntervalMs: 50, unreachableAfterMs: 200, downAfterMs: 400 });
-    const nodeB = await Cluster.bootstrap(
-      clusterBootstrapOptions2,
-    );
+    const nodeB = await Cluster.bootstrap(clusterBootstrapOptions2);
     try {
       // The hand-rolled deadline loop this replaces fell through silently, so a
       // convergence that never happened arrived at the assertion below as a bare
       // `2 !== 1` with no hint that the wait had expired (#418).
-      await awaitCondition(
-        () => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2,
-        { timeoutMs: 4_000, intervalMs: 25, label: 'both nodes saw a two-member cluster' },
-      );
+      await awaitCondition(() => nodeA.cluster.upMembers().length === 2 && nodeB.cluster.upMembers().length === 2, {
+        timeoutMs: 4_000,
+        intervalMs: 25,
+        label: 'both nodes saw a two-member cluster',
+      });
       expect(nodeA.cluster.upMembers().length).toBe(2);
       expect(nodeB.cluster.upMembers().length).toBe(2);
     } finally {
@@ -656,7 +655,7 @@ describe('Cluster.bootstrap — a failed readiness wait under exit-process', () 
       .withShutdownOnSignals(false);
   }
 
-  test('the wait\'s own deadline: the readiness error is logged at error, then the exit status is 1', async () => {
+  test("the wait's own deadline: the readiness error is logged at error, then the exit status is 1", async () => {
     const log = new RecordingLogger();
 
     const { caught, exits } = await failedStart(unanswered('readiness-exit-own', 50_131, 300, '', log), log);
@@ -666,7 +665,7 @@ describe('Cluster.bootstrap — a failed readiness wait under exit-process', () 
     expect(exits[0]!.errors.some((line) => line.includes((caught as Error).message))).toBe(true);
   });
 
-  test('the join give-up\'s deadline: both lines are on record, then the exit status is 1', async () => {
+  test("the join give-up's deadline: both lines are on record, then the exit status is 1", async () => {
     const log = new RecordingLogger();
     const giveUp = `actor-ts.cluster {
       seed-retry-interval = 50ms
@@ -690,13 +689,8 @@ describe('Cluster.bootstrap — a failed readiness wait under exit-process', () 
 
 describe('autoDiscovery', () => {
   test('empty env produces an empty aggregate (single-node mode)', async () => {
-    const autoDiscoveryOptions = AutoDiscoveryOptions.create()
-      .withSystemName('app')
-      .withPort(2552)
-      .withEnv({});
-    const provider = autoDiscovery(
-      autoDiscoveryOptions,
-    );
+    const autoDiscoveryOptions = AutoDiscoveryOptions.create().withSystemName('app').withPort(2552).withEnv({});
+    const provider = autoDiscovery(autoDiscoveryOptions);
     const seeds = await provider.lookup();
     expect(seeds).toEqual([]);
   });
@@ -706,22 +700,17 @@ describe('autoDiscovery', () => {
       .withSystemName('app')
       .withPort(2552)
       .withEnv({ CLUSTER_SEEDS: '10.0.0.1:2552,10.0.0.2:2552' });
-    const provider = autoDiscovery(
-      autoDiscoveryOptions,
-    );
+    const provider = autoDiscovery(autoDiscoveryOptions);
     const seeds = await provider.lookup();
-    expect(seeds.map(s => s.toString()))
-      .toEqual(['app@10.0.0.1:2552', 'app@10.0.0.2:2552']);
+    expect(seeds.map((s) => s.toString())).toEqual(['app@10.0.0.1:2552', 'app@10.0.0.2:2552']);
   });
 
   test('K8s + DNS chain order — an all-threw chain rejects with SeedDiscoveryError', async () => {
     const autoDiscoveryOptions = AutoDiscoveryOptions.create()
       .withSystemName('app')
       .withPort(2552)
-      .withEnv({ KUBERNETES_SERVICE_HOST: '10.0.0.1', CLUSTER_SERVICE_NAME: 'definitely-not-a-real-host.invalid', });
-    const provider = autoDiscovery(
-      autoDiscoveryOptions,
-    );
+      .withEnv({ KUBERNETES_SERVICE_HOST: '10.0.0.1', CLUSTER_SERVICE_NAME: 'definitely-not-a-real-host.invalid' });
+    const provider = autoDiscovery(autoDiscoveryOptions);
     // K8s throws (no ServiceAccount token in a test env) → DNS resolves an
     // invalid host → throws too.  Since #943 an all-threw chain is a startup
     // failure rather than [], and the error carrying both rungs' failures is
@@ -766,33 +755,21 @@ describe('autoDiscovery', () => {
       .withSystemName('app')
       .withPort(2552)
       .withEnv({ CLUSTER_SERVICE_NAME: 'my-svc', KUBERNETES_SERVICE_HOST: '10.0.0.1' });
-    const provider = singleProviderDiscovery('kubernetes',
-      autoDiscoveryOptions,
-    );
+    const provider = singleProviderDiscovery('kubernetes', autoDiscoveryOptions);
     expect(provider).toBeDefined();
   });
 
   test('singleProviderDiscovery throws when DNS env vars missing', () => {
     expect(() => {
-      const autoDiscoveryOptions = AutoDiscoveryOptions.create()
-        .withSystemName('app')
-        .withPort(2552)
-        .withEnv({});
-      return singleProviderDiscovery('dns',
-      autoDiscoveryOptions,
-    );
+      const autoDiscoveryOptions = AutoDiscoveryOptions.create().withSystemName('app').withPort(2552).withEnv({});
+      return singleProviderDiscovery('dns', autoDiscoveryOptions);
     }).toThrow(/CLUSTER_SERVICE_NAME/);
   });
 
   test('singleProviderDiscovery throws when K8s env vars missing', () => {
     expect(() => {
-      const autoDiscoveryOptions = AutoDiscoveryOptions.create()
-        .withSystemName('app')
-        .withPort(2552)
-        .withEnv({});
-      return singleProviderDiscovery('kubernetes',
-      autoDiscoveryOptions,
-    );
+      const autoDiscoveryOptions = AutoDiscoveryOptions.create().withSystemName('app').withPort(2552).withEnv({});
+      return singleProviderDiscovery('kubernetes', autoDiscoveryOptions);
     }).toThrow(/CLUSTER_SERVICE_NAME/);
   });
 });
@@ -835,7 +812,7 @@ describe('autoDiscovery — a rejected rung degrades that rung only (#597)', () 
       // The strongest signal is an explicit seed list that does not read
       // CLUSTER_SERVICE_NAME at all — it must survive the K8s rejection.
       const seeds = await provider.lookup();
-      expect(seeds.map(s => s.toString())).toEqual(['app@10.0.0.1:2552', 'app@10.0.0.2:2552']);
+      expect(seeds.map((s) => s.toString())).toEqual(['app@10.0.0.1:2552', 'app@10.0.0.2:2552']);
       // Skipping a rung is reported, not silent.
       expect(rejections.length).toBe(1);
       expect(rejections[0]).toBeInstanceOf(OptionsError);
@@ -843,13 +820,10 @@ describe('autoDiscovery — a rejected rung degrades that rung only (#597)', () 
   }
 
   test('the DNS rung outlives the Kubernetes rung it shares a name with', () => {
-    const autoDiscoveryOptions = AutoDiscoveryOptions.create()
-      .withSystemName('app')
-      .withPort(2552)
-      .withEnv({
-        KUBERNETES_SERVICE_HOST: '10.0.0.1',
-        CLUSTER_SERVICE_NAME: '_actor-ts._tcp.example.com',
-      });
+    const autoDiscoveryOptions = AutoDiscoveryOptions.create().withSystemName('app').withPort(2552).withEnv({
+      KUBERNETES_SERVICE_HOST: '10.0.0.1',
+      CLUSTER_SERVICE_NAME: '_actor-ts._tcp.example.com',
+    });
     const provider = autoDiscovery(autoDiscoveryOptions);
     // Composition only — resolving this name would touch the network.
     const ladder = ladderOf(provider);
@@ -868,32 +842,29 @@ describe('autoDiscovery — a rejected rung degrades that rung only (#597)', () 
   });
 
   test('a well-formed env still assembles all three rungs in order', () => {
-    const autoDiscoveryOptions = AutoDiscoveryOptions.create()
-      .withSystemName('app')
-      .withPort(2552)
-      .withEnv({
-        KUBERNETES_SERVICE_HOST: '10.0.0.1',
-        CLUSTER_SERVICE_NAME: 'actor-ts',
-        CLUSTER_SEEDS: '10.0.0.1:2552',
-      });
+    const autoDiscoveryOptions = AutoDiscoveryOptions.create().withSystemName('app').withPort(2552).withEnv({
+      KUBERNETES_SERVICE_HOST: '10.0.0.1',
+      CLUSTER_SERVICE_NAME: 'actor-ts',
+      CLUSTER_SEEDS: '10.0.0.1:2552',
+    });
     const ladder = ladderOf(autoDiscovery(autoDiscoveryOptions));
-    expect(ladder.map(rung => rung.constructor.name))
-      .toEqual(['ConfigSeedProvider', 'KubernetesApiSeedProvider', 'DnsSeedProvider']);
+    expect(ladder.map((rung) => rung.constructor.name)).toEqual([
+      'ConfigSeedProvider',
+      'KubernetesApiSeedProvider',
+      'DnsSeedProvider',
+    ]);
   });
 
   test('a traversal CLUSTER_SERVICE_NAME never becomes a Kubernetes rung (#597)', () => {
     // The payload #597 is about, arriving the way #597 says it arrives:
     // straight out of the pod's environment.  Degrading the rung must not
     // turn into building it — no rung, no request, no API path.
-    const autoDiscoveryOptions = AutoDiscoveryOptions.create()
-      .withSystemName('app')
-      .withPort(2552)
-      .withEnv({
-        KUBERNETES_SERVICE_HOST: '10.0.0.1',
-        CLUSTER_SERVICE_NAME: 'app/../../../namespaces/attacker-ns/endpoints/decoy',
-      });
+    const autoDiscoveryOptions = AutoDiscoveryOptions.create().withSystemName('app').withPort(2552).withEnv({
+      KUBERNETES_SERVICE_HOST: '10.0.0.1',
+      CLUSTER_SERVICE_NAME: 'app/../../../namespaces/attacker-ns/endpoints/decoy',
+    });
     const ladder = ladderOf(autoDiscovery(autoDiscoveryOptions));
-    expect(ladder.some(rung => rung instanceof KubernetesApiSeedProvider)).toBe(false);
+    expect(ladder.some((rung) => rung instanceof KubernetesApiSeedProvider)).toBe(false);
   });
 
   // The ladder's tolerance must not reach the pinned single-provider form,
@@ -903,8 +874,7 @@ describe('autoDiscovery — a rejected rung degrades that rung only (#597)', () 
       .withSystemName('app')
       .withPort(2552)
       .withEnv({ CLUSTER_SERVICE_NAME: 'app/../../../namespaces/attacker-ns/endpoints/decoy' });
-    expect(() => singleProviderDiscovery('kubernetes', autoDiscoveryOptions))
-      .toThrow(OptionsError);
+    expect(() => singleProviderDiscovery('kubernetes', autoDiscoveryOptions)).toThrow(OptionsError);
   });
 
   test('the provider constructor still rejects a traversal service name', () => {
@@ -932,9 +902,7 @@ describe('bootstrapCluster (free function)', () => {
       .withLogger(new NoopLogger())
       .withLogLevel(LogLevel.Off)
       .withShutdownOnSignals(false);
-    const { shutdown, cluster } = await bootstrapCluster(
-      clusterBootstrapOptions,
-    );
+    const { shutdown, cluster } = await bootstrapCluster(clusterBootstrapOptions);
     try {
       expect(cluster.upMembers().length).toBe(1);
     } finally {

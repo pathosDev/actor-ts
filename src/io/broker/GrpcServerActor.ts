@@ -137,16 +137,24 @@ export class GrpcServerActor extends Actor<unknown> {
       setTimeout(() => {
         if (done) return;
         done = true;
-        try { sv.forceShutdown(); } catch { /* ignore */ }
+        try {
+          sv.forceShutdown();
+        } catch {
+          /* ignore */
+        }
         resolve();
       }, 2_000);
     });
   }
 
-  override onReceive(_: unknown): void { /* server actor doesn't take commands */ }
+  override onReceive(_: unknown): void {
+    /* server actor doesn't take commands */
+  }
 
   /** Bound port (useful when `bind: '0.0.0.0:0'` was used to let the OS pick). */
-  get isBound(): boolean { return this.bound; }
+  get isBound(): boolean {
+    return this.bound;
+  }
 
   /* ----------------------------- internals ----------------------------- */
 
@@ -171,8 +179,7 @@ export class GrpcServerActor extends Actor<unknown> {
   }
 
   private validateRequired(): void {
-    const required: ReadonlyArray<keyof GrpcServerOptionsType> =
-      ['protoPath', 'packageName', 'serviceName', 'bind', 'handlers'];
+    const required: ReadonlyArray<keyof GrpcServerOptionsType> = ['protoPath', 'packageName', 'serviceName', 'bind', 'handlers'];
     const missing = required.filter((k) => this.options[k] === undefined);
     if (missing.length > 0) {
       throw new BrokerOptionsError(
@@ -193,17 +200,19 @@ export class GrpcServerActor extends Actor<unknown> {
    * that returns a fake module drives the whole of {@link bindServer}
    * with no peer installed.
    */
-  protected loadGrpcModule(): Promise<GrpcServerModule> { return grpcLazy.get(); }
+  protected loadGrpcModule(): Promise<GrpcServerModule> {
+    return grpcLazy.get();
+  }
 
   /** Load `@grpc/proto-loader` — the counterpart to {@link loadGrpcModule}. */
-  protected loadProtoLoader(): Promise<GrpcProtoLoaderModule> { return protoLoaderLazy.get(); }
+  protected loadProtoLoader(): Promise<GrpcProtoLoaderModule> {
+    return protoLoaderLazy.get();
+  }
 
   private async bindServer(): Promise<void> {
     const grpc = await this.loadGrpcModule();
     const protoLoader = await this.loadProtoLoader();
-    const protoPaths = Array.isArray(this.options.protoPath)
-      ? [...this.options.protoPath]
-      : [this.options.protoPath as string];
+    const protoPaths = Array.isArray(this.options.protoPath) ? [...this.options.protoPath] : [this.options.protoPath as string];
     const packageDefinition = protoLoader.loadSync(protoPaths, PROTO_LOADER_OPTIONS);
     const loaded = grpc.loadPackageDefinition(packageDefinition) as unknown as Record<string, unknown>;
     let pkg: Record<string, unknown> = loaded;
@@ -223,11 +232,7 @@ export class GrpcServerActor extends Actor<unknown> {
     this.server = new grpc.Server(this.options.channelOptions);
     const impl: Record<string, unknown> = {};
     for (const [methodName, handler] of Object.entries(this.options.handlers ?? {})) {
-      impl[methodName] = buildGrpcMethodImplementation(
-        methodName,
-        handler,
-        this.options.maxPendingRequestMessages,
-      );
+      impl[methodName] = buildGrpcMethodImplementation(methodName, handler, this.options.maxPendingRequestMessages);
     }
     this.server.addService(serviceConstructor.service, impl);
 
@@ -238,21 +243,28 @@ export class GrpcServerActor extends Actor<unknown> {
       this.addHealthService(this.server, protoLoader, this.options.health);
     }
 
-    const creds = this.options.credentials?.kind === 'tls'
-      ? grpc.ServerCredentials.createSsl(
-          this.options.credentials.rootCerts ? Buffer.from(this.options.credentials.rootCerts) : null,
-          [{
-            private_key: Buffer.from(this.options.credentials.key),
-            cert_chain: Buffer.from(this.options.credentials.cert),
-          }],
-          this.options.credentials.rootCerts !== undefined,
-        )
-      : grpc.ServerCredentials.createInsecure();
+    const creds =
+      this.options.credentials?.kind === 'tls'
+        ? grpc.ServerCredentials.createSsl(
+            this.options.credentials.rootCerts ? Buffer.from(this.options.credentials.rootCerts) : null,
+            [
+              {
+                private_key: Buffer.from(this.options.credentials.key),
+                cert_chain: Buffer.from(this.options.credentials.cert),
+              },
+            ],
+            this.options.credentials.rootCerts !== undefined,
+          )
+        : grpc.ServerCredentials.createInsecure();
 
     await new Promise<void>((resolve, reject) => {
       this.server!.bindAsync(this.options.bind!, creds, (err) => {
         if (err) reject(err);
-        else { this.bound = true; this.server!.start(); resolve(); }
+        else {
+          this.bound = true;
+          this.server!.start();
+          resolve();
+        }
       });
     });
   }
@@ -266,26 +278,20 @@ export class GrpcServerActor extends Actor<unknown> {
    * ship and resolve at runtime (a shipped file would have to survive
    * bundling and `dist/` layout on three runtimes).
    */
-  private addHealthService(
-    server: GrpcServerLike,
-    protoLoader: GrpcProtoLoaderModule,
-    health: HealthCheckRegistry,
-  ): void {
-    const healthPackageDefinition = protoLoader.fromJSON(
-      HEALTH_SERVICE_DESCRIPTOR,
-      PROTO_LOADER_OPTIONS,
-    ) as Record<string, unknown>;
+  private addHealthService(server: GrpcServerLike, protoLoader: GrpcProtoLoaderModule, health: HealthCheckRegistry): void {
+    const healthPackageDefinition = protoLoader.fromJSON(HEALTH_SERVICE_DESCRIPTOR, PROTO_LOADER_OPTIONS) as Record<
+      string,
+      unknown
+    >;
     const healthDefinition = healthPackageDefinition[GRPC_HEALTH_SERVICE_NAME];
     if (!healthDefinition) {
       throw new Error(`grpc-server: '${GRPC_HEALTH_SERVICE_NAME}' missing from the generated package definition`);
     }
-    server.addService(healthDefinition, grpcHealthCheckImplementation(
-      health,
-      this.options.packageName as string,
-      this.options.serviceName as string,
-    ));
+    server.addService(
+      healthDefinition,
+      grpcHealthCheckImplementation(health, this.options.packageName as string, this.options.serviceName as string),
+    );
   }
-
 }
 
 /* ----------------------------- HOCON reader ----------------------------- */
@@ -388,9 +394,21 @@ function serverStreamImplementation(methodName: string, handler: ServerStreamHan
       method: methodName,
       request: call.request,
       metadata: extractMetadata(call.metadata),
-      send: (chunk) => { if (!ended) call.write(chunk); },
-      complete: () => { if (!ended) { ended = true; call.end(); } },
-      fail: (message, code) => { if (!ended) { ended = true; call.emit('error', { code: code ?? GRPC_STATUS_INTERNAL, message }); } },
+      send: (chunk) => {
+        if (!ended) call.write(chunk);
+      },
+      complete: () => {
+        if (!ended) {
+          ended = true;
+          call.end();
+        }
+      },
+      fail: (message, code) => {
+        if (!ended) {
+          ended = true;
+          call.emit('error', { code: code ?? GRPC_STATUS_INTERNAL, message });
+        }
+      },
     };
     handler.target.tell(userCall);
   };
@@ -400,7 +418,10 @@ function clientStreamImplementation(methodName: string, handler: ClientStreamHan
   return (call: GrpcServerReadableCall, callback: GrpcUnaryCallback): void => {
     let answered = false;
     const requests = createRequestStreamFanOut(maxPending, (message) => {
-      if (!answered) { answered = true; callback({ code: GRPC_STATUS_RESOURCE_EXHAUSTED, message }); }
+      if (!answered) {
+        answered = true;
+        callback({ code: GRPC_STATUS_RESOURCE_EXHAUSTED, message });
+      }
     });
     const userCall: GrpcClientStreamCall = {
       method: methodName,
@@ -409,9 +430,17 @@ function clientStreamImplementation(methodName: string, handler: ClientStreamHan
       // grpc-js treats a second callback as a protocol error, and the
       // handler runs in its own actor where nothing else can see that
       // the RPC is already answered — so the guard lives here.
-      respond: (response) => { if (!answered) { answered = true; callback(null, response); } },
+      respond: (response) => {
+        if (!answered) {
+          answered = true;
+          callback(null, response);
+        }
+      },
       respondError: (message, code) => {
-        if (!answered) { answered = true; callback({ code: code ?? GRPC_STATUS_INTERNAL, message }); }
+        if (!answered) {
+          answered = true;
+          callback({ code: code ?? GRPC_STATUS_INTERNAL, message });
+        }
       },
     };
     handler.target.tell(userCall);
@@ -424,15 +453,30 @@ function bidiImplementation(methodName: string, handler: BidiHandler, maxPending
   return (call: GrpcServerDuplexCall): void => {
     let ended = false;
     const requests = createRequestStreamFanOut(maxPending, (message) => {
-      if (!ended) { ended = true; call.emit('error', { code: GRPC_STATUS_RESOURCE_EXHAUSTED, message }); }
+      if (!ended) {
+        ended = true;
+        call.emit('error', { code: GRPC_STATUS_RESOURCE_EXHAUSTED, message });
+      }
     });
     const userCall: GrpcBidiCall = {
       method: methodName,
       metadata: extractMetadata(call.metadata),
       onData: (target) => requests.subscribe(target),
-      send: (chunk) => { if (!ended) call.write(chunk); },
-      complete: () => { if (!ended) { ended = true; call.end(); } },
-      fail: (message, code) => { if (!ended) { ended = true; call.emit('error', { code: code ?? GRPC_STATUS_INTERNAL, message }); } },
+      send: (chunk) => {
+        if (!ended) call.write(chunk);
+      },
+      complete: () => {
+        if (!ended) {
+          ended = true;
+          call.end();
+        }
+      },
+      fail: (message, code) => {
+        if (!ended) {
+          ended = true;
+          call.emit('error', { code: code ?? GRPC_STATUS_INTERNAL, message });
+        }
+      },
     };
     handler.target.tell(userCall);
     call.on('data', (chunk) => requests.emit({ kind: 'chunk', chunk }));
@@ -601,10 +645,12 @@ export function servingStatusOf(results: ReadonlyArray<HealthCheckResult>): Grpc
  * The health service's own name is accepted because it is registered too.
  */
 export function isKnownGrpcServiceName(requested: string, packageName: string, serviceName: string): boolean {
-  return requested === ''
+  return (
+    requested === ''
     || requested === `${packageName}.${serviceName}`
     || requested === serviceName
-    || requested === GRPC_HEALTH_SERVICE_NAME;
+    || requested === GRPC_HEALTH_SERVICE_NAME
+  );
 }
 
 /**
@@ -626,10 +672,11 @@ export function grpcHealthCheckImplementation(
       }
       void health.checkReadiness().then(
         (results) => callback(null, { status: servingStatusOf(results) }),
-        (e: unknown) => callback({
-          code: GRPC_STATUS_INTERNAL,
-          message: e instanceof Error ? e.message : String(e),
-        }),
+        (e: unknown) =>
+          callback({
+            code: GRPC_STATUS_INTERNAL,
+            message: e instanceof Error ? e.message : String(e),
+          }),
       );
     },
   };
@@ -643,7 +690,11 @@ export function grpcHealthCheckImplementation(
  * lets the health handler answer with the readable `'SERVING'` name.
  */
 const PROTO_LOADER_OPTIONS = {
-  keepCase: true, longs: String, enums: String, defaults: true, oneofs: true,
+  keepCase: true,
+  longs: String,
+  enums: String,
+  defaults: true,
+  oneofs: true,
 };
 
 /**
@@ -764,7 +815,9 @@ export type GrpcServerModule = {
    * reaping, concurrent streams, keepalive enforcement — is a channel
    * argument, so a nullary declaration made them unreachable.
    */
-  Server: new (channelOptions?: GrpcChannelOptions) => GrpcServerLike;
+  Server: new (
+    channelOptions?: GrpcChannelOptions,
+  ) => GrpcServerLike;
   ServerCredentials: {
     createInsecure(): unknown;
     createSsl(
@@ -785,15 +838,15 @@ export interface GrpcProtoLoaderModule {
 /** Suggested install line — both gRPC peers are needed together. */
 const GRPC_INSTALL_HINT = 'npm install @grpc/grpc-js @grpc/proto-loader';
 
-const grpcLazy: Lazy<Promise<GrpcServerModule>> = Lazy.of(
-  () => lazyImportModule<GrpcServerModule>('@grpc/grpc-js', {
+const grpcLazy: Lazy<Promise<GrpcServerModule>> = Lazy.of(() =>
+  lazyImportModule<GrpcServerModule>('@grpc/grpc-js', {
     context: 'GrpcServerActor',
     installHint: GRPC_INSTALL_HINT,
   }),
 );
 
-const protoLoaderLazy: Lazy<Promise<GrpcProtoLoaderModule>> = Lazy.of(
-  () => lazyImportModule<GrpcProtoLoaderModule>('@grpc/proto-loader', {
+const protoLoaderLazy: Lazy<Promise<GrpcProtoLoaderModule>> = Lazy.of(() =>
+  lazyImportModule<GrpcProtoLoaderModule>('@grpc/proto-loader', {
     context: 'GrpcServerActor',
     installHint: GRPC_INSTALL_HINT,
   }),

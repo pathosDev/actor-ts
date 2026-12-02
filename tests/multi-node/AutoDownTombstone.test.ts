@@ -55,7 +55,10 @@ describe('auto-down with no strategy removes a crashed node for good (#1834)', (
 
       await spec.crash('b');
       const holdsB = (role: string): boolean =>
-        spec.clusterFor(role).getMembers().some((member) => member.address.equals(spec.addressFor('b')));
+        spec
+          .clusterFor(role)
+          .getMembers()
+          .some((member) => member.address.equals(spec.addressFor('b')));
       let bothForgotAt: number | null = null;
       for (let elapsed = 0; elapsed < OBSERVE_MS; elapsed += GOSSIP_INTERVAL_MS) {
         await spec.advance(GOSSIP_INTERVAL_MS);

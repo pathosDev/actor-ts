@@ -61,7 +61,9 @@ class ExplodingConnection extends ActorRef<Out> implements WebsocketConnection<O
   readonly id = 'exploding';
   readonly upgrade: WebsocketUpgradeInfo = { path: '/ws', params: {}, query: {}, headers: {} };
   readonly isOpen = true;
-  override tell(): void { throw new Error('transport exploded'); }
+  override tell(): void {
+    throw new Error('transport exploded');
+  }
   sendRaw(_frame: WebsocketFrame): void {}
   close(): void {}
   abort(): void {}
@@ -160,7 +162,12 @@ class SendingHub extends WebsocketServerActor<Out, In> {
 }
 
 const request: HttpRequest = {
-  method: 'GET', path: '/ws', headers: {}, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/ws',
+  headers: {},
+  query: {},
+  params: {},
+  body: null,
 };
 
 /** Every connection bounded at one, refusing what does not fit. */
@@ -185,9 +192,7 @@ type Harness = {
 };
 
 function harness(name: string): Harness {
-  const kit = TestKit.create(name, TestKitOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off));
+  const kit = TestKit.create(name, TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
   kits.push(kit);
   const registry = kit.system.extension(MetricsExtensionId).enable();
   const record: HubRecord = { starts: 0, connected: [], errors: [] };
@@ -207,10 +212,14 @@ function harness(name: string): Harness {
 
 /** Frames a full connection refused and the hub let go of, as the stock family counts them. */
 function refusedFrames(registry: MetricsRegistry): number {
-  return registry.collect()
-    .filter((sample) => sample.name === 'actor_mailbox_dropped_total'
-      && sample.labels['class'] === 'WebsocketConnectionActor'
-      && sample.labels['reason'] === 'drop-new')
+  return registry
+    .collect()
+    .filter(
+      (sample) =>
+        sample.name === 'actor_mailbox_dropped_total'
+        && sample.labels['class'] === 'WebsocketConnectionActor'
+        && sample.labels['reason'] === 'drop-new',
+    )
     .reduce((total, sample) => total + sample.value, 0);
 }
 

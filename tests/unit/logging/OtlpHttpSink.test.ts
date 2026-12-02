@@ -47,9 +47,13 @@ beforeEach(() => {
   captured = [];
   responses = [{ status: 200 }];
   consoleErrors = [];
-  console.error = ((...args: unknown[]) => { consoleErrors.push(args); }) as typeof console.error;
+  console.error = ((...args: unknown[]) => {
+    consoleErrors.push(args);
+  }) as typeof console.error;
 });
-afterEach(() => { console.error = originalError; });
+afterEach(() => {
+  console.error = originalError;
+});
 
 const TIMESTAMP_MS = Date.UTC(2026, 7, 12, 9, 41, 2, 113);
 
@@ -98,9 +102,7 @@ describe('OtlpHttpSink request', () => {
 
     const body = sentBody();
     expect(body.resourceLogs).toHaveLength(1);
-    expect(body.resourceLogs[0].resource.attributes).toEqual([
-      { key: 'service.name', value: { stringValue: 'orders' } },
-    ]);
+    expect(body.resourceLogs[0].resource.attributes).toEqual([{ key: 'service.name', value: { stringValue: 'orders' } }]);
     expect(body.resourceLogs[0].scopeLogs[0].scope).toEqual({ name: 'actor-ts' });
     expect(firstLogRecord().body).toEqual({ stringValue: 'placing order' });
   });
@@ -185,11 +187,13 @@ describe('OtlpHttpSink record mapping', () => {
 
   it('maps fields onto typed attribute values', async () => {
     const sink = new OtlpHttpSink({ fetchFn });
-    sink.write(record({
-      source: 'actor-ts://app/user/order',
-      displayName: 'Order 42',
-      fields: { tenant: 'acme', attempts: 3, ratio: 0.5, retried: true },
-    }));
+    sink.write(
+      record({
+        source: 'actor-ts://app/user/order',
+        displayName: 'Order 42',
+        fields: { tenant: 'acme', attempts: 3, ratio: 0.5, retried: true },
+      }),
+    );
     await sink.flush();
 
     expect(firstLogRecord().attributes).toEqual([
@@ -301,9 +305,7 @@ describe('OtlpHttpSink retry classification', () => {
 
 describe('OtlpHttpSinkOptions', () => {
   it('accepts the fluent builder', () => {
-    const options = OtlpHttpSinkOptions.create()
-      .withUrl('https://otel.example.com/v1/logs')
-      .withGzip(true);
+    const options = OtlpHttpSinkOptions.create().withUrl('https://otel.example.com/v1/logs').withGzip(true);
 
     expect(new OtlpHttpSink(options).name).toBe('otlp');
   });
@@ -317,7 +319,6 @@ describe('OtlpHttpSinkOptions', () => {
   });
 
   it('validates the nested delivery block', () => {
-    expect(() => new OtlpHttpSink({ delivery: { queueCapacity: 0 } }))
-      .toThrow(/delivery\.queueCapacity/);
+    expect(() => new OtlpHttpSink({ delivery: { queueCapacity: 0 } })).toThrow(/delivery\.queueCapacity/);
   });
 });

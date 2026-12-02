@@ -53,11 +53,7 @@ import type {
   ServerListenOptions,
   WebsocketRouteRegistration,
 } from './HttpServerBackend.js';
-import {
-  bufferWebsocketEvents,
-  runtimeSocketPingOf,
-  subscribeRuntimeSocketPong,
-} from '../websocket/SocketAdapter.js';
+import { bufferWebsocketEvents, runtimeSocketPingOf, subscribeRuntimeSocketPong } from '../websocket/SocketAdapter.js';
 import type { WebsocketSocketAdapter } from '../websocket/SocketAdapter.js';
 import { HonoBackendOptionsValidator } from './HonoBackendOptions.js';
 import type { HonoBackendOptions, HonoBackendOptionsType } from './HonoBackendOptions.js';
@@ -348,7 +344,7 @@ export class HonoBackend implements HttpServerBackend {
   private server: HonoServerHandle | null = null;
 
   constructor(options: HonoBackendOptions = {}) {
-    const resolvedOptions = (options as HonoBackendOptionsType);
+    const resolvedOptions = options as HonoBackendOptionsType;
     new HonoBackendOptionsValidator().validate(resolvedOptions);
     this.app = resolvedOptions.app ?? null;
     this.ownsApp = resolvedOptions.app == null;
@@ -357,7 +353,8 @@ export class HonoBackend implements HttpServerBackend {
 
   /** Inject / access the underlying Hono app — useful for native middleware. */
   getApp(): HonoAppLike {
-    if (!this.app) throw new Error('HonoBackend: app not constructed yet — call listen() first or pass `{ app }` to the constructor.');
+    if (!this.app)
+      throw new Error('HonoBackend: app not constructed yet — call listen() first or pass `{ app }` to the constructor.');
     return this.app;
   }
 
@@ -410,7 +407,8 @@ export class HonoBackend implements HttpServerBackend {
     // headers (#1059).
     const notFoundHandler = this.notFoundHandler ?? ((): HttpResponse => NOT_FOUND_RESPONSE);
     app.notFound(async (context) => {
-      if (contentLengthExceeds(contentLengthHeader(context), this.bodyCapBytes)) return this.writeResponse(PAYLOAD_TOO_LARGE_RESPONSE);
+      if (contentLengthExceeds(contentLengthHeader(context), this.bodyCapBytes))
+        return this.writeResponse(PAYLOAD_TOO_LARGE_RESPONSE);
       const read = await this.readBodyWithinCap(context);
       if (read.kind === 'over-cap') return this.writeResponse(PAYLOAD_TOO_LARGE_RESPONSE);
       const request = this.buildRequest(context, read.body);
@@ -434,7 +432,7 @@ export class HonoBackend implements HttpServerBackend {
     let bridge: HonoWebsocketBridge | null = null;
     if (this.wsRegistered.length > 0) {
       if (!runner.webSocket) {
-        throw new Error('HonoBackend: this runtime\'s Hono runner does not support websocket() routes.');
+        throw new Error("HonoBackend: this runtime's Hono runner does not support websocket() routes.");
       }
       bridge = await runner.webSocket(app, transportFrameCapOf(this.wsRegistered));
       for (const reg of this.wsRegistered) this.attachWebsocketRoute(app, bridge, reg);
@@ -484,8 +482,12 @@ export class HonoBackend implements HttpServerBackend {
       {
         maxHeaderBytes: applied?.maxHeaderBytes === true,
         idleTimeoutMs: applied?.idleTimeoutMs === true,
-        ...(applied?.idleTimeoutHeldAtCeilingMs !== undefined ? { idleTimeoutHeldAtCeilingMs: applied.idleTimeoutHeldAtCeilingMs } : {}),
-        ...(applied?.idleTimeoutEarliestCutMs !== undefined ? { idleTimeoutEarliestCutMs: applied.idleTimeoutEarliestCutMs } : {}),
+        ...(applied?.idleTimeoutHeldAtCeilingMs !== undefined
+          ? { idleTimeoutHeldAtCeilingMs: applied.idleTimeoutHeldAtCeilingMs }
+          : {}),
+        ...(applied?.idleTimeoutEarliestCutMs !== undefined
+          ? { idleTimeoutEarliestCutMs: applied.idleTimeoutEarliestCutMs }
+          : {}),
       },
     );
     bridge?.attach?.(server);
@@ -560,11 +562,11 @@ export class HonoBackend implements HttpServerBackend {
           });
         }
       })
-      .with('post',    () => app.post(route.pattern, handler))
-      .with('put',     () => app.put(route.pattern, handler))
-      .with('delete',  () => app.delete(route.pattern, handler))
-      .with('patch',   () => app.patch(route.pattern, handler))
-      .with('head',    () => app.on('HEAD', route.pattern, handler))
+      .with('post', () => app.post(route.pattern, handler))
+      .with('put', () => app.put(route.pattern, handler))
+      .with('delete', () => app.delete(route.pattern, handler))
+      .with('patch', () => app.patch(route.pattern, handler))
+      .with('head', () => app.on('HEAD', route.pattern, handler))
       .with('options', () => app.options(route.pattern, handler))
       .exhaustive();
   }
@@ -579,7 +581,9 @@ export class HonoBackend implements HttpServerBackend {
         // can fail before its first byte too, and then the default mapping
         // below answers instead.
         return await this.writeResponse(response, { request, context });
-      } catch (inner) { err = inner; }
+      } catch (inner) {
+        err = inner;
+      }
     }
     if (err instanceof HttpError) {
       return new Response(JSON.stringify({ error: err.message, ...err.extra }), {
@@ -588,10 +592,10 @@ export class HonoBackend implements HttpServerBackend {
       });
     }
     // No `message` field — see the note on FastifyBackend.writeError.
-    return new Response(
-      JSON.stringify({ error: 'Internal Server Error' }),
-      { status: 500, headers: this.errorHeaders(requestIdHeadersOfError(err)) },
-    );
+    return new Response(JSON.stringify({ error: 'Internal Server Error' }), {
+      status: 500,
+      headers: this.errorHeaders(requestIdHeadersOfError(err)),
+    });
   }
 
   /**
@@ -607,7 +611,12 @@ export class HonoBackend implements HttpServerBackend {
    * The error path must not read the body either: `readBodies` records it as
    * absent, so `onError` adapts the request without touching the stream.
    */
-  private async serveStreamed(c: HonoContextLike, route: RouteRegistration, maxBytes: number, wildcardPrefix: string | undefined): Promise<Response> {
+  private async serveStreamed(
+    c: HonoContextLike,
+    route: RouteRegistration,
+    maxBytes: number,
+    wildcardPrefix: string | undefined,
+  ): Promise<Response> {
     const node = nodeExchangeOf(c);
     const headers = (c.req.header() as Record<string, string>) ?? {};
     const declaredLength = declaredBodyLength(headers, node?.incoming.httpVersionMajor === 2);
@@ -616,7 +625,11 @@ export class HonoBackend implements HttpServerBackend {
     if (declaredLength !== undefined && declaredLength > maxBytes) {
       const unread: RequestBodyProgress = { state: 'unread', bytesRead: 0 };
       if (remainderForcesClose(unread, declaredLength)) this.closingContexts.add(c);
-      if (onDeno) this.denoBodies.set(c, webRequestBodySource(() => requestBodyStream(c.req.raw), { deferRelease: true }));
+      if (onDeno)
+        this.denoBodies.set(
+          c,
+          webRequestBodySource(() => requestBodyStream(c.req.raw), { deferRelease: true }),
+        );
       return this.closingIfNeeded(c, await this.writeResponse(PAYLOAD_TOO_LARGE_RESPONSE));
     }
     // Under `@hono/node-server` the runtime `Request` is not so much as
@@ -648,9 +661,13 @@ export class HonoBackend implements HttpServerBackend {
       body,
       ...(contentLength !== undefined ? { contentLength } : {}),
     });
-    const request = wildcardPrefix === undefined
-      ? adapted
-      : { ...adapted, params: { ...adapted.params, '*': honoWildcardRest(c.req.path ?? new URL(c.req.url).pathname, wildcardPrefix) } };
+    const request =
+      wildcardPrefix === undefined
+        ? adapted
+        : {
+            ...adapted,
+            params: { ...adapted.params, '*': honoWildcardRest(c.req.path ?? new URL(c.req.url).pathname, wildcardPrefix) },
+          };
     let out: HttpResponse;
     try {
       out = await route.handler(request);
@@ -826,7 +843,9 @@ export class HonoBackend implements HttpServerBackend {
     let params: Record<string, string> = {};
     try {
       params = (context.req.param() as Record<string, string>) ?? {};
-    } catch { /* no match — leave empty */ }
+    } catch {
+      /* no match — leave empty */
+    }
     const query = honoQueryOf(context);
     const remoteAddress = extractHonoRemoteAddress(context);
     return {
@@ -894,7 +913,11 @@ export class HonoBackend implements HttpServerBackend {
         chunks.push(value);
       }
     } finally {
-      try { reader.releaseLock(); } catch { /* already released by cancel() */ }
+      try {
+        reader.releaseLock();
+      } catch {
+        /* already released by cancel() */
+      }
     }
     return this.rememberBody(context, totalBytes > 0 ? concatenateChunks(chunks, totalBytes) : null);
   }
@@ -926,7 +949,9 @@ export class HonoBackend implements HttpServerBackend {
     let params: Record<string, string> = {};
     try {
       params = (context.req.param() as Record<string, string>) ?? {};
-    } catch { /* no match — leave empty */ }
+    } catch {
+      /* no match — leave empty */
+    }
 
     const query = honoQueryOf(context);
 
@@ -1021,7 +1046,9 @@ export class HonoBackend implements HttpServerBackend {
     const first = await readFirstChunk(reader, origin === undefined ? undefined : requestAbortSignal(origin.context));
     if (first.done) return new Response(null, { status, headers });
     const request = origin?.request;
-    const report = (err: unknown): void => { this.streamFailureHandler?.(err, request); };
+    const report = (err: unknown): void => {
+      this.streamFailureHandler?.(err, request);
+    };
     return new Response(reportingSourceFailure(reader, report, first.value) as unknown as BodyInit, { status, headers });
   }
 
@@ -1035,7 +1062,8 @@ export class HonoBackend implements HttpServerBackend {
     } catch (e) {
       throw new Error(
         'HonoBackend requires the "hono" package.  Install it with: '
-        + 'bun add hono\nOriginal error: ' + (e instanceof Error ? e.message : String(e)),
+          + 'bun add hono\nOriginal error: '
+          + (e instanceof Error ? e.message : String(e)),
       );
     }
   }
@@ -1076,7 +1104,9 @@ function extractHonoRemoteAddress(context: HonoContextLike): string | undefined 
     try {
       const info = env.requestIP(context.req.raw);
       if (info?.address) return info.address;
-    } catch { /* runtime didn't accept the raw shape — fall through */ }
+    } catch {
+      /* runtime didn't accept the raw shape — fall through */
+    }
   }
 
   // 3. Some adapters (e.g. Vercel) put the connection info on env.incoming.

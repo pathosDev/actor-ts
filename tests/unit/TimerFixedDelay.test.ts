@@ -20,7 +20,9 @@ type Gate = { readonly promise: Promise<void>; readonly open: () => void };
 
 function gate(): Gate {
   let open = (): void => {};
-  const promise = new Promise<void>((resolve) => { open = resolve; });
+  const promise = new Promise<void>((resolve) => {
+    open = resolve;
+  });
   return { promise, open };
 }
 
@@ -101,16 +103,16 @@ describe('startTimerWithFixedDelay leaves at most one tick pending (#921)', () =
   test('a tick a bounded mailbox drops does not stop the timer', async () => {
     const busy = gate();
     class Bounded extends Actor<string> {
-      override preStart(): void { this.context.timers.startTimerWithFixedDelay('t', 'tick', INTERVAL_MS); }
+      override preStart(): void {
+        this.context.timers.startTimerWithFixedDelay('t', 'tick', INTERVAL_MS);
+      }
       override async onReceive(message: string): Promise<void> {
         handled.push(message);
         if (message === 'work') await busy.promise;
       }
     }
     const { kit, scheduler } = start('fixed-delay-dropped');
-    const boundedOptions = ActorOptions.create<string>()
-      .withMailboxCapacity(1)
-      .withMailboxOverflow('drop-new');
+    const boundedOptions = ActorOptions.create<string>().withMailboxCapacity(1).withMailboxOverflow('drop-new');
     const ref = kit.system.spawn(Bounded, 'bounded', boundedOptions);
     ref.tell('work');
     await awaitCondition(() => handled.includes('work'), { timeoutMs: 2_000, label: 'the work started' });
@@ -131,10 +133,19 @@ describe('startTimerWithFixedDelay leaves at most one tick pending (#921)', () =
     // when it is replayed — and only the first may arm the next one.
     class Stasher extends Actor<string> {
       private stashedOnce = false;
-      override preStart(): void { this.context.timers.startTimerWithFixedDelay('t', 'tick', INTERVAL_MS); }
+      override preStart(): void {
+        this.context.timers.startTimerWithFixedDelay('t', 'tick', INTERVAL_MS);
+      }
       override onReceive(message: string): void {
-        if (message === 'release') { this.context.unstashAll(); return; }
-        if (!this.stashedOnce) { this.stashedOnce = true; this.context.stash(); return; }
+        if (message === 'release') {
+          this.context.unstashAll();
+          return;
+        }
+        if (!this.stashedOnce) {
+          this.stashedOnce = true;
+          this.context.stash();
+          return;
+        }
         handled.push('tick');
       }
     }
@@ -155,7 +166,9 @@ describe('startTimerWithFixedDelay leaves at most one tick pending (#921)', () =
 
   test('cancelling while a tick is being handled stops the timer', async () => {
     class Canceller extends Actor<'tick'> {
-      override preStart(): void { this.context.timers.startTimerWithFixedDelay('t', 'tick', INTERVAL_MS); }
+      override preStart(): void {
+        this.context.timers.startTimerWithFixedDelay('t', 'tick', INTERVAL_MS);
+      }
       override onReceive(): void {
         handled.push('tick');
         this.context.timers.cancel('t');

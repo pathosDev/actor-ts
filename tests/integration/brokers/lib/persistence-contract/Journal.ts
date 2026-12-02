@@ -11,10 +11,7 @@
 import type { Journal } from '../../../../../src/persistence/Journal.js';
 import { JournalConcurrencyError } from '../../../../../src/persistence/JournalTypes.js';
 import { offsetStart } from '../../../../../src/persistence/query/PersistenceQuery.js';
-import {
-  FaultInjectingJournal,
-  FaultInjectingJournalOptions,
-} from '../../../../../src/testkit/index.js';
+import { FaultInjectingJournal, FaultInjectingJournalOptions } from '../../../../../src/testkit/index.js';
 import { assert, assertEqual, expectThrows } from './Assert.js';
 import { lateCommitContractScenarios } from './LateCommit.js';
 import { closeQuietly, type ContractScenario, type JournalHarness } from './Types.js';
@@ -30,9 +27,7 @@ import { closeQuietly, type ContractScenario, type JournalHarness } from './Type
  * (#536).
  */
 function compactionMarkSkip(harness: JournalHarness): string | null {
-  return harness.capabilities?.compactionMark === false
-    ? 'journal does not implement the optional raiseCompactionMark'
-    : null;
+  return harness.capabilities?.compactionMark === false ? 'journal does not implement the optional raiseCompactionMark' : null;
 }
 
 /**
@@ -53,10 +48,7 @@ async function assertRejectsTagList(
     await journal.append(persistenceId, [{ event: 'rejected', tags }], 0);
   } catch (e) {
     const message = (e as Error).message;
-    assert(
-      /empty tag|duplicate tag/.test(message),
-      `${what}: expected the tag rules to reject it, got ${message}`,
-    );
+    assert(/empty tag|duplicate tag/.test(message), `${what}: expected the tag rules to reject it, got ${message}`);
     return;
   }
   throw new Error(`assertion failed: ${what} was accepted — ${JSON.stringify(tags)} must be refused on every backend`);
@@ -71,9 +63,20 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         const persistenceId = harness.pid('append');
         try {
           const written = await journal.append(persistenceId, [{ event: 'e1' }, { event: 'e2' }, { event: 'e3' }], 0);
-          assertEqual(written.map((e) => e.sequenceNr), [1, 2, 3], 'assigned sequence numbers');
-          assertEqual(written.map((e) => e.event), ['e1', 'e2', 'e3'], 'returned payloads');
-          assert(written.every((e) => e.persistenceId === persistenceId), 'events carry the persistence id');
+          assertEqual(
+            written.map((e) => e.sequenceNr),
+            [1, 2, 3],
+            'assigned sequence numbers',
+          );
+          assertEqual(
+            written.map((e) => e.event),
+            ['e1', 'e2', 'e3'],
+            'returned payloads',
+          );
+          assert(
+            written.every((e) => e.persistenceId === persistenceId),
+            'events carry the persistence id',
+          );
           assertEqual(await journal.highestSeq(persistenceId), 3, 'highestSeq after append');
         } finally {
           await closeQuietly(journal);
@@ -88,11 +91,21 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         try {
           await journal.append(persistenceId, [{ event: { n: 1 } }, { event: { n: 2 } }], 0);
           const read = await journal.read<{ n: number }>(persistenceId, 1);
-          assertEqual(read.map((e) => e.event.n), [1, 2], 'payloads survive the round-trip');
+          assertEqual(
+            read.map((e) => e.event.n),
+            [1, 2],
+            'payloads survive the round-trip',
+          );
           // Relational drivers hand BIGINT columns back as strings — every
           // backend must coerce before returning them to the actor layer.
-          assert(read.every((e) => typeof e.sequenceNr === 'number'), 'sequenceNr is a number');
-          assert(read.every((e) => typeof e.timestamp === 'number'), 'timestamp is a number');
+          assert(
+            read.every((e) => typeof e.sequenceNr === 'number'),
+            'sequenceNr is a number',
+          );
+          assert(
+            read.every((e) => typeof e.timestamp === 'number'),
+            'timestamp is a number',
+          );
         } finally {
           await closeQuietly(journal);
         }
@@ -119,19 +132,28 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
           histogram: Int32Array;
         };
         try {
-          await journal.append<RichEvent>(persistenceId, [
-            { event: {
-            at: new Date('2024-06-01T12:00:00.000Z'),
-            roles: new Set(['admin', 'auditor']),
-            balances: new Map([['acc-1', 1500n], ['acc-2', -25n]]),
-            raw: new Uint8Array([1, 2, 250]),
-            nested: { deep: [new Set([1, 2])] },
-            ratio: Infinity,
-            missing: NaN,
-            pattern: /^ord-\d+$/i,
-            histogram: new Int32Array([1, -2, 3]),
-          } },
-          ], 0);
+          await journal.append<RichEvent>(
+            persistenceId,
+            [
+              {
+                event: {
+                  at: new Date('2024-06-01T12:00:00.000Z'),
+                  roles: new Set(['admin', 'auditor']),
+                  balances: new Map([
+                    ['acc-1', 1500n],
+                    ['acc-2', -25n],
+                  ]),
+                  raw: new Uint8Array([1, 2, 250]),
+                  nested: { deep: [new Set([1, 2])] },
+                  ratio: Infinity,
+                  missing: NaN,
+                  pattern: /^ord-\d+$/i,
+                  histogram: new Int32Array([1, -2, 3]),
+                },
+              },
+            ],
+            0,
+          );
           const read = await journal.read<RichEvent>(persistenceId, 1);
           const event = read[0]!.event;
           // instanceof + value checks on purpose: assertEqual JSON-stringifies,
@@ -164,9 +186,21 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         const persistenceId = harness.pid('range');
         try {
           await journal.append(persistenceId, [{ event: 'a' }, { event: 'b' }, { event: 'c' }, { event: 'd' }], 0);
-          assertEqual((await journal.read(persistenceId, 2, 3)).map((e) => e.sequenceNr), [2, 3], 'bounded read');
-          assertEqual((await journal.read(persistenceId, 3)).map((e) => e.sequenceNr), [3, 4], 'open-ended read');
-          assertEqual((await journal.read(persistenceId, 2, 2)).map((e) => e.sequenceNr), [2], 'single-element range');
+          assertEqual(
+            (await journal.read(persistenceId, 2, 3)).map((e) => e.sequenceNr),
+            [2, 3],
+            'bounded read',
+          );
+          assertEqual(
+            (await journal.read(persistenceId, 3)).map((e) => e.sequenceNr),
+            [3, 4],
+            'open-ended read',
+          );
+          assertEqual(
+            (await journal.read(persistenceId, 2, 2)).map((e) => e.sequenceNr),
+            [2],
+            'single-element range',
+          );
         } finally {
           await closeQuietly(journal);
         }
@@ -179,17 +213,21 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         const persistenceId = harness.pid('concurrency');
         try {
           await journal.append(persistenceId, [{ event: 'a' }, { event: 'b' }], 0);
-          const error = await expectThrows(
+          const error = (await expectThrows(
             () => journal.append(persistenceId, [{ event: 'x' }], 0),
             'JournalConcurrencyError',
             'append with a stale expectedSeq',
-          ) as JournalConcurrencyError;
+          )) as JournalConcurrencyError;
           assertEqual(error.expectedSeq, 0, 'error reports the rejected expectedSeq');
           assertEqual(error.actualSeq, 2, 'error reports the actual head');
           // The rejected append must not have written anything.
           assertEqual(await journal.highestSeq(persistenceId), 2, 'head unchanged after the rejection');
           const resumed = await journal.append(persistenceId, [{ event: 'c' }], 2);
-          assertEqual(resumed.map((e) => e.sequenceNr), [3], 'append resumes with the correct expectedSeq');
+          assertEqual(
+            resumed.map((e) => e.sequenceNr),
+            [3],
+            'append resumes with the correct expectedSeq',
+          );
         } finally {
           await closeQuietly(journal);
         }
@@ -228,7 +266,11 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
           // No lost or duplicated writes: the stream holds exactly the winner.
           assertEqual(await journal.highestSeq(persistenceId), head + 1, 'the head advanced exactly once');
           const stored = await journal.read<string>(persistenceId, head + 1);
-          assertEqual(stored.map((event) => event.sequenceNr), [head + 1], 'exactly one event is stored');
+          assertEqual(
+            stored.map((event) => event.sequenceNr),
+            [head + 1],
+            'exactly one event is stored',
+          );
           // And it is the *winner's* event.  A store that upserts instead of
           // rejecting would keep one row at the contested sequence number while
           // silently replacing its payload — the row count alone cannot see that.
@@ -261,9 +303,8 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
       // so the scenario asserts only that the batch was rejected; the prefix
       // it may leave is what `PersistentActor.persistAll` refuses to risk.
       name: 'a journal declaring atomicBatchAppend leaves no prefix of a batch that fails partway',
-      skip: (harness) => (harness.capabilities?.transactionRollback === false
-        ? 'the harness store does not model a transaction rollback'
-        : null),
+      skip: (harness) =>
+        harness.capabilities?.transactionRollback === false ? 'the harness store does not model a transaction rollback' : null,
       async run(harness) {
         const journal = await harness.make();
         const persistenceId = harness.pid('atomic-batch');
@@ -281,7 +322,11 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
           assertEqual(await journal.highestSeq(persistenceId), 0, 'no event of the failed batch is committed');
           assertEqual(await journal.read(persistenceId, 1), [], 'no event of the failed batch is readable');
           const retried = await journal.append(persistenceId, [{ event: 'first' }, { event: 'third' }], 0);
-          assertEqual(retried.map((event) => event.sequenceNr), [1, 2], 'the batch retried at 0 lands at 1..2');
+          assertEqual(
+            retried.map((event) => event.sequenceNr),
+            [1, 2],
+            'the batch retried at 0 lands at 1..2',
+          );
         } finally {
           await closeQuietly(journal);
         }
@@ -314,10 +359,14 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         const journal = await harness.make();
         const persistenceId = harness.pid('tags');
         try {
-          const written = await journal.append(persistenceId, [
-            { event: 'a', tags: ['tagAlpha', 'tagBeta'] },
-            { event: 'b', tags: ['tagAlpha', 'tagBeta'] },
-          ], 0);
+          const written = await journal.append(
+            persistenceId,
+            [
+              { event: 'a', tags: ['tagAlpha', 'tagBeta'] },
+              { event: 'b', tags: ['tagAlpha', 'tagBeta'] },
+            ],
+            0,
+          );
           assertEqual(written[0]!.tags, ['tagAlpha', 'tagBeta'], 'returned events carry the tags');
           const read = await journal.read(persistenceId, 1);
           assertEqual(read[0]!.tags, ['tagAlpha', 'tagBeta'], 'tags survive the round-trip');
@@ -343,13 +392,17 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         // only the false negative (by unioning the batch's tags, say) would
         // still hand a by-tag projection events it never tagged.
         try {
-          await journal.append(persistenceId, [
-            { event: 'orderPlaced', tags: ['order'] },
-            { event: 'paymentCaptured', tags: ['payment'] },
-            { event: 'noteAdded' },
-          ], 0);
+          await journal.append(
+            persistenceId,
+            [{ event: 'orderPlaced', tags: ['order'] }, { event: 'paymentCaptured', tags: ['payment'] }, { event: 'noteAdded' }],
+            0,
+          );
           const read = await journal.read(persistenceId, 1);
-          assertEqual(read.map((e) => e.event), ['orderPlaced', 'paymentCaptured', 'noteAdded'], 'payload order');
+          assertEqual(
+            read.map((e) => e.event),
+            ['orderPlaced', 'paymentCaptured', 'noteAdded'],
+            'payload order',
+          );
 
           // False negative: the second event's own tag must have been written.
           assertEqual(read[1]!.tags, ['payment'], 'the second event carries its own tags');
@@ -391,7 +444,11 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
           // and the next legitimate append still starts at 1.
           assertEqual(await journal.highestSeq(persistenceId), 0, 'no rejected append left a row behind');
           const written = await journal.append(persistenceId, [{ event: 'ok', tags: ['order', 'payment'] }], 0);
-          assertEqual(written.map((e) => e.sequenceNr), [1], 'a well-formed tag list still appends');
+          assertEqual(
+            written.map((e) => e.sequenceNr),
+            [1],
+            'a well-formed tag list still appends',
+          );
         } finally {
           await closeQuietly(journal);
         }
@@ -405,10 +462,18 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         try {
           await journal.append(persistenceId, [{ event: 'e1' }, { event: 'e2' }, { event: 'e3' }], 0);
           await journal.delete(persistenceId, 2);
-          assertEqual((await journal.read(persistenceId, 1)).map((e) => e.sequenceNr), [3], 'events up to toSeq are gone');
+          assertEqual(
+            (await journal.read(persistenceId, 1)).map((e) => e.sequenceNr),
+            [3],
+            'events up to toSeq are gone',
+          );
           assertEqual(await journal.highestSeq(persistenceId), 3, 'highestSeq is the surviving head');
           const written = await journal.append(persistenceId, [{ event: 'e4' }], 3);
-          assertEqual(written.map((e) => e.sequenceNr), [4], 'append continues after the compaction');
+          assertEqual(
+            written.map((e) => e.sequenceNr),
+            [4],
+            'append continues after the compaction',
+          );
         } finally {
           await closeQuietly(journal);
         }
@@ -427,7 +492,11 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
           // … but sequence numbers are never reused, so the counter stands.
           assertEqual(await journal.highestSeq(persistenceId), 3, 'highestSeq survives the full delete');
           const written = await journal.append(persistenceId, [{ event: 'e4' }], 3);
-          assertEqual(written.map((e) => e.sequenceNr), [4], 'the recovered actor can append at the old head');
+          assertEqual(
+            written.map((e) => e.sequenceNr),
+            [4],
+            'the recovered actor can append at the old head',
+          );
           assertEqual(await journal.highestSeq(persistenceId), 4, 'head advances from the preserved mark');
         } finally {
           await closeQuietly(journal);
@@ -456,18 +525,34 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         // event, payload and all.
         try {
           const query = harness.makeQuery!(journal);
-          await journal.append(persistenceId, [
-            { event: 'compacted', tags: [tag] },
-            { event: 'surviving', tags: [tag] },
-          ], 0);
+          await journal.append(
+            persistenceId,
+            [
+              { event: 'compacted', tags: [tag] },
+              { event: 'surviving', tags: [tag] },
+            ],
+            0,
+          );
           const before = await query.currentEventsByTag<string>(tag, offsetStart);
-          assertEqual(before.map((e) => e.event.sequenceNr), [1, 2], 'both events answer the tag query before the delete');
+          assertEqual(
+            before.map((e) => e.event.sequenceNr),
+            [1, 2],
+            'both events answer the tag query before the delete',
+          );
 
           await journal.delete(persistenceId, 1);
 
           const after = await query.currentEventsByTag<string>(tag, offsetStart);
-          assertEqual(after.map((e) => e.event.sequenceNr), [2], 'the compacted event no longer answers the tag query');
-          assertEqual(after.map((e) => e.event.event), ['surviving'], 'the surviving event still does');
+          assertEqual(
+            after.map((e) => e.event.sequenceNr),
+            [2],
+            'the compacted event no longer answers the tag query',
+          );
+          assertEqual(
+            after.map((e) => e.event.event),
+            ['surviving'],
+            'the surviving event still does',
+          );
           // Guard against the trivial way to pass this — dropping the index
           // wholesale — by checking the survivor kept its tag.
           assertEqual(after[0]?.event.tags, [tag], 'the surviving event keeps its tag');
@@ -498,14 +583,18 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
           assertEqual(await journal.read(persistenceId, 1), [], 'no events are invented');
           // The mark is what `expectedSeq` is checked against, so a writer that
           // believes the stream is empty is rejected rather than renumbering it.
-          const error = await expectThrows(
+          const error = (await expectThrows(
             () => journal.append(persistenceId, [{ event: 'x' }], 0),
             'JournalConcurrencyError',
             'append below the seeded mark',
-          ) as JournalConcurrencyError;
+          )) as JournalConcurrencyError;
           assertEqual(error.actualSeq, 4, 'the rejection reports the seeded mark');
           const written = await journal.append(persistenceId, [{ event: 'e5' }], 4);
-          assertEqual(written.map((e) => e.sequenceNr), [5], 'append continues the source numbering');
+          assertEqual(
+            written.map((e) => e.sequenceNr),
+            [5],
+            'append continues the source numbering',
+          );
         } finally {
           await closeQuietly(journal);
         }
@@ -536,7 +625,11 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
           await raiseCompactionMark!(persistenceId, 10);
           assertEqual(await journal.highestSeq(persistenceId), 10, 'repeating the same mark is a no-op');
           const written = await journal.append(persistenceId, [{ event: 'e11' }], 10);
-          assertEqual(written.map((e) => e.sequenceNr), [11], 'append continues from the raised mark');
+          assertEqual(
+            written.map((e) => e.sequenceNr),
+            [11],
+            'append continues from the raised mark',
+          );
         } finally {
           await closeQuietly(journal);
         }
@@ -548,7 +641,7 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
         const journal = await harness.make();
         const persistenceId = harness.pid('delete-idempotent');
         try {
-          await journal.delete(harness.pid('never-written-delete'), 5);   // must not throw
+          await journal.delete(harness.pid('never-written-delete'), 5); // must not throw
           await journal.append(persistenceId, [{ event: 'a' }, { event: 'b' }], 0);
           await journal.delete(persistenceId, 2);
           await journal.delete(persistenceId, 2);
@@ -608,9 +701,17 @@ export function journalContractScenarios(): ContractScenario<JournalHarness>[] {
           );
           assertEqual(await journal.highestSeq(persistenceId), 2, 'highestSeq counts the committed batch once');
           const stored = await journal.read<string>(persistenceId, 1);
-          assertEqual(stored.map((e) => e.event), ['e1', 'e2'], 'the batch is stored exactly once');
+          assertEqual(
+            stored.map((e) => e.event),
+            ['e1', 'e2'],
+            'the batch is stored exactly once',
+          );
           const next = await journal.append(persistenceId, [{ event: 'e3' }], 2);
-          assertEqual(next.map((e) => e.sequenceNr), [3], 'an append at the re-read head continues the stream');
+          assertEqual(
+            next.map((e) => e.sequenceNr),
+            [3],
+            'an append at the re-read head continues the stream',
+          );
         } finally {
           await closeQuietly(inner);
         }

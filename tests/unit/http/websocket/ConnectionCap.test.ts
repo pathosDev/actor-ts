@@ -18,21 +18,38 @@ import { awaitCondition } from '../../../util/AwaitCondition.js';
 function fakeSocket() {
   const closes: Array<{ code?: number; reason?: string }> = [];
   const socket = {
-    send() { /* noop */ },
-    close(code?: number, reason?: string) { closes.push({ code, reason }); },
-    setListeners() { /* noop */ },
-    get readyState() { return 1 as const; },
+    send() {
+      /* noop */
+    },
+    close(code?: number, reason?: string) {
+      closes.push({ code, reason });
+    },
+    setListeners() {
+      /* noop */
+    },
+    get readyState() {
+      return 1 as const;
+    },
   } as unknown as WebsocketSocketAdapter;
   return { socket, closes };
 }
 
 const request = {
-  method: 'GET', path: '/ws', headers: {}, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/ws',
+  headers: {},
+  query: {},
+  params: {},
+  body: null,
 } as HttpRequest;
 
 function makeHub() {
   const tells: unknown[] = [];
-  const hub = { tell: (m: unknown) => { tells.push(m); } } as never;
+  const hub = {
+    tell: (m: unknown) => {
+      tells.push(m);
+    },
+  } as never;
   return { hub, tells };
 }
 
@@ -58,29 +75,32 @@ describe('wireConnection — maxConnections admission cap (WS-5)', () => {
     const { system, scheduler } = fakeSystem();
     const policy = { ...DEFAULT_WEBSOCKET_POLICY, maxConnections: 2 };
     const codec = jsonCodec() as never;
-    const socket1 = fakeSocket(); const socket2 = fakeSocket(); const socket3 = fakeSocket();
+    const socket1 = fakeSocket();
+    const socket2 = fakeSocket();
+    const socket3 = fakeSocket();
 
     wireConnection(system, hub, request, socket1.socket, codec, policy);
     wireConnection(system, hub, request, socket2.socket, codec, policy);
     wireConnection(system, hub, request, socket3.socket, codec, policy);
 
-    expect(tells.length).toBe(2);        // first two admitted (hub told)
+    expect(tells.length).toBe(2); // first two admitted (hub told)
     expect(socket1.closes.length).toBe(0);
     expect(socket2.closes.length).toBe(0);
-    expect(socket3.closes).toEqual([{ code: 1013, reason: 'server at capacity' }]);  // third rejected
+    expect(socket3.closes).toEqual([{ code: 1013, reason: 'server at capacity' }]); // third rejected
     // One watchdog per *admitted* connection: the refused upgrade never
     // reached the hub, so it has nothing to wait for.
     expect(scheduler.pendingCount).toBe(2);
   });
 
   test('separate hubs (routes) have independent counts', () => {
-    const hubA = makeHub(); const hubB = makeHub();
+    const hubA = makeHub();
+    const hubB = makeHub();
     const { system } = fakeSystem();
     const policy = { ...DEFAULT_WEBSOCKET_POLICY, maxConnections: 1 };
     const codec = jsonCodec() as never;
     wireConnection(system, hubA.hub, request, fakeSocket().socket, codec, policy);
     const bSock = fakeSocket();
-    wireConnection(system, hubB.hub, request, bSock.socket, codec, policy);   // different hub → own budget
+    wireConnection(system, hubB.hub, request, bSock.socket, codec, policy); // different hub → own budget
     expect(hubA.tells.length).toBe(1);
     expect(hubB.tells.length).toBe(1);
     expect(bSock.closes.length).toBe(0);
@@ -118,7 +138,9 @@ class ClosableSocket implements WebsocketSocketAdapter {
   private listeners: WebsocketListeners | null = null;
   private pendingClose: { code: number; reason: string } | null = null;
 
-  send(): void { /* nothing outbound under test */ }
+  send(): void {
+    /* nothing outbound under test */
+  }
   close(code?: number, reason?: string): void {
     if (this.readyState === 3) return;
     this.readyState = 3;
@@ -137,8 +159,12 @@ class ClosableSocket implements WebsocketSocketAdapter {
 
 /** Records the hub-side disconnect, which is ordered *after* the decrement. */
 class CountingServer extends WebsocketServerActor<Out, In> {
-  constructor(private readonly disconnects: string[]) { super(); }
-  onMessage(): void { /* no inbound frames in this test */ }
+  constructor(private readonly disconnects: string[]) {
+    super();
+  }
+  onMessage(): void {
+    /* no inbound frames in this test */
+  }
   protected override onClientDisconnected(): void {
     this.disconnects.push('disconnected');
   }
@@ -151,15 +177,11 @@ afterEach(async () => {
 
 describe('wireConnection — maxConnections release cycle (WS-5)', () => {
   test('a closed connection returns its slot, so a later client is re-admitted', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('ws-cap-release', systemOptions);
     systems.push(system);
     const disconnects: string[] = [];
-    const hub = system.spawn(
-      () => new CountingServer(disconnects), 'hub',
-    ) as WebsocketServerRef<Out, In>;
+    const hub = system.spawn(() => new CountingServer(disconnects), 'hub') as WebsocketServerRef<Out, In>;
     const policy = { ...DEFAULT_WEBSOCKET_POLICY, maxConnections: 1 };
     const codec = jsonCodec<Out, In>();
     const wire = (socket: WebsocketSocketAdapter): void => {

@@ -27,7 +27,12 @@ import {
   type PushConsumerLike,
 } from '../../../../../src/io/broker/JetStreamActor.js';
 import { BrokerConnected, BrokerReconnectFailed } from '../../../../../src/io/broker/BrokerEvents.js';
-import { JetStreamOptions, JetStreamOptionsBuilder, JetStreamOptionsValidator, type JetStreamOptionsType } from '../../../../../src/io/broker/JetStreamOptions.js';
+import {
+  JetStreamOptions,
+  JetStreamOptionsBuilder,
+  JetStreamOptionsValidator,
+  type JetStreamOptionsType,
+} from '../../../../../src/io/broker/JetStreamOptions.js';
 import { OptionsError } from '../../../../../src/util/OptionsValidator.js';
 import { DeadLetter } from '../../../../../src/SystemMessages.js';
 import { ConfigError } from '../../../../../src/config/Config.js';
@@ -71,10 +76,20 @@ class MockHandle implements JetStreamMessageHandleLike {
     public readonly headers: undefined,
   ) {}
 
-  ack(): void { this.acked = true; }
-  nak(delayMs?: number): void { this.naked = true; this.nakCount++; this.nakDelay = delayMs; }
-  term(): void { this.termed = true; }
-  working(): void { this.working_called = true; }
+  ack(): void {
+    this.acked = true;
+  }
+  nak(delayMs?: number): void {
+    this.naked = true;
+    this.nakCount++;
+    this.nakDelay = delayMs;
+  }
+  term(): void {
+    this.termed = true;
+  }
+  working(): void {
+    this.working_called = true;
+  }
 }
 
 /**
@@ -113,7 +128,9 @@ class MockSubscription implements JetStreamMessageStreamLike {
           return Promise.resolve({ value: this.buffer.shift()!, done: false });
         }
         if (this.destroyed) return Promise.resolve({ value: undefined as never, done: true });
-        return new Promise<IteratorResult<JetStreamMessageHandleLike>>((resolveNext) => { this.resolveNext = resolveNext; });
+        return new Promise<IteratorResult<JetStreamMessageHandleLike>>((resolveNext) => {
+          this.resolveNext = resolveNext;
+        });
       },
     };
   }
@@ -134,14 +151,19 @@ class MockPullConsumer {
     // Slice the batch to `max_messages` so the test can model "fewer
     // available than asked".
     const delivered = batch.slice(0, options.max_messages);
-    return (async function* () { for (const handle of delivered) yield handle; })();
+    return (async function* () {
+      for (const handle of delivered) yield handle;
+    })();
   }
 }
 
 class MockJetStream implements JetStreamClientLike {
   readonly published: Array<{
-    subject: string; payload: Uint8Array;
-    msgID?: string; expectedLastSequence?: number; headers?: Record<string, string>;
+    subject: string;
+    payload: Uint8Array;
+    msgID?: string;
+    expectedLastSequence?: number;
+    headers?: Record<string, string>;
   }> = [];
   readonly subscription = new MockSubscription();
   /**
@@ -153,12 +175,18 @@ class MockJetStream implements JetStreamClientLike {
   readonly pushConsumerCalls: Array<{ stream: string; durable: string }> = [];
   readonly pullConsumers = new Map<string, MockPullConsumer>();
 
-  async publish(subject: string, payload: Uint8Array, options?: {
-    msgID?: string; expect?: { lastSequence?: number };
-    headers?: Readonly<Record<string, string>>;
-  }): Promise<unknown> {
+  async publish(
+    subject: string,
+    payload: Uint8Array,
+    options?: {
+      msgID?: string;
+      expect?: { lastSequence?: number };
+      headers?: Readonly<Record<string, string>>;
+    },
+  ): Promise<unknown> {
     this.published.push({
-      subject, payload,
+      subject,
+      payload,
       msgID: options?.msgID,
       expectedLastSequence: options?.expect?.lastSequence,
       headers: options?.headers ? { ...options.headers } : undefined,
@@ -170,7 +198,10 @@ class MockJetStream implements JetStreamClientLike {
     get: async (stream: string, durable: string): Promise<MockPullConsumer> => {
       const key = `${stream}::${durable}`;
       let pc = this.pullConsumers.get(key);
-      if (!pc) { pc = new MockPullConsumer(); this.pullConsumers.set(key, pc); }
+      if (!pc) {
+        pc = new MockPullConsumer();
+        this.pullConsumers.set(key, pc);
+      }
       return pc;
     },
     getPushConsumer: async (stream: string, durable: string): Promise<PushConsumerLike> => {
@@ -188,17 +219,35 @@ class MockJsm implements JetStreamManagerLike {
    * what a "no limit" sentinel needs proving about it (#871).
    */
   readonly streamsAdd: Array<{
-    name: string; subjects: string[];
-    max_msgs?: number; max_bytes?: number; max_age?: number;
+    name: string;
+    subjects: string[];
+    max_msgs?: number;
+    max_bytes?: number;
+    max_age?: number;
   }> = [];
   readonly streamsUpdate: Array<{ name: string }> = [];
   readonly consumersAdd: Array<{
-    stream: string; durable: string; deliver_policy?: string; ack_wait?: number;
-    max_ack_pending?: number; opt_start_seq?: number; opt_start_time?: string;
-    filter_subject?: string; deliver_subject?: string; max_deliver?: number;
+    stream: string;
+    durable: string;
+    deliver_policy?: string;
+    ack_wait?: number;
+    max_ack_pending?: number;
+    opt_start_seq?: number;
+    opt_start_time?: string;
+    filter_subject?: string;
+    deliver_subject?: string;
+    max_deliver?: number;
   }> = [];
   readonly streams = {
-    add: async (config: { name: string; subjects: string[]; retention?: string; storage?: string; max_msgs?: number; max_bytes?: number; max_age?: number }) => {
+    add: async (config: {
+      name: string;
+      subjects: string[];
+      retention?: string;
+      storage?: string;
+      max_msgs?: number;
+      max_bytes?: number;
+      max_age?: number;
+    }) => {
       this.streamsAdd.push({
         name: config.name,
         subjects: [...config.subjects],
@@ -212,12 +261,21 @@ class MockJsm implements JetStreamManagerLike {
     },
   };
   readonly consumers = {
-    add: async (stream: string, config: {
-      durable_name: string; ack_policy?: string; ack_wait?: number;
-      filter_subject?: string; max_ack_pending?: number;
-      deliver_policy?: string; opt_start_seq?: number; opt_start_time?: string;
-      deliver_subject?: string; max_deliver?: number;
-    }) => {
+    add: async (
+      stream: string,
+      config: {
+        durable_name: string;
+        ack_policy?: string;
+        ack_wait?: number;
+        filter_subject?: string;
+        max_ack_pending?: number;
+        deliver_policy?: string;
+        opt_start_seq?: number;
+        opt_start_time?: string;
+        deliver_subject?: string;
+        max_deliver?: number;
+      },
+    ) => {
       this.consumersAdd.push({
         stream,
         durable: config.durable_name,
@@ -231,7 +289,9 @@ class MockJsm implements JetStreamManagerLike {
         max_deliver: config.max_deliver,
       });
     },
-    update: async (_stream: string, _durable: string) => { /* no-op */ },
+    update: async (_stream: string, _durable: string) => {
+      /* no-op */
+    },
   };
 }
 
@@ -245,10 +305,16 @@ class MockNatsConnection implements NatsConnectionLike {
   readonly js = new MockJetStream();
   readonly jsm = new MockJsm();
   private closedResolve!: (e: Error | undefined) => void;
-  private closedPromise = new Promise<Error | undefined>((resolveNext) => { this.closedResolve = resolveNext; });
+  private closedPromise = new Promise<Error | undefined>((resolveNext) => {
+    this.closedResolve = resolveNext;
+  });
 
-  async drain(): Promise<void> { this.closedResolve(undefined); }
-  closed(): Promise<Error | undefined> { return this.closedPromise; }
+  async drain(): Promise<void> {
+    this.closedResolve(undefined);
+  }
+  closed(): Promise<Error | undefined> {
+    return this.closedPromise;
+  }
 }
 
 /**
@@ -276,14 +342,18 @@ class MockJetStreamActor extends JetStreamActor {
     return mockJetStreamModule();
   }
 
-  publicConnectionState(): string { return this.connectionState; }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
 
   /**
    * The options as `preStart` resolved them.  `acknowledgmentTimeout` has no
    * observable effect on the driver — it bounds an internal ack wait — so
    * this is the only place a HOCON read of it can be seen.
    */
-  publicResolvedOptions(): JetStreamOptionsType { return this.options; }
+  publicResolvedOptions(): JetStreamOptionsType {
+    return this.options;
+  }
 }
 
 /**
@@ -311,7 +381,9 @@ class StartCapturingJetStreamActor extends MockJetStreamActor {
 
 class CapturingTarget extends Actor<JetStreamMessage> {
   readonly received: JetStreamMessage[] = [];
-  override onReceive(m: JetStreamMessage): void { this.received.push(m); }
+  override onReceive(m: JetStreamMessage): void {
+    this.received.push(m);
+  }
 }
 
 /**
@@ -333,10 +405,16 @@ class CapturingLogger implements Logger {
   readonly level: LogLevel = LogLevel.Warn;
   debug(_message: string): void {}
   info(): void {}
-  warn(message: string): void { this.warnings.push(message); }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
   error(): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   /** WARN records naming a settle command that found no pending entry. */
   get unknownTokenWarnings(): string[] {
@@ -386,7 +464,9 @@ class CapturingLogger implements Logger {
 class DebugCapturingLogger extends CapturingLogger {
   readonly debugs: string[] = [];
   override readonly level = LogLevel.Debug;
-  override debug(message: string): void { this.debugs.push(message); }
+  override debug(message: string): void {
+    this.debugs.push(message);
+  }
 
   /** DEBUG records from the shared catch in `deliverAndAwaitAcknowledgment`. */
   get pumpDebugs(): string[] {
@@ -401,41 +481,39 @@ class DebugCapturingLogger extends CapturingLogger {
 
 /** An `ActorSystem` whose logger is the caller's, at `LogLevel.Warn`. */
 function observedSystem(name: string, logger: Logger): ActorSystem {
-  return ActorSystem.create(name, ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Warn));
+  return ActorSystem.create(name, ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Warn));
 }
 
 /** What {@link bootActorOfKind} needs of a mock subclass to wait for it. */
 type BootableJetStreamActor = JetStreamActor & { publicConnectionState(): string };
 
 async function bootActorOfKind<A extends BootableJetStreamActor>(
-  sys: ActorSystem, options: JetStreamOptionsBuilder, create: (built: JetStreamOptionsBuilder) => A,
+  sys: ActorSystem,
+  options: JetStreamOptionsBuilder,
+  create: (built: JetStreamOptionsBuilder) => A,
 ): Promise<{ actor: ActorRef<JetStreamCommand>; mock: A; target: CapturingTarget }> {
   const target = new CapturingTarget();
   const targetRef = sys.spawn(() => target, 'target');
   const ref = { current: null as A | null };
-  const actor = sys.spawn(
-    () => {
-      const mockActor = create(options.withTarget(targetRef));
-      ref.current = mockActor;
-      return mockActor;
-    },
-    'js',
-  );
+  const actor = sys.spawn(() => {
+    const mockActor = create(options.withTarget(targetRef));
+    ref.current = mockActor;
+    return mockActor;
+  }, 'js');
   // `connected` is set only after `connectImplementation` returned, and that is
   // where the stream and consumer upserts, the `subscribe` and the pull-consumer
   // handle all happen — so this one condition covers everything the callers read
   // straight after booting.
-  await awaitCondition(
-    () => ref.current !== null && ref.current.publicConnectionState() === 'connected',
-    { timeoutMs: 4_000, label: 'the JetStream actor connected and provisioned its consumer' },
-  );
+  await awaitCondition(() => ref.current !== null && ref.current.publicConnectionState() === 'connected', {
+    timeoutMs: 4_000,
+    label: 'the JetStream actor connected and provisioned its consumer',
+  });
   return { actor: actor as ActorRef<JetStreamCommand>, mock: ref.current!, target };
 }
 
 function bootActor(
-  sys: ActorSystem, options: JetStreamOptionsBuilder,
+  sys: ActorSystem,
+  options: JetStreamOptionsBuilder,
 ): Promise<{ actor: ActorRef<JetStreamCommand>; mock: MockJetStreamActor; target: CapturingTarget }> {
   return bootActorOfKind(sys, options, (built) => new MockJetStreamActor(built));
 }
@@ -497,20 +575,22 @@ describe('JetStreamActor — endpoint label', () => {
   test('the servers are labelled as configured, with no second nats:// in front', async () => {
     // The servers are URLs already; a scheme put in front of the joined list
     // read `nats://nats://a:4222,…` in every lifecycle event.
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-label', sysOptions);
     try {
       const endpoints: string[] = [];
       sys.eventStream.subscribe(
-        sys.spawnAnonymous(() => new (class extends Actor<BrokerConnected> {
-          override onReceive(event: BrokerConnected): void { endpoints.push(event.endpoint); }
-        })()),
+        sys.spawnAnonymous(
+          () =>
+            new (class extends Actor<BrokerConnected> {
+              override onReceive(event: BrokerConnected): void {
+                endpoints.push(event.endpoint);
+              }
+            })(),
+        ),
         BrokerConnected,
       );
-      const jetstreamOptions = JetStreamOptions.create()
-        .withServers(['nats://a:4222', 'nats://b:4222']);
+      const jetstreamOptions = JetStreamOptions.create().withServers(['nats://a:4222', 'nats://b:4222']);
       await bootActor(sys, jetstreamOptions);
       await awaitCondition(() => endpoints.length > 0, { label: 'BrokerConnected reached its subscriber' });
 
@@ -523,9 +603,7 @@ describe('JetStreamActor — endpoint label', () => {
 
 describe('JetStreamActor — stream + consumer lifecycle', () => {
   test('upserts the stream and consumer at connect time when create=true (default)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-lifecycle', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -548,9 +626,7 @@ describe('JetStreamActor — stream + consumer lifecycle', () => {
   });
 
   test('skips upsert when create=false on stream / consumer', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-noupsert', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -570,9 +646,7 @@ describe('JetStreamActor — stream + consumer lifecycle', () => {
   // The kind spells the word out, as nats.js's own `by_start_sequence` does;
   // only the `startSeq` field keeps the short form, after `opt_start_seq`.
   test('by-start-sequence deliverPolicy reaches nats.js as by_start_sequence with its sequence', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-policy', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -588,9 +662,7 @@ describe('JetStreamActor — stream + consumer lifecycle', () => {
   });
 
   test('by-start-time deliverPolicy translates correctly', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-policy-time', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -609,9 +681,7 @@ describe('JetStreamActor — stream + consumer lifecycle', () => {
     // The bound is where toISOString() stops writing a year RFC 3339 can
     // hold; one millisecond later it writes +010000, which the validator
     // refuses at start rather than letting the server refuse at connect.
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-policy-time-edge', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -632,9 +702,7 @@ describe('JetStreamActor — stream + consumer lifecycle', () => {
     { label: 'last', deliverPolicy: 'last', expected: 'last' },
     { label: 'new', deliverPolicy: 'new', expected: 'new' },
   ] as const)('the simple policy $label reaches nats.js as $expected', async ({ label, deliverPolicy, expected }) => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create(`js-policy-simple-${label}`, sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -678,9 +746,7 @@ describe('JetStreamActor — a deliverPolicy outside the union never reaches nat
   type DeliverPolicy = JetStreamConsumerConfig['deliverPolicy'];
 
   function quietSystem(name: string): ActorSystem {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     return ActorSystem.create(name, sysOptions);
   }
 
@@ -695,7 +761,8 @@ describe('JetStreamActor — a deliverPolicy outside the union never reaches nat
       const actor = new StartCapturingJetStreamActor(jetstreamOptions);
       sys.spawn(() => actor, 'js');
       await awaitCondition(() => actor.startSettled, {
-        timeoutMs: 4_000, label: "the actor's preStart settled",
+        timeoutMs: 4_000,
+        label: "the actor's preStart settled",
       });
 
       expect(actor.startFailure).toBeInstanceOf(OptionsError);
@@ -712,9 +779,14 @@ describe('JetStreamActor — a deliverPolicy outside the union never reaches nat
     const sys = quietSystem('js-policy-unvalidated');
     const failures: BrokerReconnectFailed[] = [];
     sys.eventStream.subscribe(
-      sys.spawnAnonymous(() => new (class extends Actor<unknown> {
-        override onReceive(event: unknown): void { failures.push(event as BrokerReconnectFailed); }
-      })()),
+      sys.spawnAnonymous(
+        () =>
+          new (class extends Actor<unknown> {
+            override onReceive(event: unknown): void {
+              failures.push(event as BrokerReconnectFailed);
+            }
+          })(),
+      ),
       BrokerReconnectFailed,
     );
     try {
@@ -728,10 +800,10 @@ describe('JetStreamActor — a deliverPolicy outside the union never reaches nat
       sys.spawn(() => actor, 'js');
       // Either ending settles the question: a connect that *succeeded* is the
       // defect, and the assertions below then say what it provisioned.
-      await awaitCondition(
-        () => failures.length > 0 || actor.publicConnectionState() === 'connected',
-        { timeoutMs: 4_000, label: 'the connect attempts failed or one succeeded' },
-      );
+      await awaitCondition(() => failures.length > 0 || actor.publicConnectionState() === 'connected', {
+        timeoutMs: 4_000,
+        label: 'the connect attempts failed or one succeeded',
+      });
 
       expect(actor.mockConnection.jsm.consumersAdd).toEqual([]);
       // The stream upsert runs immediately before the consumer's, so the
@@ -746,9 +818,7 @@ describe('JetStreamActor — a deliverPolicy outside the union never reaches nat
 
 describe('JetStreamActor — ack/nak/term', () => {
   test('ack acknowledges the handle and resolves the pump', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-ack', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -759,13 +829,14 @@ describe('JetStreamActor — ack/nak/term', () => {
       const handle = makeHandle(42);
       mock.mockConnection.js.subscription.push(handle);
       await awaitForwarded(target, 1);
-      await sleep(SETTLE_MS);  // the upper half of "exactly one"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the upper half of "exactly one"; see SETTLE_MS
       expect(target.received).toHaveLength(1);
       expect(target.received[0]!.streamSequence).toBe(42);
 
       actor.tell({ kind: 'acknowledgment', ackToken: target.received[0]!.ackToken });
       await awaitCondition(() => handle.acked, {
-        timeoutMs: 4_000, label: 'the acknowledgment reached the handle',
+        timeoutMs: 4_000,
+        label: 'the acknowledgment reached the handle',
       });
       expect(handle.acked).toBe(true);
     } finally {
@@ -774,9 +845,7 @@ describe('JetStreamActor — ack/nak/term', () => {
   });
 
   test('nak with delayMs forwards the delay to the handle', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-nak', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -795,7 +864,8 @@ describe('JetStreamActor — ack/nak/term', () => {
       // `acked` staying false is an absence, but it shares the one code path
       // with `naked` — so waiting for the nak is what makes it meaningful.
       await awaitCondition(() => handle.naked, {
-        timeoutMs: 4_000, label: 'the negative acknowledgment reached the handle',
+        timeoutMs: 4_000,
+        label: 'the negative acknowledgment reached the handle',
       });
       expect(handle.naked).toBe(true);
       expect(handle.nakDelay).toBe(1500);
@@ -823,7 +893,8 @@ describe('JetStreamActor — ack/nak/term', () => {
         reason: 'unparseable',
       });
       await awaitCondition(() => handle.termed, {
-        timeoutMs: 4_000, label: 'the terminate reached the handle',
+        timeoutMs: 4_000,
+        label: 'the terminate reached the handle',
       });
       expect(handle.termed).toBe(true);
 
@@ -841,9 +912,7 @@ describe('JetStreamActor — ack/nak/term', () => {
   });
 
   test('inProgress calls handle.working() to extend the ack window', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-inprog', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -856,9 +925,10 @@ describe('JetStreamActor — ack/nak/term', () => {
       await awaitForwarded(target, 1);
       actor.tell({ kind: 'inProgress', ackToken: target.received[0]!.ackToken });
       await awaitCondition(() => handle.working_called, {
-        timeoutMs: 4_000, label: 'the in-progress signal reached the handle',
+        timeoutMs: 4_000,
+        label: 'the in-progress signal reached the handle',
       });
-      await sleep(SETTLE_MS);  // "neither acked nor naked" is an absence
+      await sleep(SETTLE_MS); // "neither acked nor naked" is an absence
       expect(handle.working_called).toBe(true);
       // The handle is still pending — neither acked nor naked.
       expect(handle.acked).toBe(false);
@@ -867,7 +937,8 @@ describe('JetStreamActor — ack/nak/term', () => {
       // before the system tears the actor down under it.
       actor.tell({ kind: 'acknowledgment', ackToken: target.received[0]!.ackToken });
       await awaitCondition(() => handle.acked, {
-        timeoutMs: 4_000, label: 'the cleanup acknowledgment released the pump',
+        timeoutMs: 4_000,
+        label: 'the cleanup acknowledgment released the pump',
       });
     } finally {
       await sys.terminate();
@@ -875,9 +946,7 @@ describe('JetStreamActor — ack/nak/term', () => {
   });
 
   test('ack-timeout naks the handle automatically and the pump continues', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-timeout', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -892,14 +961,15 @@ describe('JetStreamActor — ack/nak/term', () => {
       // rather than for twice the timeout, so a loaded runner cannot make the
       // fixed delay the shorter of the two.
       await awaitCondition(() => h1.naked, {
-        timeoutMs: 4_000, label: 'the ack timeout naked the un-acknowledged handle',
+        timeoutMs: 4_000,
+        label: 'the ack timeout naked the un-acknowledged handle',
       });
       expect(h1.naked).toBe(true);
       // Pump should be free to receive the next message now.
       const h2 = makeHandle(2);
       mock.mockConnection.js.subscription.push(h2);
       await awaitForwarded(target, 2);
-      await sleep(SETTLE_MS);  // the upper half of "exactly two"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the upper half of "exactly two"; see SETTLE_MS
       expect(target.received).toHaveLength(2);
       expect(target.received[1]!.streamSequence).toBe(2);
     } finally {
@@ -930,7 +1000,7 @@ describe('JetStreamActor — ack/nak/term', () => {
       // Both "not acked" claims are absences; see SETTLE_MS.
       await sleep(SETTLE_MS);
       expect(target.received.map((resolveNext) => resolveNext.streamSequence)).toEqual([1, 2]);
-      expect(h1.acked).toBe(false);   // pump didn't call ack
+      expect(h1.acked).toBe(false); // pump didn't call ack
       expect(h2.acked).toBe(false);
 
       // A defensive consumer settling every mode the same way.
@@ -944,10 +1014,10 @@ describe('JetStreamActor — ack/nak/term', () => {
       // whose WARN is unconditional: the mailbox is FIFO, so seeing the
       // push-mode `fetch` refusal means all eight settles above were handled.
       actor.tell({ kind: 'fetch', batch: 1 });
-      await awaitCondition(
-        () => logger.warnings.some((w) => w.includes('fetch on push-mode')),
-        { timeoutMs: 4_000, label: 'the anchor command behind the eight settles was refused' },
-      );
+      await awaitCondition(() => logger.warnings.some((w) => w.includes('fetch on push-mode')), {
+        timeoutMs: 4_000,
+        label: 'the anchor command behind the eight settles was refused',
+      });
       expect(logger.unknownTokenWarnings).toEqual([]);
       // …and `terminate` in particular does not claim a message was dropped:
       // in this mode nothing was tracked, so nothing was dropped.
@@ -1023,17 +1093,16 @@ describe('JetStreamActor — ack/nak/term', () => {
       // The upper half of "exactly three": a later command whose WARN is
       // unconditional, reached through the same FIFO mailbox.
       actor.tell({ kind: 'fetch', batch: 1 });
-      await awaitCondition(
-        () => logger.warnings.some((w) => w.includes('fetch on push-mode')),
-        { timeoutMs: 4_000, label: 'the anchor command behind the three settles was refused' },
-      );
+      await awaitCondition(() => logger.warnings.some((w) => w.includes('fetch on push-mode')), {
+        timeoutMs: 4_000,
+        label: 'the anchor command behind the three settles was refused',
+      });
 
       expect(logger.unknownTokenWarnings).toHaveLength(3);
       // Each line names the command that missed, not just "a settle": the
       // three fail in different ways and the caller has to know which of its
       // call sites is the unconverted one.
-      expect(logger.unknownTokenWarnings[0])
-        .toContain('negativeAcknowledgment for unknown ackToken=4242');
+      expect(logger.unknownTokenWarnings[0]).toContain('negativeAcknowledgment for unknown ackToken=4242');
       expect(logger.unknownTokenWarnings[1]).toContain('terminate for unknown ackToken=4243');
       expect(logger.unknownTokenWarnings[2]).toContain('inProgress for unknown ackToken=4244');
       for (const warning of logger.unknownTokenWarnings) {
@@ -1050,13 +1119,10 @@ describe('JetStreamActor — ack/nak/term', () => {
 
 describe('JetStreamActor — publish', () => {
   test('publish forwards the message + dedupe id + expected-last-seq + headers', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-pub', sysOptions);
     try {
-      const jetstreamOptions = JetStreamOptions.create()
-        .withServers(['nats://fake:4222']);
+      const jetstreamOptions = JetStreamOptions.create().withServers(['nats://fake:4222']);
       const { actor, mock } = await bootActor(sys, jetstreamOptions);
       // No consumer — pure producer.
       actor.tell({
@@ -1070,7 +1136,8 @@ describe('JetStreamActor — publish', () => {
         },
       });
       await awaitCondition(() => mock.mockConnection.js.published.length >= 1, {
-        timeoutMs: 4_000, label: 'the publish reached the JetStream client',
+        timeoutMs: 4_000,
+        label: 'the publish reached the JetStream client',
       });
       const published = mock.mockConnection.js.published[0];
       expect(published?.subject).toBe('orders.new');
@@ -1086,9 +1153,7 @@ describe('JetStreamActor — publish', () => {
 
 describe('JetStreamActor — options parsing', () => {
   test('subscription is wired with the configured stream + durable consumer', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-wiring', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1208,8 +1273,7 @@ describe('JetStreamActor — HOCON stream / consumer / acknowledgment-timeout (#
     });
     try {
       const { mock } = await bootActor(sys, JetStreamOptions.create());
-      expect(mock.publicResolvedOptions().consumer?.deliverPolicy)
-        .toEqual({ kind: 'by-start-sequence', startSeq: 4242 });
+      expect(mock.publicResolvedOptions().consumer?.deliverPolicy).toEqual({ kind: 'by-start-sequence', startSeq: 4242 });
       const added = mock.mockConnection.jsm.consumersAdd[0];
       expect(added?.deliver_policy).toBe('by_start_sequence');
       expect(added?.opt_start_seq).toBe(4242);
@@ -1229,8 +1293,10 @@ describe('JetStreamActor — HOCON stream / consumer / acknowledgment-timeout (#
     });
     try {
       const { mock } = await bootActor(sys, JetStreamOptions.create());
-      expect(mock.publicResolvedOptions().consumer?.deliverPolicy)
-        .toEqual({ kind: 'by-start-time', startTimeMs: 1_767_225_600_000 });
+      expect(mock.publicResolvedOptions().consumer?.deliverPolicy).toEqual({
+        kind: 'by-start-time',
+        startTimeMs: 1_767_225_600_000,
+      });
       const added = mock.mockConnection.jsm.consumersAdd[0];
       expect(added?.deliver_policy).toBe('by_start_time');
       expect(added?.opt_start_time).toBe('2026-01-01T00:00:00.000Z');
@@ -1258,7 +1324,8 @@ describe('JetStreamActor — HOCON stream / consumer / acknowledgment-timeout (#
       const actor = new StartCapturingJetStreamActor(JetStreamOptions.create());
       sys.spawn(() => actor, 'js');
       await awaitCondition(() => actor.startSettled, {
-        timeoutMs: 4_000, label: "the actor's preStart settled",
+        timeoutMs: 4_000,
+        label: "the actor's preStart settled",
       });
 
       expect(actor.startFailure).toBeInstanceOf(ConfigError);
@@ -1284,7 +1351,8 @@ describe('JetStreamActor — HOCON stream / consumer / acknowledgment-timeout (#
       const actor = new StartCapturingJetStreamActor(JetStreamOptions.create());
       sys.spawn(() => actor, 'js');
       await awaitCondition(() => actor.startSettled, {
-        timeoutMs: 4_000, label: "the actor's preStart settled",
+        timeoutMs: 4_000,
+        label: "the actor's preStart settled",
       });
 
       expect(actor.startFailure).toBeInstanceOf(ConfigError);
@@ -1307,10 +1375,7 @@ describe('JetStreamActor — HOCON stream / consumer / acknowledgment-timeout (#
   // object and would start cleanly rather than fail on a missing leaf.
   const shortenedKinds = ['by-start-sequence', 'by-start-time'].flatMap((kind) => {
     const sharedStem = 'by-start-'.length;
-    return Array.from(
-      { length: kind.length - sharedStem - 1 },
-      (_, index) => kind.slice(0, sharedStem + 1 + index),
-    );
+    return Array.from({ length: kind.length - sharedStem - 1 }, (_, index) => kind.slice(0, sharedStem + 1 + index));
   });
 
   test.each(shortenedKinds)('the shortened kind %s is refused as unknown, not read as a kind', async (shortened) => {
@@ -1326,12 +1391,12 @@ describe('JetStreamActor — HOCON stream / consumer / acknowledgment-timeout (#
       const actor = new StartCapturingJetStreamActor(JetStreamOptions.create());
       sys.spawn(() => actor, 'js');
       await awaitCondition(() => actor.startSettled, {
-        timeoutMs: 4_000, label: "the actor's preStart settled",
+        timeoutMs: 4_000,
+        label: "the actor's preStart settled",
       });
 
       expect(actor.startFailure).toBeInstanceOf(ConfigError);
-      expect((actor.startFailure as ConfigError).message)
-        .toContain(`'${shortened}' is not a delivery policy`);
+      expect((actor.startFailure as ConfigError).message).toContain(`'${shortened}' is not a delivery policy`);
       expect(actor.mockConnection.jsm.consumersAdd).toEqual([]);
     } finally {
       await sys.terminate();
@@ -1354,8 +1419,7 @@ describe('JetStreamActor — HOCON stream / consumer / acknowledgment-timeout (#
       consumer: { durable: 'from-hocon' },
     });
     try {
-      const jetstreamOptions = JetStreamOptions.create()
-        .withStream({ name: 'FROM-BUILDER', subjects: ['builder.>'] });
+      const jetstreamOptions = JetStreamOptions.create().withStream({ name: 'FROM-BUILDER', subjects: ['builder.>'] });
       const { mock } = await bootActor(sys, jetstreamOptions);
       expect(mock.publicResolvedOptions().stream?.name).toBe('FROM-BUILDER');
       // The consumer the builder left unset still falls through to HOCON.
@@ -1367,8 +1431,7 @@ describe('JetStreamActor — HOCON stream / consumer / acknowledgment-timeout (#
 });
 
 describe('JetStreamOptionsValidator — the stream / consumer group rules (#871)', () => {
-  const validate = (s: Partial<JetStreamOptionsType>): void =>
-    new JetStreamOptionsValidator().validate(s);
+  const validate = (s: Partial<JetStreamOptionsType>): void => new JetStreamOptionsValidator().validate(s);
 
   test('rejects a stream with no name — the shape an incomplete HOCON block reads as', () => {
     expect(() => validate({ stream: { name: '', subjects: ['a.>'] } })).toThrow(/stream\.name/);
@@ -1379,10 +1442,10 @@ describe('JetStreamOptionsValidator — the stream / consumer group rules (#871)
   });
 
   test('rejects an unknown retention and an unknown storage', () => {
-    expect(() => validate({ stream: { name: 'S', subjects: ['a'], retention: 'forever' as 'limits' } }))
-      .toThrow(/stream\.retention/);
-    expect(() => validate({ stream: { name: 'S', subjects: ['a'], storage: 'tape' as 'file' } }))
-      .toThrow(/stream\.storage/);
+    expect(() => validate({ stream: { name: 'S', subjects: ['a'], retention: 'forever' as 'limits' } })).toThrow(
+      /stream\.retention/,
+    );
+    expect(() => validate({ stream: { name: 'S', subjects: ['a'], storage: 'tape' as 'file' } })).toThrow(/stream\.storage/);
   });
 
   test('rejects a consumer with no durable name', () => {
@@ -1390,10 +1453,12 @@ describe('JetStreamOptionsValidator — the stream / consumer group rules (#871)
   });
 
   test('rejects an unknown deliverPolicy string, and accepts the object arm', () => {
-    expect(() => validate({ consumer: { durable: 'd', deliverPolicy: 'yesterday' as 'all' } }))
-      .toThrow(/consumer\.deliverPolicy/);
-    expect(() => validate({ consumer: { durable: 'd', deliverPolicy: { kind: 'by-start-sequence', startSeq: 1 } } }))
-      .not.toThrow();
+    expect(() => validate({ consumer: { durable: 'd', deliverPolicy: 'yesterday' as 'all' } })).toThrow(
+      /consumer\.deliverPolicy/,
+    );
+    expect(() =>
+      validate({ consumer: { durable: 'd', deliverPolicy: { kind: 'by-start-sequence', startSeq: 1 } } }),
+    ).not.toThrow();
   });
 
   // A start sequence goes to the server as JSON, into a uint64.  Past
@@ -1403,7 +1468,7 @@ describe('JetStreamOptionsValidator — the stream / consumer group rules (#871)
   // at connect and retried for ever under the default reconnect policy.
   test.each([
     { label: '2^53, the first integer past the exact range', startSeq: 2 ** 53 },
-    { label: '2^64, past the server\'s uint64', startSeq: 2 ** 64 },
+    { label: "2^64, past the server's uint64", startSeq: 2 ** 64 },
     { label: '1e21, which JSON writes as 1e+21', startSeq: 1e21 },
   ])('refuses a startSeq of $label, naming the field', ({ startSeq }) => {
     let refusal: unknown = null;
@@ -1418,9 +1483,11 @@ describe('JetStreamOptionsValidator — the stream / consumer group rules (#871)
   });
 
   test('accepts the largest start sequence a number holds exactly, and JSON writes it out whole', () => {
-    expect(() => validate({
-      consumer: { durable: 'd', deliverPolicy: { kind: 'by-start-sequence', startSeq: Number.MAX_SAFE_INTEGER } },
-    })).not.toThrow();
+    expect(() =>
+      validate({
+        consumer: { durable: 'd', deliverPolicy: { kind: 'by-start-sequence', startSeq: Number.MAX_SAFE_INTEGER } },
+      }),
+    ).not.toThrow();
     expect(JSON.stringify(Number.MAX_SAFE_INTEGER)).toBe('9007199254740991');
     expect(JSON.stringify(1e21)).toBe('1e+21');
   });
@@ -1445,8 +1512,7 @@ describe('JetStreamOptionsValidator — the stream / consumer group rules (#871)
  * the plain positive bound and is asserted below as the deliberate asymmetry.
  */
 describe('JetStreamOptionsValidator — the NATS "unlimited" sentinels', () => {
-  const validate = (s: Partial<JetStreamOptionsType>): void =>
-    new JetStreamOptionsValidator().validate(s);
+  const validate = (s: Partial<JetStreamOptionsType>): void => new JetStreamOptionsValidator().validate(s);
   const stream = (
     limits: Partial<Pick<NonNullable<JetStreamOptionsType['stream']>, 'maxMessages' | 'maxBytes' | 'maxAge'>>,
   ): Partial<JetStreamOptionsType> => ({ stream: { name: 'S', subjects: ['a.>'], ...limits } });
@@ -1458,20 +1524,22 @@ describe('JetStreamOptionsValidator — the NATS "unlimited" sentinels', () => {
     expect(() => validate({ consumer: { durable: 'd', maxAcknowledgmentPending: -1 } })).not.toThrow();
   });
 
-  test('refuses a non-positive value that is not that field\'s sentinel', () => {
+  test("refuses a non-positive value that is not that field's sentinel", () => {
     // -2 is not a spelling of anything on any of them.
     expect(() => validate(stream({ maxMessages: -2 }))).toThrow(/stream\.maxMessages/);
     expect(() => validate(stream({ maxBytes: -2 }))).toThrow(/stream\.maxBytes/);
     expect(() => validate(stream({ maxAge: -2 }))).toThrow(/stream\.maxAge/);
-    expect(() => validate({ consumer: { durable: 'd', maxAcknowledgmentPending: -2 } }))
-      .toThrow(/consumer\.maxAcknowledgmentPending/);
+    expect(() => validate({ consumer: { durable: 'd', maxAcknowledgmentPending: -2 } })).toThrow(
+      /consumer\.maxAcknowledgmentPending/,
+    );
     // The sentinel is per field: 0 is unlimited only on the age cap, and -1
     // only on the other three.
     expect(() => validate(stream({ maxMessages: 0 }))).toThrow(/stream\.maxMessages/);
     expect(() => validate(stream({ maxBytes: 0 }))).toThrow(/stream\.maxBytes/);
     expect(() => validate(stream({ maxAge: -1 }))).toThrow(/stream\.maxAge/);
-    expect(() => validate({ consumer: { durable: 'd', maxAcknowledgmentPending: 0 } }))
-      .toThrow(/consumer\.maxAcknowledgmentPending/);
+    expect(() => validate({ consumer: { durable: 'd', maxAcknowledgmentPending: 0 } })).toThrow(
+      /consumer\.maxAcknowledgmentPending/,
+    );
   });
 
   test('consumer.ackWaitMs has no sentinel — 0 and -1 both stay refused', () => {
@@ -1480,9 +1548,7 @@ describe('JetStreamOptionsValidator — the NATS "unlimited" sentinels', () => {
   });
 
   test('a sentinel reaches the manager verbatim rather than being normalised', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-unlimited', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1491,7 +1557,11 @@ describe('JetStreamOptionsValidator — the NATS "unlimited" sentinels', () => {
         .withConsumer({ durable: 'u-proc', maxAcknowledgmentPending: -1 });
       const { mock } = await bootActor(sys, jetstreamOptions);
       expect(mock.mockConnection.jsm.streamsAdd[0]).toEqual({
-        name: 'UNBOUNDED', subjects: ['u.>'], max_msgs: -1, max_bytes: -1, max_age: 0,
+        name: 'UNBOUNDED',
+        subjects: ['u.>'],
+        max_msgs: -1,
+        max_bytes: -1,
+        max_age: 0,
       });
       expect(mock.mockConnection.jsm.consumersAdd[0]?.max_ack_pending).toBe(-1);
     } finally {
@@ -1510,8 +1580,11 @@ describe('JetStreamOptionsValidator — the NATS "unlimited" sentinels', () => {
               jetstream: {
                 servers: ['nats://fake:4222'],
                 stream: {
-                  name: 'UNBOUNDED', subjects: ['u.>'],
-                  'max-messages': -1, 'max-bytes': -1, 'max-age': 0,
+                  name: 'UNBOUNDED',
+                  subjects: ['u.>'],
+                  'max-messages': -1,
+                  'max-bytes': -1,
+                  'max-age': 0,
                 },
                 consumer: { durable: 'u-proc', 'max-acknowledgment-pending': -1 },
               },
@@ -1537,9 +1610,7 @@ describe('JetStreamOptionsValidator — the NATS "unlimited" sentinels', () => {
 
 describe('JetStreamActor — pull-consumer mode (#62)', () => {
   test('mode=pull skips the subscription and grabs a pull-consumer handle', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-pull-setup', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1561,9 +1632,7 @@ describe('JetStreamActor — pull-consumer mode (#62)', () => {
   });
 
   test('fetch delivers messages and waits for ack before returning', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-pull-fetch', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1591,16 +1660,14 @@ describe('JetStreamActor — pull-consumer mode (#62)', () => {
       for (const message of target.received) {
         actor.tell({ kind: 'acknowledgment', ackToken: message.ackToken });
       }
-      await sleep(30);  // drain before teardown, per the comment above
+      await sleep(30); // drain before teardown, per the comment above
     } finally {
       await sys.terminate();
     }
   });
 
   test('expires-without-messages returns cleanly (empty batch is not an error)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-pull-empty', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1616,9 +1683,10 @@ describe('JetStreamActor — pull-consumer mode (#62)', () => {
       // makes it mean anything: an empty target could otherwise equally mean
       // the fetch had not been issued yet.
       await awaitCondition(() => pc.fetchCalls.length >= 1, {
-        timeoutMs: 4_000, label: 'the fetch reached the pull consumer',
+        timeoutMs: 4_000,
+        label: 'the fetch reached the pull consumer',
       });
-      await sleep(SETTLE_MS);  // "no messages" is the absence; see SETTLE_MS
+      await sleep(SETTLE_MS); // "no messages" is the absence; see SETTLE_MS
 
       expect(target.received).toHaveLength(0);
       // The 100 ms the command asked for is clamped to the floor nats.js
@@ -1631,9 +1699,7 @@ describe('JetStreamActor — pull-consumer mode (#62)', () => {
   });
 
   test('subsequent fetch resumes from a fresh batch (durable offset is server-side)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-pull-resume', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1667,16 +1733,14 @@ describe('JetStreamActor — pull-consumer mode (#62)', () => {
       for (const message of target.received.slice(2)) {
         actor.tell({ kind: 'acknowledgment', ackToken: message.ackToken });
       }
-      await sleep(SETTLE_MS);  // drain before teardown, per the comment above
+      await sleep(SETTLE_MS); // drain before teardown, per the comment above
     } finally {
       await sys.terminate();
     }
   });
 
   test('fetch with batch <= 0 is silently dropped (no consumer call)', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-pull-bad-batch', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1697,9 +1761,7 @@ describe('JetStreamActor — pull-consumer mode (#62)', () => {
   });
 
   test('fetch on a push-mode actor is a silent no-op', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-pull-wrong-mode', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1752,7 +1814,9 @@ class ReconnectingMockJetStreamActor extends JetStreamActor {
     this.handleConnectionLost(new Error('nats connection closed'));
   }
 
-  publicConnectionState(): string { return this.connectionState; }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
 }
 
 /**
@@ -1776,9 +1840,7 @@ class RetimableMockJetStreamActor extends MockJetStreamActor {
 
 describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () => {
   test('two overlapping pull deliveries of one streamSequence are settled independently', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-pull-overlap', sysOptions);
     try {
       const jetstreamOptions = JetStreamOptions.create()
@@ -1816,11 +1878,13 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       // delivery's entry and the acknowledgment that followed found nothing.
       actor.tell({ kind: 'negativeAcknowledgment', ackToken: target.received[0]!.ackToken });
       await awaitCondition(() => firstDelivery.naked, {
-        timeoutMs: 4_000, label: 'the negative acknowledgment reached the stale delivery',
+        timeoutMs: 4_000,
+        label: 'the negative acknowledgment reached the stale delivery',
       });
       actor.tell({ kind: 'acknowledgment', ackToken: target.received[1]!.ackToken });
       await awaitCondition(() => redelivery.acked, {
-        timeoutMs: 4_000, label: 'the acknowledgment reached the live redelivery',
+        timeoutMs: 4_000,
+        label: 'the acknowledgment reached the live redelivery',
       });
 
       // Each command reached its own delivery and no other.
@@ -1853,7 +1917,9 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
         .withConsumer({ durable: 'puller', mode: 'pull', ackWaitMs: staleWindowMs })
         .withAcknowledgmentTimeout(staleWindowMs);
       const { actor, mock, target } = await bootActorOfKind(
-        sys, jetstreamOptions, (built) => new RetimableMockJetStreamActor(built),
+        sys,
+        jetstreamOptions,
+        (built) => new RetimableMockJetStreamActor(built),
       );
       const pullConsumer = mock.mockConnection.js.pullConsumers.get('ORDERS::puller')!;
       const firstDelivery = makeHandle(4242);
@@ -1890,14 +1956,16 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       // where the live entry had gone.
       actor.tell({ kind: 'inProgress', ackToken: liveToken });
       await awaitCondition(() => redelivery.working_called, {
-        timeoutMs: 4_000, label: 'the in-progress signal reached the live redelivery',
+        timeoutMs: 4_000,
+        label: 'the in-progress signal reached the live redelivery',
       });
       expect(logger.unknownTokenWarnings).toEqual([]);
 
       // …and it can still be settled by its own token.
       actor.tell({ kind: 'acknowledgment', ackToken: liveToken });
       await awaitCondition(() => redelivery.acked, {
-        timeoutMs: 4_000, label: 'the live redelivery was acknowledged by its own token',
+        timeoutMs: 4_000,
+        label: 'the live redelivery was acknowledged by its own token',
       });
       expect(firstDelivery.acked).toBe(false);
       expect(redelivery.naked).toBe(false);
@@ -1908,9 +1976,7 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
   });
 
   test('a delivery in flight at disconnect is settled, so no timer survives the reconnect', async () => {
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('js-reconnect-orphan', sysOptions);
     /** Short on purpose: the test has to outlive one whole ack window. */
     const ackTimeoutMs = 120;
@@ -1922,7 +1988,9 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
         .withAcknowledgmentTimeout(ackTimeoutMs)
         .withReconnect({ initialDelayMs: 5, maxDelayMs: 5, factor: 1, randomFactor: 0 });
       const { actor, mock, target } = await bootActorOfKind(
-        sys, jetstreamOptions, (built) => new ReconnectingMockJetStreamActor(built),
+        sys,
+        jetstreamOptions,
+        (built) => new ReconnectingMockJetStreamActor(built),
       );
       const beforeDrop = makeHandle(77);
       mock.connections[0]!.js.subscription.push(beforeDrop);
@@ -1933,10 +2001,10 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       // without settling the entry — leaving that timer to fire into a tree
       // that had already reconnected.
       mock.dropConnection();
-      await awaitCondition(
-        () => mock.connections.length >= 2 && mock.publicConnectionState() === 'connected',
-        { timeoutMs: 4_000, label: 'the actor reconnected on a fresh connection' },
-      );
+      await awaitCondition(() => mock.connections.length >= 2 && mock.publicConnectionState() === 'connected', {
+        timeoutMs: 4_000,
+        label: 'the actor reconnected on a fresh connection',
+      });
 
       // The server redelivers 77 on the new connection, and the application
       // settles it promptly — so from here on the only thing that can touch a
@@ -1946,7 +2014,8 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       await awaitForwarded(target, 2);
       actor.tell({ kind: 'acknowledgment', ackToken: target.received[1]!.ackToken });
       await awaitCondition(() => afterReconnect.acked, {
-        timeoutMs: 4_000, label: 'the redelivery after the reconnect was acknowledged',
+        timeoutMs: 4_000,
+        label: 'the redelivery after the reconnect was acknowledged',
       });
 
       // The elapsed time *is* what is under test: an orphaned ack-timeout
@@ -1991,7 +2060,9 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
         .withAcknowledgmentTimeout(ackTimeoutMs)
         .withReconnect({ initialDelayMs: 5, maxDelayMs: 5, factor: 1, randomFactor: 0 });
       const { actor, mock, target } = await bootActorOfKind(
-        sys, jetstreamOptions, (built) => new ReconnectingMockJetStreamActor(built),
+        sys,
+        jetstreamOptions,
+        (built) => new ReconnectingMockJetStreamActor(built),
       );
       const beforeDrop = makeHandle(11);
       mock.connections[0]!.js.subscription.push(beforeDrop);
@@ -1999,10 +2070,10 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       const staleToken = target.received[0]!.ackToken;
 
       mock.dropConnection();
-      await awaitCondition(
-        () => mock.connections.length >= 2 && mock.publicConnectionState() === 'connected',
-        { timeoutMs: 4_000, label: 'the actor reconnected on a fresh connection' },
-      );
+      await awaitCondition(() => mock.connections.length >= 2 && mock.publicConnectionState() === 'connected', {
+        timeoutMs: 4_000,
+        label: 'the actor reconnected on a fresh connection',
+      });
 
       // An unrelated message on the new connection — a different stream
       // sequence, so nothing but the token could confuse the two.
@@ -2032,7 +2103,8 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       // Release the pump so teardown is not racing an outstanding ack wait.
       actor.tell({ kind: 'acknowledgment', ackToken: liveToken });
       await awaitCondition(() => afterReconnect.acked, {
-        timeoutMs: 4_000, label: 'the live delivery was acknowledged by its own token',
+        timeoutMs: 4_000,
+        label: 'the live delivery was acknowledged by its own token',
       });
     } finally {
       await sys.terminate();
@@ -2059,7 +2131,9 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
         .withAcknowledgmentTimeout(ackTimeoutMs)
         .withReconnect({ initialDelayMs: 5, maxDelayMs: 5, factor: 1, randomFactor: 0 });
       const { actor, mock, target } = await bootActorOfKind(
-        sys, jetstreamOptions, (built) => new ReconnectingMockJetStreamActor(built),
+        sys,
+        jetstreamOptions,
+        (built) => new ReconnectingMockJetStreamActor(built),
       );
       const inFlight = [10, 11, 12, 13, 14].map((seq) => makeHandle(seq));
       mock.connections[0]!.js.pullConsumers.get('ORDERS::puller')!.enqueueBatch(inFlight);
@@ -2073,7 +2147,7 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       // an exact claim rather than a poll that returned early.
       await awaitCondition(() => inFlight.every((handle) => handle.nakCount === 1), {
         timeoutMs: 4_000,
-        label: 'all five in-flight deliveries were failed and nak\'d by the disconnect',
+        label: "all five in-flight deliveries were failed and nak'd by the disconnect",
       });
 
       expect(logger.connectionLostWarnings).toHaveLength(1);
@@ -2085,9 +2159,13 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       expect(logger.warnings.filter((w) => w.includes('before ack/nak/term'))).toEqual([]);
       // …and they are still *written*, which is the other half of "demoted to
       // `debug`" and the half a WARN-only capture cannot see.
-      expect(logger.pumpDebugs).toEqual([10, 11, 12, 13, 14].map((streamSequence, index) =>
-        `JetStreamActor: pump connection lost before ack/nak/term for `
-        + `streamSequence=${streamSequence} (ackToken=${index + 1}) — letting consumer redeliver`));
+      expect(logger.pumpDebugs).toEqual(
+        [10, 11, 12, 13, 14].map(
+          (streamSequence, index) =>
+            `JetStreamActor: pump connection lost before ack/nak/term for `
+            + `streamSequence=${streamSequence} (ackToken=${index + 1}) — letting consumer redeliver`,
+        ),
+      );
       // No line is prefixed twice — at either level.  The `debug` half is
       // load-bearing here: the connection-lost message is the one that used
       // to carry the prefix a second time, and it is no longer a warning.
@@ -2096,10 +2174,10 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
 
       // Let the reconnect finish before teardown, so the system is not torn
       // down through a connect that is still in flight.
-      await awaitCondition(
-        () => mock.connections.length >= 2 && mock.publicConnectionState() === 'connected',
-        { timeoutMs: 4_000, label: 'the actor reconnected on a fresh connection' },
-      );
+      await awaitCondition(() => mock.connections.length >= 2 && mock.publicConnectionState() === 'connected', {
+        timeoutMs: 4_000,
+        label: 'the actor reconnected on a fresh connection',
+      });
     } finally {
       await sys.terminate();
     }
@@ -2124,14 +2202,15 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
       const handle = makeHandle(8);
       mock.mockConnection.js.subscription.push(handle);
       await awaitCondition(() => handle.naked, {
-        timeoutMs: 4_000, label: 'the ack timeout naked the un-acknowledged handle',
+        timeoutMs: 4_000,
+        label: 'the ack timeout naked the un-acknowledged handle',
       });
 
       const timeoutWarnings = logger.warnings.filter((w) => w.includes('no ack/nak/term'));
       expect(timeoutWarnings).toHaveLength(1);
       expect(timeoutWarnings[0]).toBe(
         `JetStreamActor: pump no ack/nak/term for streamSequence=8 (ackToken=1) `
-        + `within ${ackTimeoutMs}ms — letting consumer redeliver`,
+          + `within ${ackTimeoutMs}ms — letting consumer redeliver`,
       );
       expect(logger.doublyPrefixedWarnings).toEqual([]);
     } finally {
@@ -2144,14 +2223,17 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
 function collectDeadLetteredMessages(sys: ActorSystem): JetStreamMessage[] {
   const seen: JetStreamMessage[] = [];
   sys.eventStream.subscribe(
-    sys.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
-      override onReceive(letter: DeadLetter): void {
-        const message = letter.message as Partial<JetStreamMessage> | null;
-        if (typeof message === 'object' && message !== null && typeof message.streamSequence === 'number') {
-          seen.push(message as JetStreamMessage);
-        }
-      }
-    })()),
+    sys.spawnAnonymous(
+      () =>
+        new (class extends Actor<DeadLetter> {
+          override onReceive(letter: DeadLetter): void {
+            const message = letter.message as Partial<JetStreamMessage> | null;
+            if (typeof message === 'object' && message !== null && typeof message.streamSequence === 'number') {
+              seen.push(message as JetStreamMessage);
+            }
+          }
+        })(),
+    ),
     DeadLetter,
   );
   return seen;
@@ -2159,9 +2241,7 @@ function collectDeadLetteredMessages(sys: ActorSystem): JetStreamMessage[] {
 
 /** A quiet system, as most cases here build inline. */
 function poisonSystem(name: string): ActorSystem {
-  return ActorSystem.create(name, ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off));
+  return ActorSystem.create(name, ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off));
 }
 
 /**
@@ -2169,7 +2249,11 @@ function poisonSystem(name: string): ActorSystem {
  * server's redelivery loop, with the server's own `deliveryCount`.
  */
 async function nakEveryDelivery(
-  actor: ActorRef<JetStreamCommand>, mock: MockJetStreamActor, target: CapturingTarget, seq: number, times: number,
+  actor: ActorRef<JetStreamCommand>,
+  mock: MockJetStreamActor,
+  target: CapturingTarget,
+  seq: number,
+  times: number,
 ): Promise<MockHandle[]> {
   const handles: MockHandle[] = [];
   for (let deliveryNumber = 1; deliveryNumber <= times; deliveryNumber++) {
@@ -2178,7 +2262,8 @@ async function nakEveryDelivery(
     await awaitForwarded(target, deliveryNumber);
     actor.tell({ kind: 'negativeAcknowledgment', ackToken: target.received[deliveryNumber - 1]!.ackToken });
     await awaitCondition(() => handle.naked || handle.termed, {
-      timeoutMs: 4_000, label: `delivery ${deliveryNumber} was settled`,
+      timeoutMs: 4_000,
+      label: `delivery ${deliveryNumber} was settled`,
     });
     handles.push(handle);
   }
@@ -2198,9 +2283,13 @@ describe('JetStreamActor — the poison-message policy (#991)', () => {
       expect(mock.mockConnection.jsm.consumersAdd[0]!.max_deliver).toBeUndefined();
       const handles = await nakEveryDelivery(actor, mock, target, 5, 5);
       expect(handles.map((handle) => [handle.naked, handle.termed])).toEqual([
-        [true, false], [true, false], [true, false], [true, false], [true, false],
+        [true, false],
+        [true, false],
+        [true, false],
+        [true, false],
+        [true, false],
       ]);
-      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      await sleep(SETTLE_MS); // the claim is "nothing dead-lettered"; see SETTLE_MS
       expect(deadLettered).toEqual([]);
     } finally {
       await sys.terminate();
@@ -2220,7 +2309,9 @@ describe('JetStreamActor — the poison-message policy (#991)', () => {
       expect(mock.mockConnection.jsm.consumersAdd[0]!.max_deliver).toBe(3);
       const handles = await nakEveryDelivery(actor, mock, target, 5, 3);
       expect(handles.map((handle) => [handle.naked, handle.termed])).toEqual([
-        [true, false], [true, false], [false, true],
+        [true, false],
+        [true, false],
+        [false, true],
       ]);
       await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the message was dead-lettered' });
       expect(deadLettered[0]!.streamSequence).toBe(5);
@@ -2241,8 +2332,11 @@ describe('JetStreamActor — the poison-message policy (#991)', () => {
         .withDeadLetter({ maxAttempts: 2, action: 'drop' });
       const { actor, mock, target } = await bootActor(sys, jetstreamOptions);
       const handles = await nakEveryDelivery(actor, mock, target, 5, 2);
-      expect(handles.map((handle) => [handle.naked, handle.termed])).toEqual([[true, false], [false, true]]);
-      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      expect(handles.map((handle) => [handle.naked, handle.termed])).toEqual([
+        [true, false],
+        [false, true],
+      ]);
+      await sleep(SETTLE_MS); // the claim is "nothing dead-lettered"; see SETTLE_MS
       expect(deadLettered).toEqual([]);
     } finally {
       await sys.terminate();
@@ -2263,7 +2357,8 @@ describe('JetStreamActor — the poison-message policy (#991)', () => {
       const handle = makeRedelivery(5, 2);
       mock.mockConnection.js.subscription.push(handle);
       await awaitCondition(() => handle.termed || handle.naked, {
-        timeoutMs: 4_000, label: 'the ack timeout settled the delivery',
+        timeoutMs: 4_000,
+        label: 'the ack timeout settled the delivery',
       });
       expect([handle.naked, handle.termed]).toEqual([false, true]);
       await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the message was dead-lettered' });

@@ -6,9 +6,7 @@
  */
 import { Actor, ActorSystem } from '../../src/index.js';
 
-type Command =
-  | { kind: 'query'; q: string }
-  | { kind: '__ready' };
+type Command = { kind: 'query'; q: string } | { kind: '__ready' };
 
 class LoadingRepository extends Actor<Command> {
   private ready = false;
@@ -49,7 +47,7 @@ async function main(): Promise<void> {
   // terminate() drains the mailboxes, but it does not wait for work that has
   // not been enqueued yet — a scheduled tick can still be pending when the
   // tree is quiet, and here the unstash depends on one.
-  await new Promise(r => setTimeout(r, 200));
+  await new Promise((r) => setTimeout(r, 200));
   await system.terminate();
 }
 

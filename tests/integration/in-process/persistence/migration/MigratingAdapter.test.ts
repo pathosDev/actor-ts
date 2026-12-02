@@ -5,31 +5,32 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { MigrationChain } from '../../../../../src/persistence/migration/MigrationChain.js';
-import {
-  migratingAdapter,
-  migratingSnapshotAdapter,
-} from '../../../../../src/persistence/migration/MigratingAdapter.js';
+import { migratingAdapter, migratingSnapshotAdapter } from '../../../../../src/persistence/migration/MigratingAdapter.js';
 
 type DepositedV1 = { kind: 'deposited'; amount: number };
 type DepositedV2 = { kind: 'deposited'; amount: number; currency: 'USD' | 'EUR' };
 
 function buildChain(): MigrationChain<DepositedV2> {
   return MigrationChain.for<DepositedV2>('BankAccount.Deposited', 2)
-    .add({ fromVersion: 1, toVersion: 2,
-           upcast: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }) })
-    .addDown({ fromVersion: 2, toVersion: 1,
-               downcast: (v: DepositedV2): DepositedV1 => {
-                 const { currency: _c, ...rest } = v;
-                 void _c;
-                 return rest as DepositedV1;
-               } });
+    .add({ fromVersion: 1, toVersion: 2, upcast: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }) })
+    .addDown({
+      fromVersion: 2,
+      toVersion: 1,
+      downcast: (v: DepositedV2): DepositedV1 => {
+        const { currency: _c, ...rest } = v;
+        void _c;
+        return rest as DepositedV1;
+      },
+    });
 }
 
 describe('migratingAdapter — read path', () => {
   test('upcasts a v1 frame to current v2 shape via the chain', () => {
     const adapter = migratingAdapter(buildChain());
     const out = adapter.fromJournal({
-      manifest: 'BankAccount.Deposited', version: 1, payload: { kind: 'deposited', amount: 100 },
+      manifest: 'BankAccount.Deposited',
+      version: 1,
+      payload: { kind: 'deposited', amount: 100 },
     });
     expect(out).toEqual({ kind: 'deposited', amount: 100, currency: 'USD' });
   });
@@ -46,7 +47,7 @@ describe('migratingAdapter — write path', () => {
     });
   });
 
-  test('writeVersion < currentVersion downcasts via the chain\'s downcasters', () => {
+  test("writeVersion < currentVersion downcasts via the chain's downcasters", () => {
     const adapter = migratingAdapter(buildChain(), { writeVersion: 1 });
     const out = adapter.toJournal({ kind: 'deposited', amount: 50, currency: 'EUR' });
     expect(out).toEqual({
@@ -78,12 +79,13 @@ describe('migratingAdapter — write path', () => {
 
   test('throws on toJournal when downcaster is missing for writeVersion path', () => {
     // Chain has upcasters but no downcasters at all.
-    const chain = MigrationChain.for<DepositedV2>('Deposited', 2)
-      .add({ fromVersion: 1, toVersion: 2,
-             upcast: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }) });
+    const chain = MigrationChain.for<DepositedV2>('Deposited', 2).add({
+      fromVersion: 1,
+      toVersion: 2,
+      upcast: (v: DepositedV1): DepositedV2 => ({ ...v, currency: 'USD' }),
+    });
     const adapter = migratingAdapter(chain, { writeVersion: 1 });
-    expect(() => adapter.toJournal({ kind: 'deposited', amount: 1, currency: 'USD' }))
-      .toThrow(/no downcaster/);
+    expect(() => adapter.toJournal({ kind: 'deposited', amount: 1, currency: 'USD' })).toThrow(/no downcaster/);
   });
 });
 
@@ -104,30 +106,26 @@ describe('migratingSnapshotAdapter — symmetric snapshot variant', () => {
   });
 
   test('snapshot adapter rejects writeVersion > currentVersion symmetrically', () => {
-    expect(() => migratingSnapshotAdapter(buildChain(), { writeVersion: 99 }))
-      .toThrow(/cannot exceed/);
+    expect(() => migratingSnapshotAdapter(buildChain(), { writeVersion: 99 })).toThrow(/cannot exceed/);
   });
 });
 
 describe('migratingAdapter — writeVersion edge cases', () => {
   test('rejects fractional writeVersion', () => {
-    expect(() => migratingAdapter(buildChain(), { writeVersion: 1.5 }))
-      .toThrow(/positive integer/);
+    expect(() => migratingAdapter(buildChain(), { writeVersion: 1.5 })).toThrow(/positive integer/);
   });
 
   test('rejects negative writeVersion', () => {
-    expect(() => migratingAdapter(buildChain(), { writeVersion: -1 }))
-      .toThrow(/positive integer/);
+    expect(() => migratingAdapter(buildChain(), { writeVersion: -1 })).toThrow(/positive integer/);
   });
 
   test('rejects NaN writeVersion', () => {
-    expect(() => migratingAdapter(buildChain(), { writeVersion: Number.NaN }))
-      .toThrow(/positive integer/);
+    expect(() => migratingAdapter(buildChain(), { writeVersion: Number.NaN })).toThrow(/positive integer/);
   });
 
   test('writeVersion undefined falls back to currentVersion', () => {
     // No opts at all — same as opts.writeVersion === undefined.
-    const adapter = migratingAdapter(buildChain(), { });
+    const adapter = migratingAdapter(buildChain(), {});
     const out = adapter.toJournal({ kind: 'deposited', amount: 1, currency: 'USD' });
     expect(out.version).toBe(2); // chain.currentVersion
   });
@@ -144,7 +142,6 @@ describe('migratingAdapter — writeVersion edge cases', () => {
     const adapter = migratingAdapter(buildChain());
     // `manifest` takes the value — implementations may pick a manifest per
     // variant.  This one ignores it, which is what the assertion pins.
-    expect(adapter.manifest({ kind: 'deposited', amount: 1, currency: 'USD' }))
-      .toBe('BankAccount.Deposited');
+    expect(adapter.manifest({ kind: 'deposited', amount: 1, currency: 'USD' })).toBe('BankAccount.Deposited');
   });
 });

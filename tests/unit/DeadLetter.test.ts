@@ -9,9 +9,7 @@ import { awaitCondition, sleep } from '../util/AwaitCondition.js';
 import { RecordingLogger, type RecordedLog } from '../util/RecordingLogger.js';
 
 const newSystem = (name = 'dl-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -33,10 +31,13 @@ describe('DeadLetter routing', () => {
         subscribed.value = true;
       }
       override onReceive(m: DeadLetter | ActorStopped): void {
-        if (m instanceof ActorStopped) stopped.push(m); else seen.push(m);
+        if (m instanceof ActorStopped) stopped.push(m);
+        else seen.push(m);
       }
     }
-    class Nothing extends Actor<string> { override onReceive(_: string): void {} }
+    class Nothing extends Actor<string> {
+      override onReceive(_: string): void {}
+    }
 
     const sys = newSystem();
     sys.spawn(Listener, 'lst');
@@ -59,10 +60,10 @@ describe('DeadLetter routing', () => {
     });
 
     expect(seen.length).toBeGreaterThan(0);
-    const messages = seen.map(d => d.message);
+    const messages = seen.map((d) => d.message);
     expect(messages).toContain('too-late');
     // Sender is null since we called tell without a sender.
-    expect(seen.find(d => d.message === 'too-late')!.sender).toBeNull();
+    expect(seen.find((d) => d.message === 'too-late')!.sender).toBeNull();
     await sys.terminate();
   });
 
@@ -74,7 +75,9 @@ describe('DeadLetter routing', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(m: DeadLetter): void { seen.push(m); }
+      override onReceive(m: DeadLetter): void {
+        seen.push(m);
+      }
     }
     const sys = newSystem();
     sys.spawn(Listener, 'lst');
@@ -94,7 +97,7 @@ describe('DeadLetter routing', () => {
     // rather than publish a DeadLetter.  `find(...) === undefined` is true the
     // instant the tell returns and has to still be true after a real window.
     await sleep(30);
-    expect(seen.find(d => d.message === 'nothing')).toBeUndefined();
+    expect(seen.find((d) => d.message === 'nothing')).toBeUndefined();
     await sys.terminate();
   });
 });
@@ -112,7 +115,9 @@ describe('DeadLetter recipient attribution (#433)', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(m: DeadLetter): void { seen.push(m); }
+      override onReceive(m: DeadLetter): void {
+        seen.push(m);
+      }
     }
 
     const sys = newSystem('dl-typed');
@@ -148,13 +153,19 @@ describe('DeadLetter delivery loop', () => {
     const listenerStopped = { value: false };
     const targetStopped = { value: false };
     class Listener extends Actor<DeadLetter> {
-      override preStart(): void { this.system.eventStream.subscribe(this.self, DeadLetter); }
+      override preStart(): void {
+        this.system.eventStream.subscribe(this.self, DeadLetter);
+      }
       override onReceive(_: DeadLetter): void {}
-      override postStop(): void { listenerStopped.value = true; }
+      override postStop(): void {
+        listenerStopped.value = true;
+      }
     }
     class Nothing extends Actor<string> {
       override onReceive(_: string): void {}
-      override postStop(): void { targetStopped.value = true; }
+      override postStop(): void {
+        targetStopped.value = true;
+      }
     }
 
     const sys = newSystem('dl-loop');
@@ -217,7 +228,9 @@ describe('dead letters are logged by default (#1000)', () => {
     const stopped = { value: false };
     class Nothing extends Actor<TooLate> {
       override onReceive(_: TooLate): void {}
-      override postStop(): void { stopped.value = true; }
+      override postStop(): void {
+        stopped.value = true;
+      }
     }
 
     const { sys, log } = recordingSystem('dl-log');
@@ -262,9 +275,7 @@ describe('dead letters are logged by default (#1000)', () => {
     // pass the silence assertion.
     const log = new RecordingLogger();
     const diagnosticsOptions = DiagnosticsOptions.create().withLogDeadLettersDuringShutdown(true);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withDiagnostics(diagnosticsOptions);
+    const sysOptions = ActorSystemOptions.create().withLogger(log).withDiagnostics(diagnosticsOptions);
     const sys = ActorSystem.create('dl-log-shutdown-on', sysOptions);
 
     const terminating = sys.terminate();
@@ -277,9 +288,7 @@ describe('dead letters are logged by default (#1000)', () => {
   test('withDiagnostics(0) turns the record off, so the explicit layer is reachable', async () => {
     const log = new RecordingLogger();
     const diagnosticsOptions = DiagnosticsOptions.create().withLogDeadLetters(0);
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withDiagnostics(diagnosticsOptions);
+    const sysOptions = ActorSystemOptions.create().withLogger(log).withDiagnostics(diagnosticsOptions);
     const sys = ActorSystem.create('dl-log-off', sysOptions);
 
     sys.deadLetters.tell(new TooLate());

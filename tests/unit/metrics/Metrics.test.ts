@@ -73,9 +73,9 @@ describe('DefaultMetricsRegistry — Histogram', () => {
   test('observations land in every bucket >= the value (upper-inclusive)', () => {
     const registry = new DefaultMetricsRegistry();
     const histogram = registry.histogram('latency', {}, { buckets: [0.1, 0.5, 1] });
-    histogram.observe(0.05);   // counts in 0.1, 0.5, 1, +Inf
-    histogram.observe(0.7);    // counts in 1, +Inf
-    histogram.observe(2);      // counts in +Inf only
+    histogram.observe(0.05); // counts in 0.1, 0.5, 1, +Inf
+    histogram.observe(0.7); // counts in 1, +Inf
+    histogram.observe(2); // counts in +Inf only
     expect(histogram.count).toBe(3);
     expect(histogram.sum).toBe(2.75);
     // counts[]: [n<=0.1, n<=0.5, n<=1, n<=Inf]
@@ -288,8 +288,7 @@ describe('DefaultMetricsRegistry — distinct label tuples are distinct series (
       const registry = new DefaultMetricsRegistry();
       registry.counter('hits_total', { a: `x${separator}b=y` }).inc(1);
       registry.counter('hits_total', TWO_LABELS).inc(1);
-      expect(registry.collect().filter((sample) => sample.name === 'hits_total'))
-        .toHaveLength(2);
+      expect(registry.collect().filter((sample) => sample.name === 'hits_total')).toHaveLength(2);
     }
   });
 

@@ -25,17 +25,21 @@ const encoder = new TextEncoder();
 // per-test cap is 5 000 ms.
 
 const rsaParameters = (modulusLength: number): RsaHashedKeyGenParams => ({
-  name: 'RSASSA-PKCS1-v1_5', modulusLength, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256',
+  name: 'RSASSA-PKCS1-v1_5',
+  modulusLength,
+  publicExponent: new Uint8Array([1, 0, 1]),
+  hash: 'SHA-256',
 });
-const rsa = await subtle.generateKey(rsaParameters(2048), true, ['sign', 'verify']) as CryptoKeyPair;
-const rsaRotated = await subtle.generateKey(rsaParameters(2048), true, ['sign', 'verify']) as CryptoKeyPair;
-const rsaSmall = await subtle.generateKey(rsaParameters(1024), true, ['sign', 'verify']) as CryptoKeyPair;
-const ec = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair;
-const ecP384 = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-384' }, true, ['sign', 'verify']) as CryptoKeyPair;
+const rsa = (await subtle.generateKey(rsaParameters(2048), true, ['sign', 'verify'])) as CryptoKeyPair;
+const rsaRotated = (await subtle.generateKey(rsaParameters(2048), true, ['sign', 'verify'])) as CryptoKeyPair;
+const rsaSmall = (await subtle.generateKey(rsaParameters(1024), true, ['sign', 'verify'])) as CryptoKeyPair;
+const ec = (await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
+const ecP384 = (await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-384' }, true, ['sign', 'verify'])) as CryptoKeyPair;
 /** The smallest public exponent RFC 8017 allows — the boundary that must stay a key. */
-const rsaExponentThree = await subtle.generateKey(
-  { ...rsaParameters(2048), publicExponent: new Uint8Array([3]) }, true, ['sign', 'verify'],
-) as CryptoKeyPair;
+const rsaExponentThree = (await subtle.generateKey({ ...rsaParameters(2048), publicExponent: new Uint8Array([3]) }, true, [
+  'sign',
+  'verify',
+])) as CryptoKeyPair;
 
 const jwkOf = async (pair: CryptoKeyPair, extra: Record<string, unknown> = {}): Promise<Record<string, unknown>> => {
   const { key_ops: _operations, ext: _extractable, ...jwk } = await subtle.exportKey('jwk', pair.publicKey);
@@ -48,7 +52,8 @@ const pemOf = async (pair: CryptoKeyPair): Promise<string> => {
   return `-----BEGIN PUBLIC KEY-----\n${base64.match(/.{1,64}/g)!.join('\n')}\n-----END PUBLIC KEY-----\n`;
 };
 
-const spkiOf = async (pair: CryptoKeyPair): Promise<Uint8Array<ArrayBuffer>> => new Uint8Array(await subtle.exportKey('spki', pair.publicKey));
+const spkiOf = async (pair: CryptoKeyPair): Promise<Uint8Array<ArrayBuffer>> =>
+  new Uint8Array(await subtle.exportKey('spki', pair.publicKey));
 
 const signRs256 = async (pair: CryptoKeyPair, data: BufferSource): Promise<Uint8Array<ArrayBuffer>> =>
   new Uint8Array(await subtle.sign('RSASSA-PKCS1-v1_5', pair.privateKey, data));
@@ -64,14 +69,20 @@ const ecJwk = await jwkOf(ec, { kid: 'ec-1' });
 const keySet = { keys: [rsaJwk, ecJwk] };
 
 /** A real 2048-bit modulus under the public exponent `e` (base64url) — built here, never committed. */
-const rsaJwkWithExponent = (e: string, extra: Record<string, unknown> = {}): Record<string, unknown> =>
-  ({ kty: 'RSA', n: rsaJwk['n'], e, ...extra });
+const rsaJwkWithExponent = (e: string, extra: Record<string, unknown> = {}): Record<string, unknown> => ({
+  kty: 'RSA',
+  n: rsaJwk['n'],
+  e,
+  ...extra,
+});
 
 /** The SubjectPublicKeyInfo PEM of a public JWK, as this runtime's WebCrypto encodes it. */
 const pemOfJwk = async (jwk: Record<string, unknown>): Promise<string> => {
   const key = await subtle.importKey('jwk', jwk as JsonWebKey, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, true, ['verify']);
   const der = new Uint8Array(await subtle.exportKey('spki', key));
-  return `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...der)).match(/.{1,64}/g)!.join('\n')}\n-----END PUBLIC KEY-----\n`;
+  return `-----BEGIN PUBLIC KEY-----\n${btoa(String.fromCharCode(...der))
+    .match(/.{1,64}/g)!
+    .join('\n')}\n-----END PUBLIC KEY-----\n`;
 };
 
 /* ------------------------------ harness --------------------------------- */
@@ -88,10 +99,13 @@ const manualClock = (start = 1_800_000_000_000): Clock & { advance(ms: number): 
 
 /** A fetcher that answers from `answer` and counts what it was asked. */
 const countingFetcher = (answer: (call: number) => unknown | Promise<unknown>): JwksDocumentFetcher & { calls: number } => {
-  const fetcher = Object.assign(async (_url: string): Promise<unknown> => {
-    fetcher.calls += 1;
-    return answer(fetcher.calls);
-  }, { calls: 0 });
+  const fetcher = Object.assign(
+    async (_url: string): Promise<unknown> => {
+      fetcher.calls += 1;
+      return answer(fetcher.calls);
+    },
+    { calls: 0 },
+  );
   return fetcher;
 };
 
@@ -106,13 +120,21 @@ const settings = (overrides: Partial<JwksKeySetSettings> = {}): JwksKeySetSettin
   ...overrides,
 });
 
-const rejection = async (promise: Promise<unknown>): Promise<unknown> => promise.then(() => undefined, (error: unknown) => error);
+const rejection = async (promise: Promise<unknown>): Promise<unknown> =>
+  promise.then(
+    () => undefined,
+    (error: unknown) => error,
+  );
 
 /* -------------------------------- tests --------------------------------- */
 
 describe('JwksKeySet — what a JWK set yields', () => {
   test('RSA and P-256 keys are imported bound to RS256 and ES256, by kid', async () => {
-    const keys = new JwksKeySet(settings(), manualClock(), countingFetcher(() => keySet));
+    const keys = new JwksKeySet(
+      settings(),
+      manualClock(),
+      countingFetcher(() => keySet),
+    );
     const [rsaKey] = await keys.keysFor('rsa-1', 'RS256');
     const [ecKey] = await keys.keysFor('ec-1', 'ES256');
     expect(rsaKey?.algorithm).toBe('RS256');
@@ -133,8 +155,10 @@ describe('JwksKeySet — what a JWK set yields', () => {
       countingFetcher(() => ({ keys: [rsaJwk, ecJwk, octJwk] })),
     );
     for (const algorithm of every) {
-      expect({ algorithm, yields: (await keys.keysFor(undefined, algorithm)).length > 0 })
-        .toEqual({ algorithm, yields: keySetServes(algorithm) });
+      expect({ algorithm, yields: (await keys.keysFor(undefined, algorithm)).length > 0 }).toEqual({
+        algorithm,
+        yields: keySetServes(algorithm),
+      });
     }
     expect(every.filter(keySetServes)).toEqual(['RS256', 'ES256']);
   });
@@ -162,7 +186,11 @@ describe('JwksKeySet — what a JWK set yields', () => {
       'not an object',
       { kty: 'RSA', kid: 'garbage', n: 'AQAB', e: 'AQAB' },
     ];
-    const keys = new JwksKeySet(settings(), manualClock(), countingFetcher(() => ({ keys: entries })));
+    const keys = new JwksKeySet(
+      settings(),
+      manualClock(),
+      countingFetcher(() => ({ keys: entries })),
+    );
     expect(await keys.keysFor('rsa-1', 'RS256')).toHaveLength(1);
     for (const kid of ['alg-512', 'use-enc', 'ops-encrypt', 'private', 'rsa-1024', 'garbage']) {
       expect(await keys.keysFor(kid, 'RS256')).toEqual([]);
@@ -223,7 +251,11 @@ describe('JwksKeySet — what a JWK set yields', () => {
       rsaJwkWithExponent('AQAC', { kid: 'e-65538' }),
       await jwkOf(rsaExponentThree, { kid: 'e-3' }),
     ];
-    const keys = new JwksKeySet(settings({ logger: log }), manualClock(), countingFetcher(() => ({ keys: entries })));
+    const keys = new JwksKeySet(
+      settings({ logger: log }),
+      manualClock(),
+      countingFetcher(() => ({ keys: entries })),
+    );
     expect(await keys.keysFor('e-3', 'RS256')).toHaveLength(1);
     for (const kid of ['e-1', 'e-1-zero-padded', 'e-2', 'e-65538']) {
       expect({ kid, found: (await keys.keysFor(kid, 'RS256')).length }).toEqual({ kid, found: 0 });
@@ -244,17 +276,36 @@ describe('JwksKeySet — what a JWK set yields', () => {
     // half imports.  So that one check is all that keeps it out.
     const { key_ops: _operations, ext: _extractable, ...privateJwk } = await subtle.exportKey('jwk', rsaRotated.privateKey);
     const published = { ...privateJwk, kid: 'published-private', alg: 'RS256', use: 'sig' };
-    const keys = new JwksKeySet(settings(), manualClock(), countingFetcher(() => ({ keys: [rsaJwk, published] })));
+    const keys = new JwksKeySet(
+      settings(),
+      manualClock(),
+      countingFetcher(() => ({ keys: [rsaJwk, published] })),
+    );
     expect(await keys.keysFor('published-private', 'RS256')).toEqual([]);
     expect(await keys.keysFor('rsa-1', 'RS256')).toHaveLength(1);
   });
 
   test('each private or symmetric member on its own disqualifies an otherwise public entry', async () => {
     const members: Record<string, unknown> = {
-      d: 'AQAB', p: 'AQAB', q: 'AQAB', dp: 'AQAB', dq: 'AQAB', qi: 'AQAB', oth: [{ r: 'AQAB', d: 'AQAB', t: 'AQAB' }], k: 'AQAB',
+      d: 'AQAB',
+      p: 'AQAB',
+      q: 'AQAB',
+      dp: 'AQAB',
+      dq: 'AQAB',
+      qi: 'AQAB',
+      oth: [{ r: 'AQAB', d: 'AQAB', t: 'AQAB' }],
+      k: 'AQAB',
     };
-    const entries = Object.entries(members).map(([member, value]) => ({ ...rsaRotatedJwk, kid: `with-${member}`, [member]: value }));
-    const keys = new JwksKeySet(settings(), manualClock(), countingFetcher(() => ({ keys: [rsaJwk, ...entries] })));
+    const entries = Object.entries(members).map(([member, value]) => ({
+      ...rsaRotatedJwk,
+      kid: `with-${member}`,
+      [member]: value,
+    }));
+    const keys = new JwksKeySet(
+      settings(),
+      manualClock(),
+      countingFetcher(() => ({ keys: [rsaJwk, ...entries] })),
+    );
     for (const member of Object.keys(members)) {
       expect({ member, found: (await keys.keysFor(`with-${member}`, 'RS256')).length }).toEqual({ member, found: 0 });
     }
@@ -262,7 +313,11 @@ describe('JwksKeySet — what a JWK set yields', () => {
   });
 
   test('only keys for the allowed algorithms are imported', async () => {
-    const keys = new JwksKeySet(settings({ algorithms: new Set<JwtAlgorithm>(['RS256']) }), manualClock(), countingFetcher(() => keySet));
+    const keys = new JwksKeySet(
+      settings({ algorithms: new Set<JwtAlgorithm>(['RS256']) }),
+      manualClock(),
+      countingFetcher(() => keySet),
+    );
     expect(await keys.keysFor('rsa-1', 'RS256')).toHaveLength(1);
     expect(await keys.keysFor('ec-1', 'ES256')).toEqual([]);
   });
@@ -279,7 +334,11 @@ describe('JwksKeySet — what a JWK set yields', () => {
 
   test('a document that is not a JWK set is a failed fetch', async () => {
     for (const document of [{}, [], { keys: 'none' }, null, 'text']) {
-      const keys = new JwksKeySet(settings(), manualClock(), countingFetcher(() => document));
+      const keys = new JwksKeySet(
+        settings(),
+        manualClock(),
+        countingFetcher(() => document),
+      );
       expect(await rejection(keys.keysFor('rsa-1', 'RS256'))).toBeInstanceOf(JwksUnavailableError);
     }
   });
@@ -371,8 +430,12 @@ describe('JwksKeySet — caching, refresh and failure', () => {
       throw new Error('connect ECONNREFUSED https://issuer:s3cret@issuer.example/jwks');
     });
     const keys = new JwksKeySet(settings({ url: 'https://issuer:s3cret@issuer.example/jwks', logger: log }), clock, fetcher);
-    const outage = 'JwtAuth: the JWK set at https://***@issuer.example/jwks could not be fetched: connect ECONNREFUSED https://***@issuer.example/jwks';
-    const warning: RecordedLog = { level: 'warn', message: `${outage} — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds` };
+    const outage =
+      'JwtAuth: the JWK set at https://***@issuer.example/jwks could not be fetched: connect ECONNREFUSED https://***@issuer.example/jwks';
+    const warning: RecordedLog = {
+      level: 'warn',
+      message: `${outage} — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds`,
+    };
 
     // One failed fetch and twenty refused requests: one line.
     for (let i = 0; i < 20; i += 1) expect(await rejection(keys.keysFor('rsa-1', 'RS256'))).toBeInstanceOf(JwksUnavailableError);
@@ -527,9 +590,11 @@ describe('JwksKeySet — the HTTP fetch is bounded', () => {
     if (address === null || typeof address === 'string') throw new Error('no port');
     base = `http://127.0.0.1:${address.port}`;
 
-    const json = (body: unknown): Route => (_request, response) => {
-      response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
-    };
+    const json =
+      (body: unknown): Route =>
+      (_request, response) => {
+        response.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+      };
     routes.set('/jwks', json(keySet));
     routes.set('/large', json({ keys: [rsaJwk], padding: 'x'.repeat(200_000) }));
     routes.set('/never', () => {
@@ -576,10 +641,12 @@ describe('JwksKeySet — the HTTP fetch is bounded', () => {
     const keys = new JwksKeySet(settings({ url: `${base}/never`, timeoutMs: 150, logger: log }), manualClock());
     const error = await rejection(keys.keysFor('rsa-1', 'RS256'));
     expect((error as Error).message).toBe(`the JWK set at ${base}/never could not be fetched: no answer within 150 ms`);
-    expect(log.records).toEqual([{
-      level: 'warn',
-      message: `JwtAuth: the JWK set at ${base}/never could not be fetched: no answer within 150 ms — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds`,
-    }]);
+    expect(log.records).toEqual([
+      {
+        level: 'warn',
+        message: `JwtAuth: the JWK set at ${base}/never could not be fetched: no answer within 150 ms — an RS256 or ES256 token that needs it is answered 503 until a fetch succeeds`,
+      },
+    ]);
   });
 
   test('a non-200 answer is a failed fetch', async () => {
@@ -648,16 +715,24 @@ describe('static keys and the one-algorithm-per-key binding', () => {
   test('a configured RS256 key whose public exponent is below 3 or even is refused at import, JWK or PEM — 3 is a key', async () => {
     // The import is the check every route shares: a PEM key's exponent is
     // invisible to the options validator, and a set entry never meets it.
-    for (const [e, value] of [['AQ', 1], ['Ag', 2], ['AQAC', 65538]] as const) {
+    for (const [e, value] of [
+      ['AQ', 1],
+      ['Ag', 2],
+      ['AQAC', 65538],
+    ] as const) {
       const jwk = rsaJwkWithExponent(e) as JwtPublicJwk;
       const fromJwk = await rejection(importPublicKey({ algorithm: 'RS256', key: jwk }));
-      expect({ e, refusal: (fromJwk as Error | undefined)?.message })
-        .toEqual({ e, refusal: `an RS256 key's public exponent must be odd and at least 3 (RFC 8017 §3.1), this one is ${value}` });
+      expect({ e, refusal: (fromJwk as Error | undefined)?.message }).toEqual({
+        e,
+        refusal: `an RS256 key's public exponent must be odd and at least 3 (RFC 8017 §3.1), this one is ${value}`,
+      });
       // Bun's WebCrypto refuses such a SubjectPublicKeyInfo itself; Node and
       // Deno import it, and there the exponent check is what refuses it —
       // JwtAuthRsaExponentRuntimes.test.ts runs this on those two.
-      expect({ e, refused: await rejection(importPublicKey({ algorithm: 'RS256', key: await pemOfJwk(jwk) })) instanceof Error })
-        .toEqual({ e, refused: true });
+      expect({
+        e,
+        refused: (await rejection(importPublicKey({ algorithm: 'RS256', key: await pemOfJwk(jwk) }))) instanceof Error,
+      }).toEqual({ e, refused: true });
     }
     const three = await importPublicKey({ algorithm: 'RS256', key: await pemOf(rsaExponentThree) });
     expect(await verifySignature(three, await signRs256(rsaExponentThree, signingInput), signingInput)).toBe(true);
@@ -681,8 +756,9 @@ describe('static keys and the one-algorithm-per-key binding', () => {
     } finally {
       delete (subtle as { importKey?: unknown }).importKey;
     }
-    expect((refusal as Error | undefined)?.message)
-      .toBe("an RS256 key's public exponent must be odd and at least 3 (RFC 8017 §3.1), this one is not reported by this runtime");
+    expect((refusal as Error | undefined)?.message).toBe(
+      "an RS256 key's public exponent must be odd and at least 3 (RFC 8017 §3.1), this one is not reported by this runtime",
+    );
     expect((await importPublicKey({ algorithm: 'RS256', key: await pemOf(rsa) })).algorithm).toBe('RS256');
   });
 
@@ -691,7 +767,9 @@ describe('static keys and the one-algorithm-per-key binding', () => {
     // with: verify throws on every runtime (InvalidAccessError), which is the
     // shape a runtime's own refusal of a key takes — Deno refuses a public
     // exponent of 1 there rather than at import.
-    const hmac = await subtle.importKey('raw', encoder.encode('s'.repeat(32)), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+    const hmac = await subtle.importKey('raw', encoder.encode('s'.repeat(32)), { name: 'HMAC', hash: 'SHA-256' }, false, [
+      'verify',
+    ]);
     const mismatched: VerificationKey = { keyId: undefined, algorithm: 'RS256', key: hmac, signatureBytes: 256 };
     const signature = new Uint8Array(256);
     expect(await rejection(subtle.verify({ name: 'RSASSA-PKCS1-v1_5' }, hmac, signature, signingInput))).toBeDefined();

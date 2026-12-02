@@ -60,8 +60,16 @@ const running: Node[] = [];
 
 afterEach(async () => {
   for (const node of running.splice(0)) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
 });
 
@@ -71,9 +79,7 @@ function addressOf(port: number): string {
 
 async function startNode(spec: NodeSpec): Promise<Node> {
   const logger = new RecordingLogger();
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(logger)
-    .withLogLevel(LogLevel.Debug);
+  const systemOptions = ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(SYSTEM, systemOptions);
   // Collected from the system's event stream, subscribed before the join: a
   // joiner hears the leader's record — and so reports a divergence — within a
@@ -81,7 +87,9 @@ async function startNode(spec: NodeSpec): Promise<Node> {
   // A `cluster.subscribe` after the join would miss that report, and the
   // "no mismatch" cases below would pass on a report they never saw.
   const events: ClusterEvent[] = [];
-  system.eventStream.subscribeFunction(MemberConfigurationMismatch, (event) => { events.push(event); });
+  system.eventStream.subscribeFunction(MemberConfigurationMismatch, (event) => {
+    events.push(event);
+  });
   const clusterOptions = ClusterOptions.create()
     .withHost(HOST)
     .withPort(spec.port)
@@ -104,14 +112,14 @@ async function startNode(spec: NodeSpec): Promise<Node> {
 
 async function awaitBothUp(node: Node, label: string): Promise<void> {
   await awaitCondition(() => node.cluster.upMembers().length === 2, {
-    timeoutMs: 4_000, intervalMs: 20, label,
+    timeoutMs: 4_000,
+    intervalMs: 20,
+    label,
   });
 }
 
 function mismatchesOf(node: Node): MemberConfigurationMismatch[] {
-  return node.events.filter(
-    (event): event is MemberConfigurationMismatch => event instanceof MemberConfigurationMismatch,
-  );
+  return node.events.filter((event): event is MemberConfigurationMismatch => event instanceof MemberConfigurationMismatch);
 }
 
 /**
@@ -162,7 +170,10 @@ function gossipClaim(spec: ClaimSpec): void {
     ...(spec.facts === undefined ? {} : { configurationFacts: spec.facts }),
   };
   (spec.node.cluster as unknown as ClusterInternals).handleWire(spec.sender, {
-    kind: 'gossip', from: spec.sender.toJSON(), sequence: spec.sequence, members: [record],
+    kind: 'gossip',
+    from: spec.sender.toJSON(),
+    sequence: spec.sequence,
+    members: [record],
   });
 }
 
@@ -170,9 +181,7 @@ function gossipClaim(spec: ClaimSpec): void {
  * One gossip frame carrying `peer`'s own record — the claim `maySpeakFor`
  * never refuses — with the frame cap it says it is running.
  */
-function gossipSelfClaim(
-  node: Node, peer: NodeAddress, version: number, frameCap: string,
-): void {
+function gossipSelfClaim(node: Node, peer: NodeAddress, version: number, frameCap: string): void {
   gossipClaim({
     node,
     sender: peer,
@@ -187,11 +196,15 @@ describe('a divergent effective value is reported once, naming both sides', () =
   test('two nodes differing only through the builder each say so exactly once', async () => {
     const first = await startNode({ port: 58_801, maxFrameBytes: SIXTEEN_MEBIBYTES });
     const second = await startNode({
-      port: 58_802, seeds: [addressOf(58_801)], maxFrameBytes: ONE_MEBIBYTE,
+      port: 58_802,
+      seeds: [addressOf(58_801)],
+      maxFrameBytes: ONE_MEBIBYTE,
     });
     await awaitBothUp(second, 'the joining node saw both members up');
     await awaitCondition(() => mismatchesOf(first).length > 0 && mismatchesOf(second).length > 0, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'both nodes reported the divergence',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'both nodes reported the divergence',
     });
 
     // Both directions: each node compares what the other gossips against what
@@ -246,7 +259,9 @@ describe('a divergent effective value is reported once, naming both sides', () =
     gossipSelfClaim(node, new NodeAddress(SYSTEM, HOST, 58_816), Date.now(), String(ONE_MEBIBYTE));
     gossipSelfClaim(node, new NodeAddress(SYSTEM, HOST, 58_817), Date.now(), String(ONE_MEBIBYTE));
 
-    const reported = mismatchesOf(node).map((event) => event.member.address.toString()).sort();
+    const reported = mismatchesOf(node)
+      .map((event) => event.member.address.toString())
+      .sort();
     expect(reported).toEqual([addressOf(58_816), addressOf(58_817)]);
   });
 });
@@ -287,7 +302,9 @@ describe('a fact published after a peer settled still reaches the comparison', (
       facts: { [FRAME_CAP]: String(SIXTEEN_MEBIBYTES) },
     });
     await awaitCondition(() => node.cluster.upMembers().length === 2, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the peer and self are both up',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the peer and self are both up',
     });
     expect(mismatchesOf(node)).toHaveLength(0);
 
@@ -317,17 +334,23 @@ describe('a fact published after a peer settled still reaches the comparison', (
     const [mismatch] = mismatchesOf(node);
     expect({
       storedPartitionCount: stored?.configurationFacts?.[PARTITION_COUNT],
-      reported: mismatch === undefined ? undefined : {
-        fact: mismatch.fact,
-        localValue: mismatch.localValue,
-        remoteValue: mismatch.remoteValue,
-        enforced: mismatch.enforced,
-      },
+      reported:
+        mismatch === undefined
+          ? undefined
+          : {
+              fact: mismatch.fact,
+              localValue: mismatch.localValue,
+              remoteValue: mismatch.remoteValue,
+              enforced: mismatch.enforced,
+            },
       candidates: node.cluster.placementCandidates().map((member) => member.address.toString()),
     }).toEqual({
       storedPartitionCount: '128',
       reported: {
-        fact: PARTITION_COUNT, localValue: '64', remoteValue: '128', enforced: true,
+        fact: PARTITION_COUNT,
+        localValue: '64',
+        remoteValue: '128',
+        enforced: true,
       },
       candidates: [addressOf(58_901)],
     });
@@ -339,7 +362,9 @@ describe('a fact published after a peer settled still reaches the comparison', (
     // one overwrite the subject's own statement would flap the comparison
     // against whichever copy arrived last.
     const node = await startNode({
-      port: 58_911, maxFrameBytes: SIXTEEN_MEBIBYTES, enforce: true,
+      port: 58_911,
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
+      enforce: true,
     });
     const subject = new NodeAddress(SYSTEM, HOST, 58_912);
     const relay = new NodeAddress(SYSTEM, HOST, 58_913);
@@ -358,7 +383,9 @@ describe('a fact published after a peer settled still reaches the comparison', (
       facts: { [FRAME_CAP]: String(SIXTEEN_MEBIBYTES) },
     });
     await awaitCondition(() => node.cluster.upMembers().length === 3, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'self, the subject and the relay are up',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'self, the subject and the relay are up',
     });
 
     gossipClaim({
@@ -373,8 +400,12 @@ describe('a fact published after a peer settled still reaches the comparison', (
     const stored = node.cluster.upMembers().find((member) => member.address.equals(subject));
     expect(stored?.configurationFacts?.[FRAME_CAP]).toBe(String(SIXTEEN_MEBIBYTES));
     expect(mismatchesOf(node)).toHaveLength(0);
-    expect(node.cluster.placementCandidates().map((member) => member.address.toString()).sort())
-      .toEqual([addressOf(58_911), addressOf(58_912), addressOf(58_913)]);
+    expect(
+      node.cluster
+        .placementCandidates()
+        .map((member) => member.address.toString())
+        .sort(),
+    ).toEqual([addressOf(58_911), addressOf(58_912), addressOf(58_913)]);
   });
 
   test('a peer that restates exactly what it already said is not a second event', async () => {
@@ -382,7 +413,9 @@ describe('a fact published after a peer settled still reaches the comparison', (
     // an unchanged claim arriving over and over.  Re-adopting it would rewrite
     // the member entry once per round per peer for no change at all.
     const node = await startNode({
-      port: 58_921, maxFrameBytes: SIXTEEN_MEBIBYTES, checkedPaths: [FRAME_CAP],
+      port: 58_921,
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
+      checkedPaths: [FRAME_CAP],
     });
     const peer = new NodeAddress(SYSTEM, HOST, 58_922);
     const version = Date.now();
@@ -406,7 +439,9 @@ describe('agreement and absence are both silent', () => {
     // at all, which is what a mis-wired publish step produces.
     const first = await startNode({ port: 58_821, maxFrameBytes: SIXTEEN_MEBIBYTES });
     const second = await startNode({
-      port: 58_822, seeds: [addressOf(58_821)], maxFrameBytes: SIXTEEN_MEBIBYTES,
+      port: 58_822,
+      seeds: [addressOf(58_821)],
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
     });
     await awaitBothUp(second, 'the joining node saw both members up');
 
@@ -415,8 +450,7 @@ describe('agreement and absence are both silent', () => {
     expect(agreementLines(first)).toHaveLength(0);
     // …and the check did run: the peer's claim is on the member record, which
     // is what separates "agreed" from "never compared".
-    const peer = first.cluster.upMembers()
-      .find((member) => member.address.toString() === addressOf(58_822));
+    const peer = first.cluster.upMembers().find((member) => member.address.toString() === addressOf(58_822));
     expect(peer?.configurationFacts?.[FRAME_CAP]).toBe(String(SIXTEEN_MEBIBYTES));
   });
 
@@ -433,8 +467,7 @@ describe('agreement and absence are both silent', () => {
     });
     await awaitBothUp(second, 'the joining node saw both members up');
 
-    const peer = first.cluster.upMembers()
-      .find((member) => member.address.toString() === addressOf(58_832));
+    const peer = first.cluster.upMembers().find((member) => member.address.toString() === addressOf(58_832));
     expect(peer?.configurationFacts).toBeUndefined();
     expect(mismatchesOf(first)).toHaveLength(0);
     expect(mismatchesOf(second)).toHaveLength(0);
@@ -448,7 +481,9 @@ describe('agreement and absence are both silent', () => {
     // this node checks, which is the shape a rolling deploy produces while the
     // two halves have different lists.
     const first = await startNode({
-      port: 58_881, maxFrameBytes: SIXTEEN_MEBIBYTES, checkedPaths: [FRAME_CAP],
+      port: 58_881,
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
+      checkedPaths: [FRAME_CAP],
     });
     const second = await startNode({
       port: 58_882,
@@ -458,8 +493,7 @@ describe('agreement and absence are both silent', () => {
     });
     await awaitBothUp(second, 'the joining node saw both members up');
 
-    const peer = first.cluster.upMembers()
-      .find((member) => member.address.toString() === addressOf(58_882));
+    const peer = first.cluster.upMembers().find((member) => member.address.toString() === addressOf(58_882));
     expect(peer?.configurationFacts).toBeDefined();
     expect(peer?.configurationFacts?.[FRAME_CAP]).toBeUndefined();
     expect(mismatchesOf(first)).toHaveLength(0);
@@ -473,16 +507,18 @@ describe('agreement and absence are both silent', () => {
     // and therefore a permanent false divergence on every peer that does not
     // publish that name.
     const node = await startNode({
-      port: 58_891, maxFrameBytes: SIXTEEN_MEBIBYTES, checkedPaths: [FRAME_CAP, 'constructor'],
+      port: 58_891,
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
+      checkedPaths: [FRAME_CAP, 'constructor'],
     });
     node.cluster.publishConfigurationFact('constructor', 'ours');
     const peer = new NodeAddress(SYSTEM, HOST, 58_892);
 
     gossipSelfClaim(node, peer, Date.now(), String(SIXTEEN_MEBIBYTES));
 
-    expect(node.cluster.upMembers()
-      .find((member) => member.address.equals(peer))?.configurationFacts?.[FRAME_CAP])
-      .toBe(String(SIXTEEN_MEBIBYTES));
+    expect(node.cluster.upMembers().find((member) => member.address.equals(peer))?.configurationFacts?.[FRAME_CAP]).toBe(
+      String(SIXTEEN_MEBIBYTES),
+    );
     expect(mismatchesOf(node)).toHaveLength(0);
   });
 
@@ -503,8 +539,7 @@ describe('agreement and absence are both silent', () => {
     });
     await awaitBothUp(second, 'the joining node saw both members up');
 
-    const peer = first.cluster.upMembers()
-      .find((member) => member.address.toString() === addressOf(58_842));
+    const peer = first.cluster.upMembers().find((member) => member.address.toString() === addressOf(58_842));
     expect(peer?.configurationFacts?.[FRAME_CAP]).toBeUndefined();
     expect(peer?.configurationFacts?.['actor-ts.cluster.tombstone.time-to-live']).toBeDefined();
     expect(mismatchesOf(first)).toHaveLength(0);
@@ -515,34 +550,47 @@ describe('what enforcement changes, and what it deliberately does not', () => {
   test('with enforce off a diverging peer is still a placement candidate', async () => {
     const first = await startNode({ port: 58_851, maxFrameBytes: SIXTEEN_MEBIBYTES });
     const second = await startNode({
-      port: 58_852, seeds: [addressOf(58_851)], maxFrameBytes: ONE_MEBIBYTE,
+      port: 58_852,
+      seeds: [addressOf(58_851)],
+      maxFrameBytes: ONE_MEBIBYTE,
     });
     await awaitBothUp(second, 'the joining node saw both members up');
     await awaitCondition(() => mismatchesOf(first).length > 0, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the divergence was reported',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the divergence was reported',
     });
 
-    expect(first.cluster.placementCandidates().map((member) => member.address.toString()).sort())
-      .toEqual([addressOf(58_851), addressOf(58_852)]);
+    expect(
+      first.cluster
+        .placementCandidates()
+        .map((member) => member.address.toString())
+        .sort(),
+    ).toEqual([addressOf(58_851), addressOf(58_852)]);
   });
 
   test('with enforce on the diverging peer is barred, and the line is an error', async () => {
     const first = await startNode({
-      port: 58_861, maxFrameBytes: SIXTEEN_MEBIBYTES, enforce: true,
+      port: 58_861,
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
+      enforce: true,
     });
     const second = await startNode({
-      port: 58_862, seeds: [addressOf(58_861)], maxFrameBytes: ONE_MEBIBYTE,
+      port: 58_862,
+      seeds: [addressOf(58_861)],
+      maxFrameBytes: ONE_MEBIBYTE,
     });
     await awaitBothUp(second, 'the joining node saw both members up');
     await awaitCondition(() => mismatchesOf(first).length > 0, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the divergence was reported',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the divergence was reported',
     });
 
     // The whole of what enforcement does: this node stops placing work on that
     // peer.  It is never downed — a misconfigured majority would otherwise
     // evict a correctly-configured minority, turning a warning into an outage.
-    expect(first.cluster.placementCandidates().map((member) => member.address.toString()))
-      .toEqual([addressOf(58_861)]);
+    expect(first.cluster.placementCandidates().map((member) => member.address.toString())).toEqual([addressOf(58_861)]);
     expect(first.cluster.upMembers()).toHaveLength(2);
     expect(second.cluster.upMembers()).toHaveLength(2);
 
@@ -561,15 +609,23 @@ describe('what enforcement changes, and what it deliberately does not', () => {
     // The control for the case above — without it, "barred" is satisfied by an
     // enforcement flag that bars every peer.
     const first = await startNode({
-      port: 58_871, maxFrameBytes: SIXTEEN_MEBIBYTES, enforce: true,
+      port: 58_871,
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
+      enforce: true,
     });
     const second = await startNode({
-      port: 58_872, seeds: [addressOf(58_871)], maxFrameBytes: SIXTEEN_MEBIBYTES,
+      port: 58_872,
+      seeds: [addressOf(58_871)],
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
     });
     await awaitBothUp(second, 'the joining node saw both members up');
 
-    expect(first.cluster.placementCandidates().map((member) => member.address.toString()).sort())
-      .toEqual([addressOf(58_871), addressOf(58_872)]);
+    expect(
+      first.cluster
+        .placementCandidates()
+        .map((member) => member.address.toString())
+        .sort(),
+    ).toEqual([addressOf(58_871), addressOf(58_872)]);
   });
 
   /**
@@ -593,11 +649,17 @@ describe('what enforcement changes, and what it deliberately does not', () => {
     // other — the shape a rolling deploy produces for the length of the roll.
     gossipSelfClaim(node, peer, Date.now(), String(SIXTEEN_MEBIBYTES));
     await awaitCondition(() => node.cluster.upMembers().length === 2, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the peer and self are both up',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the peer and self are both up',
     });
 
-    expect(node.cluster.placementCandidates().map((member) => member.address.toString()).sort())
-      .toEqual([addressOf(58_931), addressOf(58_932)]);
+    expect(
+      node.cluster
+        .placementCandidates()
+        .map((member) => member.address.toString())
+        .sort(),
+    ).toEqual([addressOf(58_931), addressOf(58_932)]);
   });
 
   test('a fact named like an Object.prototype member does not bar every peer', async () => {
@@ -617,11 +679,17 @@ describe('what enforcement changes, and what it deliberately does not', () => {
 
     gossipSelfClaim(node, peer, Date.now(), String(SIXTEEN_MEBIBYTES));
     await awaitCondition(() => node.cluster.upMembers().length === 2, {
-      timeoutMs: 4_000, intervalMs: 20, label: 'the peer and self are both up',
+      timeoutMs: 4_000,
+      intervalMs: 20,
+      label: 'the peer and self are both up',
     });
 
-    expect(node.cluster.placementCandidates().map((member) => member.address.toString()).sort())
-      .toEqual([addressOf(58_941), addressOf(58_942)]);
+    expect(
+      node.cluster
+        .placementCandidates()
+        .map((member) => member.address.toString())
+        .sort(),
+    ).toEqual([addressOf(58_941), addressOf(58_942)]);
   });
 });
 
@@ -638,7 +706,9 @@ describe("this node's own facts survive a promotion merged from a peer's view", 
     // stays `joining` rather than founding a cluster of one, which is the only
     // state in which `maySpeakFor` admits a promotion from outside.
     const node = await startNode({
-      port: 58_951, seeds: [addressOf(58_959)], maxFrameBytes: SIXTEEN_MEBIBYTES,
+      port: 58_951,
+      seeds: [addressOf(58_959)],
+      maxFrameBytes: SIXTEEN_MEBIBYTES,
     });
     const selfRecord = (): MemberData | undefined => node.cluster.selfMember()?.toData();
     expect(selfRecord()?.status).toBe('joining');
@@ -667,9 +737,7 @@ describe('checked-paths is validated before a name can be published nowhere', ()
   // character set is not a typo that fails loudly — it is published, dropped
   // by every peer, and reported nowhere.
   const validate = (configurationCompatibilityCheckedPaths: readonly string[]): void => {
-    new ClusterOptionsValidator().validate(
-      { configurationCompatibilityCheckedPaths } as Partial<ClusterOptionsType>,
-    );
+    new ClusterOptionsValidator().validate({ configurationCompatibilityCheckedPaths } as Partial<ClusterOptionsType>);
   };
 
   test('a name no peer would admit is refused where somebody is watching', () => {
@@ -680,10 +748,8 @@ describe('checked-paths is validated before a name can be published nowhere', ()
     expect(() => validate(['a'.repeat(129)])).toThrow(OptionsError);
     // The message names the field, and says what a legal entry looks like —
     // "invalid" over a config file with fifteen entries is not actionable.
-    expect(() => validate(['__proto__']))
-      .toThrow(/configurationCompatibilityCheckedPaths/);
-    expect(() => validate(['__proto__']))
-      .toThrow(/actor-ts\.remote\.max-frame-bytes/);
+    expect(() => validate(['__proto__'])).toThrow(/configurationCompatibilityCheckedPaths/);
+    expect(() => validate(['__proto__'])).toThrow(/actor-ts\.remote\.max-frame-bytes/);
   });
 
   test('the shapes reference.conf itself ships pass', () => {

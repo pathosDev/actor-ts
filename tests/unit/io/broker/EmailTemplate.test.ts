@@ -31,69 +31,50 @@ describe('EmailTemplate — parsing', () => {
 
 describe('EmailTemplate — substitution', () => {
   test('replaces every occurrence of a placeholder', () => {
-    const rendered = new EmailTemplate('{{name}} <b>{{name}}</b>')
-      .setValue('name', 'Ada')
-      .render();
+    const rendered = new EmailTemplate('{{name}} <b>{{name}}</b>').setValue('name', 'Ada').render();
     expect(rendered).toBe('Ada <b>Ada</b>');
   });
 
   test('escapes values by default', () => {
-    const rendered = new EmailTemplate('<p>{{comment}}</p>')
-      .setValue('comment', '<script>alert("x")</script>')
-      .render();
+    const rendered = new EmailTemplate('<p>{{comment}}</p>').setValue('comment', '<script>alert("x")</script>').render();
     expect(rendered).toBe('<p>&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;</p>');
   });
 
   test('escapes quotes so a value cannot break out of an attribute', () => {
-    const rendered = new EmailTemplate('<a title="{{tip}}">x</a>')
-      .setValue('tip', '"><script>')
-      .render();
+    const rendered = new EmailTemplate('<a title="{{tip}}">x</a>').setValue('tip', '"><script>').render();
     expect(rendered).toBe('<a title="&quot;&gt;&lt;script&gt;">x</a>');
   });
 
   test('numbers and booleans are coerced', () => {
-    const rendered = new EmailTemplate('{{count}}/{{done}}')
-      .setValues({ count: 42, done: false })
-      .render();
+    const rendered = new EmailTemplate('{{count}}/{{done}}').setValues({ count: 42, done: false }).render();
     expect(rendered).toBe('42/false');
   });
 
   test('a SafeHtml value is inserted verbatim', () => {
-    const rendered = new EmailTemplate('<div>{{fragment}}</div>')
-      .setValue('fragment', rawHtml('<b>bold</b>'))
-      .render();
+    const rendered = new EmailTemplate('<div>{{fragment}}</div>').setValue('fragment', rawHtml('<b>bold</b>')).render();
     expect(rendered).toBe('<div><b>bold</b></div>');
   });
 
   test('an html`` fragment composes in, still escaping its own interpolations', () => {
     const rows = html`<li>${'<danger>'}</li>`;
-    const rendered = new EmailTemplate('<ul>{{rows}}</ul>')
-      .setValue('rows', rows)
-      .render();
+    const rendered = new EmailTemplate('<ul>{{rows}}</ul>').setValue('rows', rows).render();
     expect(rendered).toBe('<ul><li>&lt;danger&gt;</li></ul>');
   });
 
   test('the last value written wins', () => {
-    const rendered = new EmailTemplate('{{x}}')
-      .setValue('x', 'first')
-      .setValue('x', 'second')
-      .render();
+    const rendered = new EmailTemplate('{{x}}').setValue('x', 'first').setValue('x', 'second').render();
     expect(rendered).toBe('second');
   });
 
   test('setValues fills several at once', () => {
-    const rendered = new EmailTemplate('{{a}}-{{b}}')
-      .setValues({ a: '1', b: '2' })
-      .render();
+    const rendered = new EmailTemplate('{{a}}-{{b}}').setValues({ a: '1', b: '2' }).render();
     expect(rendered).toBe('1-2');
   });
 
   // A substituted value must not itself be scanned for placeholders, or a
   // value containing `{{x}}` would reach into the template.
   test('a value that looks like a placeholder is not substituted again', () => {
-    const rendered = new EmailTemplate('{{a}}{{b}}')
-      .setValues({ a: '{{b}}', b: 'B' })
-      .render();
+    const rendered = new EmailTemplate('{{a}}{{b}}').setValues({ a: '{{b}}', b: 'B' }).render();
     expect(rendered).toBe('{{b}}B');
   });
 });

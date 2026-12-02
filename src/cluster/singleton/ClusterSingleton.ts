@@ -15,11 +15,7 @@ import type { EnvelopeMessage } from '../Protocol.js';
 import { RemoteActorRef } from '../RemoteActorRef.js';
 import { fromNullable, type Option } from '../../util/Option.js';
 import { mergeOptions } from '../../util/OptionsMerge.js';
-import {
-  ClusterSingletonManager,
-  singletonManagerPath,
-  type SingletonDeliver,
-} from './ClusterSingletonManager.js';
+import { ClusterSingletonManager, singletonManagerPath, type SingletonDeliver } from './ClusterSingletonManager.js';
 import { AuthenticatedSingletonMessage, isSingletonMessage } from './SingletonProtocol.js';
 import type { SingletonHandOverAcknowledgment, SingletonMessage } from './SingletonProtocol.js';
 import { ClusterSingletonManagerOptions } from './ClusterSingletonManagerOptions.js';
@@ -125,10 +121,7 @@ export class ClusterSingleton implements Extension {
    * and ignores the new options.  Every node that may host the singleton has to
    * call this — {@link ref} alone never hosts.
    */
-  start<TCommand>(
-    actorClass: SingletonActorClass<TCommand>,
-    options?: StartSingletonOptions<TCommand>,
-  ): ActorRef<TCommand>;
+  start<TCommand>(actorClass: SingletonActorClass<TCommand>, options?: StartSingletonOptions<TCommand>): ActorRef<TCommand>;
   start<TCommand>(
     actorClass: SingletonKeyedClass<TCommand>,
     factory: () => Actor<TCommand>,
@@ -187,11 +180,7 @@ export class ClusterSingleton implements Extension {
     const key = singletonKeyOf(reference);
     const fromConfig = readSingletonOptionsFromConfig(this.system.config);
     if (key.role !== undefined) return this.proxyFor(key, 'explicit', fromConfig.bufferSize);
-    return this.proxyFor(
-      SingletonKey.of<TCommand>(key.typeName, fromConfig.role),
-      'configured',
-      fromConfig.bufferSize,
-    );
+    return this.proxyFor(SingletonKey.of<TCommand>(key.typeName, fromConfig.role), 'configured', fromConfig.bufferSize);
   }
 
   /**
@@ -239,11 +228,7 @@ export class ClusterSingleton implements Extension {
    * shorthands assemble a COMPLETE options object before validation runs, so
    * the validator sees the same shape whichever door the caller came through.
    */
-  private resolveStartOptions<TCommand>(
-    arg1: unknown,
-    arg2: unknown,
-    arg3: unknown,
-  ): StartSingletonOptionsType<TCommand> {
+  private resolveStartOptions<TCommand>(arg1: unknown, arg2: unknown, arg3: unknown): StartSingletonOptionsType<TCommand> {
     if (arg1 instanceof SingletonKey) {
       return this.shorthandOptions(
         arg1,
@@ -256,8 +241,8 @@ export class ClusterSingleton implements Extension {
       if (!(key instanceof SingletonKey)) {
         throw new Error(
           `${(arg1 as { name?: string }).name ?? 'The actor class'} does not declare a singleton key — `
-          + 'add `static readonly singleton = SingletonKey.of<Command>(\'type-name\')`, '
-          + 'or pass the key explicitly as the first argument',
+            + "add `static readonly singleton = SingletonKey.of<Command>('type-name')`, "
+            + 'or pass the key explicitly as the first argument',
         );
       }
       // `start(TheClass, factory, options?)` vs `start(TheClass, options?)`: only
@@ -312,14 +297,8 @@ export class ClusterSingleton implements Extension {
    * it is the opposite of the "the config file wins" intuition, so it is
    * stated in the docs as well as here.
    */
-  private withConfigDefaults<TCommand>(
-    options: StartSingletonOptionsType<TCommand>,
-  ): StartSingletonOptionsType<TCommand> {
-    return mergeOptions<StartSingletonOptionsType<TCommand>>(
-      {},
-      readSingletonOptionsFromConfig(this.system.config),
-      options,
-    );
+  private withConfigDefaults<TCommand>(options: StartSingletonOptionsType<TCommand>): StartSingletonOptionsType<TCommand> {
+    return mergeOptions<StartSingletonOptionsType<TCommand>>({}, readSingletonOptionsFromConfig(this.system.config), options);
   }
 
   /** Spawn this node's manager for `options`, unless one is already running. */
@@ -378,11 +357,7 @@ export class ClusterSingleton implements Extension {
       return manager;
     };
     try {
-      managerRef = this.system._spawnSystemActor(
-        managerActor,
-        SystemGroups.clusterSingleton,
-        singletonManagerName(typeName),
-      );
+      managerRef = this.system._spawnSystemActor(managerActor, SystemGroups.clusterSingleton, singletonManagerName(typeName));
     } catch (cause) {
       // Only give the path back if this call is what claimed it — a `ref()`
       // that came first owns a claim this failure has no business revoking.
@@ -403,13 +378,10 @@ export class ClusterSingleton implements Extension {
    * system's scheduler arms the renewal, which keeps the lease on the system's
    * clock and stops it with the system.
    */
-  private leaseFromConfiguration<TCommand>(
-    options: StartSingletonOptionsType<TCommand>,
-    cluster: Cluster,
-  ): Lease | undefined {
+  private leaseFromConfiguration<TCommand>(options: StartSingletonOptionsType<TCommand>, cluster: Cluster): Lease | undefined {
     if (options.useLease !== true) return undefined;
-    const requestedBy = `${ConfigKeys.cluster.singleton.useLease} (or withUseLease(true)) `
-      + `for singleton '${options.typeName}'`;
+    const requestedBy =
+      `${ConfigKeys.cluster.singleton.useLease} (or withUseLease(true)) ` + `for singleton '${options.typeName}'`;
     return configuredLeaseFor(this.system.config, requestedBy).build(
       { kind: 'singleton', typeName: options.typeName },
       cluster.selfAddress,
@@ -438,9 +410,8 @@ export class ClusterSingleton implements Extension {
   private claimManagerPath(typeName: string): void {
     if (this.envelopeHandlers.has(typeName)) return;
     const cluster = this.clusterOrThrow();
-    const release = cluster._registerEnvelopeHandler(
-      singletonManagerPath(this.system.name, typeName),
-      (envelope, from) => this.onRemoteEnvelope(typeName, envelope, from),
+    const release = cluster._registerEnvelopeHandler(singletonManagerPath(this.system.name, typeName), (envelope, from) =>
+      this.onRemoteEnvelope(typeName, envelope, from),
     );
     this.envelopeHandlers.set(typeName, release);
   }
@@ -477,9 +448,7 @@ export class ClusterSingleton implements Extension {
     // same reading `Cluster.dispatchEnvelope` gives a frame for a user path
     // (#1561), so a singleton sees `context.sender` and a dead letter names
     // who lost the message (#1211).
-    const sender = envelope.from === null
-      ? null
-      : new RemoteActorRef(from, envelope.from, this.clusterOrThrow());
+    const sender = envelope.from === null ? null : new RemoteActorRef(from, envelope.from, this.clusterOrThrow());
     if (manager) {
       // Through the manager's own mailbox so it is processed on the manager's
       // dispatcher rather than on the transport's callback.  `from` is the
@@ -535,8 +504,8 @@ export class ClusterSingleton implements Extension {
       this.warnedNoManager.add(typeName);
       this.log.warn(
         `singleton '${typeName}': a peer routed a message here, but this node never called `
-        + '`cluster.singleton.start(...)` — a ref() proxy cannot host, so the message is going to '
-        + 'dead letters.  Call start() on every node that may become the elected host.',
+          + '`cluster.singleton.start(...)` — a ref() proxy cannot host, so the message is going to '
+          + 'dead letters.  Call start() on every node that may become the elected host.',
       );
     }
     // The local proxy is the recipient, mirroring `ClusterSingletonProxy`'s own
@@ -622,7 +591,7 @@ export class ClusterSingleton implements Extension {
     if (!message.includes('is not unique')) return cause instanceof Error ? cause : new Error(message);
     return new Error(
       `singleton '${typeName}' is still stopping on this node — stopping a singleton is `
-      + 'asynchronous; await a turn before starting it again',
+        + 'asynchronous; await a turn before starting it again',
       { cause },
     );
   }
@@ -631,7 +600,7 @@ export class ClusterSingleton implements Extension {
     if (!this.cluster) {
       throw new Error(
         'ClusterSingleton is not bound to a cluster — reach it through `cluster.singleton`, '
-        + 'or bind it explicitly with `ClusterSingleton.get(system, cluster)`',
+          + 'or bind it explicitly with `ClusterSingleton.get(system, cluster)`',
       );
     }
     return this.cluster;

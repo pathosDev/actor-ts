@@ -9,11 +9,7 @@
  */
 import type { Cluster } from '../../cluster/Cluster.js';
 import type { Member } from '../../cluster/Member.js';
-import {
-  CLUSTER_MEMBER_RETENTION_MS,
-  type ClusterMemberInfo,
-  type ClusterStatsSummary,
-} from '../protocol/index.js';
+import { CLUSTER_MEMBER_RETENTION_MS, type ClusterMemberInfo, type ClusterStatsSummary } from '../protocol/index.js';
 
 export class ClusterMembership {
   private readonly seen = new Map<string, ClusterMemberInfo>();
@@ -69,7 +65,10 @@ export class ClusterMembership {
       members: all.length,
       up: all.filter((member) => !member.gone && member.status === 'up').length,
       unreachable: all.filter((member) => member.gone || member.status === 'unreachable').length,
-      leader: this.cluster.leader().fold(() => null as string | null, (m) => m.address.toString()),
+      leader: this.cluster.leader().fold(
+        () => null as string | null,
+        (m) => m.address.toString(),
+      ),
       selfAddress: this.cluster.selfAddress.toString(),
     };
   }

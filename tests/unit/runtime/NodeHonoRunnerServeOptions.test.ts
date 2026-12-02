@@ -50,7 +50,9 @@ function capturingModule(holdsMaxHeaderSize = false): { readonly load: ServerMod
       queueMicrotask(() => onReady?.({ address: '127.0.0.1', port: STAND_IN_PORT }));
       const built = (options.serverOptions as { maxHeaderSize?: number }).maxHeaderSize;
       return {
-        close: (callback?: () => void) => { callback?.(); },
+        close: (callback?: () => void) => {
+          callback?.();
+        },
         address: () => ({ address: '127.0.0.1', port: STAND_IN_PORT }),
         ...(holdsMaxHeaderSize ? { maxHeaderSize: built } : {}),
       };
@@ -105,8 +107,8 @@ describe('NodeHonoRunner — the @hono/node-server loader (#1486)', () => {
 });
 
 describe('NodeHonoRunner — serveOptions reach @hono/node-server (#1486)', () => {
-  test('every serveOptions key arrives, and host, port and fetch stay the runner\'s', async () => {
-    const websocket = { server: 'the bridge\'s server' };
+  test("every serveOptions key arrives, and host, port and fetch stay the runner's", async () => {
+    const websocket = { server: "the bridge's server" };
     const bag = await bagFor({
       serveOptions: {
         overrideGlobalObjects: false,
@@ -115,7 +117,7 @@ describe('NodeHonoRunner — serveOptions reach @hono/node-server (#1486)', () =
         serverOptions: { maxHeaderSize: 8192 },
         hostname: '0.0.0.0',
         port: 9,
-        fetch: () => new Response('not the runner\'s handler'),
+        fetch: () => new Response("not the runner's handler"),
       },
     });
 
@@ -129,11 +131,11 @@ describe('NodeHonoRunner — serveOptions reach @hono/node-server (#1486)', () =
     expect(bag.fetch).toBe(hello);
   });
 
-  test('with tls, the caller\'s serverOptions merge beneath the certificate and the TLS factory builds the listener', async () => {
+  test("with tls, the caller's serverOptions merge beneath the certificate and the TLS factory builds the listener", async () => {
     const bag = await bagFor({
       tls: TLS,
       serveOptions: {
-        serverOptions: { maxHeaderSize: 1024, cert: 'a certificate of the caller\'s', key: 'a key of the caller\'s' },
+        serverOptions: { maxHeaderSize: 1024, cert: "a certificate of the caller's", key: "a key of the caller's" },
         createServer: callerFactory,
       },
     });
@@ -144,7 +146,7 @@ describe('NodeHonoRunner — serveOptions reach @hono/node-server (#1486)', () =
     expect(bag.createServer as unknown).toBe(createHttpsServer);
   });
 
-  test('with tls and http2, the secure HTTP/2 factory keeps HTTP/1.1 beside the caller\'s keys', async () => {
+  test("with tls and http2, the secure HTTP/2 factory keeps HTTP/1.1 beside the caller's keys", async () => {
     const bag = await bagFor({
       tls: TLS,
       http2: true,
@@ -157,7 +159,7 @@ describe('NodeHonoRunner — serveOptions reach @hono/node-server (#1486)', () =
     expect(bag.createServer as unknown).toBe(createSecureHttp2Server);
   });
 
-  test('with a client-certificate demand, ca, requestCert and rejectUnauthorized arrive in node:tls\'s spelling, over the caller\'s', async () => {
+  test("with a client-certificate demand, ca, requestCert and rejectUnauthorized arrive in node:tls's spelling, over the caller's", async () => {
     // The verifying half of the mapping (#1522).  Without `ca` the listener
     // checks client certificates against the runtime's default trust store,
     // and a caller's `ca` or `requestCert: false` left standing in the bag
@@ -165,7 +167,7 @@ describe('NodeHonoRunner — serveOptions reach @hono/node-server (#1486)', () =
     // as the certificate and key do.
     const bag = await bagFor({
       tls: { ...TLS, ca: 'the configured authority', requestClientCert: true, rejectUnauthorized: true },
-      serveOptions: { serverOptions: { ca: 'an authority of the caller\'s', requestCert: false, rejectUnauthorized: false } },
+      serveOptions: { serverOptions: { ca: "an authority of the caller's", requestCert: false, rejectUnauthorized: false } },
     });
 
     expect(bag.serverOptions).toEqual({
@@ -178,7 +180,7 @@ describe('NodeHonoRunner — serveOptions reach @hono/node-server (#1486)', () =
     expect(bag.createServer as unknown).toBe(createHttpsServer);
   });
 
-  test('the bag cannot choose the listener: without tls a caller\'s createServer is not used either', async () => {
+  test("the bag cannot choose the listener: without tls a caller's createServer is not used either", async () => {
     // The factory decides whether the socket speaks TLS or HTTP/2 at all, and
     // that is `tls`/`http2`'s to say — a plain `http2.createServer` arriving
     // here would be the h2c listener the options validator refuses (#1522).
@@ -188,7 +190,7 @@ describe('NodeHonoRunner — serveOptions reach @hono/node-server (#1486)', () =
   });
 });
 
-describe('NodeHonoRunner — no node:tls option of the caller\'s reaches the listener (#1486)', () => {
+describe("NodeHonoRunner — no node:tls option of the caller's reaches the listener (#1486)", () => {
   // Every option `node:tls` reads when it builds a server — `@types/node`'s
   // `TlsOptions` with the `SecureContextOptions` and `CommonConnectionOptions`
   // it extends — and `allowHTTP1`, which keeps HTTP/1.1 beside h2.  A name the
@@ -196,12 +198,39 @@ describe('NodeHonoRunner — no node:tls option of the caller\'s reaches the lis
   // did to a live one is in `NodeHonoRunnerTlsBag.test.ts`.  One case per name,
   // so a name missing from the runner's list is named by the case that fails.
   const tlsOptionNames = [
-    'pfx', 'key', 'cert', 'passphrase', 'secureContext', 'SNICallback', 'privateKeyEngine', 'privateKeyIdentifier',
-    'ca', 'crl', 'requestCert', 'rejectUnauthorized', 'clientCertEngine', 'allowPartialTrustChain',
-    'pskCallback', 'pskIdentityHint',
-    'ALPNProtocols', 'ALPNCallback', 'minVersion', 'maxVersion', 'secureProtocol', 'secureOptions', 'ciphers',
-    'sigalgs', 'ecdhCurve', 'dhparam', 'honorCipherOrder', 'sessionIdContext', 'sessionTimeout', 'ticketKeys',
-    'enableTrace', 'handshakeTimeout', 'requestOCSP',
+    'pfx',
+    'key',
+    'cert',
+    'passphrase',
+    'secureContext',
+    'SNICallback',
+    'privateKeyEngine',
+    'privateKeyIdentifier',
+    'ca',
+    'crl',
+    'requestCert',
+    'rejectUnauthorized',
+    'clientCertEngine',
+    'allowPartialTrustChain',
+    'pskCallback',
+    'pskIdentityHint',
+    'ALPNProtocols',
+    'ALPNCallback',
+    'minVersion',
+    'maxVersion',
+    'secureProtocol',
+    'secureOptions',
+    'ciphers',
+    'sigalgs',
+    'ecdhCurve',
+    'dhparam',
+    'honorCipherOrder',
+    'sessionIdContext',
+    'sessionTimeout',
+    'ticketKeys',
+    'enableTrace',
+    'handshakeTimeout',
+    'requestOCSP',
     'allowHTTP1',
   ] as const;
   for (const name of tlsOptionNames) {
@@ -216,7 +245,7 @@ describe('NodeHonoRunner — no node:tls option of the caller\'s reaches the lis
     });
   }
 
-  test('a configured client-certificate demand is the whole of it: the caller\'s rejectUnauthorized does not loosen it', async () => {
+  test("a configured client-certificate demand is the whole of it: the caller's rejectUnauthorized does not loosen it", async () => {
     // Merged beneath the typed fields, `rejectUnauthorized: false` survived
     // wherever the typed `tls` left the field unset — and a demand with it off
     // admits a client that presents nothing.
@@ -230,14 +259,14 @@ describe('NodeHonoRunner — no node:tls option of the caller\'s reaches the lis
 });
 
 describe('NodeHonoRunner — the typed maxHeaderBytes reaches @hono/node-server as maxHeaderSize (#1488)', () => {
-  test('without tls, it lands in serverOptions beside the caller\'s keys, and the module builds the listener', async () => {
+  test("without tls, it lands in serverOptions beside the caller's keys, and the module builds the listener", async () => {
     const bag = await bagFor({ maxHeaderBytes: 1024, serveOptions: { serverOptions: { keepAliveTimeout: 7_000 } } });
 
     expect(bag.serverOptions).toEqual({ keepAliveTimeout: 7_000, maxHeaderSize: 1024 });
     expect(bag.createServer).toBeUndefined();
   });
 
-  test('with tls, it lands in the TLS factory\'s serverOptions beside the certificate', async () => {
+  test("with tls, it lands in the TLS factory's serverOptions beside the certificate", async () => {
     // Under TLS `@hono/node-server` hands `serverOptions` to the https factory
     // the runner picked, so this is the one place a header cap can reach a
     // TLS listener at all.
@@ -254,7 +283,7 @@ describe('NodeHonoRunner — the typed maxHeaderBytes reaches @hono/node-server 
     expect(bag.createServer as unknown).toBe(createSecureHttp2Server);
   });
 
-  test('the typed member outranks a maxHeaderSize in the caller\'s bag', async () => {
+  test("the typed member outranks a maxHeaderSize in the caller's bag", async () => {
     // The bag goes beneath everything the runner writes (#1486), and the
     // server option is something the runner writes.
     const bag = await bagFor({ maxHeaderBytes: 1024, serveOptions: { serverOptions: { maxHeaderSize: 8192 } } });
@@ -262,7 +291,7 @@ describe('NodeHonoRunner — the typed maxHeaderBytes reaches @hono/node-server 
     expect(bag.serverOptions).toEqual({ maxHeaderSize: 1024 });
   });
 
-  test('unset, the runner writes nothing, and a caller\'s own maxHeaderSize passes as it came', async () => {
+  test("unset, the runner writes nothing, and a caller's own maxHeaderSize passes as it came", async () => {
     const bag = await bagFor({ serveOptions: { serverOptions: { maxHeaderSize: 8192 } } });
 
     expect(bag.serverOptions).toEqual({ maxHeaderSize: 8192 });
@@ -275,7 +304,12 @@ describe('NodeHonoRunner — the typed maxHeaderBytes reaches @hono/node-server 
     const holding = capturingModule(true);
     const ignoring = capturingModule(false);
     const held = await new NodeHonoRunner(holding.load).serve({ host: '127.0.0.1', port: 0, fetch: hello, maxHeaderBytes: 1024 });
-    const ignored = await new NodeHonoRunner(ignoring.load).serve({ host: '127.0.0.1', port: 0, fetch: hello, maxHeaderBytes: 1024 });
+    const ignored = await new NodeHonoRunner(ignoring.load).serve({
+      host: '127.0.0.1',
+      port: 0,
+      fetch: hello,
+      maxHeaderBytes: 1024,
+    });
     handles.push(held, ignored);
 
     expect(held.appliedServeOptions).toEqual({ maxHeaderBytes: true });

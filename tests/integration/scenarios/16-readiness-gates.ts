@@ -48,7 +48,7 @@ async function probe(
   const response = await fetch(`http://${host}:${managementPort}${endpoint}`, {
     signal: AbortSignal.timeout(3_000),
   });
-  return { status: response.status, body: await response.json() as ReadinessBody };
+  return { status: response.status, body: (await response.json()) as ReadinessBody };
 }
 
 export const scenario: Scenario = {
@@ -65,17 +65,19 @@ export const scenario: Scenario = {
     //    ones answering — an empty `checks` array would make every later
     //    assertion vacuous, which is exactly the bug this scenario covers.
     console.log('[16] pre-flight: every node ready with framework checks registered...');
-    await Promise.all(context.nodes.map(async (host) => {
-      await waitFor(
-        `${host} is ready with a non-empty check list`,
-        async () => {
-          const { status, body } = await probe(host, context.mgmtPort, '/ready');
-          return status === 200 && body.checks.length > 0 && body.checks.every((c) => c.status);
-        },
-        30_000,
-        500,
-      );
-    }));
+    await Promise.all(
+      context.nodes.map(async (host) => {
+        await waitFor(
+          `${host} is ready with a non-empty check list`,
+          async () => {
+            const { status, body } = await probe(host, context.mgmtPort, '/ready');
+            return status === 200 && body.checks.length > 0 && body.checks.every((c) => c.status);
+          },
+          30_000,
+          500,
+        );
+      }),
+    );
 
     // 2. Cut `isolated` off from every peer, both directions.
     console.log(`[16] isolating ${isolated} from {${rest.join(',')}}...`);

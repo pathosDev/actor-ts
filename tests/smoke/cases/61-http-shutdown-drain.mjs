@@ -26,7 +26,8 @@
 import { connect } from 'node:net';
 
 export const name = 'http shutdown drain';
-export const description = 'a coordinated shutdown lets a request in flight finish on the default grace period, with readiness failing while it drains';
+export const description =
+  'a coordinated shutdown lets a request in flight finish on the default grace period, with readiness failing while it drains';
 
 /** How long the slow handler works once entered: long enough to start the shutdown inside it, well under the 4 s default. */
 const HANDLER_WORK_MS = 800;
@@ -36,9 +37,20 @@ const RESPONSE_WITHIN_MS = 10_000;
 function connectionRefused(port) {
   return new Promise((resolve) => {
     const socket = connect({ host: '127.0.0.1', port });
-    const timer = setTimeout(() => { socket.destroy(); resolve(false); }, 2_000);
-    socket.once('connect', () => { clearTimeout(timer); socket.destroy(); resolve(false); });
-    socket.once('error', () => { clearTimeout(timer); socket.destroy(); resolve(true); });
+    const timer = setTimeout(() => {
+      socket.destroy();
+      resolve(false);
+    }, 2_000);
+    socket.once('connect', () => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once('error', () => {
+      clearTimeout(timer);
+      socket.destroy();
+      resolve(true);
+    });
   });
 }
 
@@ -47,19 +59,22 @@ export async function run({ actorTs, runtime, loadEntry }) {
   const { HttpExtensionId, completeText, get, path } = await loadEntry('http');
   const { healthChecksOf } = await loadEntry('management');
 
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('smoke-http-shutdown-drain', systemOptions);
   let ran = false;
   try {
     let signalEntered;
-    const entered = new Promise((resolve) => { signalEntered = resolve; });
-    const route = path('slow', get(async () => {
-      signalEntered();
-      await new Promise((resolve) => setTimeout(resolve, HANDLER_WORK_MS));
-      return completeText(200, 'drained');
-    }));
+    const entered = new Promise((resolve) => {
+      signalEntered = resolve;
+    });
+    const route = path(
+      'slow',
+      get(async () => {
+        signalEntered();
+        await new Promise((resolve) => setTimeout(resolve, HANDLER_WORK_MS));
+        return completeText(200, 'drained');
+      }),
+    );
     const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(route);
     const health = healthChecksOf(system);
 

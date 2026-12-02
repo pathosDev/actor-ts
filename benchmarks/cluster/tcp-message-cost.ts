@@ -71,13 +71,7 @@
  *   bun run benchmarks/cluster/tcp-message-cost.ts
  */
 import { createServer, type AddressInfo } from 'node:net';
-import {
-  ActorSystem,
-  ActorSystemOptions,
-  LogLevel,
-  NoopLogger,
-  type ActorRef,
-} from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger, type ActorRef } from '../../src/index.js';
 import { Cluster, ClusterOptions, NodeAddress, RemoteActorRef } from '../../src/cluster/index.js';
 import {
   getWorkerBackend,
@@ -118,9 +112,7 @@ type Tier = {
 };
 
 function systemOptions(): ActorSystemOptions {
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 }
 
 /** The near node's options — the same detector and gossip cadence `_tcp-peer.ts` runs. */
@@ -279,7 +271,9 @@ function askSpec(tier: Tier): BenchmarkSpec {
     name: `ask · ${tier.label}`,
     unit: 'ask',
     iterations: ASK_ITERATIONS,
-    run: async () => { await confirmedCount(tier.counter); },
+    run: async () => {
+      await confirmedCount(tier.counter);
+    },
   };
 }
 
@@ -290,8 +284,8 @@ function ratio(row: BenchmarkResult, baseline: BenchmarkResult): string {
 async function main(): Promise<void> {
   console.log(
     `\n  TCP message cost — the same Counter actor local, and on a second cluster node\n`
-    + `  on a worker thread over a real TcpTransport on loopback.  ${TELL_BATCH.toLocaleString('en-US')} tells\n`
-    + `  per batch, every batch confirmed by an ask for the count.\n`,
+      + `  on a worker thread over a real TcpTransport on loopback.  ${TELL_BATCH.toLocaleString('en-US')} tells\n`
+      + `  per batch, every batch confirmed by an ask for the count.\n`,
   );
 
   const tiers = [await localTier(), await tcpWorkerTier()];
@@ -304,13 +298,13 @@ async function main(): Promise<void> {
     for (let i = 0; i < tiers.length; i++) {
       console.log(
         `    ${tiers[i]!.label.padEnd(12)}`
-        + `${ratio(tell[i]!, tell[0]!).padStart(8)}`
-        + `${ratio(ask[i]!, ask[0]!).padStart(11)}`,
+          + `${ratio(tell[i]!, tell[0]!).padStart(8)}`
+          + `${ratio(ask[i]!, ask[0]!).padStart(11)}`,
       );
     }
     console.log(
       '\n  tcp · worker is the whole wire: envelope + tagged-JSON frame + loopback socket\n'
-      + '  + decoder and its guards + dispatch, with the far node on its own thread.\n',
+        + '  + decoder and its guards + dispatch, with the far node on its own thread.\n',
     );
   } finally {
     for (const tier of tiers.reverse()) await tier.stop();

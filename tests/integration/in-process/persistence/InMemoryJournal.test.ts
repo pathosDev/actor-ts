@@ -6,16 +6,16 @@ describe('InMemoryJournal.append', () => {
   test('assigns monotonic sequence numbers starting at 1', async () => {
     const j = new InMemoryJournal();
     const out = await j.append('p', [{ event: 'a' }, { event: 'b' }, { event: 'c' }], 0);
-    expect(out.map(event => event.sequenceNr)).toEqual([1, 2, 3]);
-    expect(out.map(event => event.event)).toEqual(['a', 'b', 'c']);
-    expect(out.every(event => event.persistenceId === 'p')).toBe(true);
+    expect(out.map((event) => event.sequenceNr)).toEqual([1, 2, 3]);
+    expect(out.map((event) => event.event)).toEqual(['a', 'b', 'c']);
+    expect(out.every((event) => event.persistenceId === 'p')).toBe(true);
   });
 
   test('continues sequence across batches', async () => {
     const j = new InMemoryJournal();
     await j.append('p', [{ event: 'a' }], 0);
     const out = await j.append('p', [{ event: 'b' }, { event: 'c' }], 1);
-    expect(out.map(event => event.sequenceNr)).toEqual([2, 3]);
+    expect(out.map((event) => event.sequenceNr)).toEqual([2, 3]);
   });
 
   test('different persistenceIds have independent streams', async () => {
@@ -37,11 +37,11 @@ describe('InMemoryJournal.append', () => {
     // a batch used to be stamped with one list, so `b` came back tagged
     // `orders,vip` and `archived` was lost.
     const j = new InMemoryJournal();
-    const out = await j.append('p', [
-      { event: 'a', tags: ['orders', 'vip'] },
-      { event: 'b', tags: ['archived'] },
-      { event: 'c' },
-    ], 0);
+    const out = await j.append(
+      'p',
+      [{ event: 'a', tags: ['orders', 'vip'] }, { event: 'b', tags: ['archived'] }, { event: 'c' }],
+      0,
+    );
     expect(out.map((event) => event.tags)).toEqual([['orders', 'vip'], ['archived'], undefined]);
     const read = await j.read('p', 1);
     expect(read.map((event) => event.tags)).toEqual([['orders', 'vip'], ['archived'], undefined]);
@@ -60,14 +60,14 @@ describe('InMemoryJournal.read', () => {
     const j = new InMemoryJournal();
     await j.append('p', [{ event: 'a' }, { event: 'b' }, { event: 'c' }, { event: 'd' }], 0);
     const out = await j.read('p', 1);
-    expect(out.map(event => event.event)).toEqual(['a', 'b', 'c', 'd']);
+    expect(out.map((event) => event.event)).toEqual(['a', 'b', 'c', 'd']);
   });
 
   test('respects fromSeq and toSeq (inclusive)', async () => {
     const j = new InMemoryJournal();
     await j.append('p', [{ event: 'a' }, { event: 'b' }, { event: 'c' }, { event: 'd' }], 0);
     const out = await j.read('p', 2, 3);
-    expect(out.map(event => event.event)).toEqual(['b', 'c']);
+    expect(out.map((event) => event.event)).toEqual(['b', 'c']);
   });
 
   test('empty for unknown pid', async () => {
@@ -100,7 +100,7 @@ describe('InMemoryJournal.delete', () => {
     await j.append('p', [{ event: 'a' }, { event: 'b' }, { event: 'c' }, { event: 'd' }], 0);
     await j.delete('p', 2);
     const rest = await j.read('p', 1);
-    expect(rest.map(event => event.event)).toEqual(['c', 'd']);
+    expect(rest.map((event) => event.event)).toEqual(['c', 'd']);
   });
 
   test('highestSeq is unchanged after delete (continuous numbering)', async () => {
@@ -138,7 +138,9 @@ describe('InMemoryJournal.append — empty batch', () => {
 describe('InMemoryJournal.persistenceIds + close', () => {
   test('persistenceIds lists all streams', async () => {
     const j = new InMemoryJournal();
-    await j.append('a', [{ event: 1 }], 0); await j.append('b', [{ event: 2 }], 0); await j.append('c', [{ event: 3 }], 0);
+    await j.append('a', [{ event: 1 }], 0);
+    await j.append('b', [{ event: 2 }], 0);
+    await j.append('c', [{ event: 3 }], 0);
     expect((await j.persistenceIds()).sort()).toEqual(['a', 'b', 'c']);
   });
 

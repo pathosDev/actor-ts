@@ -103,7 +103,9 @@ class BurstHub extends WebsocketServerActor<Out, In, HubCommand> {
     super();
   }
 
-  onMessage(): void { /* no inbound frame is emitted in these tests */ }
+  onMessage(): void {
+    /* no inbound frame is emitted in these tests */
+  }
 
   protected override onClientConnected(client: WebsocketConnection<Out>): void {
     this.connected.push(client.id);
@@ -176,7 +178,9 @@ class RecordingBackend implements HttpServerBackend {
   readonly name = 'recording';
   readonly websocketRoutes: WebsocketRouteRegistration[] = [];
 
-  registerRoute(_route: RouteRegistration): void { /* no HTTP route here */ }
+  registerRoute(_route: RouteRegistration): void {
+    /* no HTTP route here */
+  }
 
   registerWebSocket(registration: WebsocketRouteRegistration): void {
     this.websocketRoutes.push(registration);
@@ -203,10 +207,7 @@ afterEach(async () => {
 });
 
 function newSystem(name: string, config: ConfigObject): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   return system;
@@ -219,17 +220,14 @@ type BoundRoute = {
   readonly connect: () => Promise<{ readonly id: string; readonly socket: ProbeSocket }>;
 };
 
-async function bindRoute(
-  name: string,
-  config: ConfigObject,
-  routeOptions?: WebsocketRouteOptions<Out, In>,
-): Promise<BoundRoute> {
+async function bindRoute(name: string, config: ConfigObject, routeOptions?: WebsocketRouteOptions<Out, In>): Promise<BoundRoute> {
   const system = newSystem(name, config);
   const connected: string[] = [];
   // Factory form, not the class form: the hub takes a constructor argument.
   const hub = system.spawn(() => new BurstHub(connected), 'hub') as WebsocketServerRef<Out, In, HubCommand>;
   const backend = new RecordingBackend();
-  await system.extension(HttpExtensionId)
+  await system
+    .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
     .useBackend(backend)
     .bind(websocket('/ws', hub, routeOptions));
@@ -308,7 +306,9 @@ describe('a route bounds its connection mailboxes (#1432)', () => {
         this.system.eventStream.subscribe(this.self, DeadLetter);
         subscribed.value = true;
       }
-      override onReceive(letter: DeadLetter): void { letters.push(letter.message); }
+      override onReceive(letter: DeadLetter): void {
+        letters.push(letter.message);
+      }
     }
     route.system.spawn(Listener, 'dead-letter-listener');
     await awaitCondition(() => subscribed.value, { timeoutMs: 4_000, label: 'the dead-letter listener subscribed' });
@@ -350,9 +350,13 @@ describe('a route bounds its connection mailboxes (#1432)', () => {
     const routeOptions = WebsocketRouteOptions.create<Out, In>()
       .withConnectionMailboxCapacity(4)
       .withConnectionMailboxOverflow('drop-head');
-    const route = await bindRoute('ws-connection-route-over-global', {
-      'actor-ts': { mailbox: { default: { capacity: 1, overflow: 'drop-new' } } },
-    }, routeOptions);
+    const route = await bindRoute(
+      'ws-connection-route-over-global',
+      {
+        'actor-ts': { mailbox: { default: { capacity: 1, overflow: 'drop-new' } } },
+      },
+      routeOptions,
+    );
     const { socket } = await route.connect();
 
     await burstAndCloseAll(route, socket, 'closeAll closed the route-bounded connection');
@@ -364,9 +368,13 @@ describe('a route bounds its connection mailboxes (#1432)', () => {
     // The built-in default is drop-head; drop-new from the global block is
     // what keeps the first frames rather than the last.
     const routeOptions = WebsocketRouteOptions.create<Out, In>().withConnectionMailboxCapacity(2);
-    const route = await bindRoute('ws-connection-global-overflow', {
-      'actor-ts': { mailbox: { default: { overflow: 'drop-new' } } },
-    }, routeOptions);
+    const route = await bindRoute(
+      'ws-connection-global-overflow',
+      {
+        'actor-ts': { mailbox: { default: { overflow: 'drop-new' } } },
+      },
+      routeOptions,
+    );
     const { socket } = await route.connect();
 
     await burstAndCloseAll(route, socket, 'closeAll closed the connection');
@@ -399,7 +407,8 @@ describe('a route bounds its connection mailboxes (#1432)', () => {
     const backend = new RecordingBackend();
     let refusal: unknown = null;
     try {
-      await system.extension(HttpExtensionId)
+      await system
+        .extension(HttpExtensionId)
         .newServerAt('127.0.0.1', 0)
         .useBackend(backend)
         .bind(websocket('/ws', hub, routeOptions));

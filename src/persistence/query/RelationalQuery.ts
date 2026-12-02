@@ -80,9 +80,7 @@ export class RelationalQuery extends InMemoryQuery {
     super(relational);
   }
 
-  override async currentEventsByTag<E>(
-    filter: TagFilter, fromOffset: Offset,
-  ): Promise<TaggedEvent<E>[]> {
+  override async currentEventsByTag<E>(filter: TagFilter, fromOffset: Offset): Promise<TaggedEvent<E>[]> {
     const spec = normalizeTagFilter(filter);
     const allTags = spec.all ?? [];
     const anyTags = spec.any ?? [];
@@ -127,9 +125,7 @@ export class RelationalQuery extends InMemoryQuery {
       const result = await access.pool.query(sql, parameters);
       rows = result.rows as unknown as ReadonlyArray<TagJoinRow>;
     } catch (e) {
-      throw new JournalError(
-        `${this.queryName}.currentEventsByTag failed: ${(e as Error).message}`, e,
-      );
+      throw new JournalError(`${this.queryName}.currentEventsByTag failed: ${(e as Error).message}`, e);
     }
     return refineTaggedRows<TagJoinRow, E>(rows, fromOffset, (row) => {
       // The events table carries the tag list as a CSV column beside the event;
@@ -161,11 +157,11 @@ export class RelationalQuery extends InMemoryQuery {
     const { tables, dialect } = access;
     this.cachedSingleTagSql = expandPlaceholders(
       `SELECT e.persistence_id, e.sequence_nr, e.payload, e.tags, e.timestamp`
-      + ` FROM ${tables.tags} t`
-      + ` JOIN ${tables.events} e`
-      + ` ON e.persistence_id = t.persistence_id AND e.sequence_nr = t.sequence_nr`
-      + ` WHERE t.tag = ? AND t.timestamp >= ?`
-      + ` ORDER BY t.timestamp ASC, t.persistence_id ASC, t.sequence_nr ASC`,
+        + ` FROM ${tables.tags} t`
+        + ` JOIN ${tables.events} e`
+        + ` ON e.persistence_id = t.persistence_id AND e.sequence_nr = t.sequence_nr`
+        + ` WHERE t.tag = ? AND t.timestamp >= ?`
+        + ` ORDER BY t.timestamp ASC, t.persistence_id ASC, t.sequence_nr ASC`,
       dialect,
     );
     return this.cachedSingleTagSql;
@@ -185,11 +181,11 @@ export class RelationalQuery extends InMemoryQuery {
     const placeholders = new Array<string>(arity).fill('?').join(', ');
     const sql = expandPlaceholders(
       `SELECT DISTINCT e.persistence_id, e.sequence_nr, e.payload, e.tags, e.timestamp`
-      + ` FROM ${tables.tags} t`
-      + ` JOIN ${tables.events} e`
-      + ` ON e.persistence_id = t.persistence_id AND e.sequence_nr = t.sequence_nr`
-      + ` WHERE t.tag IN (${placeholders}) AND t.timestamp >= ?`
-      + ` ORDER BY e.timestamp ASC, e.persistence_id ASC, e.sequence_nr ASC`,
+        + ` FROM ${tables.tags} t`
+        + ` JOIN ${tables.events} e`
+        + ` ON e.persistence_id = t.persistence_id AND e.sequence_nr = t.sequence_nr`
+        + ` WHERE t.tag IN (${placeholders}) AND t.timestamp >= ?`
+        + ` ORDER BY e.timestamp ASC, e.persistence_id ASC, e.sequence_nr ASC`,
       dialect,
     );
     this.cachedAnySqlByArity.set(arity, sql);

@@ -97,8 +97,8 @@ describe('RingBuffer — unshiftAll', () => {
   test('walks head backwards across the start of the backing array', () => {
     const ring = new RingBuffer<number>();
     for (let i = 0; i < 5; i++) ring.push(i);
-    ring.shift();                    // head = 1
-    ring.unshiftAll([100, 101]);     // head wraps to the end of the array
+    ring.shift(); // head = 1
+    ring.unshiftAll([100, 101]); // head wraps to the end of the array
     const drained: number[] = [];
     while (ring.length > 0) drained.push(ring.shift()!);
     expect(drained).toEqual([100, 101, 1, 2, 3, 4]);
@@ -152,7 +152,8 @@ describe('RingBuffer — matches an array queue for any operation sequence', () 
     const operation = fc.oneof(
       fc.integer({ min: 0, max: 1_000 }).map((value): RingOperation => ({ kind: 'push', value })),
       fc.constant<RingOperation>({ kind: 'shift' }),
-      fc.array(fc.integer({ min: 0, max: 1_000 }), { maxLength: 20 })
+      fc
+        .array(fc.integer({ min: 0, max: 1_000 }), { maxLength: 20 })
         .map((values): RingOperation => ({ kind: 'unshiftAll', values })),
       fc.constant<RingOperation>({ kind: 'drain' }),
     );

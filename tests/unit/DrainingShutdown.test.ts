@@ -31,19 +31,20 @@ import { LogLevel, NoopLogger } from '../../src/Logger.js';
 import { gracefulStop } from '../../src/pattern/GracefulStop.js';
 
 function newSystem(name: string, drainTimeoutMs?: number): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (drainTimeoutMs === undefined) return ActorSystem.create(name, systemOptions);
-  const configured = systemOptions
-    .withConfig({ 'actor-ts': { system: { 'shutdown-drain-timeout': drainTimeoutMs } } });
+  const configured = systemOptions.withConfig({ 'actor-ts': { system: { 'shutdown-drain-timeout': drainTimeoutMs } } });
   return ActorSystem.create(name, configured);
 }
 
 /** Records every message it handles into a caller-owned array. */
 class Recorder extends Actor<string> {
-  constructor(private readonly seen: string[]) { super(); }
-  override onReceive(message: string): void { this.seen.push(message); }
+  constructor(private readonly seen: string[]) {
+    super();
+  }
+  override onReceive(message: string): void {
+    this.seen.push(message);
+  }
 }
 
 describe('terminate drains the user tree', () => {
@@ -119,9 +120,7 @@ describe('terminate drains the user tree', () => {
     parent.tell('c');
     await system.terminate();
 
-    expect(seen.filter((entry) => entry.startsWith('child:'))).toEqual([
-      'child:a', 'child:b', 'child:c',
-    ]);
+    expect(seen.filter((entry) => entry.startsWith('child:'))).toEqual(['child:a', 'child:b', 'child:c']);
   });
 
   test('the drain is bounded, and the remainder is still dead-lettered', async () => {
@@ -188,7 +187,9 @@ describe('terminate drains the user tree', () => {
     expect(seen).toHaveLength(5);
 
     class Perpetual extends Actor<string> {
-      override onReceive(message: string): void { this.self.tell(message); }
+      override onReceive(message: string): void {
+        this.self.tell(message);
+      }
     }
     system.spawn(Perpetual, 'perpetual').tell('go');
 
@@ -218,10 +219,14 @@ describe('gracefulStop', () => {
   test('resolves false and hard-stops an actor that overruns the budget', async () => {
     const system = newSystem('graceful-stop-timeout');
     let released = (): void => {};
-    const blocked = new Promise<void>((resolve) => { released = resolve; });
+    const blocked = new Promise<void>((resolve) => {
+      released = resolve;
+    });
 
     class Blocked extends Actor<string> {
-      override async onReceive(): Promise<void> { await blocked; }
+      override async onReceive(): Promise<void> {
+        await blocked;
+      }
     }
 
     const ref = system.spawn(Blocked, 'blocked');

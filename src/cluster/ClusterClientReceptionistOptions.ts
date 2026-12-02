@@ -47,8 +47,7 @@ export class ClusterClientReceptionistOptionsValidator extends OptionsValidator<
  * The slice of {@link ClusterClientReceptionistOptionsType} that
  * `actor-ts.cluster.client.receptionist` can state — today the whole of it.
  */
-export type ClusterClientReceptionistConfigDefaults =
-  Partial<Pick<ClusterClientReceptionistOptionsType, 'askTimeoutMs'>>;
+export type ClusterClientReceptionistConfigDefaults = Partial<Pick<ClusterClientReceptionistOptionsType, 'askTimeoutMs'>>;
 
 /**
  * Read `actor-ts.cluster.client.receptionist.*`.
@@ -64,13 +63,10 @@ export type ClusterClientReceptionistConfigDefaults =
  * for the reason {@link withClusterClientReceptionistConfigDefaults} spreads
  * it: a key present with `undefined` would shadow the built-in default under it.
  */
-export function readClusterClientReceptionistOptionsFromConfig(
-  config: Config,
-): ClusterClientReceptionistConfigDefaults {
+export function readClusterClientReceptionistOptionsFromConfig(config: Config): ClusterClientReceptionistConfigDefaults {
   const keys = ConfigKeys.cluster.client.receptionist;
   const out: {
-    -readonly [K in keyof ClusterClientReceptionistConfigDefaults]:
-      ClusterClientReceptionistConfigDefaults[K]
+    -readonly [K in keyof ClusterClientReceptionistConfigDefaults]: ClusterClientReceptionistConfigDefaults[K];
   } = {};
   if (config.hasPath(keys.askTimeout)) {
     out.askTimeoutMs = config.getDuration(keys.askTimeout);
@@ -88,11 +84,7 @@ export function withClusterClientReceptionistConfigDefaults(
   options: Partial<ClusterClientReceptionistOptionsType>,
   config: Config,
 ): ClusterClientReceptionistOptionsType {
-  return mergeOptions<ClusterClientReceptionistOptionsType>(
-    {},
-    readClusterClientReceptionistOptionsFromConfig(config),
-    options,
-  );
+  return mergeOptions<ClusterClientReceptionistOptionsType>({}, readClusterClientReceptionistOptionsFromConfig(config), options);
 }
 
 /**

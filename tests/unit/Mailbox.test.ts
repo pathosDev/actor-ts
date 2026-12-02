@@ -17,7 +17,9 @@ describe('Mailbox', () => {
 
   test('enqueue → dequeueUser preserves FIFO order', () => {
     const mailbox = new Mailbox<number>();
-    mailbox.enqueue(env(1)); mailbox.enqueue(env(2)); mailbox.enqueue(env(3));
+    mailbox.enqueue(env(1));
+    mailbox.enqueue(env(2));
+    mailbox.enqueue(env(3));
     expect(mailbox.size).toBe(3);
     expect(mailbox.dequeueUser()?.message).toBe(1);
     expect(mailbox.dequeueUser()?.message).toBe(2);
@@ -27,7 +29,8 @@ describe('Mailbox', () => {
 
   test('enqueueSystem → dequeueSystem preserves FIFO order', () => {
     const mailbox = new Mailbox<string>();
-    mailbox.enqueueSystem(env('a')); mailbox.enqueueSystem(env('b'));
+    mailbox.enqueueSystem(env('a'));
+    mailbox.enqueueSystem(env('b'));
     expect(mailbox.dequeueSystem()?.message).toBe('a');
     expect(mailbox.dequeueSystem()?.message).toBe('b');
     expect(mailbox.dequeueSystem()).toBeUndefined();
@@ -62,18 +65,20 @@ describe('Mailbox', () => {
 
   test('drainUser returns and clears the user queue', () => {
     const mailbox = new Mailbox<number>();
-    mailbox.enqueue(env(1)); mailbox.enqueue(env(2));
+    mailbox.enqueue(env(1));
+    mailbox.enqueue(env(2));
     const drained = mailbox.drainUser();
-    expect(drained.map(e => e.message)).toEqual([1, 2]);
+    expect(drained.map((e) => e.message)).toEqual([1, 2]);
     expect(mailbox.hasUserMessages()).toBe(false);
     expect(mailbox.size).toBe(0);
   });
 
   test('drainSystem returns and clears the system queue', () => {
     const mailbox = new Mailbox<string>();
-    mailbox.enqueueSystem(env('a')); mailbox.enqueueSystem(env('b'));
+    mailbox.enqueueSystem(env('a'));
+    mailbox.enqueueSystem(env('b'));
     const drained = mailbox.drainSystem();
-    expect(drained.map(e => e.message)).toEqual(['a', 'b']);
+    expect(drained.map((e) => e.message)).toEqual(['a', 'b']);
     expect(mailbox.hasSystemMessages()).toBe(false);
   });
 
@@ -89,7 +94,8 @@ describe('Mailbox', () => {
 
   test('size tracks user queue only', () => {
     const mailbox = new Mailbox<string>();
-    mailbox.enqueue(env('u')); mailbox.enqueueSystem(env('s'));
+    mailbox.enqueue(env('u'));
+    mailbox.enqueueSystem(env('s'));
     expect(mailbox.size).toBe(1);
     mailbox.dequeueUser();
     expect(mailbox.size).toBe(0);

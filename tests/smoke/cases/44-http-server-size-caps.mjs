@@ -35,7 +35,8 @@
 import { request as httpRequest } from 'node:http';
 
 export const name = 'http server size caps';
-export const description = 'the Hono backend refuses a body over max-content-length on every runtime, keeps an oversized header from the handler on Node, and reports the header cap not installed on Bun and Deno';
+export const description =
+  'the Hono backend refuses a body over max-content-length on every runtime, keeps an oversized header from the handler on Node, and reports the header cap not installed on Bun and Deno';
 
 const SETTLE_TIMEOUT_MS = 5_000;
 const BODY_CAP_BYTES = 16;
@@ -63,7 +64,10 @@ function exchange({ port, method, path, headers = {}, body }) {
       finish(res.statusCode, false);
     });
     req.on('error', () => finish('hung up', false));
-    const timer = setTimeout(() => finish(new Error(`no answer and no hang-up within ${SETTLE_TIMEOUT_MS}ms`), true), SETTLE_TIMEOUT_MS);
+    const timer = setTimeout(
+      () => finish(new Error(`no answer and no hang-up within ${SETTLE_TIMEOUT_MS}ms`), true),
+      SETTLE_TIMEOUT_MS,
+    );
     if (body !== undefined) req.end(body);
     else req.end();
   });
@@ -103,34 +107,59 @@ export async function run({ actorTs, runtime, loadEntry }) {
   const system = ActorSystem.create('smoke-http-size-caps', systemOptions);
   const reached = { get: 0, post: 0 };
   const routes = concat(
-    path('', get(() => {
-      reached.get += 1;
-      return completeText(200, 'reached');
-    })),
-    path('up', post(() => {
-      reached.post += 1;
-      return completeText(200, 'reached');
-    })),
+    path(
+      '',
+      get(() => {
+        reached.get += 1;
+        return completeText(200, 'reached');
+      }),
+    ),
+    path(
+      'up',
+      post(() => {
+        reached.post += 1;
+        return completeText(200, 'reached');
+      }),
+    ),
   );
   let binding;
   try {
     try {
       binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
     } catch (e) {
-      throw new Error(`the Hono backend did not bind on ${runtime} under max-content-length and max-header-bytes, with every peer it needs installed: ${e.message}`, { cause: e });
+      throw new Error(
+        `the Hono backend did not bind on ${runtime} under max-content-length and max-header-bytes, with every peer it needs installed: ${e.message}`,
+        { cause: e },
+      );
     }
     const port = binding.port;
     const report = binding.serverOptionsReport;
 
     /* --- 1. the body cap holds on every runtime ---------------------------- */
     if (report?.maxContentLength !== true) {
-      throw new Error(`the binding reports max-content-length ${JSON.stringify(report?.maxContentLength)}, not in effect, on ${runtime}`);
+      throw new Error(
+        `the binding reports max-content-length ${JSON.stringify(report?.maxContentLength)}, not in effect, on ${runtime}`,
+      );
     }
-    const small = await exchange({ port, method: 'POST', path: '/up', headers: { 'content-type': 'application/octet-stream' }, body: 'x'.repeat(BODY_CAP_BYTES) });
+    const small = await exchange({
+      port,
+      method: 'POST',
+      path: '/up',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: 'x'.repeat(BODY_CAP_BYTES),
+    });
     if (small !== 200 || reached.post !== 1) {
-      throw new Error(`a body at the cap was answered ${small} with the handler reached ${reached.post} time(s) — the server refuses what it should take`);
+      throw new Error(
+        `a body at the cap was answered ${small} with the handler reached ${reached.post} time(s) — the server refuses what it should take`,
+      );
     }
-    const oversized = await exchange({ port, method: 'POST', path: '/up', headers: { 'content-type': 'application/octet-stream' }, body: 'x'.repeat(1024) });
+    const oversized = await exchange({
+      port,
+      method: 'POST',
+      path: '/up',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: 'x'.repeat(1024),
+    });
     if (reached.post !== 1) {
       throw new Error(`a 1 KiB body reached the handler through max-content-length = ${BODY_CAP_BYTES} (answered ${oversized})`);
     }
@@ -145,14 +174,25 @@ export async function run({ actorTs, runtime, loadEntry }) {
     }
     if (runtime === 'node') {
       if (report?.maxHeaderBytes !== true) {
-        throw new Error(`the binding reports max-header-bytes ${JSON.stringify(report?.maxHeaderBytes)} on Node, where @hono/node-server builds it in`);
+        throw new Error(
+          `the binding reports max-header-bytes ${JSON.stringify(report?.maxHeaderBytes)} on Node, where @hono/node-server builds it in`,
+        );
       }
-      const padded = await exchange({ port, method: 'GET', path: '/', headers: { 'x-padding': 'a'.repeat(4 * HEADER_CAP_BYTES) } });
+      const padded = await exchange({
+        port,
+        method: 'GET',
+        path: '/',
+        headers: { 'x-padding': 'a'.repeat(4 * HEADER_CAP_BYTES) },
+      });
       if (reached.get !== 1) {
-        throw new Error(`a 4 KiB header reached the handler through max-header-bytes = ${HEADER_CAP_BYTES} (answered ${padded}) — the cap never reached @hono/node-server`);
+        throw new Error(
+          `a 4 KiB header reached the handler through max-header-bytes = ${HEADER_CAP_BYTES} (answered ${padded}) — the cap never reached @hono/node-server`,
+        );
       }
     } else if (report?.maxHeaderBytes !== false) {
-      throw new Error(`the binding reports max-header-bytes ${JSON.stringify(report?.maxHeaderBytes)} on ${runtime}, whose serve() takes no per-server header cap — it must say not installed`);
+      throw new Error(
+        `the binding reports max-header-bytes ${JSON.stringify(report?.maxHeaderBytes)} on ${runtime}, whose serve() takes no per-server header cap — it must say not installed`,
+      );
     }
   } finally {
     if (binding) await binding.unbind().catch(() => {});

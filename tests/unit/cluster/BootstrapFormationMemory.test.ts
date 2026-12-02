@@ -41,8 +41,14 @@ const NOBODY: SeedProvider = { lookup: async () => [] };
 const HOST = '127.0.0.1';
 
 const BOOTSTRAP_VARIABLES = [
-  'CLUSTER_HOST', 'POD_IP', 'HOSTNAME', 'CLUSTER_PORT', 'CLUSTER_SEEDS',
-  'CLUSTER_SERVICE_NAME', 'CLUSTER_NAMESPACE', 'KUBERNETES_SERVICE_HOST',
+  'CLUSTER_HOST',
+  'POD_IP',
+  'HOSTNAME',
+  'CLUSTER_PORT',
+  'CLUSTER_SEEDS',
+  'CLUSTER_SERVICE_NAME',
+  'CLUSTER_NAMESPACE',
+  'KUBERNETES_SERVICE_HOST',
 ] as const;
 const savedVariables = new Map<string, string | undefined>();
 const started: ActorSystem[] = [];
@@ -56,7 +62,11 @@ beforeEach(() => {
 
 afterEach(async () => {
   for (const system of started.splice(0, started.length)) {
-    try { await system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   for (const [name, value] of savedVariables) {
     if (value === undefined) delete process.env[name];
@@ -65,7 +75,12 @@ afterEach(async () => {
   savedVariables.clear();
 });
 
-function node(name: string, port: number, store: DurableStateStore | null, log = new RecordingLogger()): ClusterBootstrapOptionsBuilder {
+function node(
+  name: string,
+  port: number,
+  store: DurableStateStore | null,
+  log = new RecordingLogger(),
+): ClusterBootstrapOptionsBuilder {
   return ClusterBootstrapOptions.create(name)
     .withHost(HOST)
     .withPort(port)
@@ -90,10 +105,13 @@ async function stored(store: DurableStateStore, systemName: string): Promise<For
 
 async function awaitRecord(store: DurableStateStore, systemName: string, epoch: number): Promise<FormationRecord> {
   let record: FormationRecord | null = null;
-  await awaitCondition(async () => {
-    record = await stored(store, systemName);
-    return record !== null && record.epoch === epoch;
-  }, { timeoutMs: 3_000, label: `the formation record reached epoch ${epoch}` });
+  await awaitCondition(
+    async () => {
+      record = await stored(store, systemName);
+      return record !== null && record.epoch === epoch;
+    },
+    { timeoutMs: 3_000, label: `the formation record reached epoch ${epoch}` },
+  );
   return record!;
 }
 
@@ -110,9 +128,13 @@ async function refusalOf(options: ClusterBootstrapOptionsBuilder): Promise<unkno
 class GatedStore implements DurableStateStore {
   private readonly inner = new InMemoryDurableStateStore();
   private release: () => void = () => {};
-  private readonly gate = new Promise<void>((resolve) => { this.release = resolve; });
+  private readonly gate = new Promise<void>((resolve) => {
+    this.release = resolve;
+  });
 
-  open(): void { this.release(); }
+  open(): void {
+    this.release();
+  }
 
   async upsert<S>(persistenceId: string, expectedRevision: number, state: S): Promise<DurableStateRecord<S>> {
     await this.gate;
@@ -130,10 +152,9 @@ class GatedStore implements DurableStateStore {
 
 describe('actor-ts.cluster.bootstrap.allow-new-cluster is read (#1549)', () => {
   test('the key reads through, the shipped default is off', () => {
-    expectExactOptions(
-      readClusterBootstrapDiscoveryFromConfig(Config.parseString(`${ALLOW_KEY} = on`)),
-      { allowNewCluster: true },
-    );
+    expectExactOptions(readClusterBootstrapDiscoveryFromConfig(Config.parseString(`${ALLOW_KEY} = on`)), {
+      allowNewCluster: true,
+    });
     expect(Config.loadReference().getBoolean(ALLOW_KEY)).toBe(false);
     expect(DEFAULT_ALLOW_NEW_CLUSTER).toBe(false);
   });
@@ -144,7 +165,9 @@ describe('formation memory (#1549)', () => {
     const store = new GatedStore();
     const founder = await bootstrap(node('formation-founder', 58401, store).withDiscovery(NOBODY));
     const seen: ClusterEvent[] = [];
-    founder.cluster.subscribe((event) => { seen.push(event); });
+    founder.cluster.subscribe((event) => {
+      seen.push(event);
+    });
     store.open();
 
     const record = await awaitRecord(store, 'formation-founder', 1);
@@ -181,7 +204,7 @@ describe('formation memory (#1549)', () => {
     expect(await refusalOf(node('formation-explicit', 58403, store).withSeeds([]))).toBeInstanceOf(NewClusterRefusedError);
   });
 
-  test('a seed list naming only this node is nobody to join — the file\'s list included', async () => {
+  test("a seed list naming only this node is nobody to join — the file's list included", async () => {
     // Every node of a deployment often shares one seed list, and the first
     // node's entry names itself: that is not a peer to wait for.
     const store = new InMemoryDurableStateStore();
@@ -203,9 +226,11 @@ describe('formation memory (#1549)', () => {
     await first.system.terminate();
 
     const log = new RecordingLogger();
-    const again = await bootstrap(node('formation-allowed', 58404, store, log)
-      .withDiscovery(NOBODY)
-      .withConfig(Config.parseString(`${ALLOW_KEY} = on`)));
+    const again = await bootstrap(
+      node('formation-allowed', 58404, store, log)
+        .withDiscovery(NOBODY)
+        .withConfig(Config.parseString(`${ALLOW_KEY} = on`)),
+    );
     expect(again.formedNewCluster).toBe(true);
     expect((await awaitRecord(store, 'formation-allowed', 2)).epoch).toBe(2);
     expect(log.records.some((record) => record.level === 'warn' && record.message.includes(ALLOW_KEY))).toBe(true);
@@ -237,7 +262,13 @@ describe('formation memory (#1549)', () => {
     const founder = await bootstrap(node(name, 58408, new InMemoryDurableStateStore()).withDiscovery(NOBODY));
     const store = new InMemoryDurableStateStore();
     const memory = new FormationMemory(store, name);
-    await memory.rememberMembership({ previous: null, selfElected: false, selfAddress: 'x', formedBy: `${name}@${HOST}:58408`, now: 1 });
+    await memory.rememberMembership({
+      previous: null,
+      selfElected: false,
+      selfAddress: 'x',
+      formedBy: `${name}@${HOST}:58408`,
+      now: 1,
+    });
 
     const rejoined = await bootstrap(node(name, 58409, store).withSeeds([`${name}@${HOST}:58408`]));
     await awaitCondition(() => founder.cluster.upMembers().length === 2, { timeoutMs: 3_000, label: 'the former member joined' });

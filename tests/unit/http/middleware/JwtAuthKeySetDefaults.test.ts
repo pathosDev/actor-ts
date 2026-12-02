@@ -36,15 +36,18 @@ const START_MS = 1_800_000_000_000;
 const JWKS_URL = 'https://issuer.example/.well-known/jwks.json';
 
 const base64url = (bytes: Uint8Array): string =>
-  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 const jsonSegment = (value: unknown): string => base64url(encoder.encode(JSON.stringify(value)));
 
 // Generated once, at module scope: RSA generation is the slow part.
-const rsa = await subtle.generateKey(
+const rsa = (await subtle.generateKey(
   { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
   true,
   ['sign', 'verify'],
-) as CryptoKeyPair;
+)) as CryptoKeyPair;
 const { key_ops: _operations, ext: _extractable, ...publicJwk } = await subtle.exportKey('jwk', rsa.publicKey);
 const setEntries = [{ ...publicJwk, kid: 'rsa-1', alg: 'RS256', use: 'sig' }];
 
@@ -90,7 +93,14 @@ const keySetAuth = (clock: Clock, logger = new RecordingLogger()): Middleware =>
 
 /** The status a client sees: 200 when the handler was reached. */
 const statusOf = async (middleware: Middleware, token: string): Promise<number> => {
-  const request: HttpRequest = { method: 'GET', path: '/orders', headers: { authorization: `Bearer ${token}` }, query: {}, params: {}, body: null };
+  const request: HttpRequest = {
+    method: 'GET',
+    path: '/orders',
+    headers: { authorization: `Bearer ${token}` },
+    query: {},
+    params: {},
+    body: null,
+  };
   try {
     return (await middleware(request, async () => ({ status: 200 }))).status;
   } catch (error) {
@@ -138,11 +148,14 @@ describe('JwtAuth — the JWK-set defaults, held by what they do', () => {
     const started = new Promise<void>((resolve) => {
       fetchStarted = resolve;
     });
-    fakeFetch((init) => new Promise<Response>((_resolve, reject) => {
-      fetchStarted();
-      // Only the deadline ends this fetch: it answers nothing.
-      init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
-    }));
+    fakeFetch(
+      (init) =>
+        new Promise<Response>((_resolve, reject) => {
+          fetchStarted();
+          // Only the deadline ends this fetch: it answers nothing.
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')));
+        }),
+    );
     const armed: { readonly delayMs: number; readonly fire: () => void }[] = [];
     globalThis.setTimeout = ((handler: () => void, delayMs?: number) => {
       armed.push({ delayMs: delayMs ?? 0, fire: handler });

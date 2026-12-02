@@ -110,7 +110,10 @@ export class FailureDetector implements FailureDetectorLike {
    *   clock, which is what makes "this peer went quiet for a minute" writable
    *   as a test (#1424).
    */
-  constructor(options: FailureDetectorOptions = {}, private readonly clock: Clock = systemClock) {
+  constructor(
+    options: FailureDetectorOptions = {},
+    private readonly clock: Clock = systemClock,
+  ) {
     // Unset builder fields fall through to the built-in defaults.
     this.options = { ...defaultFailureDetectorOptions, ...(options as Partial<FailureDetectorOptionsType>) };
     new FailureDetectorOptionsValidator().validate(this.options);
@@ -151,7 +154,9 @@ export class FailureDetector implements FailureDetectorLike {
     return fromNullable(this.samples.get(peer.toString())?.lastSeen);
   }
 
-  get interval(): number { return this.options.heartbeatIntervalMs; }
+  get interval(): number {
+    return this.options.heartbeatIntervalMs;
+  }
 }
 
 /**
@@ -183,9 +188,16 @@ export function createFailureDetector(
 ): FailureDetectorLike {
   return match(implementation)
     .with('simple', () => new FailureDetector(failureDetector, clock))
-    .with('phi', () => new PhiAccrualFailureDetector({
-      ...stripUndefined(phiAccrual),
-      heartbeatIntervalMs: failureDetector.heartbeatIntervalMs,
-    }, clock))
+    .with(
+      'phi',
+      () =>
+        new PhiAccrualFailureDetector(
+          {
+            ...stripUndefined(phiAccrual),
+            heartbeatIntervalMs: failureDetector.heartbeatIntervalMs,
+          },
+          clock,
+        ),
+    )
     .exhaustive();
 }

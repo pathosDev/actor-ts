@@ -6,21 +6,19 @@
  *
  *   bun run examples/patterns/futures/retry-flaky-api.ts
  */
-import {
-  Actor,
-  ActorSystem,
-  Success,
-  Failure,
-  after,
-  pipeTo,
-  retry,
-} from '../../../src/index.js';
+import { Actor, ActorSystem, Success, Failure, after, pipeTo, retry } from '../../../src/index.js';
 
 class TransientError extends Error {
-  constructor(message: string) { super(message); this.name = 'TransientError'; }
+  constructor(message: string) {
+    super(message);
+    this.name = 'TransientError';
+  }
 }
 class FatalError extends Error {
-  constructor(message: string) { super(message); this.name = 'FatalError'; }
+  constructor(message: string) {
+    super(message);
+    this.name = 'FatalError';
+  }
 }
 
 let attempts = 0;

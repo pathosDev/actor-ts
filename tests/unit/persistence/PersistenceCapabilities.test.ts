@@ -99,20 +99,24 @@ const EVENTS_STAY_UNPROTECTED =
 const fakeCache = { get: async () => null, set: async () => {}, delete: async () => {} } as unknown as Cache;
 
 const fakeBackend: ObjectStorageBackend = {
-  async put() { return { etag: 'fixture' }; },
-  async get() { return none; },
+  async put() {
+    return { etag: 'fixture' };
+  },
+  async get() {
+    return none;
+  },
   async delete() {},
-  async list() { return []; },
+  async list() {
+    return [];
+  },
 };
 
 /* ---------------------------- the declarations --------------------------- */
 
 describe('persistenceOptionSupport declarations', () => {
   test('the object-storage pair and the SQL family act on all three fields', () => {
-    expect(new ObjectStorageSnapshotStore({ backend: fakeBackend }).persistenceOptionSupport)
-      .toEqual(ALL_SUPPORTED);
-    expect(new ObjectStorageDurableStateStore({ backend: fakeBackend }).persistenceOptionSupport)
-      .toEqual(ALL_SUPPORTED);
+    expect(new ObjectStorageSnapshotStore({ backend: fakeBackend }).persistenceOptionSupport).toEqual(ALL_SUPPORTED);
+    expect(new ObjectStorageDurableStateStore({ backend: fakeBackend }).persistenceOptionSupport).toEqual(ALL_SUPPORTED);
     // `PostgresSnapshotStore` stands in for the relational family, whose
     // declaration lives on `RelationalSnapshotStore`; the repo scan below
     // holds MariaDB, MSSQL, libSQL and D1 to the same inheritance.  It is
@@ -132,8 +136,7 @@ describe('persistenceOptionSupport declarations', () => {
     expect(new InMemorySnapshotStore().persistenceOptionSupport).toEqual(NONE_SUPPORTED);
     expect(new MongoSnapshotStore().persistenceOptionSupport).toEqual(NONE_SUPPORTED);
     expect(new DynamoDbSnapshotStore().persistenceOptionSupport).toEqual(NONE_SUPPORTED);
-    expect(new CassandraSnapshotStore(CassandraSnapshotStoreOptions.create()).persistenceOptionSupport)
-      .toEqual(NONE_SUPPORTED);
+    expect(new CassandraSnapshotStore(CassandraSnapshotStoreOptions.create()).persistenceOptionSupport).toEqual(NONE_SUPPORTED);
   });
 
   test('every other shipped durable-state store declares none of the three', () => {
@@ -154,9 +157,7 @@ describe('persistenceOptionSupport declarations', () => {
     const overPlaintext = new CachedSnapshotStore(new InMemorySnapshotStore(), cachedOptions);
     expect(overPlaintext.persistenceOptionSupport).toEqual(NONE_SUPPORTED);
 
-    const overObjectStorage = new CachedSnapshotStore(
-      new ObjectStorageSnapshotStore({ backend: fakeBackend }), cachedOptions,
-    );
+    const overObjectStorage = new CachedSnapshotStore(new ObjectStorageSnapshotStore({ backend: fakeBackend }), cachedOptions);
     expect(overObjectStorage.persistenceOptionSupport).toEqual(ALL_SUPPORTED);
 
     const undeclared = new CachedSnapshotStore(new UndeclaredSnapshotStore(), cachedOptions);
@@ -227,27 +228,25 @@ describe('persistenceOptionSupport — the repo half', () => {
     expect(
       storeFiles.length,
       'The store scan found almost nothing under src/persistence. Either the '
-      + 'directories moved or the class declarations no longer match the '
-      + '`implements`/`extends` patterns.',
+        + 'directories moved or the class declarations no longer match the '
+        + '`implements`/`extends` patterns.',
     ).toBeGreaterThan(20);
     expect(
       storeFiles.filter((file) => !file.inheritsDeclaringBase).length,
       'No store class implements a contract directly any more — every file '
-      + 'matched as a subclass of a declaring base. That inverts the scan\'s '
-      + 'assumptions; re-derive DECLARING_BASES.',
+        + "matched as a subclass of a declaring base. That inverts the scan's "
+        + 'assumptions; re-derive DECLARING_BASES.',
     ).toBeGreaterThan(5);
 
-    const undeclared = storeFiles
-      .filter((file) => !file.declares && !file.inheritsDeclaringBase)
-      .map((file) => file.path);
+    const undeclared = storeFiles.filter((file) => !file.declares && !file.inheritsDeclaringBase).map((file) => file.path);
     expect(
       undeclared,
       'These store classes neither declare `persistenceOptionSupport` nor '
-      + 'extend a base that declares it for the family. An undeclared store '
-      + 'is "unknown", so an actor that sets encryption() or integrity() '
-      + 'against it is NOT refused and its data is written unprotected — '
-      + 'fine for third-party code, silent rot for ours. Declare the triple '
-      + 'on the class (or its family base), truthfully (#960).',
+        + 'extend a base that declares it for the family. An undeclared store '
+        + 'is "unknown", so an actor that sets encryption() or integrity() '
+        + 'against it is NOT refused and its data is written unprotected — '
+        + 'fine for third-party code, silent rot for ours. Declare the triple '
+        + 'on the class (or its family base), truthfully (#960).',
     ).toEqual([]);
   });
 
@@ -286,17 +285,23 @@ describe('unhonouredPersistenceOptions', () => {
   });
 
   test('a store that acts on a field is not reported for it', () => {
-    expect(unhonouredPersistenceOptions(
-      { encryption: CLIENT_ENCRYPTION, integrity: HMAC_INTEGRITY, compression: GZIP_COMPRESSION },
-      ALL_SUPPORTED,
-    )).toEqual([]);
+    expect(
+      unhonouredPersistenceOptions(
+        { encryption: CLIENT_ENCRYPTION, integrity: HMAC_INTEGRITY, compression: GZIP_COMPRESSION },
+        ALL_SUPPORTED,
+      ),
+    ).toEqual([]);
   });
 
   test('every effective directive a store cannot honour is reported', () => {
-    expect(unhonouredPersistenceOptions(
-      { encryption: CLIENT_ENCRYPTION, integrity: HMAC_INTEGRITY, compression: GZIP_COMPRESSION },
-      NONE_SUPPORTED,
-    ).slice().sort()).toEqual(['compression', 'encryption', 'integrity']);
+    expect(
+      unhonouredPersistenceOptions(
+        { encryption: CLIENT_ENCRYPTION, integrity: HMAC_INTEGRITY, compression: GZIP_COMPRESSION },
+        NONE_SUPPORTED,
+      )
+        .slice()
+        .sort(),
+    ).toEqual(['compression', 'encryption', 'integrity']);
   });
 
   /**
@@ -306,10 +311,12 @@ describe('unhonouredPersistenceOptions', () => {
    * check nobody would expect.
    */
   test('a directive that asks for nothing is honoured by every store', () => {
-    expect(unhonouredPersistenceOptions(
-      { encryption: { mode: 'none' }, integrity: { mode: 'none' }, compression: { algorithm: 'none' } },
-      NONE_SUPPORTED,
-    )).toEqual([]);
+    expect(
+      unhonouredPersistenceOptions(
+        { encryption: { mode: 'none' }, integrity: { mode: 'none' }, compression: { algorithm: 'none' } },
+        NONE_SUPPORTED,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -336,9 +343,7 @@ describe('unsupportedPersistenceOptionMessage — what switching stores buys (#1
    * telling it about events would describe an actor it is not.
    */
   test('a durable-state refusal says nothing about a journal it does not have', () => {
-    const message = unsupportedPersistenceOptionMessage(
-      'durable-state-store', 'SqliteDurableStateStore', 'encryption',
-    );
+    const message = unsupportedPersistenceOptionMessage('durable-state-store', 'SqliteDurableStateStore', 'encryption');
     expect(message).toContain('does not implement encryption');
     expect(message).not.toContain('journal');
   });
@@ -362,13 +367,25 @@ class ProbeAccount extends PersistentActor<NoopCommand, NoopEvent, CountState> {
       readonly compression?: CompressionConfig;
     },
     private readonly started: { value: boolean } = { value: false },
-  ) { super(); }
+  ) {
+    super();
+  }
 
-  initialState(): CountState { return { count: 0 }; }
-  onEvent(state: CountState, _event: NoopEvent): CountState { return state; }
-  override compression(): CompressionConfig | undefined { return this.hooks.compression; }
-  override encryption(): EncryptionConfig | undefined { return this.hooks.encryption; }
-  override integrity(): IntegrityConfig | undefined { return this.hooks.integrity; }
+  initialState(): CountState {
+    return { count: 0 };
+  }
+  onEvent(state: CountState, _event: NoopEvent): CountState {
+    return state;
+  }
+  override compression(): CompressionConfig | undefined {
+    return this.hooks.compression;
+  }
+  override encryption(): EncryptionConfig | undefined {
+    return this.hooks.encryption;
+  }
+  override integrity(): IntegrityConfig | undefined {
+    return this.hooks.integrity;
+  }
 
   override async preStart(): Promise<void> {
     try {
@@ -380,7 +397,9 @@ class ProbeAccount extends PersistentActor<NoopCommand, NoopEvent, CountState> {
     this.started.value = true;
   }
 
-  async onCommand(_state: CountState, _command: NoopCommand): Promise<void> { /* unreached */ }
+  async onCommand(_state: CountState, _command: NoopCommand): Promise<void> {
+    /* unreached */
+  }
 }
 
 /** A durable-state store that records every read, so "never reached" is observable. */
@@ -397,7 +416,9 @@ class RecordingDurableStateStore implements DurableStateStore {
     return none;
   }
 
-  async delete(): Promise<void> { /* nothing stored */ }
+  async delete(): Promise<void> {
+    /* nothing stored */
+  }
 }
 
 /**
@@ -420,9 +441,13 @@ class UndeclaredSnapshotStore implements SnapshotStore {
     return fromNullable(this.saved.get(persistenceId) as Snapshot<S> | undefined);
   }
 
-  async loadBefore<S = unknown>(): Promise<Option<Snapshot<S>>> { return none; }
+  async loadBefore<S = unknown>(): Promise<Option<Snapshot<S>>> {
+    return none;
+  }
 
-  async delete(): Promise<void> { this.saved.clear(); }
+  async delete(): Promise<void> {
+    this.saved.clear();
+  }
 }
 
 function loggingSystem(name: string): { system: ActorSystem; log: RecordingLogger } {
@@ -546,10 +571,7 @@ describe('PersistentActor — an unhonourable request is refused at start', () =
     system.extension(PersistenceExtensionId).setSnapshotStore(new InMemorySnapshotStore());
     const caught: Error[] = [];
     const started = { value: false };
-    system.spawn(
-      () => new ProbeAccount(caught, { encryption: { mode: 'none' }, integrity: { mode: 'none' } }, started),
-      'probe',
-    );
+    system.spawn(() => new ProbeAccount(caught, { encryption: { mode: 'none' }, integrity: { mode: 'none' } }, started), 'probe');
     await awaitCondition(() => started.value, { label: 'the opt-out actor started' });
     await system.terminate();
     expect(caught).toEqual([]);
@@ -566,9 +588,13 @@ class ProbeSetting extends DurableStateActor<SetCommand, SettingState> {
     options: ConstructorParameters<typeof DurableStateActor<SetCommand, SettingState>>[0],
     private readonly caught: Error[],
     private readonly _encryption?: EncryptionConfig,
-  ) { super(options); }
+  ) {
+    super(options);
+  }
 
-  protected override encryption(): EncryptionConfig | undefined { return this._encryption; }
+  protected override encryption(): EncryptionConfig | undefined {
+    return this._encryption;
+  }
 
   override async preStart(): Promise<void> {
     try {
@@ -579,7 +605,9 @@ class ProbeSetting extends DurableStateActor<SetCommand, SettingState> {
     }
   }
 
-  override async onCommand(command: SetCommand): Promise<void> { await this.persist({ value: command.value }); }
+  override async onCommand(command: SetCommand): Promise<void> {
+    await this.persist({ value: command.value });
+  }
 }
 
 describe('DurableStateActor — the refusal precedes the load, not just the write', () => {
@@ -608,7 +636,7 @@ describe('DurableStateActor — the refusal precedes the load, not just the writ
     expect(
       store.loads,
       'The refusal must land before preStart reads. A load that happened here '
-      + 'returned a plaintext record to an actor that asked for ciphertext.',
+        + 'returned a plaintext record to an actor that asked for ciphertext.',
     ).toEqual([]);
   });
 

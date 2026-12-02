@@ -99,9 +99,7 @@ describe('a system whose actor-ts.logger.level is an Object.prototype member', (
   test('with a sink, the system starts and the sink receives records from info up', async () => {
     const sink = new RecordingSink();
     const config = Config.parseString('actor-ts.logger.level = "__proto__"');
-    const systemOptions = ActorSystemOptions.create()
-      .withLogSinks([sink])
-      .withConfig(config);
+    const systemOptions = ActorSystemOptions.create().withLogSinks([sink]).withConfig(config);
     const system = ActorSystem.create('object-prototype-level-sink', systemOptions);
     try {
       expect(system.log.level).toBe(LogLevel.Info);

@@ -71,10 +71,7 @@ const foldedBarrels = barrels.filter((name) => !publishedSubpaths.has(name));
  * `.ts` file, which needs no extension rewriting and no import assertion.
  */
 const barrelNamespace = async (...segments: string[]): Promise<Record<string, unknown>> =>
-  (await import(pathToFileURL(join(sourceRoot, ...segments, 'index.ts')).href)) as Record<
-    string,
-    unknown
-  >;
+  (await import(pathToFileURL(join(sourceRoot, ...segments, 'index.ts')).href)) as Record<string, unknown>;
 
 const rootNamespace = await barrelNamespace();
 const foldedNamespaces = new Map<string, Record<string, unknown>>();
@@ -91,18 +88,13 @@ const utilDirectory = join(sourceRoot, 'util');
 const utilModuleExports = new Set<string>();
 for (const file of readdirSync(utilDirectory)) {
   if (!file.endsWith('.ts') || file === 'index.ts') continue;
-  const namespace = (await import(pathToFileURL(join(utilDirectory, file)).href)) as Record<
-    string,
-    unknown
-  >;
+  const namespace = (await import(pathToFileURL(join(utilDirectory, file)).href)) as Record<string, unknown>;
   for (const key of Object.keys(namespace)) utilModuleExports.add(key);
 }
 
 describe('the exports map and the barrels under src/ agree (#1403)', () => {
   test('every published subpath points at a barrel that exists', () => {
-    const dangling = [...publishedSubpaths].filter(
-      (subpath) => !existsSync(join(sourceRoot, subpath, 'index.ts')),
-    );
+    const dangling = [...publishedSubpaths].filter((subpath) => !existsSync(join(sourceRoot, subpath, 'index.ts')));
     expect(dangling).toEqual([]);
   });
 
@@ -119,15 +111,7 @@ describe('the exports map and the barrels under src/ agree (#1403)', () => {
     // and the ref `spawn` hands back — met while configuring the system, so
     // the root barrel is the door; the threads underneath stay on the
     // published `worker` subpath.
-    expect(foldedBarrels).toEqual([
-      'config',
-      'deadletters',
-      'diagnostics',
-      'mailbox',
-      'parallelism',
-      'pattern',
-      'typed',
-    ]);
+    expect(foldedBarrels).toEqual(['config', 'deadletters', 'diagnostics', 'mailbox', 'parallelism', 'pattern', 'typed']);
   });
 
   test('util is published rather than folded (#1404)', () => {
@@ -154,9 +138,7 @@ describe('a folded barrel emits nothing the root barrel drops (#1403)', () => {
       // the root gets them too, so identity holds and a divergence here means
       // one of the two doors leads somewhere else.
       const namespace = foldedNamespaces.get(name)!;
-      const divergent = Object.keys(namespace).filter(
-        (key) => key in rootNamespace && namespace[key] !== rootNamespace[key],
-      );
+      const divergent = Object.keys(namespace).filter((key) => key in rootNamespace && namespace[key] !== rootNamespace[key]);
       expect(divergent).toEqual([]);
     });
   }
@@ -212,10 +194,7 @@ const cacheDirectory = join(sourceRoot, 'cache');
 const cacheConfigSeams = new Map<string, ReadonlyMap<string, unknown>>();
 for (const file of readdirSync(cacheDirectory)) {
   if (!file.endsWith('.ts') || file === 'index.ts') continue;
-  const namespace = (await import(pathToFileURL(join(cacheDirectory, file)).href)) as Record<
-    string,
-    unknown
-  >;
+  const namespace = (await import(pathToFileURL(join(cacheDirectory, file)).href)) as Record<string, unknown>;
   const seams = Object.entries(namespace).filter(([key]) => /^read\w+FromConfig$|\w+KeysUnder$/.test(key));
   if (seams.length > 0) cacheConfigSeams.set(file, new Map(seams));
 }
@@ -229,9 +208,7 @@ describe('the cache subpath carries every backend’s config reader', () => {
     // check.
     const barrel = await barrelNamespace('cache');
     const missing = [...cacheConfigSeams].flatMap(([file, seams]) =>
-      [...seams]
-        .filter(([name, value]) => barrel[name] !== value)
-        .map(([name]) => `${file}: ${name}`),
+      [...seams].filter(([name, value]) => barrel[name] !== value).map(([name]) => `${file}: ${name}`),
     );
     expect(missing).toEqual([]);
   });
@@ -294,9 +271,7 @@ describe('the four names the folded barrels dropped (#1403)', () => {
     const validator = new CircuitBreakerOptionsValidator();
     expect(() => validator.validate({ maxFailures: 3, resetTimeoutMs: 1_000 })).not.toThrow();
     expect(() => validator.validate({ resetTimeoutMs: 1_000 })).toThrow(OptionsError);
-    expect(() => validator.validate({ maxFailures: 0, resetTimeoutMs: 1_000 })).toThrow(
-      OptionsError,
-    );
+    expect(() => validator.validate({ maxFailures: 0, resetTimeoutMs: 1_000 })).toThrow(OptionsError);
   });
 });
 
@@ -384,9 +359,7 @@ for (const { modulePath } of internalModules) {
  * `name`, `host` and `port`.
  */
 const isModuleNamespace = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' &&
-  value !== null &&
-  (value as Record<symbol, unknown>)[Symbol.toStringTag] === 'Module';
+  typeof value === 'object' && value !== null && (value as Record<symbol, unknown>)[Symbol.toStringTag] === 'Module';
 
 /** A binding a door hands out, and the property path it is reached by. */
 type EmittedBinding = {
@@ -423,9 +396,7 @@ const emittedBindings = (
   const chain = [...ancestors, namespace];
   return Object.entries(namespace).flatMap(([name, value]) => {
     const here: EmittedBinding = { name, path: `${prefix}${name}`, value };
-    return isModuleNamespace(value)
-      ? [here, ...emittedBindings(value, `${here.path}.`, chain)]
-      : [here];
+    return isModuleNamespace(value) ? [here, ...emittedBindings(value, `${here.path}.`, chain)] : [here];
   });
 };
 
@@ -473,13 +444,8 @@ const doorBindings = new Map<string, readonly EmittedBinding[]>(
  * refuses the mention every wrapper starts with — a seam's name in code
  * outside its own module, or the seam's module imported as a namespace.
  */
-const doorsReaching = (
-  doors: ReadonlyMap<string, readonly EmittedBinding[]>,
-  name: string,
-  binding: unknown,
-): string[] => {
-  const hasReferenceIdentity =
-    typeof binding === 'function' || (typeof binding === 'object' && binding !== null);
+const doorsReaching = (doors: ReadonlyMap<string, readonly EmittedBinding[]>, name: string, binding: unknown): string[] => {
+  const hasReferenceIdentity = typeof binding === 'function' || (typeof binding === 'object' && binding !== null);
   const reaches = (emitted: EmittedBinding): boolean =>
     emitted.name === name || (hasReferenceIdentity && emitted.value === binding);
   return [...doors.entries()].flatMap(([door, bindings]) => {
@@ -489,8 +455,7 @@ const doorsReaching = (
   });
 };
 
-const doorsEmitting = (name: string, binding: unknown): string[] =>
-  doorsReaching(doorBindings, name, binding);
+const doorsEmitting = (name: string, binding: unknown): string[] => doorsReaching(doorBindings, name, binding);
 
 /**
  * A declaration whose name follows the seam convention, anywhere under `src/`.
@@ -503,8 +468,7 @@ const doorsEmitting = (name: string, binding: unknown): string[] =>
  * them exist.  That split is also what makes the pattern safe to loosen — a
  * false positive costs an import, not a failure.
  */
-const seamDeclaration =
-  /\bexport\s+(?:async\s+)?(?:function|const|let|var)\s+((?:set|reset|force|_reset)[A-Za-z0-9_]*)/g;
+const seamDeclaration = /\bexport\s+(?:async\s+)?(?:function|const|let|var)\s+((?:set|reset|force|_reset)[A-Za-z0-9_]*)/g;
 
 /**
  * The same convention without the declaration around it, and without `g` —
@@ -554,9 +518,7 @@ for (const file of sourceFilesUnder(sourceRoot)) {
 }
 
 const reachableSeams = seams
-  .flatMap(({ relative, name, binding }) =>
-    doorsEmitting(name, binding).map((door) => `${relative}#${name} via ${door}`),
-  )
+  .flatMap(({ relative, name, binding }) => doorsEmitting(name, binding).map((door) => `${relative}#${name} via ${door}`))
   .sort();
 
 describe('the internal seams no barrel publishes stay unreachable (#1507)', () => {
@@ -589,9 +551,7 @@ describe('the internal seams no barrel publishes stay unreachable (#1507)', () =
     test(`no door reaches anything src/${relative} exports`, () => {
       const namespace = internalNamespaces.get(relative)!;
       const reachable = Object.keys(namespace)
-        .flatMap((name) =>
-          doorsEmitting(name, namespace[name]).map((door) => `${name} via ${door}`),
-        )
+        .flatMap((name) => doorsEmitting(name, namespace[name]).map((door) => `${name} via ${door}`))
         .sort();
       expect(reachable).toEqual([]);
     });
@@ -658,9 +618,7 @@ describe('the internal seams no barrel publishes stay unreachable (#1507)', () =
       // it.  A walk that reported one of them would leave the blast radius
       // exactly as under-read as the prose it replaces.
       const namespace = internalNamespaces.get('persistence/object-storage/Compression.ts')!;
-      const unreached = Object.keys(namespace).filter(
-        (name) => doorsReaching(fixtureDoors, name, namespace[name]).length === 0,
-      );
+      const unreached = Object.keys(namespace).filter((name) => doorsReaching(fixtureDoors, name, namespace[name]).length === 0);
       expect(unreached).toEqual([]);
     });
 
@@ -703,9 +661,7 @@ describe('the internal seams no barrel publishes stay unreachable (#1507)', () =
     test('the other pinned module is reached the same way', () => {
       // One module being caught would be an accident about Compression.ts.
       const namespace = internalNamespaces.get('runtime/Detect.ts')!;
-      const unreached = Object.keys(namespace).filter(
-        (name) => doorsReaching(fixtureDoors, name, namespace[name]).length === 0,
-      );
+      const unreached = Object.keys(namespace).filter((name) => doorsReaching(fixtureDoors, name, namespace[name]).length === 0);
       expect(unreached).toEqual([]);
     });
 
@@ -715,12 +671,8 @@ describe('the internal seams no barrel publishes stay unreachable (#1507)', () =
       // termination rule never returns, and the guard's silent failure would
       // have moved rather than closed.
       expect(isModuleNamespace(namespaceDoorFixture.self)).toBe(true);
-      expect(namespaceDoorFixture.self.self.self.compression).toBe(
-        namespaceDoorFixture.compression,
-      );
-      const paths = emittedBindings(namespaceDoorFixture as Record<string, unknown>).map(
-        (emitted) => emitted.path,
-      );
+      expect(namespaceDoorFixture.self.self.self.compression).toBe(namespaceDoorFixture.compression);
+      const paths = emittedBindings(namespaceDoorFixture as Record<string, unknown>).map((emitted) => emitted.path);
       expect(paths.filter((path) => path.startsWith('self.self.'))).toEqual([]);
     });
 
@@ -781,9 +733,7 @@ describe('the internal seams no barrel publishes stay unreachable (#1507)', () =
       // fails on the names rather than on a count.
       const found = new Set(seams.map((seam) => `${seam.relative}#${seam.name}`));
       const pinnedSeams = internalModules.flatMap(({ modulePath, valueExports }) =>
-        valueExports
-          .filter((name) => seamNameConvention.test(name))
-          .map((name) => `${modulePath.join('/')}#${name}`),
+        valueExports.filter((name) => seamNameConvention.test(name)).map((name) => `${modulePath.join('/')}#${name}`),
       );
       expect(pinnedSeams.length).toBeGreaterThan(0);
       expect(pinnedSeams.filter((seam) => !found.has(seam))).toEqual([]);
@@ -810,9 +760,7 @@ describe('the internal seams no barrel publishes stay unreachable (#1507)', () =
       const module = (await import(
         pathToFileURL(join(sourceRoot, 'persistence', 'journals', 'DynamoDbClient.ts')).href
       )) as Record<string, unknown>;
-      const published = Object.keys(module).filter(
-        (name) => doorsEmitting(name, module[name]).length > 0,
-      );
+      const published = Object.keys(module).filter((name) => doorsEmitting(name, module[name]).length > 0);
       expect(published.length).toBeGreaterThan(0);
       expect(published).not.toContain('resetDynamoDbSdkCache');
     });
@@ -844,10 +792,11 @@ describe('the internal seams no barrel publishes stay unreachable (#1507)', () =
         'resetIndentedThing',
         'setSomethingNobodyDeclared',
       ]);
-      expect(seamsIn(fileText, namespace, 'probe.ts').map((seam) => seam.name).sort()).toEqual([
-        'resetDeclaredThing',
-        'resetIndentedThing',
-      ]);
+      expect(
+        seamsIn(fileText, namespace, 'probe.ts')
+          .map((seam) => seam.name)
+          .sort(),
+      ).toEqual(['resetDeclaredThing', 'resetIndentedThing']);
     });
 
     test('a CRLF checkout is scanned like any other', () => {

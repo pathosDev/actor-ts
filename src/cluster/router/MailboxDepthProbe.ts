@@ -81,11 +81,7 @@ export class MailboxDepthProbe {
     // one call is the whole of the routee-side setup.
     this.releaseAgent = ClusterMailboxDepthAgent.serve(this.cluster, this.routeePath);
     this.refreshNow();
-    this.timer = this.cluster.system.scheduler.scheduleAtFixedRateFunction(
-      refreshMs,
-      refreshMs,
-      () => this.refreshNow(),
-    );
+    this.timer = this.cluster.system.scheduler.scheduleAtFixedRateFunction(refreshMs, refreshMs, () => this.refreshNow());
   }
 
   /** Stop refreshing and drop the cache. */

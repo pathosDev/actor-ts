@@ -31,11 +31,7 @@ import { ParallelMultiNodeSpec } from '../../../src/testkit/ParallelMultiNodeSpe
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import type { MemberSnapshot } from '../../../src/testkit/internal/ParallelMultiNodeBootstrap.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
-import {
-  autoHandshake,
-  type FakeWorker,
-  FakeWorkerBackend,
-} from '../worker/__fixtures__/InMemoryWorkerThread.js';
+import { autoHandshake, type FakeWorker, FakeWorkerBackend } from '../worker/__fixtures__/InMemoryWorkerThread.js';
 
 // Runs in CI.  The quarantine this file carried (`ACTOR_TS_SKIP_FLAKY_MNS=1`,
 // #538) rested on the claim that Bun cannot respawn functional worker threads
@@ -73,18 +69,24 @@ describe('ParallelMultiNodeSpec — construction', () => {
       new URL('file:///srv/app/'),
     ]) {
       let caught: unknown;
-      try { new ParallelMultiNodeSpec({ roles: ['a'], bootstrapModule }); }
-      catch (error) { caught = error; }
+      try {
+        new ParallelMultiNodeSpec({ roles: ['a'], bootstrapModule });
+      } catch (error) {
+        caught = error;
+      }
       expect(caught, `${bootstrapModule.href} was accepted`).toBeInstanceOf(OptionsError);
       expect((caught as OptionsError).field).toBe('bootstrapModule');
     }
   });
 
   test('takes an import.meta.url-relative bootstrap, and none at all', () => {
-    expect(() => new ParallelMultiNodeSpec({
-      roles: ['a'],
-      bootstrapModule: new URL('./internal/ParallelMultiNodeBootstrap.js', import.meta.url),
-    })).not.toThrow();
+    expect(
+      () =>
+        new ParallelMultiNodeSpec({
+          roles: ['a'],
+          bootstrapModule: new URL('./internal/ParallelMultiNodeBootstrap.js', import.meta.url),
+        }),
+    ).not.toThrow();
     // Unset is the ordinary case and keeps the bundled bootstrap: every check
     // helper is a no-op on `undefined`, and so is this one.
     expect(() => new ParallelMultiNodeSpec({ roles: ['a'] })).not.toThrow();
@@ -110,7 +112,11 @@ function specWithFakeWorkers(roles: ReadonlyArray<string>): {
   readonly spec: ParallelMultiNodeSpec;
   readonly workerFor: (role: string) => FakeWorker;
 } {
-  const backend = new FakeWorkerBackend({ onSpawn: (worker) => { autoHandshake(worker); } });
+  const backend = new FakeWorkerBackend({
+    onSpawn: (worker) => {
+      autoHandshake(worker);
+    },
+  });
   const spec = new ParallelMultiNodeSpec({ roles: [...roles], backend });
   const workerFor = (role: string): FakeWorker => {
     // `spawnRole` names each worker after its role; matching on the name rather
@@ -124,12 +130,10 @@ function specWithFakeWorkers(roles: ReadonlyArray<string>): {
 
 /** The `reqId` the harness stamped on the last control frame it posted to `worker`. */
 function lastControlRequestId(worker: FakeWorker): number {
-  const controlFrames = worker.posted.filter(
-    (frame): frame is { kind: string; reqId: number } => {
-      const kind = (frame as { kind?: unknown } | null | undefined)?.kind;
-      return typeof kind === 'string' && kind.startsWith('mns-test.');
-    },
-  );
+  const controlFrames = worker.posted.filter((frame): frame is { kind: string; reqId: number } => {
+    const kind = (frame as { kind?: unknown } | null | undefined)?.kind;
+    return typeof kind === 'string' && kind.startsWith('mns-test.');
+  });
   const last = controlFrames.at(-1);
   if (last === undefined) throw new Error('the harness posted no control frame to this worker');
   return last.reqId;
@@ -143,7 +147,9 @@ function lastControlRequestId(worker: FakeWorker): number {
 function captureWarnings(body: () => void): ReadonlyArray<string> {
   const warnings: string[] = [];
   const originalWarn = console.warn;
-  console.warn = (...args: unknown[]): void => { warnings.push(args.map((a) => String(a)).join(' ')); };
+  console.warn = (...args: unknown[]): void => {
+    warnings.push(args.map((a) => String(a)).join(' '));
+  };
   try {
     body();
     return warnings;
@@ -156,7 +162,9 @@ function captureWarnings(body: () => void): ReadonlyArray<string> {
 async function captureWarningsWhile(body: () => Promise<void>): Promise<ReadonlyArray<string>> {
   const warnings: string[] = [];
   const originalWarn = console.warn;
-  console.warn = (...args: unknown[]): void => { warnings.push(args.map((a) => String(a)).join(' ')); };
+  console.warn = (...args: unknown[]): void => {
+    warnings.push(args.map((a) => String(a)).join(' '));
+  };
   try {
     await body();
     return warnings;
@@ -183,9 +191,11 @@ function misdirectedFrameWarning(report: {
   readonly awaitedKind: string;
   readonly awaitedFromRole: string;
 }): string {
-  return `ParallelMultiNodeSpec: dropped control frame '${report.arrivedKind}' `
+  return (
+    `ParallelMultiNodeSpec: dropped control frame '${report.arrivedKind}' `
     + `from role '${report.arrivedFromRole}' (reqId ${report.requestId}) — that reqId `
-    + `belongs to a '${report.awaitedKind}' awaited from role '${report.awaitedFromRole}'`;
+    + `belongs to a '${report.awaitedKind}' awaited from role '${report.awaitedFromRole}'`
+  );
 }
 
 /**
@@ -200,7 +210,14 @@ function misdirectedFrameWarning(report: {
  */
 async function hasSettled(promise: Promise<unknown>): Promise<boolean> {
   let done = false;
-  void promise.then(() => { done = true; }, () => { done = true; });
+  void promise.then(
+    () => {
+      done = true;
+    },
+    () => {
+      done = true;
+    },
+  );
   for (let turn = 0; turn < 10; turn++) await Promise.resolve();
   return done;
 }
@@ -211,9 +228,7 @@ const MEMBERS_OF_A: MemberSnapshot[] = [
 ];
 
 /** Deliberately a different view, so a reply from the wrong role is visible. */
-const MEMBERS_OF_B: MemberSnapshot[] = [
-  { address: '127.0.0.1:30501', status: 'up', roles: ['b'] },
-];
+const MEMBERS_OF_B: MemberSnapshot[] = [{ address: '127.0.0.1:30501', status: 'up', roles: ['b'] }];
 
 describe('ParallelMultiNodeSpec — control-RPC correlation', () => {
   test('a frame from another role does not settle the pending RPC', async () => {
@@ -227,7 +242,9 @@ describe('ParallelMultiNodeSpec — control-RPC correlation', () => {
       // custom bootstrap or a scenario posting raw frames can produce.
       const warnings = captureWarnings(() => {
         workerFor('b').deliverMessage({
-          kind: 'mns-test.run-command-response', reqId: requestId, result: 'stray',
+          kind: 'mns-test.run-command-response',
+          reqId: requestId,
+          result: 'stray',
         });
       });
       expect(await hasSettled(membersPromise)).toBe(false);
@@ -235,18 +252,22 @@ describe('ParallelMultiNodeSpec — control-RPC correlation', () => {
       // The genuine reply, from the role that was actually asked, still lands:
       // the stray must be dropped WITHOUT consuming the pending entry.
       workerFor('a').deliverMessage({
-        kind: 'mns-test.query-members-response', reqId: requestId, members: MEMBERS_OF_A,
+        kind: 'mns-test.query-members-response',
+        reqId: requestId,
+        members: MEMBERS_OF_A,
       });
 
       expect(await hasSettled(membersPromise)).toBe(true);
       expect(await membersPromise).toEqual(MEMBERS_OF_A);
-      expect(warnings).toEqual([misdirectedFrameWarning({
-        arrivedKind: 'mns-test.run-command-response',
-        arrivedFromRole: 'b',
-        requestId,
-        awaitedKind: 'mns-test.query-members-response',
-        awaitedFromRole: 'a',
-      })]);
+      expect(warnings).toEqual([
+        misdirectedFrameWarning({
+          arrivedKind: 'mns-test.run-command-response',
+          arrivedFromRole: 'b',
+          requestId,
+          awaitedKind: 'mns-test.query-members-response',
+          awaitedFromRole: 'a',
+        }),
+      ]);
     } finally {
       await spec.stop();
     }
@@ -264,24 +285,30 @@ describe('ParallelMultiNodeSpec — control-RPC correlation', () => {
       // perfectly well-formed answer to a question role 'a' was asked.
       const warnings = captureWarnings(() => {
         workerFor('b').deliverMessage({
-          kind: 'mns-test.query-members-response', reqId: requestId, members: MEMBERS_OF_B,
+          kind: 'mns-test.query-members-response',
+          reqId: requestId,
+          members: MEMBERS_OF_B,
         });
       });
       expect(await hasSettled(membersPromise)).toBe(false);
 
       workerFor('a').deliverMessage({
-        kind: 'mns-test.query-members-response', reqId: requestId, members: MEMBERS_OF_A,
+        kind: 'mns-test.query-members-response',
+        reqId: requestId,
+        members: MEMBERS_OF_A,
       });
 
       expect(await hasSettled(membersPromise)).toBe(true);
       expect(await membersPromise).toEqual(MEMBERS_OF_A);
-      expect(warnings).toEqual([misdirectedFrameWarning({
-        arrivedKind: 'mns-test.query-members-response',
-        arrivedFromRole: 'b',
-        requestId,
-        awaitedKind: 'mns-test.query-members-response',
-        awaitedFromRole: 'a',
-      })]);
+      expect(warnings).toEqual([
+        misdirectedFrameWarning({
+          arrivedKind: 'mns-test.query-members-response',
+          arrivedFromRole: 'b',
+          requestId,
+          awaitedKind: 'mns-test.query-members-response',
+          awaitedFromRole: 'a',
+        }),
+      ]);
     } finally {
       await spec.stop();
     }
@@ -298,24 +325,30 @@ describe('ParallelMultiNodeSpec — control-RPC correlation', () => {
       // one role is as mis-correlated as a reply from another.
       const warnings = captureWarnings(() => {
         workerFor('a').deliverMessage({
-          kind: 'mns-test.run-command-response', reqId: requestId, result: 'stray',
+          kind: 'mns-test.run-command-response',
+          reqId: requestId,
+          result: 'stray',
         });
       });
       expect(await hasSettled(membersPromise)).toBe(false);
 
       workerFor('a').deliverMessage({
-        kind: 'mns-test.query-members-response', reqId: requestId, members: MEMBERS_OF_A,
+        kind: 'mns-test.query-members-response',
+        reqId: requestId,
+        members: MEMBERS_OF_A,
       });
 
       expect(await hasSettled(membersPromise)).toBe(true);
       expect(await membersPromise).toEqual(MEMBERS_OF_A);
-      expect(warnings).toEqual([misdirectedFrameWarning({
-        arrivedKind: 'mns-test.run-command-response',
-        arrivedFromRole: 'a',
-        requestId,
-        awaitedKind: 'mns-test.query-members-response',
-        awaitedFromRole: 'a',
-      })]);
+      expect(warnings).toEqual([
+        misdirectedFrameWarning({
+          arrivedKind: 'mns-test.run-command-response',
+          arrivedFromRole: 'a',
+          requestId,
+          awaitedKind: 'mns-test.query-members-response',
+          awaitedFromRole: 'a',
+        }),
+      ]);
     } finally {
       await spec.stop();
     }
@@ -330,7 +363,9 @@ describe('ParallelMultiNodeSpec — control-RPC correlation', () => {
 
       const warnings = captureWarnings(() => {
         workerFor('b').deliverMessage({
-          kind: 'mns-test.query-leader-response', reqId: requestId, leader: '127.0.0.1:30500',
+          kind: 'mns-test.query-leader-response',
+          reqId: requestId,
+          leader: '127.0.0.1:30500',
         });
       });
 
@@ -356,10 +391,14 @@ describe('ParallelMultiNodeSpec — control-RPC correlation', () => {
 
       // Answered out of order, so nothing here depends on the counter's values.
       workerFor('b').deliverMessage({
-        kind: 'mns-test.query-leader-response', reqId: leaderRequestId, leader: null,
+        kind: 'mns-test.query-leader-response',
+        reqId: leaderRequestId,
+        leader: null,
       });
       workerFor('a').deliverMessage({
-        kind: 'mns-test.query-members-response', reqId: membersRequestId, members: MEMBERS_OF_A,
+        kind: 'mns-test.query-members-response',
+        reqId: membersRequestId,
+        members: MEMBERS_OF_A,
       });
 
       expect(await hasSettled(leaderPromise)).toBe(true);
@@ -408,10 +447,14 @@ describe('ParallelMultiNodeSpec — control-RPC correlation', () => {
         const frame = (value ?? undefined) as { kind?: string; reqId?: number } | undefined;
         if (frame?.kind !== 'mns-test.query-members' || frame.reqId === undefined) return;
         workerB.deliverMessage({
-          kind: 'mns-test.query-members-response', reqId: frame.reqId, members: MEMBERS_OF_B,
+          kind: 'mns-test.query-members-response',
+          reqId: frame.reqId,
+          members: MEMBERS_OF_B,
         });
         workerA.deliverMessage({
-          kind: 'mns-test.query-members-response', reqId: frame.reqId, members: MEMBERS_OF_A,
+          kind: 'mns-test.query-members-response',
+          reqId: frame.reqId,
+          members: MEMBERS_OF_A,
         });
       };
 
@@ -473,8 +516,8 @@ const CONTROL_FRAME_KINDS = [
 ] as const;
 
 /** Where the `parallel-multi-node` page lives, per language. */
-const DOCUMENTATION_PAGES = ['testing', join('de', 'testing')].map(
-  (language) => join('docs', 'src', 'content', 'docs', language, 'parallel-multi-node.mdx'),
+const DOCUMENTATION_PAGES = ['testing', join('de', 'testing')].map((language) =>
+  join('docs', 'src', 'content', 'docs', language, 'parallel-multi-node.mdx'),
 );
 
 describe('ParallelMultiNodeSpec — the copies of the control vocabulary', () => {
@@ -493,8 +536,9 @@ describe('ParallelMultiNodeSpec — the copies of the control vocabulary', () =>
     // so the pairing is not a convention the two files happen to share — it is
     // arithmetic the harness performs on a string.
     const requests = CONTROL_FRAME_KINDS.filter((kind) => !kind.endsWith('-response'));
-    expect(requests.map((kind) => `${kind}-response`).sort())
-      .toEqual(CONTROL_FRAME_KINDS.filter((kind) => kind.endsWith('-response')));
+    expect(requests.map((kind) => `${kind}-response`).sort()).toEqual(
+      CONTROL_FRAME_KINDS.filter((kind) => kind.endsWith('-response')),
+    );
   });
 });
 
@@ -554,9 +598,7 @@ describe('ParallelMultiNodeSpec — handshake', () => {
 
       const worker = backend.spawned.find((candidate) => candidate.name === 'parallel-mns-a');
       expect(worker).toBeDefined();
-      const inits = worker!.posted.filter(
-        (frame) => (frame as { kind?: string } | null | undefined)?.kind === 'worker-init',
-      );
+      const inits = worker!.posted.filter((frame) => (frame as { kind?: string } | null | undefined)?.kind === 'worker-init');
       expect(inits).toHaveLength(1);
     } finally {
       await spec.stop();
@@ -583,8 +625,11 @@ describe('ParallelMultiNodeSpec — handshake', () => {
           greeted = true;
           // Caught so the unguarded shape is observable rather than fatal.
           queueMicrotask(() => {
-            try { worker.deliverMessage({ kind: 'worker-hello' }); }
-            catch (error) { escaped = error; }
+            try {
+              worker.deliverMessage({ kind: 'worker-hello' });
+            } catch (error) {
+              escaped = error;
+            }
           });
         };
       },
@@ -600,11 +645,16 @@ describe('ParallelMultiNodeSpec — handshake', () => {
     // bun's per-test cap, so the assertion below would be replaced by the one
     // message that names nothing.
     const outcome = await Promise.race([
-      spec.start().then(() => 'started' as const, (error: unknown) => error),
+      spec.start().then(
+        () => 'started' as const,
+        (error: unknown) => error,
+      ),
       // The elapsed time IS the assertion here: what the guard prevents is a
       // `start()` that never settles, and nothing about a promise that is
       // simply pending can be polled for.
-      new Promise<'still waiting'>((resolve) => { setTimeout(() => resolve('still waiting'), 500); }),
+      new Promise<'still waiting'>((resolve) => {
+        setTimeout(() => resolve('still waiting'), 500);
+      }),
     ]);
 
     try {
@@ -624,9 +674,9 @@ describe('ParallelMultiNodeSpec — handshake', () => {
 function initDataPostedTo(backend: FakeWorkerBackend, role: string): Record<string, unknown> {
   const worker = backend.spawned.find((candidate) => candidate.name === `parallel-mns-${role}`);
   if (!worker) throw new Error(`no worker was spawned for role '${role}'`);
-  const init = worker.posted.find(
-    (frame) => (frame as { kind?: string } | null | undefined)?.kind === 'worker-init',
-  ) as { data?: Record<string, unknown> } | undefined;
+  const init = worker.posted.find((frame) => (frame as { kind?: string } | null | undefined)?.kind === 'worker-init') as
+    | { data?: Record<string, unknown> }
+    | undefined;
   if (init?.data === undefined) throw new Error(`role '${role}' was posted no init data`);
   return init.data;
 }
@@ -637,7 +687,11 @@ describe('ParallelMultiNodeSpec — failureDetectorAutoDown reaches every role (
   // that a worker applies it — is the crash case under `failure simulation`,
   // which runs real workers.
   test('every role is told the switch', async () => {
-    const backend = new FakeWorkerBackend({ onSpawn: (worker) => { autoHandshake(worker); } });
+    const backend = new FakeWorkerBackend({
+      onSpawn: (worker) => {
+        autoHandshake(worker);
+      },
+    });
     const spec = new ParallelMultiNodeSpec({
       roles: ['a', 'b', 'c'],
       failureDetectorAutoDown: true,
@@ -654,7 +708,11 @@ describe('ParallelMultiNodeSpec — failureDetectorAutoDown reaches every role (
   });
 
   test('unset, no role is told anything — the worker keeps the shipped default', async () => {
-    const backend = new FakeWorkerBackend({ onSpawn: (worker) => { autoHandshake(worker); } });
+    const backend = new FakeWorkerBackend({
+      onSpawn: (worker) => {
+        autoHandshake(worker);
+      },
+    });
     const spec = new ParallelMultiNodeSpec({ roles: ['a', 'b'], backend });
     try {
       await spec.start();
@@ -680,7 +738,9 @@ describe('ParallelMultiNodeSpec — failureDetectorAutoDown reaches every role (
 async function captureErrorsWhile(body: (errors: ReadonlyArray<string>) => Promise<void>): Promise<ReadonlyArray<string>> {
   const errors: string[] = [];
   const originalError = console.error;
-  console.error = (...args: unknown[]): void => { errors.push(String(args[0])); };
+  console.error = (...args: unknown[]): void => {
+    errors.push(String(args[0]));
+  };
   try {
     await body(errors);
     return errors;
@@ -718,8 +778,8 @@ describe('ParallelMultiNodeSpec — backend containment declaration (#1288)', ()
     expect(backend.spawned).toHaveLength(2);
     expect(uncontainedLines(errors)).toEqual([
       'ParallelMultiNodeSpec: worker backend FakeWorkerBackend declares containsWorkerErrors=false — an uncaught '
-      + "throw inside a worker will terminate this process instead of reaching the framework's error handler; "
-      + 'wire error containment into its WorkerLike adapter (see cluster/worker-mesh, Failure containment)',
+        + "throw inside a worker will terminate this process instead of reaching the framework's error handler; "
+        + 'wire error containment into its WorkerLike adapter (see cluster/worker-mesh, Failure containment)',
     ]);
     expect(linesAtFirstSpawn).toBe(1);
   });
@@ -783,14 +843,23 @@ function installTimerLedger(): { readonly ledger: TimerLedger; readonly restore:
     armed.push({
       delayMs: delayMs ?? 0,
       handle,
-      fire: (): void => { realClearTimeout(handle); handler(); },
+      fire: (): void => {
+        realClearTimeout(handle);
+        handler();
+      },
     });
     return handle;
   };
-  timers.clearTimeout = (handle) => { cleared.push(handle); realClearTimeout(handle); };
+  timers.clearTimeout = (handle) => {
+    cleared.push(handle);
+    realClearTimeout(handle);
+  };
   return {
     ledger: { armed, cleared },
-    restore: (): void => { timers.setTimeout = realSetTimeout; timers.clearTimeout = realClearTimeout; },
+    restore: (): void => {
+      timers.setTimeout = realSetTimeout;
+      timers.clearTimeout = realClearTimeout;
+    },
   };
 }
 
@@ -922,12 +991,16 @@ describe('ParallelMultiNodeSpec — the control-RPC timeout', () => {
       rpcTimer!.fire();
 
       let caught: unknown;
-      try { await membersPromise; } catch (error) { caught = error; }
+      try {
+        await membersPromise;
+      } catch (error) {
+        caught = error;
+      }
 
       expect(caught).toBeInstanceOf(Error);
       expect((caught as Error).message).toBe(
         "controlRpc(mns-test.query-members) to role 'b': timed out after "
-        + `${scaledMs(CONTROL_RPC_MS)}ms${describeTimeFactor()}`,
+          + `${scaledMs(CONTROL_RPC_MS)}ms${describeTimeFactor()}`,
       );
     } finally {
       await spec.stop();
@@ -941,7 +1014,11 @@ describe('ParallelMultiNodeSpec — the control-RPC timeout', () => {
     // reach past the option surface to do it (#1508).  Scaled at resolution
     // like `awaitTimeoutMs`, not at the arming site, so a scaled run reports
     // the number it actually waited.
-    const backend = new FakeWorkerBackend({ onSpawn: (worker) => { autoHandshake(worker); } });
+    const backend = new FakeWorkerBackend({
+      onSpawn: (worker) => {
+        autoHandshake(worker);
+      },
+    });
     const spec = new ParallelMultiNodeSpec({ roles: ['a'], controlRpcTimeoutMs: 800, backend });
     try {
       await spec.start();
@@ -952,10 +1029,13 @@ describe('ParallelMultiNodeSpec — the control-RPC timeout', () => {
       ledger.armed.find((timer) => timer.delayMs === scaledMs(800))!.fire();
 
       let caught: unknown;
-      try { await membersPromise; } catch (error) { caught = error; }
+      try {
+        await membersPromise;
+      } catch (error) {
+        caught = error;
+      }
       expect((caught as Error).message).toBe(
-        "controlRpc(mns-test.query-members) to role 'a': timed out after "
-        + `${scaledMs(800)}ms${describeTimeFactor()}`,
+        "controlRpc(mns-test.query-members) to role 'a': timed out after " + `${scaledMs(800)}ms${describeTimeFactor()}`,
       );
     } finally {
       await spec.stop();
@@ -965,8 +1045,9 @@ describe('ParallelMultiNodeSpec — the control-RPC timeout', () => {
   test('refuses a budget that would fire before anything could answer', () => {
     // A zero or negative budget arms a timer that fires on the next turn, so
     // every RPC fails and the harness reports a worker that went silent.
-    expect(() => new ParallelMultiNodeSpec({ roles: ['a'], controlRpcTimeoutMs: 0 }))
-      .toThrow(/controlRpcTimeoutMs must be a positive finite number/);
+    expect(() => new ParallelMultiNodeSpec({ roles: ['a'], controlRpcTimeoutMs: 0 })).toThrow(
+      /controlRpcTimeoutMs must be a positive finite number/,
+    );
   });
 });
 
@@ -989,13 +1070,17 @@ describe('ParallelMultiNodeSpec — a condition that keeps throwing', () => {
       await spec.crash('b');
 
       let caught: unknown;
-      try { await spec.awaitMembers('b', 2, 200); } catch (error) { caught = error; }
+      try {
+        await spec.awaitMembers('b', 2, 200);
+      } catch (error) {
+        caught = error;
+      }
 
       expect(caught).toBeInstanceOf(Error);
       expect((caught as Error).message).toBe(
         `ParallelMultiNodeSpec: timeout after 200 ms${describeTimeFactor()} — `
-        + 'awaitMembers(b, expected=2); '
-        + "last error: controlRpc: role 'b' has been crashed/left",
+          + 'awaitMembers(b, expected=2); '
+          + "last error: controlRpc: role 'b' has been crashed/left",
       );
     } finally {
       await spec.stop();
@@ -1015,16 +1100,21 @@ describe('ParallelMultiNodeSpec — a condition that keeps throwing', () => {
         const frame = (value ?? undefined) as { kind?: string; reqId?: number } | undefined;
         if (frame?.kind !== 'mns-test.query-members' || frame.reqId === undefined) return;
         workerA.deliverMessage({
-          kind: 'mns-test.query-members-response', reqId: frame.reqId, members: MEMBERS_OF_A,
+          kind: 'mns-test.query-members-response',
+          reqId: frame.reqId,
+          members: MEMBERS_OF_A,
         });
       };
 
       let caught: unknown;
-      try { await spec.awaitMembers('a', 99, 200); } catch (error) { caught = error; }
+      try {
+        await spec.awaitMembers('a', 99, 200);
+      } catch (error) {
+        caught = error;
+      }
 
       expect((caught as Error).message).toBe(
-        `ParallelMultiNodeSpec: timeout after 200 ms${describeTimeFactor()} — `
-        + 'awaitMembers(a, expected=99)',
+        `ParallelMultiNodeSpec: timeout after 200 ms${describeTimeFactor()} — ` + 'awaitMembers(a, expected=99)',
       );
     } finally {
       await spec.stop();
@@ -1054,19 +1144,27 @@ describe('ParallelMultiNodeSpec — a condition that keeps throwing', () => {
         workerA.deliverMessage({
           kind: 'mns-test.query-members-response',
           reqId: frame.reqId,
-          members: { filter: (): never => { throw new Error(`poll ${attempt} threw`); } },
+          members: {
+            filter: (): never => {
+              throw new Error(`poll ${attempt} threw`);
+            },
+          },
         });
       };
 
       let caught: unknown;
-      try { await spec.awaitMembers('a', 2, 300); } catch (error) { caught = error; }
+      try {
+        await spec.awaitMembers('a', 2, 300);
+      } catch (error) {
+        caught = error;
+      }
 
       // ~6 polls fit in the budget; a single-poll run would need a 250 ms
       // stall inside one in-memory iteration, and would prove nothing.
       expect(polls).toBeGreaterThan(1);
       expect((caught as Error).message).toBe(
         `ParallelMultiNodeSpec: timeout after 300 ms${describeTimeFactor()} — `
-        + `awaitMembers(a, expected=2); last error: poll ${polls} threw`,
+          + `awaitMembers(a, expected=2); last error: poll ${polls} threw`,
       );
     } finally {
       await spec.stop();
@@ -1075,183 +1173,192 @@ describe('ParallelMultiNodeSpec — a condition that keeps throwing', () => {
 });
 
 describe('ParallelMultiNodeSpec — bootstrap', () => {
-  test('three roles, all see each other Up via worker-side cluster', async () => {
-    const spec = new ParallelMultiNodeSpec({
-      roles: ['a', 'b', 'c'],
-      failureDetector: TIGHT_FD,
-      gossipIntervalMs: 100,
-    });
-    try {
-      await spec.start();
-      // Each worker-side cluster reports its own member view via
-      // the control-channel RPC.
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
+  test(
+    'three roles, all see each other Up via worker-side cluster',
+    async () => {
+      const spec = new ParallelMultiNodeSpec({
+        roles: ['a', 'b', 'c'],
+        failureDetector: TIGHT_FD,
+        gossipIntervalMs: 100,
+      });
+      try {
+        await spec.start();
+        // Each worker-side cluster reports its own member view via
+        // the control-channel RPC.
+        await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
 
-      // Sanity: the leader is the same on every replica.
-      const leaderA = await spec.getLeader('a');
-      const leaderB = await spec.getLeader('b');
-      const leaderC = await spec.getLeader('c');
-      expect(leaderA).toBeDefined();
-      expect(leaderB).toBe(leaderA);
-      expect(leaderC).toBe(leaderA);
-    } finally {
-      await spec.stop();
-    }
-  }, scaledMs(150_000));
+        // Sanity: the leader is the same on every replica.
+        const leaderA = await spec.getLeader('a');
+        const leaderB = await spec.getLeader('b');
+        const leaderC = await spec.getLeader('c');
+        expect(leaderA).toBeDefined();
+        expect(leaderB).toBe(leaderA);
+        expect(leaderC).toBe(leaderA);
+      } finally {
+        await spec.stop();
+      }
+    },
+    scaledMs(150_000),
+  );
 
-  test('addressFor + allRoles work after start', async () => {
-    const spec = new ParallelMultiNodeSpec({
-      roles: ['x', 'y'],
-      failureDetector: TIGHT_FD,
-      gossipIntervalMs: 100,
-    });
-    try {
-      await spec.start();
-      expect(spec.allRoles().sort()).toEqual(['x', 'y']);
-      expect(spec.addressFor('x').systemName).toBe('x');
-      expect(spec.addressFor('y').port).toBeGreaterThanOrEqual(30_500);
-    } finally {
-      await spec.stop();
-    }
-  }, scaledMs(150_000));
+  test(
+    'addressFor + allRoles work after start',
+    async () => {
+      const spec = new ParallelMultiNodeSpec({
+        roles: ['x', 'y'],
+        failureDetector: TIGHT_FD,
+        gossipIntervalMs: 100,
+      });
+      try {
+        await spec.start();
+        expect(spec.allRoles().sort()).toEqual(['x', 'y']);
+        expect(spec.addressFor('x').systemName).toBe('x');
+        expect(spec.addressFor('y').port).toBeGreaterThanOrEqual(30_500);
+      } finally {
+        await spec.stop();
+      }
+    },
+    scaledMs(150_000),
+  );
 });
 
 describe('ParallelMultiNodeSpec — failure simulation', () => {
-  test('crash(role) drops the worker; other roles see only 2 members', async () => {
-    const spec = new ParallelMultiNodeSpec({
-      roles: ['a', 'b', 'c'],
-      failureDetector: TIGHT_FD,
-      gossipIntervalMs: 100,
-    });
-    try {
-      await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
-      await spec.crash('c');
-      // Survivors converge to two `up` members once their detectors flag c
-      // unreachable (TIGHT_FD's unreachableAfterMs, 500 ms).  Whether c is
-      // then removed is `failureDetectorAutoDown`'s call — see the next case;
-      // by default it is removed at down-after, and under `false` it stays a
-      // member at `unreachable` (#1426).
-      await Promise.all([
-        spec.awaitMembers('a', 2, 30_000),
-        spec.awaitMembers('b', 2, 30_000),
-      ]);
-    } finally {
-      await spec.stop();
-    }
-  }, scaledMs(150_000));
-
-  test('failureDetectorAutoDown: a worker applies it — under false the survivor parks a crashed seed', async () => {
-    // The bootstrap half of the pass-through (the init frame is checked with
-    // fake workers above).  `false` against the shipped `true`, so a worker
-    // that dropped the switch would remove the seed at down-after.  A non-seed
-    // survivor, so an application that only reached the seed would fail here.
-    const spec = new ParallelMultiNodeSpec({
-      roles: ['a', 'b'],
-      failureDetector: TIGHT_FD,
-      failureDetectorAutoDown: false,
-      gossipIntervalMs: 100,
-    });
-    try {
-      await spec.start();
-      await Promise.all([spec.awaitMembers('a', 2), spec.awaitMembers('b', 2)]);
-      const seedAddress = spec.addressFor('a').toString();
-      await spec.crash('a');
-      const seedStatus = async (): Promise<string | undefined> =>
-        (await spec.getMembers('b')).find((member) => member.address === seedAddress)?.status;
-      await awaitCondition(async () => (await seedStatus()) === 'unreachable', {
-        timeoutMs: 30_000, intervalMs: 100, label: 'the survivor saw the crashed seed go unreachable',
+  test(
+    'crash(role) drops the worker; other roles see only 2 members',
+    async () => {
+      const spec = new ParallelMultiNodeSpec({
+        roles: ['a', 'b', 'c'],
+        failureDetector: TIGHT_FD,
+        gossipIntervalMs: 100,
       });
-      // The elapsed time is the subject — parked means still a member well past
-      // down-after — so it is what the wait watches.
-      const unreachableSince = Date.now();
-      await awaitCondition(() => Date.now() - unreachableSince > 3 * TIGHT_FD.downAfterMs, {
-        timeoutMs: 30_000, intervalMs: 100, label: 'three down-after periods passed',
+      try {
+        await spec.start();
+        await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
+        await spec.crash('c');
+        // Survivors converge to two `up` members once their detectors flag c
+        // unreachable (TIGHT_FD's unreachableAfterMs, 500 ms).  Whether c is
+        // then removed is `failureDetectorAutoDown`'s call — see the next case;
+        // by default it is removed at down-after, and under `false` it stays a
+        // member at `unreachable` (#1426).
+        await Promise.all([spec.awaitMembers('a', 2, 30_000), spec.awaitMembers('b', 2, 30_000)]);
+      } finally {
+        await spec.stop();
+      }
+    },
+    scaledMs(150_000),
+  );
+
+  test(
+    'failureDetectorAutoDown: a worker applies it — under false the survivor parks a crashed seed',
+    async () => {
+      // The bootstrap half of the pass-through (the init frame is checked with
+      // fake workers above).  `false` against the shipped `true`, so a worker
+      // that dropped the switch would remove the seed at down-after.  A non-seed
+      // survivor, so an application that only reached the seed would fail here.
+      const spec = new ParallelMultiNodeSpec({
+        roles: ['a', 'b'],
+        failureDetector: TIGHT_FD,
+        failureDetectorAutoDown: false,
+        gossipIntervalMs: 100,
       });
-      expect(await seedStatus()).toBe('unreachable');
-    } finally {
-      await spec.stop();
-    }
-  }, scaledMs(150_000));
+      try {
+        await spec.start();
+        await Promise.all([spec.awaitMembers('a', 2), spec.awaitMembers('b', 2)]);
+        const seedAddress = spec.addressFor('a').toString();
+        await spec.crash('a');
+        const seedStatus = async (): Promise<string | undefined> =>
+          (await spec.getMembers('b')).find((member) => member.address === seedAddress)?.status;
+        await awaitCondition(async () => (await seedStatus()) === 'unreachable', {
+          timeoutMs: 30_000,
+          intervalMs: 100,
+          label: 'the survivor saw the crashed seed go unreachable',
+        });
+        // The elapsed time is the subject — parked means still a member well past
+        // down-after — so it is what the wait watches.
+        const unreachableSince = Date.now();
+        await awaitCondition(() => Date.now() - unreachableSince > 3 * TIGHT_FD.downAfterMs, {
+          timeoutMs: 30_000,
+          intervalMs: 100,
+          label: 'three down-after periods passed',
+        });
+        expect(await seedStatus()).toBe('unreachable');
+      } finally {
+        await spec.stop();
+      }
+    },
+    scaledMs(150_000),
+  );
 
-  test('leave(role) advertises a graceful exit to peers', async () => {
-    const spec = new ParallelMultiNodeSpec({
-      roles: ['a', 'b', 'c'],
-      failureDetector: TIGHT_FD,
-      gossipIntervalMs: 100,
-    });
-    try {
-      await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
-      await spec.leave('b');
-      // Graceful leave shrinks the survivors' view faster than the
-      // failure detector would on its own.
-      await Promise.all([
-        spec.awaitMembers('a', 2, 30_000),
-        spec.awaitMembers('c', 2, 30_000),
-      ]);
-    } finally {
-      await spec.stop();
-    }
-  }, scaledMs(150_000));
+  test(
+    'leave(role) advertises a graceful exit to peers',
+    async () => {
+      const spec = new ParallelMultiNodeSpec({
+        roles: ['a', 'b', 'c'],
+        failureDetector: TIGHT_FD,
+        gossipIntervalMs: 100,
+      });
+      try {
+        await spec.start();
+        await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
+        await spec.leave('b');
+        // Graceful leave shrinks the survivors' view faster than the
+        // failure detector would on its own.
+        await Promise.all([spec.awaitMembers('a', 2, 30_000), spec.awaitMembers('c', 2, 30_000)]);
+      } finally {
+        await spec.stop();
+      }
+    },
+    scaledMs(150_000),
+  );
 
-  test('partition + heal flips reachability without dropping the workers', async () => {
-    const spec = new ParallelMultiNodeSpec({
-      roles: ['a', 'b', 'c'],
-      failureDetector: TIGHT_FD,
-      gossipIntervalMs: 100,
-    });
-    try {
-      await spec.start();
-      await Promise.all([
-        spec.awaitMembers('a', 3),
-        spec.awaitMembers('b', 3),
-        spec.awaitMembers('c', 3),
-      ]);
-      // Cut a from b only — c remains reachable from both.
-      spec.partition('a', 'b');
-      await Promise.all([
-        spec.awaitMemberStatus('a', 'b', 'unreachable', 30_000),
-        spec.awaitMemberStatus('b', 'a', 'unreachable', 30_000),
-      ]);
-      // Heal — both sides recover before downing kicks in (downAfterMs = 1 s,
-      // total partition window above < 1 s in expectation).  In the rare
-      // case downing wins the race we just exit silently — partition→heal
-      // recovery semantics are validated in the in-process suite already.
-      spec.heal('a', 'b');
-    } finally {
-      await spec.stop();
-    }
-  }, scaledMs(150_000));
+  test(
+    'partition + heal flips reachability without dropping the workers',
+    async () => {
+      const spec = new ParallelMultiNodeSpec({
+        roles: ['a', 'b', 'c'],
+        failureDetector: TIGHT_FD,
+        gossipIntervalMs: 100,
+      });
+      try {
+        await spec.start();
+        await Promise.all([spec.awaitMembers('a', 3), spec.awaitMembers('b', 3), spec.awaitMembers('c', 3)]);
+        // Cut a from b only — c remains reachable from both.
+        spec.partition('a', 'b');
+        await Promise.all([
+          spec.awaitMemberStatus('a', 'b', 'unreachable', 30_000),
+          spec.awaitMemberStatus('b', 'a', 'unreachable', 30_000),
+        ]);
+        // Heal — both sides recover before downing kicks in (downAfterMs = 1 s,
+        // total partition window above < 1 s in expectation).  In the rare
+        // case downing wins the race we just exit silently — partition→heal
+        // recovery semantics are validated in the in-process suite already.
+        spec.heal('a', 'b');
+      } finally {
+        await spec.stop();
+      }
+    },
+    scaledMs(150_000),
+  );
 });
 
 describe('ParallelMultiNodeSpec — await* timeouts', () => {
-  test('awaitMembers throws when count never converges', async () => {
-    const spec = new ParallelMultiNodeSpec({
-      roles: ['solo'],
-      failureDetector: TIGHT_FD,
-      gossipIntervalMs: 100,
-    });
-    try {
-      await spec.start();
-      // Single-role cluster will never reach 5 members; the timeout
-      // should fire well within our 8 s budget.
-      await expect(spec.awaitMembers('solo', 5, 1_500))
-        .rejects.toThrow(/timeout after 1500 ms/);
-    } finally {
-      await spec.stop();
-    }
-  }, scaledMs(45_000));
+  test(
+    'awaitMembers throws when count never converges',
+    async () => {
+      const spec = new ParallelMultiNodeSpec({
+        roles: ['solo'],
+        failureDetector: TIGHT_FD,
+        gossipIntervalMs: 100,
+      });
+      try {
+        await spec.start();
+        // Single-role cluster will never reach 5 members; the timeout
+        // should fire well within our 8 s budget.
+        await expect(spec.awaitMembers('solo', 5, 1_500)).rejects.toThrow(/timeout after 1500 ms/);
+      } finally {
+        await spec.stop();
+      }
+    },
+    scaledMs(45_000),
+  );
 });

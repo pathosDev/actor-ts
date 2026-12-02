@@ -22,9 +22,7 @@ class RecordedActor extends Actor<string> {
   }
 
   override preStart(): void {
-    this.context.enableExplainPlan(
-      this.capacity === undefined ? {} : { capacity: this.capacity },
-    );
+    this.context.enableExplainPlan(this.capacity === undefined ? {} : { capacity: this.capacity });
     this.register({
       plan: () => this.context.explainPlan(),
       context: () => this.context,
@@ -37,8 +35,15 @@ class RecordedActor extends Actor<string> {
     if (message === 'boom') throw new Error('handler exploded');
     // Stash until told to accept; a replayed message that stashed again
     // would never show up as a completed handling.
-    if (message === 'stash-me' && !this.accepting) { this.context.stash(); return; }
-    if (message === 'unstash') { this.accepting = true; this.context.unstashAll(); return; }
+    if (message === 'stash-me' && !this.accepting) {
+      this.context.stash();
+      return;
+    }
+    if (message === 'unstash') {
+      this.accepting = true;
+      this.context.unstashAll();
+      return;
+    }
     // A fixture, not a wait: this handler has to genuinely take 40 ms, because
     // the recorded `handleTimeMs` and the next message's `mailboxWaitMs` are
     // both asserted `toBeGreaterThan(30)` against exactly this delay.
@@ -57,16 +62,16 @@ afterEach(async () => {
  * The wait matters: a message enqueued before the plan exists carries
  * no timestamp, so its mailbox wait is (correctly) `null`.
  */
-async function spawnRecorded(
-  name: string,
-  capacity?: number,
-): Promise<{ probe: Probe; ref: ReturnType<ActorSystem['spawn']> }> {
+async function spawnRecorded(name: string, capacity?: number): Promise<{ probe: Probe; ref: ReturnType<ActorSystem['spawn']> }> {
   const options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, options);
   systems.push(system);
   let registered: Probe | null = null;
   const ref = system.spawn(
-    () => new RecordedActor(capacity, (p) => { registered = p; }),
+    () =>
+      new RecordedActor(capacity, (p) => {
+        registered = p;
+      }),
     'recorded',
   );
   await awaitCondition(() => registered !== null, {
@@ -177,7 +182,9 @@ describe('explain plan — recording', () => {
     const { probe, ref } = await spawnRecorded('explain-sender');
     const system = systems[systems.length - 1]!;
     class SenderActor extends Actor<string> {
-      override preStart(): void { ref.tell('hello', this.context.self); }
+      override preStart(): void {
+        ref.tell('hello', this.context.self);
+      }
       override onReceive(): void {}
     }
     system.spawn(SenderActor, 'sender');
@@ -301,9 +308,7 @@ describe('explain plan — the start stamp is a clock reading', () => {
 
     const plan = probe.plan();
     expect(plan.length).toBeGreaterThan(300);
-    const backwards = plan.filter(
-      (entry, index) => index > 0 && entry.atMs < plan[index - 1]!.atMs,
-    );
+    const backwards = plan.filter((entry, index) => index > 0 && entry.atMs < plan[index - 1]!.atMs);
     expect(backwards).toEqual([]);
   });
 });
@@ -350,7 +355,9 @@ describe('explain plan — lifecycle', () => {
 
     let seen: ReadonlyArray<MessageExplain> = [{ sequenceNumber: -1 } as MessageExplain];
     class PlainActor extends Actor<string> {
-      override onReceive(): void { seen = this.context.explainPlan(); }
+      override onReceive(): void {
+        seen = this.context.explainPlan();
+      }
     }
     const ref = system.spawn(PlainActor, 'plain');
     ref.tell('x');

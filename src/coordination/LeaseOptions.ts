@@ -161,12 +161,17 @@ export class LeaseOptionsValidator<T extends LeaseOptionsType = LeaseOptionsType
     if (options.owner !== undefined && (typeof options.owner !== 'string' || options.owner.length === 0)) {
       this.fail('owner', 'must be a non-empty string', options.owner);
     }
-    if (options.ttlMs !== undefined && (typeof options.ttlMs !== 'number' || !Number.isFinite(options.ttlMs) || options.ttlMs <= 0)) {
+    if (
+      options.ttlMs !== undefined
+      && (typeof options.ttlMs !== 'number' || !Number.isFinite(options.ttlMs) || options.ttlMs <= 0)
+    ) {
       this.fail('ttlMs', 'must be a positive finite number', options.ttlMs);
     }
     if (
-      options.renewalIntervalMs !== undefined &&
-      (typeof options.renewalIntervalMs !== 'number' || !Number.isFinite(options.renewalIntervalMs) || options.renewalIntervalMs <= 0)
+      options.renewalIntervalMs !== undefined
+      && (typeof options.renewalIntervalMs !== 'number'
+        || !Number.isFinite(options.renewalIntervalMs)
+        || options.renewalIntervalMs <= 0)
     ) {
       this.fail('renewalIntervalMs', 'must be a positive finite number', options.renewalIntervalMs);
     }
@@ -181,8 +186,10 @@ export class LeaseOptionsValidator<T extends LeaseOptionsType = LeaseOptionsType
       this.fail('acquireRetries', 'must be an integer >= 0', options.acquireRetries);
     }
     if (
-      options.acquireRetryDelayMs !== undefined &&
-      (typeof options.acquireRetryDelayMs !== 'number' || !Number.isFinite(options.acquireRetryDelayMs) || options.acquireRetryDelayMs < 0)
+      options.acquireRetryDelayMs !== undefined
+      && (typeof options.acquireRetryDelayMs !== 'number'
+        || !Number.isFinite(options.acquireRetryDelayMs)
+        || options.acquireRetryDelayMs < 0)
     ) {
       this.fail('acquireRetryDelayMs', 'must be a non-negative finite number', options.acquireRetryDelayMs);
     }
@@ -246,8 +253,7 @@ const ABSENT_COORDINATION_LEASE_KEYS: AbsentLeaseKeys = {
     'a lease built from this block is named after the consumer it guards (<system>-singleton-<type>, '
     + '<system>-sharding-<type>, <system>-split-brain-resolver), so one value could not name them all; '
     + 'a lease built in code takes withName(...)',
-  'actor-ts.coordination.lease.plugin':
-    `the backend is selected with ${ConfigKeys.coordination.lease.backend}`,
+  'actor-ts.coordination.lease.plugin': `the backend is selected with ${ConfigKeys.coordination.lease.backend}`,
   'actor-ts.coordination.lease.acquire-retries':
     'the two backends ship different built-in defaults (3 attempts for Kubernetes, 1 in memory) and one leaf '
     + 'would silently unify them; set it per lease in code with withAcquireRetries(...)',
@@ -299,10 +305,7 @@ export function readLeaseOptionsFromConfig(config: Config = Config.load()): Leas
  * {@link LeaseOptionsValidator} sees, so a negative `renewal-interval` in a
  * config file is rejected exactly like a negative one in code.
  */
-export function withLeaseConfigDefaults(
-  options: LeaseOptionsType,
-  config?: Config,
-): LeaseOptionsType {
+export function withLeaseConfigDefaults(options: LeaseOptionsType, config?: Config): LeaseOptionsType {
   return mergeOptions<LeaseOptionsType>({}, readLeaseOptionsFromConfig(config), options);
 }
 

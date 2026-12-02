@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  describeMessagePayload,
-  describeMessageType,
-} from '../../src/internal/Instrumentation.js';
+import { describeMessagePayload, describeMessageType } from '../../src/internal/Instrumentation.js';
 
 class PlaceOrder {
   constructor(readonly id: string) {}

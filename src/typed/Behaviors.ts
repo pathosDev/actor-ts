@@ -137,7 +137,7 @@ export function assertStashCapacity(capacity: number, origin: string): void {
   if (!Number.isInteger(capacity) || capacity < 1) {
     throw new OptionsError(
       `${origin}: capacity must be an integer >= 1 (got ${OptionsError.renderValue(capacity)})`
-      + ' — a stash whose bound never compares true is not bounded at all',
+        + ' — a stash whose bound never compares true is not bounded at all',
       origin,
       'capacity',
       capacity,
@@ -150,8 +150,8 @@ export function assertStashCapacity(capacity: number, origin: string): void {
   if (capacity > MAXIMUM_STASH_CAPACITY) {
     throw new OptionsError(
       `${origin}: capacity must be at most ${MAXIMUM_STASH_CAPACITY}`
-      + ` (got ${OptionsError.renderValue(capacity)})`
-      + ' — a bound the backing array can never reach is not a bound at all',
+        + ` (got ${OptionsError.renderValue(capacity)})`
+        + ' — a bound the backing array can never reach is not a bound at all',
       origin,
       'capacity',
       capacity,
@@ -175,9 +175,7 @@ export const Behaviors = {
   },
 
   /** Standard receive — gets both context and message. */
-  receive<T>(
-    handler: (context: TypedActorContext<T>, message: T) => BehaviorResult<T>,
-  ): ReceiveBehavior<T> {
+  receive<T>(handler: (context: TypedActorContext<T>, message: T) => BehaviorResult<T>): ReceiveBehavior<T> {
     return { kind: 'receive', handler };
   },
 
@@ -302,7 +300,11 @@ export const Behaviors = {
    */
   monitor<T>(observer: ActorRef<T>, inner: Behavior<T>): Behavior<T> {
     return Behaviors.intercept(inner, (context, message, next) => {
-      try { observer.tell(message); } catch { /* a tap never breaks the actor */ }
+      try {
+        observer.tell(message);
+      } catch {
+        /* a tap never breaks the actor */
+      }
       return next(context, message);
     });
   },
@@ -354,19 +356,29 @@ export const Behaviors = {
    */
 
   /** Sentinel: keep the current behavior. */
-  get same(): SameBehavior { return SAME; },
+  get same(): SameBehavior {
+    return SAME;
+  },
 
   /** Sentinel: stop the actor. */
-  get stopped(): StoppedBehavior { return STOPPED; },
+  get stopped(): StoppedBehavior {
+    return STOPPED;
+  },
 
   /** Sentinel: mark the message as unhandled (goes to dead letters). */
-  get unhandled(): UnhandledBehavior { return UNHANDLED; },
+  get unhandled(): UnhandledBehavior {
+    return UNHANDLED;
+  },
 
   /** Sentinel: accept messages but do nothing — useful as a placeholder. */
-  get empty(): EmptyBehavior { return EMPTY; },
+  get empty(): EmptyBehavior {
+    return EMPTY;
+  },
 
   /** Sentinel: drop every incoming message silently. */
-  get ignore(): IgnoreBehavior { return IGNORE; },
+  get ignore(): IgnoreBehavior {
+    return IGNORE;
+  },
 };
 
 /**

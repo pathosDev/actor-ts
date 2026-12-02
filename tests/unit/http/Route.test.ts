@@ -59,52 +59,84 @@ describe('compile — basic flattening', () => {
   });
 
   test('path() prefixes segments', () => {
-    const routes = httpOnly(compile(
-      path('users', get(() => complete(Status.OK, 'list'))),
-    ));
+    const routes = httpOnly(
+      compile(
+        path(
+          'users',
+          get(() => complete(Status.OK, 'list')),
+        ),
+      ),
+    );
     expect(routes[0]!.pattern).toBe('/users');
   });
 
   test('nested path segments combine', () => {
-    const routes = httpOnly(compile(
-      path('api', path('v1', path('users', get(() => complete(Status.OK, '[]'))))),
-    ));
+    const routes = httpOnly(
+      compile(
+        path(
+          'api',
+          path(
+            'v1',
+            path(
+              'users',
+              get(() => complete(Status.OK, '[]')),
+            ),
+          ),
+        ),
+      ),
+    );
     expect(routes[0]!.pattern).toBe('/api/v1/users');
   });
 
   test('concat flattens sibling routes', () => {
-    const routes = httpOnly(compile(concat(
-      get(() => complete(Status.OK, 'g')),
-      post(() => complete(Status.Created, 'p')),
-      put(() => complete(Status.OK, 'u')),
-      del(() => complete(Status.NoContent, '')),
-    )));
-    expect(routes.map(response => response.method).sort())
-      .toEqual(['DELETE', 'GET', 'POST', 'PUT']);
+    const routes = httpOnly(
+      compile(
+        concat(
+          get(() => complete(Status.OK, 'g')),
+          post(() => complete(Status.Created, 'p')),
+          put(() => complete(Status.OK, 'u')),
+          del(() => complete(Status.NoContent, '')),
+        ),
+      ),
+    );
+    expect(routes.map((response) => response.method).sort()).toEqual(['DELETE', 'GET', 'POST', 'PUT']);
     for (const response of routes) expect(response.pattern).toBe('/');
   });
 
   test('path with pattern placeholder retains segment verbatim', () => {
-    const routes = httpOnly(compile(path('users/:id', get(() => complete(Status.OK, 'x')))));
+    const routes = httpOnly(
+      compile(
+        path(
+          'users/:id',
+          get(() => complete(Status.OK, 'x')),
+        ),
+      ),
+    );
     expect(routes[0]!.pattern).toBe('/users/:id');
   });
 
   test('concat under a path applies to each sibling', () => {
-    const routes = httpOnly(compile(path('users', concat(
-      get(() => complete(Status.OK, 'list')),
-      post(() => complete(Status.Created, 'new')),
-      path(':id', concat(
-        get(() => complete(Status.OK, 'one')),
-        del(() => complete(Status.NoContent, '')),
-      )),
-    ))));
-    expect(new Set(routes.map(response => `${response.method} ${response.pattern}`)))
-      .toEqual(new Set([
-        'GET /users',
-        'POST /users',
-        'GET /users/:id',
-        'DELETE /users/:id',
-      ]));
+    const routes = httpOnly(
+      compile(
+        path(
+          'users',
+          concat(
+            get(() => complete(Status.OK, 'list')),
+            post(() => complete(Status.Created, 'new')),
+            path(
+              ':id',
+              concat(
+                get(() => complete(Status.OK, 'one')),
+                del(() => complete(Status.NoContent, '')),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(new Set(routes.map((response) => `${response.method} ${response.pattern}`))).toEqual(
+      new Set(['GET /users', 'POST /users', 'GET /users/:id', 'DELETE /users/:id']),
+    );
   });
 });
 
@@ -163,12 +195,29 @@ describe('param extraction', () => {
 
 describe('compile — segment normalisation', () => {
   test('leading / trailing slashes are stripped from segments', () => {
-    const routes = httpOnly(compile(path('/users/', get(() => complete(Status.OK, '')))));
+    const routes = httpOnly(
+      compile(
+        path(
+          '/users/',
+          get(() => complete(Status.OK, '')),
+        ),
+      ),
+    );
     expect(routes[0]!.pattern).toBe('/users');
   });
 
   test('multiple segments with slashes flatten correctly', () => {
-    const routes = httpOnly(compile(path('a/b', path('c/d', get(() => complete(Status.OK, ''))))));
+    const routes = httpOnly(
+      compile(
+        path(
+          'a/b',
+          path(
+            'c/d',
+            get(() => complete(Status.OK, '')),
+          ),
+        ),
+      ),
+    );
     expect(routes[0]!.pattern).toBe('/a/b/c/d');
   });
 
@@ -176,15 +225,36 @@ describe('compile — segment normalisation', () => {
     // path('') is degenerate but legal — the normalisation strips it
     // and `buildPattern([''])` ends up with an empty cleaned list →
     // '/'.  Pin this so a future refactor doesn't emit '//' instead.
-    const routes = httpOnly(compile(path('', get(() => complete(Status.OK, '')))));
+    const routes = httpOnly(
+      compile(
+        path(
+          '',
+          get(() => complete(Status.OK, '')),
+        ),
+      ),
+    );
     expect(routes[0]!.pattern).toBe('/');
   });
 
   test('pathPrefix behaves identically to path (same impl)', () => {
     // pathPrefix is shipped as a synonym today — pin the equivalence
     // explicitly so a future divergence shows up here first.
-    const routeA = httpOnly(compile(path('api', get(() => complete(Status.OK, '')))));
-    const routeB = httpOnly(compile(pathPrefix('api', get(() => complete(Status.OK, '')))));
+    const routeA = httpOnly(
+      compile(
+        path(
+          'api',
+          get(() => complete(Status.OK, '')),
+        ),
+      ),
+    );
+    const routeB = httpOnly(
+      compile(
+        pathPrefix(
+          'api',
+          get(() => complete(Status.OK, '')),
+        ),
+      ),
+    );
     expect(routeB[0]!.pattern).toBe(routeA[0]!.pattern);
   });
 });
@@ -209,7 +279,9 @@ describe('method combinators — patch / head / options', () => {
 describe('complete helpers — defaults + edge cases', () => {
   test('complete() with no body returns body=null', () => {
     expect(complete(Status.NoContent)).toEqual({
-      status: Status.NoContent, body: null, headers: undefined,
+      status: Status.NoContent,
+      body: null,
+      headers: undefined,
     });
   });
 
@@ -242,8 +314,9 @@ describe('param extraction — edge cases', () => {
   });
 
   test('pathParam HttpError carries status 500 for missing key', () => {
-    try { pathParam(emptyRequest, 'id'); }
-    catch (e) {
+    try {
+      pathParam(emptyRequest, 'id');
+    } catch (e) {
       const err = e as HttpError;
       expect(err.status).toBe(500);
       expect(err.message).toContain('id');
@@ -251,7 +324,7 @@ describe('param extraction — edge cases', () => {
   });
 });
 
-describe('param extraction — only the request\'s own parameters answer', () => {
+describe("param extraction — only the request's own parameters answer", () => {
   // The query and params records carry the names the client sent or the
   // pattern bound, and inherit the members of their prototype besides.  A
   // name that was neither sent nor bound is absent, whatever is inherited.
@@ -290,9 +363,14 @@ describe('compile — withMiddleware (#312)', () => {
   const block: Middleware = () => complete(Status.Unauthorized, 'denied');
 
   test('middleware wraps the single child handler', async () => {
-    const response = httpOnly(compile(
-      withMiddleware(passthrough, get(() => complete(Status.OK, 'ok'))),
-    ));
+    const response = httpOnly(
+      compile(
+        withMiddleware(
+          passthrough,
+          get(() => complete(Status.OK, 'ok')),
+        ),
+      ),
+    );
     expect(response).toHaveLength(1);
     const handlerResponse = await response[0]!.handler(emptyRequest);
     expect(handlerResponse.status).toBe(Status.OK);
@@ -301,12 +379,17 @@ describe('compile — withMiddleware (#312)', () => {
 
   test('middleware can short-circuit before the handler runs', async () => {
     let handlerCalled = false;
-    const response = httpOnly(compile(
-      withMiddleware(block, get(() => {
-        handlerCalled = true;
-        return complete(Status.OK, 'should not reach');
-      })),
-    ));
+    const response = httpOnly(
+      compile(
+        withMiddleware(
+          block,
+          get(() => {
+            handlerCalled = true;
+            return complete(Status.OK, 'should not reach');
+          }),
+        ),
+      ),
+    );
     const handlerResponse = await response[0]!.handler(emptyRequest);
     expect(handlerResponse.status).toBe(Status.Unauthorized);
     expect(handlerCalled).toBe(false);
@@ -326,10 +409,16 @@ describe('compile — withMiddleware (#312)', () => {
       order.push('b-out');
       return response;
     };
-    const route = withMiddleware(routeA, withMiddleware(routeB, get(() => {
-      order.push('h');
-      return complete(Status.OK, '');
-    })));
+    const route = withMiddleware(
+      routeA,
+      withMiddleware(
+        routeB,
+        get(() => {
+          order.push('h');
+          return complete(Status.OK, '');
+        }),
+      ),
+    );
     const response = httpOnly(compile(route));
     await response[0]!.handler(emptyRequest);
     expect(order).toEqual(['a-in', 'b-in', 'h', 'b-out', 'a-out']);
@@ -337,10 +426,22 @@ describe('compile — withMiddleware (#312)', () => {
 
   test('middleware applies to every terminal in the subtree, not siblings', async () => {
     let aCalls = 0;
-    const counter: Middleware = (_request, next) => { aCalls++; return next(); };
+    const counter: Middleware = (_request, next) => {
+      aCalls++;
+      return next();
+    };
     const route = concat(
-      withMiddleware(counter, path('protected', get(() => complete(Status.OK, 'p')))),
-      path('open', get(() => complete(Status.OK, 'o'))),
+      withMiddleware(
+        counter,
+        path(
+          'protected',
+          get(() => complete(Status.OK, 'p')),
+        ),
+      ),
+      path(
+        'open',
+        get(() => complete(Status.OK, 'o')),
+      ),
     );
     const compiled = httpOnly(compile(route));
     expect(compiled).toHaveLength(2);
@@ -349,12 +450,21 @@ describe('compile — withMiddleware (#312)', () => {
     await protectedR.handler(emptyRequest);
     expect(aCalls).toBe(1);
     await openR.handler(emptyRequest);
-    expect(aCalls).toBe(1);  // sibling not wrapped
+    expect(aCalls).toBe(1); // sibling not wrapped
   });
 
   test('middleware errors propagate as HttpError to the caller', async () => {
-    const bad: Middleware = () => { throw new HttpError(Status.Forbidden, 'no'); };
-    const response = httpOnly(compile(withMiddleware(bad, get(() => complete(Status.OK, '')))));
+    const bad: Middleware = () => {
+      throw new HttpError(Status.Forbidden, 'no');
+    };
+    const response = httpOnly(
+      compile(
+        withMiddleware(
+          bad,
+          get(() => complete(Status.OK, '')),
+        ),
+      ),
+    );
     await expect(response[0]!.handler(emptyRequest)).rejects.toThrow(HttpError);
   });
 });
@@ -389,12 +499,19 @@ describe('compile — the longest requestTimeout() deadline per endpoint (#1487)
   });
 
   test('nested, the longest wins whichever way round — the outer one can answer last', () => {
-    expect(deadlineAt(compile(withMiddleware(requestTimeout(5_000), withMiddleware(requestTimeout(14_000), get(ok)))), '/')).toBe(14_000);
-    expect(deadlineAt(compile(withMiddleware(requestTimeout(14_000), withMiddleware(requestTimeout(5_000), get(ok)))), '/')).toBe(14_000);
+    expect(deadlineAt(compile(withMiddleware(requestTimeout(5_000), withMiddleware(requestTimeout(14_000), get(ok)))), '/')).toBe(
+      14_000,
+    );
+    expect(deadlineAt(compile(withMiddleware(requestTimeout(14_000), withMiddleware(requestTimeout(5_000), get(ok)))), '/')).toBe(
+      14_000,
+    );
   });
 
   test('a plain middleware between them neither adds nor hides a deadline', () => {
-    const route = withMiddleware(requestTimeout(9_000), withMiddleware(passthrough, withMiddleware(requestTimeout(3_000), get(ok))));
+    const route = withMiddleware(
+      requestTimeout(9_000),
+      withMiddleware(passthrough, withMiddleware(requestTimeout(3_000), get(ok))),
+    );
 
     expect(deadlineAt(compile(route), '/')).toBe(9_000);
   });
@@ -423,8 +540,12 @@ describe('compile — the longest requestTimeout() deadline per endpoint (#1487)
   test('a fallback and a websocket route under requestTimeout() record it too — both answer a request it can cut short', () => {
     const socketRoute: Route = {
       kind: 'websocket',
-      connect: () => { /* never connected here */ },
-      resolvePolicy: () => { throw new Error('the policy is not resolved by compile()'); },
+      connect: () => {
+        /* never connected here */
+      },
+      resolvePolicy: () => {
+        throw new Error('the policy is not resolved by compile()');
+      },
     };
     const endpoints = compile(withMiddleware(requestTimeout(7_000), concat(path('ws', socketRoute), fallback(ok))));
 
@@ -444,7 +565,7 @@ describe('compile — the longest requestTimeout() deadline per endpoint (#1487)
     expect(preflight!.requestDeadlineMs).toBeUndefined();
   });
 
-  test('a requestTimeout() wrapped in a function of the caller\'s own is out of compile()\'s sight', () => {
+  test("a requestTimeout() wrapped in a function of the caller's own is out of compile()'s sight", () => {
     // The same boundary the unread-configuration report draws: the wrapper is
     // a new function without the hook, so compile cannot resolve what it holds.
     const inner = requestTimeout(40_000);

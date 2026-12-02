@@ -7,8 +7,17 @@ import { describe, expect, test } from 'bun:test';
 import { Member } from '../../../src/cluster/Member.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import {
-  CurrentClusterState, LeaderChanged, MemberDown, MemberJoined, MemberLeft,
-  MemberReachable, MemberRemoved, MemberUnreachable, MemberUp, SelfRemoved, SelfUp,
+  CurrentClusterState,
+  LeaderChanged,
+  MemberDown,
+  MemberJoined,
+  MemberLeft,
+  MemberReachable,
+  MemberRemoved,
+  MemberUnreachable,
+  MemberUp,
+  SelfRemoved,
+  SelfUp,
   type ClusterEvent,
 } from '../../../src/cluster/ClusterEvents.js';
 import { MockCluster } from '../../../src/testkit/MockCluster.js';
@@ -35,10 +44,7 @@ describe('MockCluster — construction + accessors', () => {
   test('initial leader defaults to lowest-address up member', () => {
     const cluster = new MockCluster({
       selfAddress: addr(5),
-      initialMembers: [
-        new Member(addr(2), 'up', 1, []),
-        new Member(addr(3), 'up', 1, []),
-      ],
+      initialMembers: [new Member(addr(2), 'up', 1, []), new Member(addr(3), 'up', 1, [])],
     });
     const leader = cluster.getLeader();
     expect(leader.isSome()).toBe(true);
@@ -59,8 +65,11 @@ describe('MockCluster — subscribe replays current state', () => {
     const events: string[] = [];
     cluster.subscribe((e) => events.push(e.constructor.name));
     expect(events).toEqual([
-      'MemberJoined', 'MemberUp', 'SelfUp',   // self sorts first
-      'MemberJoined', 'MemberUp',
+      'MemberJoined',
+      'MemberUp',
+      'SelfUp', // self sorts first
+      'MemberJoined',
+      'MemberUp',
       'LeaderChanged',
     ]);
   });
@@ -96,7 +105,7 @@ describe('MockCluster — subscribe replays current state', () => {
     const unsubscribe = cluster.subscribe((e) => events.push(e.constructor.name));
     expect(cluster.listenerCount).toBe(1);
     unsubscribe();
-    events.length = 0;   // the replay is not what this test is about
+    events.length = 0; // the replay is not what this test is about
     cluster.addMember(addr(2));
     expect(cluster.listenerCount).toBe(0);
     expect(events).toEqual([]);
@@ -106,9 +115,11 @@ describe('MockCluster — subscribe replays current state', () => {
     const cluster = new MockCluster({ selfAddress: addr(1) });
     const second: string[] = [];
     let unsubscribeSecond: () => void = () => {};
-    cluster.subscribe((e) => { if (e instanceof MemberJoined) unsubscribeSecond(); });
+    cluster.subscribe((e) => {
+      if (e instanceof MemberJoined) unsubscribeSecond();
+    });
     unsubscribeSecond = cluster.subscribe((e) => second.push(e.constructor.name));
-    second.length = 0;   // the replay is not what this test is about
+    second.length = 0; // the replay is not what this test is about
     cluster.addMember(addr(2));
     expect(second).toEqual([]);
     expect(cluster.listenerCount).toBe(1);
@@ -117,12 +128,17 @@ describe('MockCluster — subscribe replays current state', () => {
   test('a listener subscribed mid-dispatch starts with the next event, as on Cluster (#1294)', () => {
     const cluster = new MockCluster({ selfAddress: addr(1) });
     const late: string[] = [];
-    let armed = false;      // set after the replay, so the nested subscribe happens during addMember's dispatch
+    let armed = false; // set after the replay, so the nested subscribe happens during addMember's dispatch
     let subscribed = false;
     cluster.subscribe((e) => {
       if (armed && e instanceof MemberJoined && !subscribed) {
         subscribed = true;
-        cluster.subscribe((event) => { if (event instanceof MemberJoined) late.push(event.member.address.toString()); }, { replayMode: 'snapshot' });
+        cluster.subscribe(
+          (event) => {
+            if (event instanceof MemberJoined) late.push(event.member.address.toString());
+          },
+          { replayMode: 'snapshot' },
+        );
       }
     });
     armed = true;
@@ -155,7 +171,9 @@ describe('MockCluster — driver methods emit events', () => {
       initialMembers: [new Member(addr(2), 'up', 1, [])],
     });
     let downed: Member | null = null;
-    cluster.subscribe((e) => { if (e instanceof MemberDown) downed = e.member; });
+    cluster.subscribe((e) => {
+      if (e instanceof MemberDown) downed = e.member;
+    });
     cluster.downMember(addr(2));
     expect(downed).not.toBeNull();
     expect(downed!.address.port).toBe(2);
@@ -204,7 +222,9 @@ describe('MockCluster — driver methods emit events', () => {
       initialMembers: [new Member(addr(2), 'up', 1, [])],
     });
     let last: LeaderChanged | null = null;
-    cluster.subscribe((e) => { if (e instanceof LeaderChanged) last = e; });
+    cluster.subscribe((e) => {
+      if (e instanceof LeaderChanged) last = e;
+    });
     cluster.setLeader(addr(2));
     expect(last).not.toBeNull();
     expect(last!.leader.isSome()).toBe(true);
@@ -214,7 +234,9 @@ describe('MockCluster — driver methods emit events', () => {
   test('setLeader(null) → LeaderChanged with None', () => {
     const cluster = new MockCluster({ selfAddress: addr(1) });
     let last: LeaderChanged | null = null;
-    cluster.subscribe((e) => { if (e instanceof LeaderChanged) last = e; });
+    cluster.subscribe((e) => {
+      if (e instanceof LeaderChanged) last = e;
+    });
     cluster.setLeader(null);
     expect(last).not.toBeNull();
     expect(last!.leader.isNone()).toBe(true);
@@ -230,7 +252,9 @@ describe('MockCluster — error isolation', () => {
   test('a throwing listener does not break other listeners', () => {
     const cluster = new MockCluster({ selfAddress: addr(1) });
     const seen: string[] = [];
-    cluster.subscribe(() => { throw new Error('boom'); });
+    cluster.subscribe(() => {
+      throw new Error('boom');
+    });
     cluster.subscribe((e) => seen.push(e.constructor.name));
     cluster.addMember(addr(2));
     expect(seen).toContain('MemberJoined');

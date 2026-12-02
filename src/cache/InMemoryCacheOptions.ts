@@ -145,15 +145,13 @@ export class InMemoryCacheOptionsValidator extends OptionsValidator<InMemoryCach
   protected rules(s: Partial<InMemoryCacheOptionsType>): void {
     const { maxEntries, cleanupMs, prefixQuotas } = s;
     if (
-      maxEntries !== undefined && maxEntries !== Infinity &&
-      (typeof maxEntries !== 'number' || !Number.isInteger(maxEntries) || maxEntries < 1)
+      maxEntries !== undefined
+      && maxEntries !== Infinity
+      && (typeof maxEntries !== 'number' || !Number.isInteger(maxEntries) || maxEntries < 1)
     ) {
       this.fail('maxEntries', 'must be a positive integer or Infinity', maxEntries);
     }
-    if (
-      cleanupMs !== undefined &&
-      (typeof cleanupMs !== 'number' || Number.isNaN(cleanupMs) || cleanupMs < 0)
-    ) {
+    if (cleanupMs !== undefined && (typeof cleanupMs !== 'number' || Number.isNaN(cleanupMs) || cleanupMs < 0)) {
       this.fail('cleanupMs', 'must be a non-negative number (0 or Infinity disables the sweep)', cleanupMs);
     }
     this.checkExpiryPolicy('timeToLiveMs', s.timeToLiveMs);

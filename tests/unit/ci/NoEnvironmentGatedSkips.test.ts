@@ -56,8 +56,8 @@ const ENVIRONMENT_GATED_SKIPS: ReadonlyMap<string, string> = new Map([
   [
     'tests/unit/ci/SleepRatchet.test.ts',
     'ACTOR_TS_SLEEP_RATCHET_REMEASURE is an opt-in re-measurement path, not a '
-    + 'test of the product: it is skipped unless explicitly requested, so it '
-    + 'cannot hide a failure.',
+      + 'test of the product: it is skipped unless explicitly requested, so it '
+      + 'cannot hide a failure.',
   ],
 ]);
 
@@ -134,7 +134,10 @@ function blankComments(source: string): string {
   while (index < source.length) {
     const character = source[index];
     if (character === '/' && source[index + 1] === '/') {
-      while (index < source.length && source[index] !== '\n') { out[index] = ' '; index++; }
+      while (index < source.length && source[index] !== '\n') {
+        out[index] = ' ';
+        index++;
+      }
       continue;
     }
     if (character === '/' && source[index + 1] === '*') {
@@ -142,14 +145,21 @@ function blankComments(source: string): string {
         if (source[index] !== '\n') out[index] = ' ';
         index++;
       }
-      if (index < source.length) { out[index] = ' '; out[index + 1] = ' '; index += 2; }
+      if (index < source.length) {
+        out[index] = ' ';
+        out[index + 1] = ' ';
+        index += 2;
+      }
       continue;
     }
     if (character === "'" || character === '"' || character === '`') {
       const quote = character;
       index++;
       while (index < source.length) {
-        if (source[index] === BACKSLASH) { index += 2; continue; }
+        if (source[index] === BACKSLASH) {
+          index += 2;
+          continue;
+        }
         if (source[index] === quote) break;
         index++;
       }
@@ -180,7 +190,9 @@ type Offender = { readonly file: string; readonly line: number; readonly text: s
 function environmentGatedSkips(): Offender[] {
   const offenders: Offender[] = [];
   for (const file of testSources(TESTS_DIRECTORY)) {
-    const label = file.split(BACKSLASH).join('/')
+    const label = file
+      .split(BACKSLASH)
+      .join('/')
       .slice(REPOSITORY_ROOT.split(BACKSLASH).join('/').length + 1);
     if (label === 'tests/unit/ci/NoEnvironmentGatedSkips.test.ts') continue;
     if (ENVIRONMENT_GATED_SKIPS.has(label)) continue;
@@ -205,25 +217,22 @@ describe('no environment variable removes a test from CI', () => {
     expect(
       environmentGatedSkips(),
       'A test that an environment variable can switch off is a quarantine, and a '
-      + 'quarantine with no owner is how three suites stayed out of CI for months '
-      + '(#538). Gate on a capability probe instead — ask the machine what it can '
-      + 'do, which no workflow can answer for it — or add the file to '
-      + 'ENVIRONMENT_GATED_SKIPS with the reason it cannot hide a failure.',
+        + 'quarantine with no owner is how three suites stayed out of CI for months '
+        + '(#538). Gate on a capability probe instead — ask the machine what it can '
+        + 'do, which no workflow can answer for it — or add the file to '
+        + 'ENVIRONMENT_GATED_SKIPS with the reason it cannot hide a failure.',
     ).toEqual([]);
   }, 30_000);
 
-  test.each([...ENVIRONMENT_GATED_SKIPS])(
-    '%s is still gated, so its entry is not stale',
-    (file) => {
-      const code = blankCommentsAndStrings(readFileSync(join(REPOSITORY_ROOT, file), 'utf8'));
-      const gated = code.split('\n').some((line) => ENVIRONMENT_READ.test(line) && SKIP.test(line));
-      expect(
-        gated,
-        `${file} no longer gates on the environment, so its allow-list entry should go — `
+  test.each([...ENVIRONMENT_GATED_SKIPS])('%s is still gated, so its entry is not stale', (file) => {
+    const code = blankCommentsAndStrings(readFileSync(join(REPOSITORY_ROOT, file), 'utf8'));
+    const gated = code.split('\n').some((line) => ENVIRONMENT_READ.test(line) && SKIP.test(line));
+    expect(
+      gated,
+      `${file} no longer gates on the environment, so its allow-list entry should go — `
         + 'an exemption nobody uses is an exemption nobody re-reads.',
-      ).toBe(true);
-    },
-  );
+    ).toBe(true);
+  });
 
   test('the three suites that were quarantined are gated by nothing', () => {
     // Named rather than derived: these are the files the rule was written for,

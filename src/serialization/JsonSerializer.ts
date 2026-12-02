@@ -50,11 +50,15 @@ export class JsonSerializer implements Serializer<unknown> {
     this.tagOptions = tagOptions;
   }
 
-  manifest(_obj: unknown): string { return ''; }
+  manifest(_obj: unknown): string {
+    return '';
+  }
 
   toBinary(obj: unknown): Uint8Array {
     let encoded: unknown;
-    try { encoded = encodeJsonTree(obj); } catch (e) {
+    try {
+      encoded = encodeJsonTree(obj);
+    } catch (e) {
       throw new SerializationError(`JsonSerializer encode failed: ${(e as Error).message}`);
     }
     const json = JSON.stringify(encoded);
@@ -69,9 +73,7 @@ export class JsonSerializer implements Serializer<unknown> {
     // refuse before the text and the parsed tree are both materialised.
     const ceiling = this.constraints.maxDocumentBytes;
     if (ceiling > 0 && bytes.byteLength > ceiling) {
-      throw new SerializationError(
-        `JsonSerializer: document of ${bytes.byteLength} bytes exceeds maxDocumentBytes ${ceiling}`,
-      );
+      throw new SerializationError(`JsonSerializer: document of ${bytes.byteLength} bytes exceeds maxDocumentBytes ${ceiling}`);
     }
     const text = new TextDecoder().decode(bytes);
     // Only the parse is wrapped (#1449).  The walker below already reports a
@@ -82,10 +84,7 @@ export class JsonSerializer implements Serializer<unknown> {
     try {
       parsed = JSON.parse(text);
     } catch (cause) {
-      throw new SerializationError(
-        `JsonSerializer: document is not valid JSON: ${(cause as Error).message}`,
-        { cause },
-      );
+      throw new SerializationError(`JsonSerializer: document is not valid JSON: ${(cause as Error).message}`, { cause });
     }
     return decodeJsonTree(parsed, {
       maxNestingDepth: this.constraints.maxNestingDepth,

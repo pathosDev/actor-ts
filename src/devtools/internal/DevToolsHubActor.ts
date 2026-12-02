@@ -32,10 +32,7 @@ import type {
   UnsubscribeFrame,
   WelcomeFrame,
 } from '../protocol/index.js';
-import {
-  MAXIMUM_IN_FLIGHT_REQUESTS,
-  MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION,
-} from '../Constants.js';
+import { MAXIMUM_IN_FLIGHT_REQUESTS, MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION } from '../Constants.js';
 
 /** Command told to the hub when a tap produces a payload. */
 export type DevToolsPublishCommand = {
@@ -48,10 +45,7 @@ export type DevToolsPublishCommand = {
 export type DevToolsHubCommand = DevToolsPublishCommand;
 
 /** @internal */
-export function devToolsPublishCommand(
-  stream: DevToolsStreamId,
-  payload: DevToolsStreamPayload,
-): DevToolsPublishCommand {
+export function devToolsPublishCommand(stream: DevToolsStreamId, payload: DevToolsStreamPayload): DevToolsPublishCommand {
   return { kind: 'devtools-publish', stream, payload };
 }
 
@@ -98,9 +92,7 @@ type DevToolsSession = {
   readonly streams: Set<DevToolsStreamId>;
 };
 
-export class DevToolsHubActor
-  extends WebsocketServerActor<DevToolsServerFrame, unknown, DevToolsHubCommand> {
-
+export class DevToolsHubActor extends WebsocketServerActor<DevToolsServerFrame, unknown, DevToolsHubCommand> {
   private readonly sessions = new Map<string, DevToolsSession>();
   /** Last sequence number handed out per stream; gaps mean dropped frames. */
   private readonly sequenceNumbers = new Map<DevToolsStreamId, number>();
@@ -123,10 +115,7 @@ export class DevToolsHubActor
     this.sessions.set(client.id, { greeted: false, inFlightRequests: 0, streams: new Set() });
   }
 
-  protected override onClientDisconnected(
-    client: WebsocketConnection<DevToolsServerFrame>,
-    _info: WebsocketCloseInfo,
-  ): void {
+  protected override onClientDisconnected(client: WebsocketConnection<DevToolsServerFrame>, _info: WebsocketCloseInfo): void {
     const session = this.sessions.get(client.id);
     this.sessions.delete(client.id);
     // Report the drop AFTER removing the session so the recomputed
@@ -158,11 +147,7 @@ export class DevToolsHubActor
     this.dispatch(frame, client, session);
   }
 
-  private dispatch(
-    frame: DevToolsClientFrame,
-    client: WebsocketConnection<DevToolsServerFrame>,
-    session: DevToolsSession,
-  ): void {
+  private dispatch(frame: DevToolsClientFrame, client: WebsocketConnection<DevToolsServerFrame>, session: DevToolsSession): void {
     match(frame)
       .with({ kind: 'hello' }, (f) => this.onHello(f, client, session))
       .with({ kind: 'subscribe' }, (f) => this.onSubscribe(f, client, session))
@@ -171,19 +156,17 @@ export class DevToolsHubActor
       .exhaustive();
   }
 
-  private onHello(
-    frame: HelloFrame,
-    client: WebsocketConnection<DevToolsServerFrame>,
-    session: DevToolsSession,
-  ): void {
+  private onHello(frame: HelloFrame, client: WebsocketConnection<DevToolsServerFrame>, session: DevToolsSession): void {
     if (frame.protocolVersion !== DEVTOOLS_PROTOCOL_VERSION) {
       // Refuse rather than negotiate.  A UI bundle from a different
       // release rendering a half-understood tree is worse than a banner
       // telling the developer to rebuild.
-      client.tell(errorFrame(
-        'version-mismatch',
-        `server speaks DevTools protocol v${DEVTOOLS_PROTOCOL_VERSION}, client sent v${frame.protocolVersion}`,
-      ));
+      client.tell(
+        errorFrame(
+          'version-mismatch',
+          `server speaks DevTools protocol v${DEVTOOLS_PROTOCOL_VERSION}, client sent v${frame.protocolVersion}`,
+        ),
+      );
       client.close(DEVTOOLS_CLOSE_VERSION_MISMATCH, 'protocol version mismatch');
       return;
     }
@@ -192,11 +175,7 @@ export class DevToolsHubActor
     client.tell({ kind: 'welcome', protocolVersion: DEVTOOLS_PROTOCOL_VERSION, ...this.hub.welcome() });
   }
 
-  private onSubscribe(
-    frame: SubscribeFrame,
-    client: WebsocketConnection<DevToolsServerFrame>,
-    session: DevToolsSession,
-  ): void {
+  private onSubscribe(frame: SubscribeFrame, client: WebsocketConnection<DevToolsServerFrame>, session: DevToolsSession): void {
     if (!this.hub.isStreamAvailable(frame.stream)) {
       client.tell(errorFrame('unavailable', `stream "${frame.stream}" is not available on this system`));
       return;
@@ -220,11 +199,7 @@ export class DevToolsHubActor
     if (session.streams.delete(frame.stream)) this.reportSubscribers(frame.stream);
   }
 
-  private onRequest(
-    frame: RequestFrame,
-    client: WebsocketConnection<DevToolsServerFrame>,
-    session: DevToolsSession,
-  ): void {
+  private onRequest(frame: RequestFrame, client: WebsocketConnection<DevToolsServerFrame>, session: DevToolsSession): void {
     if (!this.hub.isMethodAvailable(frame.method)) {
       client.tell(errorFrame('unavailable', `method "${frame.method}" is not available on this system`, frame.requestId));
       return;
@@ -242,7 +217,8 @@ export class DevToolsHubActor
     this.inFlightRequests++;
     // Deliberately NOT awaited: a slow journal read would otherwise
     // block this hub's mailbox and stall every other connected tab.
-    void this.hub.invoke(frame.method, frame.parameters, client.id)
+    void this.hub
+      .invoke(frame.method, frame.parameters, client.id)
       .then((result) => {
         if (client.isOpen) client.tell(responseFrame(frame.requestId, result));
       })
@@ -265,12 +241,16 @@ export class DevToolsHubActor
    */
   private capacityRefusal(session: DevToolsSession): string | null {
     if (session.inFlightRequests >= MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION) {
-      return `this connection already has ${MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION} `
-        + 'requests in flight; retry once one of them has been answered';
+      return (
+        `this connection already has ${MAXIMUM_IN_FLIGHT_REQUESTS_PER_SESSION} `
+        + 'requests in flight; retry once one of them has been answered'
+      );
     }
     if (this.inFlightRequests >= MAXIMUM_IN_FLIGHT_REQUESTS) {
-      return `the DevTools tap is at its ceiling of ${MAXIMUM_IN_FLIGHT_REQUESTS} `
-        + 'concurrent requests across all connections; retry shortly';
+      return (
+        `the DevTools tap is at its ceiling of ${MAXIMUM_IN_FLIGHT_REQUESTS} `
+        + 'concurrent requests across all connections; retry shortly'
+      );
     }
     return null;
   }
@@ -299,11 +279,7 @@ export class DevToolsHubActor
   }
 
   private onDevToolsPublish(command: DevToolsPublishCommand): void {
-    const frame = eventFrame(
-      command.stream,
-      this.nextSequenceNumber(command.stream),
-      command.payload,
-    );
+    const frame = eventFrame(command.stream, this.nextSequenceNumber(command.stream), command.payload);
     this.broadcast(frame, (client) => {
       const session = this.sessions.get(client.id);
       return session !== undefined && session.greeted && session.streams.has(command.stream);

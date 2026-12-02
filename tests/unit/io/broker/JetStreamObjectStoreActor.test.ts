@@ -108,13 +108,21 @@ class MockObjectStore implements ObjectStoreLike {
 class MockConnection implements ObjectStoreNatsConnectionLike {
   readonly store = new MockObjectStore();
   readonly bucketCalls: Array<{
-    method: 'create' | 'open'; bucket: string; options?: ObjectStoreBucketOptionsLike;
+    method: 'create' | 'open';
+    bucket: string;
+    options?: ObjectStoreBucketOptionsLike;
   }> = [];
   private closedResolve!: (e: Error | undefined) => void;
-  private readonly closedPromise = new Promise<Error | undefined>((r) => { this.closedResolve = r; });
+  private readonly closedPromise = new Promise<Error | undefined>((r) => {
+    this.closedResolve = r;
+  });
 
-  async drain(): Promise<void> { this.closedResolve(undefined); }
-  closed(): Promise<Error | undefined> { return this.closedPromise; }
+  async drain(): Promise<void> {
+    this.closedResolve(undefined);
+  }
+  closed(): Promise<Error | undefined> {
+    return this.closedPromise;
+  }
 }
 
 class MockObjectStoreActor extends JetStreamObjectStoreActor {
@@ -143,16 +151,22 @@ class MockObjectStoreActor extends JetStreamObjectStoreActor {
     };
   }
   /** Exposes the merged settings so the HOCON-precedence test can read them. */
-  get resolvedOptions(): JetStreamObjectStoreOptionsType { return this.options; }
+  get resolvedOptions(): JetStreamObjectStoreOptionsType {
+    return this.options;
+  }
   /** Exposes the buffer depth so the ceiling test can prove nothing was queued. */
-  get bufferedOutbound(): number { return this.outboundBufferSize; }
+  get bufferedOutbound(): number {
+    return this.outboundBufferSize;
+  }
 }
 
 /* --------------------------- Helpers ---------------------------- */
 
 class CollectingTarget extends Actor<JetStreamObjectStoreMessage> {
   readonly received: JetStreamObjectStoreMessage[] = [];
-  override onReceive(message: JetStreamObjectStoreMessage): void { this.received.push(message); }
+  override onReceive(message: JetStreamObjectStoreMessage): void {
+    this.received.push(message);
+  }
 }
 
 type Harness = {
@@ -163,9 +177,7 @@ type Harness = {
 };
 
 function newSystem(name: string, config?: ConfigObject): ActorSystem {
-  let sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  let sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   if (config) sysOptions = sysOptions.withConfig(config);
   return ActorSystem.create(name, sysOptions);
 }
@@ -185,9 +197,8 @@ async function boot(sys: ActorSystem, options: JetStreamObjectStoreOptionsBuilde
   return { actor, mock: held.current!, target, targetRef };
 }
 
-const baseOptions = (): JetStreamObjectStoreOptionsBuilder => JetStreamObjectStoreOptions.create()
-  .withServers(['nats://fake:4222'])
-  .withBucket('assets');
+const baseOptions = (): JetStreamObjectStoreOptionsBuilder =>
+  JetStreamObjectStoreOptions.create().withServers(['nats://fake:4222']).withBucket('assets');
 
 /* ============================================================== */
 
@@ -201,14 +212,17 @@ describe('JetStreamObjectStoreActor — endpoint label', () => {
     try {
       const endpoints: string[] = [];
       sys.eventStream.subscribe(
-        sys.spawnAnonymous(() => new (class extends Actor<BrokerConnected> {
-          override onReceive(event: BrokerConnected): void { endpoints.push(event.endpoint); }
-        })()),
+        sys.spawnAnonymous(
+          () =>
+            new (class extends Actor<BrokerConnected> {
+              override onReceive(event: BrokerConnected): void {
+                endpoints.push(event.endpoint);
+              }
+            })(),
+        ),
         BrokerConnected,
       );
-      const options = JetStreamObjectStoreOptions.create()
-        .withServers(['nats://a:4222', 'nats://b:4222'])
-        .withBucket('assets');
+      const options = JetStreamObjectStoreOptions.create().withServers(['nats://a:4222', 'nats://b:4222']).withBucket('assets');
       await boot(sys, options);
       await awaitCondition(() => endpoints.length > 0, { label: 'BrokerConnected reached its subscriber' });
 
@@ -223,14 +237,13 @@ describe('JetStreamObjectStoreActor — bucket binding', () => {
   test('create=true (default) forwards the create-time settings', async () => {
     const sys = newSystem('object-create');
     try {
-      const options = baseOptions()
-        .withDescription('build artefacts')
-        .withStorage('file')
-        .withReplicas(3);
+      const options = baseOptions().withDescription('build artefacts').withStorage('file').withReplicas(3);
       const { mock } = await boot(sys, options);
       expect(mock.mockConnection.bucketCalls[0]?.bucket).toBe('assets');
       expect(mock.mockConnection.bucketCalls[0]?.options).toEqual({
-        description: 'build artefacts', storage: 'file', replicas: 3,
+        description: 'build artefacts',
+        storage: 'file',
+        replicas: 3,
       });
     } finally {
       await sys.terminate();
@@ -292,8 +305,11 @@ describe('JetStreamObjectStoreActor — put / get / info / list / delete', () =>
     try {
       const { actor, target, targetRef } = await boot(sys, baseOptions());
       actor.tell({
-        kind: 'put', name: 'notes.txt', payload: 'hello',
-        description: 'a note', headers: { 'Content-Type': 'text/plain' },
+        kind: 'put',
+        name: 'notes.txt',
+        payload: 'hello',
+        description: 'a note',
+        headers: { 'Content-Type': 'text/plain' },
         target: targetRef,
       });
       await awaitCondition(() => target.received.length === 1, { label: 'put receipt arrived' });
@@ -377,7 +393,10 @@ describe('JetStreamObjectStoreActor — put / get / info / list / delete', () =>
       actor.tell({ kind: 'put', name: 'x', payload: 'x', target: targetRef });
       await awaitCondition(() => target.received.length === 1, { label: 'write failure reported' });
       expect(target.received[0]).toEqual({
-        kind: 'objectStoreOperationFailed', operation: 'put', name: 'x', reason: 'bucket full',
+        kind: 'objectStoreOperationFailed',
+        operation: 'put',
+        name: 'x',
+        reason: 'bucket full',
       });
 
       // Still connected and serving.

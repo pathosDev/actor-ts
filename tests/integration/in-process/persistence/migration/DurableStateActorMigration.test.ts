@@ -9,11 +9,7 @@ import {
   InMemoryDurableStateStore,
   type DurableStateStore,
 } from '../../../../../src/persistence/index.js';
-import {
-  defaultsSnapshotAdapter,
-  MigrationError,
-  type StateAdapter,
-} from '../../../../../src/persistence/migration/index.js';
+import { defaultsSnapshotAdapter, MigrationError, type StateAdapter } from '../../../../../src/persistence/migration/index.js';
 import type { ActorRef } from '../../../../../src/ActorRef.js';
 import type { Actor } from '../../../../../src/Actor.js';
 import { awaitCondition } from '../../../../util/AwaitCondition.js';
@@ -24,18 +20,19 @@ type StateV1 = { balance: number };
 type StateV2 = { balance: number; currency: 'USD' | 'EUR' };
 type State = StateV2;
 
-type Command =
-  | { kind: 'deposit'; amount: number; replyTo: ActorRef }
-  | { kind: 'state'; replyTo: ActorRef };
+type Command = { kind: 'deposit'; amount: number; replyTo: ActorRef } | { kind: 'state'; replyTo: ActorRef };
 
-const stateAdapter = (): StateAdapter<State> => defaultsSnapshotAdapter<StateV2>({
-  manifest: 'KV.State',
-  currentVersion: 2,
-  defaults: { 1: { currency: 'USD' } },
-});
+const stateAdapter = (): StateAdapter<State> =>
+  defaultsSnapshotAdapter<StateV2>({
+    manifest: 'KV.State',
+    currentVersion: 2,
+    defaults: { 1: { currency: 'USD' } },
+  });
 
 class Account extends DurableStateActor<Command, State> {
-  protected override stateAdapter(): StateAdapter<State> { return stateAdapter(); }
+  protected override stateAdapter(): StateAdapter<State> {
+    return stateAdapter();
+  }
   override async onCommand(command: Command): Promise<void> {
     if (command.kind === 'deposit') {
       const next: State = { balance: this.state.balance + command.amount, currency: 'EUR' };
@@ -50,12 +47,16 @@ class Account extends DurableStateActor<Command, State> {
 class StrictAccount extends Account {
   recoveryError: Error | null = null;
   override async preStart(): Promise<void> {
-    try { await super.preStart(); }
-    catch (e) { this.recoveryError = e as Error; }
+    try {
+      await super.preStart();
+    } catch (e) {
+      this.recoveryError = e as Error;
+    }
   }
 }
 
-const accountActor = (store: DurableStateStore, id: string, ctor: typeof Account = Account): ActorFactory<Command> =>
+const accountActor =
+  (store: DurableStateStore, id: string, ctor: typeof Account = Account): ActorFactory<Command> =>
   () => {
     const durableStateOptions = DurableStateOptions.create<State>()
       .withPersistenceId(id)
@@ -69,9 +70,7 @@ const accountActor = (store: DurableStateStore, id: string, ctor: typeof Account
 describe('DurableStateActor — adapter round-trip', () => {
   test('upsert wraps state in envelope; load unwraps it', async () => {
     const store = new InMemoryDurableStateStore();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('ds-rt', sysOptions);
     const probe = makeProbe(sys);
     const ref = sys.spawn(accountActor(store, 'acct'), 'a');
@@ -93,9 +92,7 @@ describe('DurableStateActor — adapter round-trip', () => {
 
   test('restart with adapter recovers current-version state', async () => {
     const store = new InMemoryDurableStateStore();
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('ds-restart', sysOptions);
     const probe = makeProbe(sys);
     const ref = sys.spawn(accountActor(store, 'acct'), 'a');
@@ -103,9 +100,7 @@ describe('DurableStateActor — adapter round-trip', () => {
     await awaitCondition(() => probe.received.length > 0, { label: 'deposit acknowledged after persist' });
     await sys.terminate();
 
-    const sys2Options = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sys2Options = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys2 = ActorSystem.create('ds-restart-2', sys2Options);
     const probe2 = makeProbe(sys2);
     const ref2 = sys2.spawn(accountActor(store, 'acct'), 'a');
@@ -121,11 +116,11 @@ describe('DurableStateActor — v1 → v2 upcast', () => {
     const store = new InMemoryDurableStateStore();
     // Pre-populate the store with a v1 state envelope (no currency).
     await store.upsert<unknown>('acct', 0, {
-      _v: 1, _t: 'KV.State', _e: { balance: 999 },
+      _v: 1,
+      _t: 'KV.State',
+      _e: { balance: 999 },
     });
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('ds-upcast', sysOptions);
     const probe = makeProbe(sys);
     const ref = sys.spawn(accountActor(store, 'acct'), 'a');
@@ -139,10 +134,8 @@ describe('DurableStateActor — v1 → v2 upcast', () => {
 describe('DurableStateActor — strict mode', () => {
   test('adapter active + raw stored state throws MigrationError on preStart', async () => {
     const store = new InMemoryDurableStateStore();
-    await store.upsert<unknown>('acct', 0, { balance: 1 } as StateV1);  // raw, no envelope
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    await store.upsert<unknown>('acct', 0, { balance: 1 } as StateV1); // raw, no envelope
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('ds-strict', sysOptions);
 
     let captured: StrictAccount | null = null;
@@ -179,9 +172,7 @@ describe('DurableStateActor — no adapter regression', () => {
         }
       }
     }
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const sys = ActorSystem.create('ds-raw', sysOptions);
     const probe = makeProbe(sys);
     const ref = sys.spawn(() => {
@@ -198,20 +189,22 @@ describe('DurableStateActor — no adapter regression', () => {
       label: 'raw state written to the durable-state store',
     });
     const raw = await store.load<StateV1>('r');
-    expect(raw.toNullable()?.state).toEqual({ balance: 7 });  // no envelope
+    expect(raw.toNullable()?.state).toEqual({ balance: 7 }); // no envelope
     await sys.terminate();
   });
 });
 
 /* ------------------------- mini probe helper --------------------------- */
 
-type Probe = { ref: ActorRef; received: unknown[]; };
+type Probe = { ref: ActorRef; received: unknown[] };
 function makeProbe(sys: ActorSystem): Probe {
   const received: unknown[] = [];
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const { Actor } = require('../../../../../src/Actor.js') as { Actor: new <T>() => { onReceive(_: T): void; }; };
-  class P extends (Actor as new () => { onReceive(_: unknown): void; }) {
-    onReceive(m: unknown): void { received.push(m); }
+  const { Actor } = require('../../../../../src/Actor.js') as { Actor: new <T>() => { onReceive(_: T): void } };
+  class P extends (Actor as new () => { onReceive(_: unknown): void }) {
+    onReceive(m: unknown): void {
+      received.push(m);
+    }
   }
   const ref = sys.spawn(P as unknown as new () => Actor<unknown>, `p-${Math.random().toString(36).slice(2, 6)}`);
   return { ref, received };

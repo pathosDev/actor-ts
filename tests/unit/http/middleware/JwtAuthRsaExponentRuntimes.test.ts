@@ -32,7 +32,13 @@ afterAll(() => {
 // Bundled at module scope, not in a test: the build is bounded work, but
 // inside a test body it would race bun's per-test timeout for nothing.
 directory = mkdtempSync(join(tmpdir(), 'actor-ts-jwt-exponent-'));
-const built = await Bun.build({ entrypoints: [fixture], outdir: directory, target: 'node', format: 'esm', naming: 'exponent-check.mjs' });
+const built = await Bun.build({
+  entrypoints: [fixture],
+  outdir: directory,
+  target: 'node',
+  format: 'esm',
+  naming: 'exponent-check.mjs',
+});
 if (!built.success) throw new Error(`bundling the fixture failed: ${built.logs.map(String).join('\n')}`);
 const bundle = join(directory, 'exponent-check.mjs');
 
@@ -57,23 +63,27 @@ describe('a token forged for RSA public exponent 1 is refused on every route, on
   for (const runtime of runtimes) {
     const command = runtime.command;
     const name = command === undefined ? `${runtime.name} (not installed here)` : runtime.name;
-    (command === undefined ? test.skip : test)(name, () => {
-      const answers = answersOf(command!);
-      const importRefusal = '500 JwtAuth: publicKeys[0] could not be imported: ';
-      // One comparison, so a failure shows every route's answer at once.
-      expect({
-        configuredJwk: answers['configuredJwk'],
-        configuredPem: answers['configuredPem']?.startsWith(importRefusal) ? 'refused at import' : answers['configuredPem'],
-        keySetEntry: answers['keySetEntry'],
-      }).toEqual({
-        // Refused when the middleware is built, by the field that is wrong.
-        configuredJwk: 'OptionsError publicKeys[0].key.e',
-        // Built — the validator cannot see a PEM key's exponent — but the
-        // import refuses the key: every request a server error, never a pass.
-        configuredPem: 'refused at import',
-        // Skipped from the set, so the token names a key nobody holds.
-        keySetEntry: '401 no key verifies this token',
-      });
-    }, 30_000);
+    (command === undefined ? test.skip : test)(
+      name,
+      () => {
+        const answers = answersOf(command!);
+        const importRefusal = '500 JwtAuth: publicKeys[0] could not be imported: ';
+        // One comparison, so a failure shows every route's answer at once.
+        expect({
+          configuredJwk: answers['configuredJwk'],
+          configuredPem: answers['configuredPem']?.startsWith(importRefusal) ? 'refused at import' : answers['configuredPem'],
+          keySetEntry: answers['keySetEntry'],
+        }).toEqual({
+          // Refused when the middleware is built, by the field that is wrong.
+          configuredJwk: 'OptionsError publicKeys[0].key.e',
+          // Built — the validator cannot see a PEM key's exponent — but the
+          // import refuses the key: every request a server error, never a pass.
+          configuredPem: 'refused at import',
+          // Skipped from the set, so the token names a key nobody holds.
+          keySetEntry: '401 no key verifies this token',
+        });
+      },
+      30_000,
+    );
   }
 });

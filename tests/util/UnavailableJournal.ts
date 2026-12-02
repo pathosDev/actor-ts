@@ -53,13 +53,21 @@ export class RejectingJournal implements Journal {
     return this.fail('append');
   }
 
-  async read<E = unknown>(): Promise<PersistentEvent<E>[]> { return this.fail('read'); }
+  async read<E = unknown>(): Promise<PersistentEvent<E>[]> {
+    return this.fail('read');
+  }
 
-  async highestSeq(): Promise<number> { return this.fail('highestSeq'); }
+  async highestSeq(): Promise<number> {
+    return this.fail('highestSeq');
+  }
 
-  async delete(): Promise<void> { return this.fail('delete'); }
+  async delete(): Promise<void> {
+    return this.fail('delete');
+  }
 
-  async persistenceIds(): Promise<string[]> { return this.fail('persistenceIds'); }
+  async persistenceIds(): Promise<string[]> {
+    return this.fail('persistenceIds');
+  }
 
   private fail(operation: string): never {
     this.calls.push(operation);
@@ -81,7 +89,9 @@ export class StallingJournal implements Journal {
   private readonly pending: Array<(error: Error) => void> = [];
 
   /** Operations that have been called and are still hanging. */
-  get inFlight(): number { return this.pending.length; }
+  get inFlight(): number {
+    return this.pending.length;
+  }
 
   async append<E = unknown>(
     _persistenceId: string,
@@ -91,13 +101,21 @@ export class StallingJournal implements Journal {
     return this.stall();
   }
 
-  async read<E = unknown>(): Promise<PersistentEvent<E>[]> { return this.stall(); }
+  async read<E = unknown>(): Promise<PersistentEvent<E>[]> {
+    return this.stall();
+  }
 
-  async highestSeq(): Promise<number> { return this.stall(); }
+  async highestSeq(): Promise<number> {
+    return this.stall();
+  }
 
-  async delete(): Promise<void> { return this.stall(); }
+  async delete(): Promise<void> {
+    return this.stall();
+  }
 
-  async persistenceIds(): Promise<string[]> { return this.stall(); }
+  async persistenceIds(): Promise<string[]> {
+    return this.stall();
+  }
 
   /**
    * Reject everything still hanging, so the promises are collectable and any
@@ -109,7 +127,9 @@ export class StallingJournal implements Journal {
   }
 
   private stall<T>(): Promise<T> {
-    return new Promise<T>((_resolve, reject) => { this.pending.push(reject); });
+    return new Promise<T>((_resolve, reject) => {
+      this.pending.push(reject);
+    });
   }
 }
 
@@ -123,7 +143,9 @@ export class GatedJournal implements Journal {
     _persistenceId: string,
     _entries: ReadonlyArray<JournalEntry<E>>,
     _expectedSeq: number,
-  ): Promise<PersistentEvent<E>[]> { throw new Error('GatedJournal is read-only'); }
+  ): Promise<PersistentEvent<E>[]> {
+    throw new Error('GatedJournal is read-only');
+  }
 
   async read<E = unknown>(persistenceId: string): Promise<PersistentEvent<E>[]> {
     this.reading.push(persistenceId);
@@ -131,9 +153,13 @@ export class GatedJournal implements Journal {
     return [];
   }
 
-  async highestSeq(): Promise<number> { return 0; }
+  async highestSeq(): Promise<number> {
+    return 0;
+  }
   async delete(): Promise<void> {}
-  async persistenceIds(): Promise<string[]> { return []; }
+  async persistenceIds(): Promise<string[]> {
+    return [];
+  }
 }
 
 /**
@@ -156,16 +182,24 @@ export class AppendStallsJournal implements Journal {
     _entries: ReadonlyArray<JournalEntry<E>>,
     _expectedSeq: number,
   ): Promise<PersistentEvent<E>[]> {
-    return new Promise<PersistentEvent<E>[]>((_resolve, reject) => { this.pending.push(reject); });
+    return new Promise<PersistentEvent<E>[]>((_resolve, reject) => {
+      this.pending.push(reject);
+    });
   }
 
   read<E = unknown>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     return this.reads.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.reads.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.reads.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.reads.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.reads.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.reads.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.reads.persistenceIds();
+  }
 
   /** End the hanging appends so their closures are collectable. */
   settleAll(): void {
@@ -176,9 +210,15 @@ export class AppendStallsJournal implements Journal {
 
 /** A snapshot store whose reads always throw — the store is simply gone. */
 export class UnreachableSnapshotStore implements SnapshotStore {
-  async save<S>(): Promise<Snapshot<S>> { throw new Error('snapshot store is unreachable'); }
-  async loadLatest<S>(): Promise<Option<Snapshot<S>>> { throw new Error('snapshot store is unreachable'); }
-  async loadBefore<S>(): Promise<Option<Snapshot<S>>> { throw new Error('snapshot store is unreachable'); }
+  async save<S>(): Promise<Snapshot<S>> {
+    throw new Error('snapshot store is unreachable');
+  }
+  async loadLatest<S>(): Promise<Option<Snapshot<S>>> {
+    throw new Error('snapshot store is unreachable');
+  }
+  async loadBefore<S>(): Promise<Option<Snapshot<S>>> {
+    throw new Error('snapshot store is unreachable');
+  }
   async delete(): Promise<void> {}
 }
 
@@ -196,7 +236,9 @@ export class HighestSeqStallsJournal implements Journal {
   constructor(private readonly inner: Journal) {}
 
   /** `highestSeq` calls still hanging. */
-  get inFlight(): number { return this.pending.length; }
+  get inFlight(): number {
+    return this.pending.length;
+  }
 
   append<E = unknown>(
     persistenceId: string,
@@ -211,11 +253,17 @@ export class HighestSeqStallsJournal implements Journal {
   }
 
   highestSeq(): Promise<number> {
-    return new Promise<number>((_resolve, reject) => { this.pending.push(reject); });
+    return new Promise<number>((_resolve, reject) => {
+      this.pending.push(reject);
+    });
   }
 
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 
   /** Reject every hanging probe, so nothing stays parked on one.  Idempotent. */
   settleAll(reason = 'HighestSeqStallsJournal.settleAll'): void {
@@ -240,7 +288,9 @@ export class HeldAppendJournal implements Journal {
   constructor(private readonly inner: Journal) {}
 
   /** Appends called and not yet landed. */
-  get heldCount(): number { return this.held.length; }
+  get heldCount(): number {
+    return this.held.length;
+  }
 
   append<E = unknown>(
     persistenceId: string,
@@ -249,7 +299,9 @@ export class HeldAppendJournal implements Journal {
   ): Promise<PersistentEvent<E>[]> {
     if (!this.holding) return this.inner.append<E>(persistenceId, entries, expectedSeq);
     return new Promise<PersistentEvent<E>[]>((resolve, reject) => {
-      this.held.push(() => { this.inner.append<E>(persistenceId, entries, expectedSeq).then(resolve, reject); });
+      this.held.push(() => {
+        this.inner.append<E>(persistenceId, entries, expectedSeq).then(resolve, reject);
+      });
     });
   }
 
@@ -257,9 +309,15 @@ export class HeldAppendJournal implements Journal {
     return this.inner.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 
   /**
    * Land every held append against `inner`, oldest first, and stop holding —
@@ -299,9 +357,15 @@ export class AppendRejectsJournal implements Journal {
     return this.reads.read<E>(persistenceId, fromSeq, toSeq);
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.reads.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.reads.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.reads.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.reads.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.reads.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.reads.persistenceIds();
+  }
 }
 
 /**
@@ -322,7 +386,9 @@ export class FirstReadHeldJournal implements Journal {
   constructor(private readonly inner: Journal) {}
 
   /** `read` calls made so far, the held one included. */
-  get readCount(): number { return this.reads; }
+  get readCount(): number {
+    return this.reads;
+  }
 
   append<E = unknown>(
     persistenceId: string,
@@ -335,15 +401,23 @@ export class FirstReadHeldJournal implements Journal {
   async read<E = unknown>(persistenceId: string, fromSeq: number, toSeq?: number): Promise<PersistentEvent<E>[]> {
     this.reads += 1;
     if (this.reads > 1) return this.inner.read<E>(persistenceId, fromSeq, toSeq);
-    await new Promise<void>((resolve) => { this.releaseHeld = resolve; });
+    await new Promise<void>((resolve) => {
+      this.releaseHeld = resolve;
+    });
     const events = await this.inner.read<E>(persistenceId, fromSeq, toSeq);
     this.firstReadAnswered = true;
     return events;
   }
 
-  highestSeq(persistenceId: string): Promise<number> { return this.inner.highestSeq(persistenceId); }
-  delete(persistenceId: string, toSeq: number): Promise<void> { return this.inner.delete(persistenceId, toSeq); }
-  persistenceIds(): Promise<string[]> { return this.inner.persistenceIds(); }
+  highestSeq(persistenceId: string): Promise<number> {
+    return this.inner.highestSeq(persistenceId);
+  }
+  delete(persistenceId: string, toSeq: number): Promise<void> {
+    return this.inner.delete(persistenceId, toSeq);
+  }
+  persistenceIds(): Promise<string[]> {
+    return this.inner.persistenceIds();
+  }
 
   /** Let the held read answer.  Idempotent, and a no-op before the first read. */
   releaseFirstRead(): void {

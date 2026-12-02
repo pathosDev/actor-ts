@@ -237,12 +237,10 @@ export const DiagnosticsOptions = DiagnosticsOptionsBuilder;
  * one falls through to the built-in default rather than landing as an explicit
  * `undefined` that would shadow it.
  */
-export function readDiagnosticsOptionsFromConfig(
-  config: Config,
-): Partial<DiagnosticsOptionsType> {
+export function readDiagnosticsOptionsFromConfig(config: Config): Partial<DiagnosticsOptionsType> {
   const keys = ConfigKeys.diagnostics;
   const out: {
-    -readonly [K in keyof DiagnosticsOptionsType]?: DiagnosticsOptionsType[K]
+    -readonly [K in keyof DiagnosticsOptionsType]?: DiagnosticsOptionsType[K];
   } = {};
   if (config.hasPath(keys.logDeadLetters)) {
     out.logDeadLetters = config.getInt(keys.logDeadLetters);

@@ -45,7 +45,9 @@ class Decliner extends Actor<Command> {
       .otherwise((m) => this.onUnhandled(m));
   }
 
-  private onKnown(_message: KnownCommand): void { /* handled */ }
+  private onKnown(_message: KnownCommand): void {
+    /* handled */
+  }
 
   private onUnhandled(message: Command): void {
     this.unhandled(message);
@@ -55,18 +57,28 @@ class Decliner extends Actor<Command> {
 
 /** Something to name as the sender of the declined message. */
 class Bystander extends Actor<string> {
-  override onReceive(_message: string): void { /* never told anything */ }
+  override onReceive(_message: string): void {
+    /* never told anything */
+  }
 }
 
 /** Fails on every message.  `postRestart` runs on the incoming instance. */
 class Crasher extends Actor<string> {
-  override onReceive(): void { throw new Error('boom'); }
-  override postRestart(_cause: Error): void { witness.restarted = true; }
+  override onReceive(): void {
+    throw new Error('boom');
+  }
+  override postRestart(_cause: Error): void {
+    witness.restarted = true;
+  }
 }
 
 class Quiet extends Actor<string> {
-  override onReceive(_message: string): void { /* nothing */ }
-  override postStop(): void { witness.stopped = true; }
+  override onReceive(_message: string): void {
+    /* nothing */
+  }
+  override postStop(): void {
+    witness.stopped = true;
+  }
 }
 
 type Fixture = { readonly system: ActorSystem; readonly log: RecordingLogger };
@@ -196,9 +208,7 @@ describe('diagnostics.debug.unhandled', () => {
   test('withDiagnostics reaches the declined-message path, so the explicit layer is covered', async () => {
     const log = new RecordingLogger();
     const diagnosticsOptions = DiagnosticsOptions.create().withDebugUnhandled();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withDiagnostics(diagnosticsOptions);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withDiagnostics(diagnosticsOptions);
     const system = ActorSystem.create('trace-unhandled-code', systemOptions);
 
     system.spawn(Decliner, 'd').tell({ kind: 'strange' });
@@ -223,8 +233,7 @@ describe('diagnostics.debug.event-stream', () => {
     expect(messagesContaining(log, 'EventStream: subscribed')).toHaveLength(1);
     expect(messagesContaining(log, 'subscribe rejected as a duplicate')).toHaveLength(1);
     expect(messagesContaining(log, 'EventStream: unsubscribed')).toHaveLength(1);
-    expect(messagesContaining(log, 'EventStream: unsubscribed')[0])
-      .toContain('1 subscription(s) removed');
+    expect(messagesContaining(log, 'EventStream: unsubscribed')[0]).toContain('1 subscription(s) removed');
     await system.terminate();
   });
 
@@ -256,9 +265,7 @@ describe('diagnostics.debug.event-stream', () => {
   test('withDiagnostics reaches the bus too, so the explicit layer is covered', async () => {
     const log = new RecordingLogger();
     const diagnosticsOptions = DiagnosticsOptions.create().withDebugEventStream();
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(log)
-      .withDiagnostics(diagnosticsOptions);
+    const systemOptions = ActorSystemOptions.create().withLogger(log).withDiagnostics(diagnosticsOptions);
     const system = ActorSystem.create('trace-bus-code', systemOptions);
     const listener = system.spawn(Quiet, 'l');
 

@@ -74,39 +74,60 @@ export function registerPostgresPlugins(
   ext: PersistenceExtension,
   options: RegisterPostgresPluginsOptions = {},
 ): PostgresPluginHandles {
-  const resolvedOptions = (options as RegisterPostgresPluginsOptionsType);
+  const resolvedOptions = options as RegisterPostgresPluginsOptionsType;
 
   const { pool, serializer } = resolvedOptions;
   const journal = mergeLeafOptions<Partial<PostgresJournalOptionsType>>(resolvedOptions.journal, { pool }, { serializer });
-  const snapshotStore = mergeLeafOptions<Partial<PostgresSnapshotStoreOptionsType>>(resolvedOptions.snapshotStore, { pool }, { serializer });
-  const durableState = mergeLeafOptions<Partial<PostgresDurableStateStoreOptionsType>>(resolvedOptions.durableStateStore, { pool }, { serializer });
+  const snapshotStore = mergeLeafOptions<Partial<PostgresSnapshotStoreOptionsType>>(
+    resolvedOptions.snapshotStore,
+    { pool },
+    { serializer },
+  );
+  const durableState = mergeLeafOptions<Partial<PostgresDurableStateStoreOptionsType>>(
+    resolvedOptions.durableStateStore,
+    { pool },
+    { serializer },
+  );
 
   ext.registerJournal(
     POSTGRES_JOURNAL_PLUGIN_ID,
-    (system: ActorSystem) => new PostgresJournal(mergeOptions<PostgresJournalOptionsType>(
-      ext.storeSerializerDefaults(),
-      readPostgresJournalOptionsFromConfig(system.config, POSTGRES_JOURNAL_PLUGIN_ID),
-      journal,
-    )),
+    (system: ActorSystem) =>
+      new PostgresJournal(
+        mergeOptions<PostgresJournalOptionsType>(
+          ext.storeSerializerDefaults(),
+          readPostgresJournalOptionsFromConfig(system.config, POSTGRES_JOURNAL_PLUGIN_ID),
+          journal,
+        ),
+      ),
   );
   ext.registerSnapshotStore(
     POSTGRES_SNAPSHOT_PLUGIN_ID,
-    (system: ActorSystem) => new PostgresSnapshotStore(mergeOptions<PostgresSnapshotStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readPostgresSnapshotStoreOptionsFromConfig(system.config, POSTGRES_SNAPSHOT_PLUGIN_ID),
-      snapshotStore,
-    )),
+    (system: ActorSystem) =>
+      new PostgresSnapshotStore(
+        mergeOptions<PostgresSnapshotStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readPostgresSnapshotStoreOptionsFromConfig(system.config, POSTGRES_SNAPSHOT_PLUGIN_ID),
+          snapshotStore,
+        ),
+      ),
   );
   // One instance, whichever way it is reached: the registry's factory and the
   // returned handle both resolve this lazy.  `ext.config` is the same resolved
   // configuration the factory's `system.config` is.
-  const durableStateStoreLazy = Lazy.of(() => new PostgresDurableStateStore(
-    mergeOptions<PostgresDurableStateStoreOptionsType>(
-      ext.storeSerializerDefaults(),
-      readPostgresDurableStateStoreOptionsFromConfig(ext.config, POSTGRES_DURABLE_STATE_PLUGIN_ID),
-      durableState,
-    ),
-  ));
+  const durableStateStoreLazy = Lazy.of(
+    () =>
+      new PostgresDurableStateStore(
+        mergeOptions<PostgresDurableStateStoreOptionsType>(
+          ext.storeSerializerDefaults(),
+          readPostgresDurableStateStoreOptionsFromConfig(ext.config, POSTGRES_DURABLE_STATE_PLUGIN_ID),
+          durableState,
+        ),
+      ),
+  );
   ext.registerDurableStateStore(POSTGRES_DURABLE_STATE_PLUGIN_ID, () => durableStateStoreLazy.get());
-  return { get durableStateStore(): PostgresDurableStateStore { return durableStateStoreLazy.get(); } };
+  return {
+    get durableStateStore(): PostgresDurableStateStore {
+      return durableStateStoreLazy.get();
+    },
+  };
 }

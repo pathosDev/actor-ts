@@ -90,9 +90,7 @@ export class RegisterPostgresPluginsOptionsBuilder extends OptionsBuilder<Regist
  * {@link RegisterPostgresPluginsOptionsBuilder} OR a plain
  * {@link RegisterPostgresPluginsOptionsType} object.
  */
-export type RegisterPostgresPluginsOptions =
-  | RegisterPostgresPluginsOptionsBuilder
-  | Partial<RegisterPostgresPluginsOptionsType>;
+export type RegisterPostgresPluginsOptions = RegisterPostgresPluginsOptionsBuilder | Partial<RegisterPostgresPluginsOptionsType>;
 /** Value alias so `RegisterPostgresPluginsOptions.create()` / `new RegisterPostgresPluginsOptions()` resolve to the builder. */
 export const RegisterPostgresPluginsOptions = RegisterPostgresPluginsOptionsBuilder;
 
@@ -131,8 +129,11 @@ export function readPostgresJournalOptionsFromConfig(
   if (!config.hasPath(blockRoot)) return {};
   const keys = ConfigKeys.persistence.journal.postgres;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
-  const out: { -readonly [K in keyof PostgresJournalOptionsType]?: PostgresJournalOptionsType[K] } =
-    readPostgresConnection(config, at, keys);
+  const out: { -readonly [K in keyof PostgresJournalOptionsType]?: PostgresJournalOptionsType[K] } = readPostgresConnection(
+    config,
+    at,
+    keys,
+  );
   const eventsTable = readStoreIdentifier(config, at(keys.eventsTable));
   if (eventsTable !== undefined) out.eventsTable = eventsTable;
   const tagsTable = readStoreIdentifier(config, at(keys.tagsTable));
@@ -151,7 +152,7 @@ export function readPostgresSnapshotStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.snapshotStore.postgres;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof PostgresSnapshotStoreOptionsType]?: PostgresSnapshotStoreOptionsType[K]
+    -readonly [K in keyof PostgresSnapshotStoreOptionsType]?: PostgresSnapshotStoreOptionsType[K];
   } = readPostgresConnection(config, at, keys);
   const snapshotsTable = readStoreIdentifier(config, at(keys.snapshotsTable));
   if (snapshotsTable !== undefined) out.snapshotsTable = snapshotsTable;
@@ -171,7 +172,7 @@ export function readPostgresDurableStateStoreOptionsFromConfig(
   const keys = ConfigKeys.persistence.durableState.postgres;
   const at = (canonicalLeafPath: string): string => storeLeaf(blockRoot, keys.root, canonicalLeafPath);
   const out: {
-    -readonly [K in keyof PostgresDurableStateStoreOptionsType]?: PostgresDurableStateStoreOptionsType[K]
+    -readonly [K in keyof PostgresDurableStateStoreOptionsType]?: PostgresDurableStateStoreOptionsType[K];
   } = readPostgresConnection(config, at, keys);
   const table = readStoreIdentifier(config, at(keys.table));
   if (table !== undefined) out.table = table;

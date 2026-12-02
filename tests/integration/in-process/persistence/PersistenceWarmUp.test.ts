@@ -65,10 +65,7 @@ const PLUGINS_TASK = 'persistence-plugins';
 const REFUSED = 'connect ECONNREFUSED 127.0.0.1:5432';
 
 function quietOptions(config: ConfigObject = {}): ActorSystemOptionsBuilder {
-  return ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig(config);
+  return ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off).withConfig(config);
 }
 
 /** HOCON selecting `journal`, and optionally a snapshot store and a durable-state store. */
@@ -154,7 +151,9 @@ type Deferred<T> = {
 
 function deferred<T>(): Deferred<T> {
   let resolve: (value: T) => void = () => {};
-  const promise = new Promise<T>((resolvePromise) => { resolve = resolvePromise; });
+  const promise = new Promise<T>((resolvePromise) => {
+    resolve = resolvePromise;
+  });
   return { promise, resolve };
 }
 
@@ -182,7 +181,9 @@ async function rejectionOf(promise: Promise<unknown>): Promise<Error> {
 
 /** One macrotask turn: every microtask the code under test queued has run by then. */
 function aMacrotaskLater(): Promise<void> {
-  return new Promise<void>((resolve) => { setImmediate(resolve); });
+  return new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 }
 
 /** Stop `system` and wait until it is down — after a failed startup it is already on its way. */
@@ -208,11 +209,17 @@ class Tally extends PersistentActor<TallyCommand, TallyEvent, TallyState> {
     super();
   }
 
-  initialState(): TallyState { return { count: 0 }; }
+  initialState(): TallyState {
+    return { count: 0 };
+  }
 
-  onEvent(state: TallyState): TallyState { return { count: state.count + 1 }; }
+  onEvent(state: TallyState): TallyState {
+    return { count: state.count + 1 };
+  }
 
-  override onRecoveryComplete(state: TallyState): void { this.recovered(state); }
+  override onRecoveryComplete(state: TallyState): void {
+    this.recovered(state);
+  }
 
   async onCommand(_state: TallyState, command: TallyCommand): Promise<void> {
     await this.onCount(command);
@@ -307,20 +314,18 @@ describe('the selected stores are opened at startup', () => {
 
   test('a Cassandra pair wired through the plugins slot is started exactly once, at boot', async () => {
     const client = new ConnectCountingCassandraClient();
-    const journalOptions = CassandraJournalOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('app');
-    const snapshotStoreOptions = CassandraSnapshotStoreOptions.create()
-      .withContactPoints(['fake'])
-      .withKeyspace('app');
+    const journalOptions = CassandraJournalOptions.create().withContactPoints(['fake']).withKeyspace('app');
+    const snapshotStoreOptions = CassandraSnapshotStoreOptions.create().withContactPoints(['fake']).withKeyspace('app');
     const registerOptions = RegisterCassandraPluginsOptions.create()
       .withClient(client)
       .withJournal(journalOptions)
       .withSnapshotStore(snapshotStoreOptions);
-    const systemOptions = quietOptions(selecting({
-      journal: CASSANDRA_JOURNAL_PLUGIN_ID,
-      snapshotStore: CASSANDRA_SNAPSHOT_PLUGIN_ID,
-    })).withPersistence({ plugins: [(persistence) => registerCassandraPlugins(persistence, registerOptions)] });
+    const systemOptions = quietOptions(
+      selecting({
+        journal: CASSANDRA_JOURNAL_PLUGIN_ID,
+        snapshotStore: CASSANDRA_SNAPSHOT_PLUGIN_ID,
+      }),
+    ).withPersistence({ plugins: [(persistence) => registerCassandraPlugins(persistence, registerOptions)] });
     const system = ActorSystem.create('warm-up-cassandra', systemOptions);
     try {
       await system.whenReady();
@@ -349,12 +354,14 @@ describe('the selected stores are opened at startup', () => {
       .withClient(client);
     const cachedOptions = CachedSnapshotStoreOptions.create().withCache(new InMemoryCache());
     const cachedSnapshotStoreId = 'test.snapshot-store.cached-cassandra';
-    const plugin: PersistencePlugin = (persistence) => persistence.registerSnapshotStore(
-      cachedSnapshotStoreId,
-      () => new CachedSnapshotStore(new CassandraSnapshotStore(snapshotStoreOptions), cachedOptions),
-    );
-    const systemOptions = quietOptions(selecting({ snapshotStore: cachedSnapshotStoreId }))
-      .withPersistence({ plugins: [plugin] });
+    const plugin: PersistencePlugin = (persistence) =>
+      persistence.registerSnapshotStore(
+        cachedSnapshotStoreId,
+        () => new CachedSnapshotStore(new CassandraSnapshotStore(snapshotStoreOptions), cachedOptions),
+      );
+    const systemOptions = quietOptions(selecting({ snapshotStore: cachedSnapshotStoreId })).withPersistence({
+      plugins: [plugin],
+    });
     const system = ActorSystem.create('warm-up-cached', systemOptions);
     try {
       await system.whenReady();
@@ -366,7 +373,7 @@ describe('the selected stores are opened at startup', () => {
     }
   });
 
-  test('the warm-up waits for a plug-in\'s pending registration before it opens anything', async () => {
+  test("the warm-up waits for a plug-in's pending registration before it opens anything", async () => {
     const pool = new FakePgPool();
     const probe = deferred<void>();
     const register = postgresOver(pool);
@@ -374,8 +381,7 @@ describe('the selected stores are opened at startup', () => {
       register(persistence);
       return probe.promise;
     };
-    const systemOptions = quietOptions(selecting({ journal: POSTGRES_JOURNAL_PLUGIN_ID }))
-      .withPersistence({ plugins: [plugin] });
+    const systemOptions = quietOptions(selecting({ journal: POSTGRES_JOURNAL_PLUGIN_ID })).withPersistence({ plugins: [plugin] });
     const system = ActorSystem.create('warm-up-pending', systemOptions);
     try {
       await aMacrotaskLater();
@@ -403,8 +409,9 @@ describe('the selected stores are opened at startup', () => {
 
 describe('a store that cannot be opened fails the startup', () => {
   test('a pool that refuses connections rejects whenReady() naming the store, takes the system down and fails runUntilTerminated()', async () => {
-    const systemOptions = quietOptions(selecting({ journal: POSTGRES_JOURNAL_PLUGIN_ID }))
-      .withPersistence({ plugins: [postgresOver(new RefusingPgPool())] });
+    const systemOptions = quietOptions(selecting({ journal: POSTGRES_JOURNAL_PLUGIN_ID })).withPersistence({
+      plugins: [postgresOver(new RefusingPgPool())],
+    });
     const system = ActorSystem.create('warm-up-refused', systemOptions);
     // Registered before the first phase has had a chance to run: `create`
     // returns before any task does.
@@ -440,7 +447,7 @@ describe('a store that cannot be opened fails the startup', () => {
     try {
       const error = await rejectionOf(system.whenReady());
       expect(error.message).toContain(`"${WARM_UP_TASK}"`);
-      expect(error.message).toContain('Unknown journal plugin \'test.journal.unwired\'');
+      expect(error.message).toContain("Unknown journal plugin 'test.journal.unwired'");
       await system.whenTerminated();
       expect(system.isTerminated).toBe(true);
     } finally {
@@ -468,8 +475,7 @@ describe('a store that cannot be opened fails the startup', () => {
       register(persistence);
       return Promise.reject(cause);
     };
-    const systemOptions = quietOptions(selecting({ journal: POSTGRES_JOURNAL_PLUGIN_ID }))
-      .withPersistence({ plugins: [plugin] });
+    const systemOptions = quietOptions(selecting({ journal: POSTGRES_JOURNAL_PLUGIN_ID })).withPersistence({ plugins: [plugin] });
     const system = ActorSystem.create('warm-up-registration-failed', systemOptions);
     try {
       const error = await rejectionOf(system.whenReady());
@@ -524,8 +530,10 @@ describe('behavior autoStart false', () => {
   test('the code switch outranks the configuration: autoStart true opens the stores over auto-start = off', async () => {
     const pool = new FakePgPool();
     const behavior = PersistenceBehaviorOptions.create().withAutoStart(true);
-    const systemOptions = quietOptions(postgresSelectedWithAutoStartOff())
-      .withPersistence({ plugins: [postgresOver(pool)], behavior });
+    const systemOptions = quietOptions(postgresSelectedWithAutoStartOff()).withPersistence({
+      plugins: [postgresOver(pool)],
+      behavior,
+    });
     const system = ActorSystem.create('warm-up-on-over-config', systemOptions);
     try {
       await system.whenReady();
@@ -606,7 +614,9 @@ describe('autoStart false set in code asks nothing of the behaviour block inside
     const registeredJournalId = 'test.journal.registered-in-create';
     const journal = new StartCountingJournal();
     const behavior = PersistenceBehaviorOptions.create().withAutoStart(false);
-    const plugin: PersistencePlugin = (persistence) => { persistence.registerJournal(registeredJournalId, () => journal); };
+    const plugin: PersistencePlugin = (persistence) => {
+      persistence.registerJournal(registeredJournalId, () => journal);
+    };
     const configuration: ConfigObject = {
       'actor-ts': {
         persistence: { 'max-concurrent-recoveries': -1, journal: { plugin: registeredJournalId } },
@@ -631,13 +641,21 @@ describe('autoStart false set in code asks nothing of the behaviour block inside
 class UnreachableObjectStorageBackend implements ObjectStorageBackend {
   calls = 0;
 
-  put(): Promise<never> { return this.refuse(); }
+  put(): Promise<never> {
+    return this.refuse();
+  }
 
-  get(): Promise<never> { return this.refuse(); }
+  get(): Promise<never> {
+    return this.refuse();
+  }
 
-  delete(): Promise<never> { return this.refuse(); }
+  delete(): Promise<never> {
+    return this.refuse();
+  }
 
-  list(): Promise<never> { return this.refuse(); }
+  list(): Promise<never> {
+    return this.refuse();
+  }
 
   private refuse(): Promise<never> {
     this.calls++;

@@ -26,8 +26,7 @@ import { BidirectionalMultiMap } from '../../../src/util/BidirectionalMultiMap.j
 const cborEncoder = new CborEncoder();
 const cborDecoder = new CborDecoder();
 
-const viaJsonTree = (value: unknown): unknown =>
-  decodeJsonTree(encodeJsonTree(value, { undefinedValues: 'omit' }));
+const viaJsonTree = (value: unknown): unknown => decodeJsonTree(encodeJsonTree(value, { undefinedValues: 'omit' }));
 const viaCbor = (value: unknown): unknown => cborDecoder.decode(cborEncoder.encode(value));
 
 type ParityFixture = {
@@ -52,8 +51,14 @@ const FIXTURES: readonly ParityFixture[] = [
   {
     tag: '__map__',
     values: [
-      new Map<unknown, unknown>([['ada', 1], ['grace', { rank: 2 }]]),
-      new Map<unknown, unknown>([[1, 'number key'], [new Date(0), 'date key']]),
+      new Map<unknown, unknown>([
+        ['ada', 1],
+        ['grace', { rank: 2 }],
+      ]),
+      new Map<unknown, unknown>([
+        [1, 'number key'],
+        [new Date(0), 'date key'],
+      ]),
       new Map(),
     ],
     check: (decoded) => expect(decoded).toBeInstanceOf(Map),
@@ -65,13 +70,23 @@ const FIXTURES: readonly ParityFixture[] = [
   },
   {
     tag: '__bidirectionalmap__',
-    values: [new BidirectionalMap<unknown, unknown>([['ada', 1], ['grace', 2]]), new BidirectionalMap()],
+    values: [
+      new BidirectionalMap<unknown, unknown>([
+        ['ada', 1],
+        ['grace', 2],
+      ]),
+      new BidirectionalMap(),
+    ],
     check: (decoded) => expect(decoded).toBeInstanceOf(BidirectionalMap),
   },
   {
     tag: '__bidirectionalmultimap__',
     values: [
-      new BidirectionalMultiMap<unknown, unknown>([['ada', 1], ['ada', 2], ['grace', 2]]),
+      new BidirectionalMultiMap<unknown, unknown>([
+        ['ada', 1],
+        ['ada', 2],
+        ['grace', 2],
+      ]),
       new BidirectionalMultiMap(),
     ],
     check: (decoded) => expect(decoded).toBeInstanceOf(BidirectionalMultiMap),
@@ -148,7 +163,10 @@ describe('Rich-type parity — the two codecs agree on every JSON-tree type', ()
     const state = {
       seats: new BidirectionalMap<string, number>([['ada', 1]]),
       seen: new Set([new Date('2024-01-01T00:00:00Z')]),
-      totals: new Map<string, unknown>([['eur', 12n], ['ratio', NaN]]),
+      totals: new Map<string, unknown>([
+        ['eur', 12n],
+        ['ratio', NaN],
+      ]),
       pattern: /seat-\d+/g,
       source: new URL('https://example.test/seating'),
       lastFailure: new TypeError('nope', { cause: new Error('root') }),
@@ -204,8 +222,7 @@ describe('Rich-type parity — both codecs refuse the same values', () => {
 
   test('a shared reference is a DAG, not a cycle, in both', () => {
     const shared = { id: 7 };
-    expect(viaCbor({ left: shared, right: shared }))
-      .toStrictEqual(viaJsonTree({ left: shared, right: shared }));
+    expect(viaCbor({ left: shared, right: shared })).toStrictEqual(viaJsonTree({ left: shared, right: shared }));
   });
 });
 
@@ -250,11 +267,7 @@ describe('Rich-type parity — both codecs take the same bigint range', () => {
   };
 
   /** Whether the decoder gave the value back.  Only its own refusal type counts. */
-  const reads = (
-    decode: () => unknown,
-    refusal: new (...args: never[]) => Error,
-    value: bigint,
-  ): boolean => {
+  const reads = (decode: () => unknown, refusal: new (...args: never[]) => Error, value: bigint): boolean => {
     let decoded: unknown;
     try {
       decoded = decode();
@@ -278,8 +291,7 @@ describe('Rich-type parity — both codecs take the same bigint range', () => {
     test(`${what}: ${accepted ? 'written and read' : 'refused'} by both codecs, on both sides`, () => {
       expect(writes(() => encodeJsonTree(value), SerializationError)).toBe(accepted);
       expect(writes(() => cborEncoder.encode(value), CborEncodeError)).toBe(accepted);
-      expect(reads(() => decodeJsonTree({ __bigint__: value.toString() }), SerializationError, value))
-        .toBe(accepted);
+      expect(reads(() => decodeJsonTree({ __bigint__: value.toString() }), SerializationError, value)).toBe(accepted);
       expect(reads(() => cborDecoder.decode(cborBignum(value)), CborDecodeError, value)).toBe(accepted);
       if (accepted) {
         expect(viaJsonTree(value)).toBe(value);

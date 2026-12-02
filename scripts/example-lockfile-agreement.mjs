@@ -182,8 +182,11 @@ export function bunAuditAdvisories(report) {
  */
 export function npmAuditAdvisories(report) {
   if (
-    report === null || typeof report !== 'object' || 'error' in report
-    || typeof report.vulnerabilities !== 'object' || report.vulnerabilities === null
+    report === null
+    || typeof report !== 'object'
+    || 'error' in report
+    || typeof report.vulnerabilities !== 'object'
+    || report.vulnerabilities === null
   ) {
     throw new Error(`not an npm audit report: ${JSON.stringify(report).slice(0, 200)}`);
   }
@@ -223,8 +226,7 @@ export function advisoryDisagreements(npm, bun) {
   };
   oneWay(npm, bun, 'npm');
   oneWay(bun, npm, 'bun');
-  return disagreements.sort((left, right) =>
-    left.name.localeCompare(right.name) || left.advisory.localeCompare(right.advisory));
+  return disagreements.sort((left, right) => left.name.localeCompare(right.name) || left.advisory.localeCompare(right.advisory));
 }
 
 /** The two resolution maps of one example frontend directory. */
@@ -259,7 +261,9 @@ function main(argv) {
     let disagrees = false;
     for (const { name, npm: npmVersions, bun: bunVersions } of majorDisagreements(npm, bun)) {
       disagrees = true;
-      console.error(`${directory}: ${name} resolves to another major line — package-lock.json ${npmVersions.join(', ')}, bun.lock ${bunVersions.join(', ')}`);
+      console.error(
+        `${directory}: ${name} resolves to another major line — package-lock.json ${npmVersions.join(', ')}, bun.lock ${bunVersions.join(', ')}`,
+      );
     }
     if (audited) {
       const disagreements = advisoryDisagreements(
@@ -269,14 +273,18 @@ function main(argv) {
       for (const { name, advisory, vulnerable, npm: npmVersions, bun: bunVersions } of disagreements) {
         disagrees = true;
         const file = vulnerable === 'npm' ? 'package-lock.json' : 'bun.lock';
-        console.error(`${directory}: ${advisory} names ${name} in ${file} only — package-lock.json ${npmVersions.join(', ')}, bun.lock ${bunVersions.join(', ')}`);
+        console.error(
+          `${directory}: ${advisory} names ${name} in ${file} only — package-lock.json ${npmVersions.join(', ')}, bun.lock ${bunVersions.join(', ')}`,
+        );
       }
     }
     if (disagrees) failed = true;
     else console.log(`${directory}: the two lockfiles agree${audited ? ', advisories included' : ''}`);
   }
   if (failed) {
-    console.error('Sync the stale half: `bun update <package> --lockfile-only` for bun.lock, `npm install --package-lock-only` for package-lock.json. The rule is in scripts/example-lockfile-agreement.mjs.');
+    console.error(
+      'Sync the stale half: `bun update <package> --lockfile-only` for bun.lock, `npm install --package-lock-only` for package-lock.json. The rule is in scripts/example-lockfile-agreement.mjs.',
+    );
     process.exit(1);
   }
 }

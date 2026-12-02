@@ -60,8 +60,12 @@ function mockSocket(): MockSocket {
   return {
     ended: false,
     writes: [],
-    write(data: Uint8Array): void { this.writes.push(data); },
-    end(): void { this.ended = true; },
+    write(data: Uint8Array): void {
+      this.writes.push(data);
+    },
+    end(): void {
+      this.ended = true;
+    },
   };
 }
 
@@ -80,7 +84,15 @@ function internals(transport: TcpTransport): TransportInternals {
 function handshake(transport: TcpTransport, peer: NodeAddress): MockSocket {
   const socket = mockSocket();
   internals(transport).attachInbound(socket);
-  internals(transport).onData(socket, encodeFrame({ kind: 'hello', wireVersion: CLUSTER_WIRE_VERSION, minWireVersion: MIN_CLUSTER_WIRE_VERSION, self: peer.toJSON() }));
+  internals(transport).onData(
+    socket,
+    encodeFrame({
+      kind: 'hello',
+      wireVersion: CLUSTER_WIRE_VERSION,
+      minWireVersion: MIN_CLUSTER_WIRE_VERSION,
+      self: peer.toJSON(),
+    }),
+  );
   return socket;
 }
 
@@ -119,8 +131,7 @@ describe('transportReachesCluster over a silent partition', () => {
   // the cluster, and the sockets are all still there.  "A socket is open" is
   // not reachability.
   test('a connected peer the failure detector marked unreachable does not count', () => {
-    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'unreachable')], self, [peerA]))
-      .toBe(false);
+    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'unreachable')], self, [peerA])).toBe(false);
   });
 
   test('one peer that is both connected and reachable is enough', () => {
@@ -148,9 +159,8 @@ describe('transportReachesCluster over a silent partition', () => {
    *    arrives.  Detecting that needs an acknowledged round trip, which is a
    *    failure-detector change, not a readiness-check one.
    */
-  test('a silent peer still believed up keeps the node ready — the detector\'s latency', () => {
-    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'up')], self, [peerA]))
-      .toBe(true);
+  test("a silent peer still believed up keeps the node ready — the detector's latency", () => {
+    expect(transportReachesCluster([member(self, 'up'), member(peerA, 'up')], self, [peerA])).toBe(true);
   });
 });
 
@@ -167,18 +177,14 @@ describe('the transport check says which failure it is', () => {
   });
 
   test('a black hole reports connections that lead nowhere', () => {
-    const result = clusterTransportResult(
-      [member(self, 'up'), member(peerA, 'unreachable')], self, [peerA],
-    );
+    const result = clusterTransportResult([member(self, 'up'), member(peerA, 'unreachable')], self, [peerA]);
     expect(result.status).toBe(false);
     expect(result.detail).toContain('1 connection(s) are still open');
     expect(result.detail).toContain('unreachable');
   });
 
   test('a healthy view carries no detail to explain', () => {
-    const result = clusterTransportResult(
-      [member(self, 'up'), member(peerA, 'up')], self, [peerA],
-    );
+    const result = clusterTransportResult([member(self, 'up'), member(peerA, 'up')], self, [peerA]);
     expect(result).toEqual({ name: CLUSTER_TRANSPORT_CHECK_NAME, status: true });
   });
 });

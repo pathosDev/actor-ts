@@ -49,8 +49,16 @@ let nodes: LiveNode[] = [];
 
 afterEach(async () => {
   for (const node of nodes) {
-    try { await node.cluster.leave(); } catch { /* teardown is best-effort */ }
-    try { await node.system.terminate(); } catch { /* teardown is best-effort */ }
+    try {
+      await node.cluster.leave();
+    } catch {
+      /* teardown is best-effort */
+    }
+    try {
+      await node.system.terminate();
+    } catch {
+      /* teardown is best-effort */
+    }
   }
   nodes = [];
 });
@@ -94,15 +102,16 @@ describe('cluster-transport readiness under auto-down = off (#1426)', () => {
   test('the survivor of a two-node crash is not ready while the peer is only unreachable, and ready once it is parked', async () => {
     const survivor = await startNode('parked-readiness', 47_401, []);
     const crashed = await startNode('parked-readiness', 47_402, [survivor.address.toString()]);
-    await awaitCondition(
-      () => survivor.cluster.upMembers().length === 2 && crashed.cluster.upMembers().length === 2,
-      { timeoutMs: 4_000, label: 'both nodes up in both views' },
-    );
+    await awaitCondition(() => survivor.cluster.upMembers().length === 2 && crashed.cluster.upMembers().length === 2, {
+      timeoutMs: 4_000,
+      label: 'both nodes up in both views',
+    });
     expect((await transportReadiness(survivor))?.status).toBe(true);
 
     await crash(crashed);
     await awaitCondition(() => statusIn(survivor, crashed.address) === 'unreachable', {
-      timeoutMs: 1_500, label: 'the survivor saw the crashed node go unreachable',
+      timeoutMs: 1_500,
+      label: 'the survivor saw the crashed node go unreachable',
     });
     // Before down-after: a peer that may still come back is expected, so the
     // node that can reach none of its peers is out of rotation — the reading a
@@ -112,8 +121,10 @@ describe('cluster-transport readiness under auto-down = off (#1426)', () => {
     expect(survivor.log.records.some((record) => record.message.includes('parked at unreachable'))).toBe(false);
 
     await awaitCondition(
-      () => survivor.log.records.some((record) =>
-        record.message.includes('parked at unreachable') && record.message.includes(crashed.address.toString())),
+      () =>
+        survivor.log.records.some(
+          (record) => record.message.includes('parked at unreachable') && record.message.includes(crashed.address.toString()),
+        ),
       { timeoutMs: 4_000, label: 'the survivor parked the crashed node past down-after' },
     );
     // Parked, not removed: the peer is still a member, and the survivor is

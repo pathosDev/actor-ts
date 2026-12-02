@@ -48,11 +48,12 @@ export class ParseableSink extends BatchingSink {
     super('parseable', settings.minLevel ?? DEFAULT_PARSEABLE_MIN_LEVEL, settings.delivery);
     this.endpoint = `${stripTrailing(settings.url ?? '', '/')}/api/v1/ingest`;
     this.stream = settings.stream ?? 'actor-ts';
-    this.authorization = settings.apiKey !== undefined
-      ? { 'x-api-key': settings.apiKey }
-      : settings.username !== undefined
-        ? { authorization: basicAuthorization(settings.username, settings.password ?? '') }
-        : {};
+    this.authorization =
+      settings.apiKey !== undefined
+        ? { 'x-api-key': settings.apiKey }
+        : settings.username !== undefined
+          ? { authorization: basicAuthorization(settings.username, settings.password ?? '') }
+          : {};
     this.requestTimeoutMs = settings.requestTimeoutMs ?? DEFAULT_PARSEABLE_REQUEST_TIMEOUT_MS;
     this.fetchFn = settings.fetchFn;
   }

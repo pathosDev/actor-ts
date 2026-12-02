@@ -34,12 +34,24 @@ class LineRecordingLogger implements Logger {
 
   constructor(readonly lines: LoggedLine[] = []) {}
 
-  debug(message: string, ...args: unknown[]): void { this.lines.push({ level: 'debug', message, args }); }
-  info(message: string, ...args: unknown[]): void { this.lines.push({ level: 'info', message, args }); }
-  warn(message: string, ...args: unknown[]): void { this.lines.push({ level: 'warn', message, args }); }
-  error(message: string, ...args: unknown[]): void { this.lines.push({ level: 'error', message, args }); }
-  withSource(_source: string): Logger { return new LineRecordingLogger(this.lines); }
-  withFields(_fields: LogContextData): Logger { return new LineRecordingLogger(this.lines); }
+  debug(message: string, ...args: unknown[]): void {
+    this.lines.push({ level: 'debug', message, args });
+  }
+  info(message: string, ...args: unknown[]): void {
+    this.lines.push({ level: 'info', message, args });
+  }
+  warn(message: string, ...args: unknown[]): void {
+    this.lines.push({ level: 'warn', message, args });
+  }
+  error(message: string, ...args: unknown[]): void {
+    this.lines.push({ level: 'error', message, args });
+  }
+  withSource(_source: string): Logger {
+    return new LineRecordingLogger(this.lines);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new LineRecordingLogger(this.lines);
+  }
 }
 
 /** The resend timeout, on virtual time — the test moves the clock, so its size costs nothing. */
@@ -48,14 +60,13 @@ const RESEND_TIMEOUT_MS = 1_000;
 describe('ProducerController — a retransmit the consumer refuses (#1230)', () => {
   test('is logged with its seq, and the seq is retransmitted again after the next timeout', async () => {
     const logger = new LineRecordingLogger();
-    const { kit, scheduler } = TestKit.withManualScheduler(
-      'retransmit-refusal',
-      TestKitOptions.create().withLogger(logger),
-    );
+    const { kit, scheduler } = TestKit.withManualScheduler('retransmit-refusal', TestKitOptions.create().withLogger(logger));
     const handled: string[] = [];
     const settled: Array<string | null> = [];
     const consumer = ReliableDelivery.consumer<string>(kit.system, {
-      handler: (body) => { handled.push(body); },
+      handler: (body) => {
+        handled.push(body);
+      },
     });
 
     // The first transmission is lost on the way, so only a retransmit can
@@ -77,7 +88,9 @@ describe('ProducerController — a retransmit the consumer refuses (#1230)', () 
       .withResendTimeout(RESEND_TIMEOUT_MS)
       .withWindowSize(4);
     const producer = ReliableDelivery.producer<string>(kit.system, producerOptions);
-    producer.tell('x', (err) => { settled.push(err === null ? null : err.message); });
+    producer.tell('x', (err) => {
+      settled.push(err === null ? null : err.message);
+    });
     await awaitCondition(() => transmissions.length === 1, {
       timeoutMs: 4_000,
       label: 'the first transmission went out',

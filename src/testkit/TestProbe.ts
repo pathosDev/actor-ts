@@ -61,7 +61,7 @@ export class TestProbe extends ActorRef<unknown> {
     options: TestProbeOptions = {},
   ) {
     super();
-    const resolvedOptions = (options as Partial<TestProbeOptionsType>);
+    const resolvedOptions = options as Partial<TestProbeOptionsType>;
     new TestProbeOptionsValidator().validate(resolvedOptions);
     const name = resolvedOptions.name ?? `test-probe-${++probeCounter}`;
     this.path = new ActorPath('', null, system.name).child(name);
@@ -95,16 +95,24 @@ export class TestProbe extends ActorRef<unknown> {
     return this.system._defaultAskTimeoutMs;
   }
 
-  override _virtualScheduler(): Scheduler | null { return this.system._virtualScheduler; }
+  override _virtualScheduler(): Scheduler | null {
+    return this.system._virtualScheduler;
+  }
 
   /** Number of messages currently buffered. */
-  get messageCount(): number { return this.queue.length; }
+  get messageCount(): number {
+    return this.queue.length;
+  }
 
   /** True when there is at least one buffered message waiting to be consumed. */
-  hasMessage(): boolean { return this.queue.length > 0; }
+  hasMessage(): boolean {
+    return this.queue.length > 0;
+  }
 
   /** The sender of the LAST message consumed via expect* / receive*. */
-  get sender(): ActorRef | null { return this._lastSender; }
+  get sender(): ActorRef | null {
+    return this._lastSender;
+  }
 
   /** Convenience: reply to the last sender (throws if there is none). */
   reply(message: unknown): void {
@@ -113,7 +121,9 @@ export class TestProbe extends ActorRef<unknown> {
   }
 
   /** Clear all buffered messages — handy between test phases. */
-  clearInbox(): void { this.queue.length = 0; }
+  clearInbox(): void {
+    this.queue.length = 0;
+  }
 
   /* ----------------------------- Expectations ---------------------------- */
 
@@ -143,10 +153,7 @@ export class TestProbe extends ActorRef<unknown> {
   }
 
   /** Assert the next message is an instance of `Class`. */
-  async expectMessageType<T>(
-    Class: new (...args: any[]) => T,
-    timeoutMs?: number,
-  ): Promise<T> {
+  async expectMessageType<T>(Class: new (...args: any[]) => T, timeoutMs?: number): Promise<T> {
     const waiting: TimeoutContext = { operation: 'expectMessageType', waitingFor: `an instance of ${Class.name}` };
     const got = (await this._next(timeoutMs, waiting)).message;
     if (!(got instanceof Class)) {
@@ -175,7 +182,10 @@ export class TestProbe extends ActorRef<unknown> {
           clearTimeout(timer);
           reject(new Error(`expectNoMessage: received ${stringify(env.message)}`));
         },
-        reject: (err: Error) => { clearTimeout(timer); reject(err); },
+        reject: (err: Error) => {
+          clearTimeout(timer);
+          reject(err);
+        },
         timer: null as unknown as ReturnType<typeof setTimeout>,
       };
       this.waiters.push(entry);
@@ -183,10 +193,7 @@ export class TestProbe extends ActorRef<unknown> {
   }
 
   /** Receive messages until `pred` returns true.  Other messages are discarded. */
-  async fishForMessage<T>(
-    predicate: (m: unknown) => boolean,
-    timeoutMs: number = this.defaultTimeoutMs,
-  ): Promise<T> {
+  async fishForMessage<T>(predicate: (m: unknown) => boolean, timeoutMs: number = this.defaultTimeoutMs): Promise<T> {
     const deadline = Date.now() + timeoutMs;
     // Counted, so a timeout says whether nothing arrived or nothing matched —
     // the two failures look alike and have opposite causes.
@@ -217,7 +224,10 @@ export class TestProbe extends ActorRef<unknown> {
     const timeout = timeoutMs ?? this.defaultTimeoutMs;
     // Use already-buffered message if any.
     const buffered = this.queue.shift();
-    if (buffered) { this._lastSender = buffered.sender; return Promise.resolve(buffered); }
+    if (buffered) {
+      this._lastSender = buffered.sender;
+      return Promise.resolve(buffered);
+    }
 
     return new Promise<Pending>((resolve, reject) => {
       const entry = {
@@ -246,18 +256,26 @@ export class TestProbe extends ActorRef<unknown> {
    */
   private describeTimeout(waiting: TimeoutContext, timeoutMs: number): string {
     const lastSender = this._lastSender === null ? '<none>' : this._lastSender.path.toString();
-    return `${waiting.operation}: TestProbe(${this.path.name}) timeout after ${timeoutMs}ms`
-      + `${describeTimeFactor()} waiting for ${waiting.waitingFor}; last sender ${lastSender}`;
+    return (
+      `${waiting.operation}: TestProbe(${this.path.name}) timeout after ${timeoutMs}ms`
+      + `${describeTimeFactor()} waiting for ${waiting.waitingFor}; last sender ${lastSender}`
+    );
   }
 
   /** @internal — used by TestKit for diagnostics. */
-  _snapshot(): ReadonlyArray<Pending> { return this.queue.slice(); }
+  _snapshot(): ReadonlyArray<Pending> {
+    return this.queue.slice();
+  }
 }
 
 /* ------------------------------- Utilities ------------------------------- */
 
 function stringify(v: unknown): string {
-  try { return JSON.stringify(v); } catch { return String(v); }
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return String(v);
+  }
 }
 
 function deepEqual(a: unknown, b: unknown): boolean {
@@ -266,13 +284,16 @@ function deepEqual(a: unknown, b: unknown): boolean {
   if (typeof a !== 'object' || typeof b !== 'object') return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   if (Array.isArray(a)) {
-    const ar = a as unknown[], br = b as unknown[];
+    const ar = a as unknown[],
+      br = b as unknown[];
     if (ar.length !== br.length) return false;
     for (let i = 0; i < ar.length; i++) if (!deepEqual(ar[i], br[i])) return false;
     return true;
   }
-  const ao = a as Record<string, unknown>, bo = b as Record<string, unknown>;
-  const keysA = Object.keys(ao), keysB = Object.keys(bo);
+  const ao = a as Record<string, unknown>,
+    bo = b as Record<string, unknown>;
+  const keysA = Object.keys(ao),
+    keysB = Object.keys(bo);
   if (keysA.length !== keysB.length) return false;
   for (const key of keysA) if (!deepEqual(ao[key], bo[key])) return false;
   return true;

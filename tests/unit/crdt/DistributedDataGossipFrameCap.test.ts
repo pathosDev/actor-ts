@@ -79,19 +79,33 @@ class RecordingLogger implements Logger {
     private readonly root: RecordingLogger | null = null,
   ) {}
 
-  private get sink(): RecordingLogger { return this.root ?? this; }
+  private get sink(): RecordingLogger {
+    return this.root ?? this;
+  }
 
   private record(level: string, message: string): void {
     this.sink.records.push({ level, message });
   }
 
-  debug(message: string): void { this.record('debug', message); }
-  info(message: string): void { this.record('info', message); }
-  warn(message: string): void { this.record('warn', message); }
-  error(message: string): void { this.record('error', message); }
+  debug(message: string): void {
+    this.record('debug', message);
+  }
+  info(message: string): void {
+    this.record('info', message);
+  }
+  warn(message: string): void {
+    this.record('warn', message);
+  }
+  error(message: string): void {
+    this.record('error', message);
+  }
 
-  withSource(_source: string): Logger { return new RecordingLogger(this.level, this.sink); }
-  withFields(_fields: LogContextData): Logger { return new RecordingLogger(this.level, this.sink); }
+  withSource(_source: string): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
+  withFields(_fields: LogContextData): Logger {
+    return new RecordingLogger(this.level, this.sink);
+  }
 }
 
 /**
@@ -114,19 +128,31 @@ class FrameCapturingTransport implements Transport {
     readonly maxFrameBytes: number,
   ) {}
 
-  get self(): NodeAddress { return this.inner.self; }
+  get self(): NodeAddress {
+    return this.inner.self;
+  }
 
-  start(): Promise<void> { return this.inner.start(); }
-  shutdown(): Promise<void> { return this.inner.shutdown(); }
-  setHandler(handler: WireHandler): void { this.inner.setHandler(handler); }
+  start(): Promise<void> {
+    return this.inner.start();
+  }
+  shutdown(): Promise<void> {
+    return this.inner.shutdown();
+  }
+  setHandler(handler: WireHandler): void {
+    this.inner.setHandler(handler);
+  }
 
   send(to: NodeAddress, message: WireMessage): void {
     this.sent.push(message);
     this.inner.send(to, message);
   }
 
-  disconnect(peer: NodeAddress): void { this.inner.disconnect(peer); }
-  peers(): NodeAddress[] { return this.inner.peers(); }
+  disconnect(peer: NodeAddress): void {
+    this.inner.disconnect(peer);
+  }
+  peers(): NodeAddress[] {
+    return this.inner.peers();
+  }
 
   /**
    * Only the replicator's frames — membership and heartbeats share the wire.
@@ -205,11 +231,7 @@ async function startNode(name: string, port: number, seeds?: string[]): Promise<
   systems.push(system);
   const address = new NodeAddress(name, 'h', port);
   const transport = new FrameCapturingTransport(new InMemoryTransport(address), FRAME_CAP_BYTES);
-  const clusterOptions = ClusterOptions.create()
-    .withHost('h')
-    .withPort(port)
-    .withTransport(transport)
-    .withGossipIntervalMs(80);
+  const clusterOptions = ClusterOptions.create().withHost('h').withPort(port).withTransport(transport).withGossipIntervalMs(80);
   if (seeds !== undefined) clusterOptions.withSeeds(seeds);
   const cluster = await Cluster.join(system, clusterOptions);
   clusters.push(cluster);
@@ -259,7 +281,11 @@ function seedKeys(handle: DistributedDataHandle, count: number, bytes: number): 
   for (let i = 0; i < count; i++) {
     const key = `key-${i}`;
     keys.push(key);
-    handle.update<GSet<string>>(key, () => GSet.empty<string>(), (set) => set.add(`${i}:${'x'.repeat(bytes)}`));
+    handle.update<GSet<string>>(
+      key,
+      () => GSet.empty<string>(),
+      (set) => set.add(`${i}:${'x'.repeat(bytes)}`),
+    );
   }
   return keys;
 }
@@ -310,7 +336,11 @@ describe('#691 — a gossip frame never outgrows the transport frame cap', () =>
     // A value past the whole cap.  Nothing bounds a CRDT's byte size —
     // `MAX_CRDT_ENTRIES` bounds an entry *count* — so this is a legitimate,
     // perfectly decodable store, not a hostile one.
-    handleA.update<GSet<string>>('too-big', () => GSet.empty<string>(), (set) => set.add('y'.repeat(FRAME_CAP_BYTES * 2)));
+    handleA.update<GSet<string>>(
+      'too-big',
+      () => GSet.empty<string>(),
+      (set) => set.add('y'.repeat(FRAME_CAP_BYTES * 2)),
+    );
 
     // Seeded alone, and asserted before anything else is added, because the
     // warning is rate-limited: only the first one in the window is emitted, so
@@ -330,13 +360,16 @@ describe('#691 — a gossip frame never outgrows the transport frame cap', () =>
     expect(warning).toContain('of 1 key(s) out of gossip');
     // Named so the line is actionable rather than merely alarming.
     expect(warning).toContain('max-gossip-bytes');
-    expect(registry.counter('distributed_data_gossip_skipped_keys_total', { reason: 'oversize' }).value)
-      .toBeGreaterThan(0);
+    expect(registry.counter('distributed_data_gossip_skipped_keys_total', { reason: 'oversize' }).value).toBeGreaterThan(0);
   });
 
   test('the keys behind an oversized one still gossip', async () => {
     const { a, handleA, handleB } = await twoReplicas('cap-skip', 49_551);
-    handleA.update<GSet<string>>('too-big', () => GSet.empty<string>(), (set) => set.add('y'.repeat(FRAME_CAP_BYTES * 2)));
+    handleA.update<GSet<string>>(
+      'too-big',
+      () => GSet.empty<string>(),
+      (set) => set.add('y'.repeat(FRAME_CAP_BYTES * 2)),
+    );
     const small = seedKeys(handleA, 3, 200);
 
     await awaitCondition(() => small.every((key) => handleB.get<GSet<string>>(key) !== undefined), {
@@ -415,9 +448,7 @@ describe('#691 — a gossip frame never outgrows the transport frame cap', () =>
  */
 describe('#856 — a large-but-sendable key is reported without being skipped', () => {
   test('a key over the threshold is named, and still converges on the peer', async () => {
-    const reportingOptions = DistributedDataOptions.create()
-      .withGossipInterval(GOSSIP_INTERVAL_MS)
-      .withLogDataSizeExceeding(500);
+    const reportingOptions = DistributedDataOptions.create().withGossipInterval(GOSSIP_INTERVAL_MS).withLogDataSizeExceeding(500);
     const { a, handleA, handleB } = await twoReplicas('size-warn', 49_561, reportingOptions);
     // ~1 230 measured bytes: comfortably over the 500-byte threshold and
     // comfortably under the 4 096-byte frame cap, which is the whole band this
@@ -443,8 +474,7 @@ describe('#856 — a large-but-sendable key is reported without being skipped', 
       intervalMs: 10,
       label: 'the reported key reached the peer replica anyway',
     });
-    expect(handleB.get<GSet<string>>('key-0')?.value())
-      .toEqual(handleA.get<GSet<string>>('key-0')?.value());
+    expect(handleB.get<GSet<string>>('key-0')?.value()).toEqual(handleA.get<GSet<string>>('key-0')?.value());
     // And it was never counted as a skip: the two conditions share a packer
     // loop, so a fix that reported by reusing the skip path would pass every
     // assertion above.
@@ -452,9 +482,7 @@ describe('#856 — a large-but-sendable key is reported without being skipped', 
   });
 
   test('0 never reports, however large the key', async () => {
-    const silentOptions = DistributedDataOptions.create()
-      .withGossipInterval(GOSSIP_INTERVAL_MS)
-      .withLogDataSizeExceeding(0);
+    const silentOptions = DistributedDataOptions.create().withGossipInterval(GOSSIP_INTERVAL_MS).withLogDataSizeExceeding(0);
     const { a, handleA, handleB } = await twoReplicas('size-off', 49_571, silentOptions);
     seedKeys(handleA, 1, 1_200);
 
@@ -495,11 +523,13 @@ describe('#856 — a large-but-sendable key is reported without being skipped', 
     // line and precisely the change that makes the size line more relevant.
     // Sharing one timestamp between the two reporters would let the first
     // suppress the second for a minute at a time, which is why they do not.
-    const reportingOptions = DistributedDataOptions.create()
-      .withGossipInterval(GOSSIP_INTERVAL_MS)
-      .withLogDataSizeExceeding(500);
+    const reportingOptions = DistributedDataOptions.create().withGossipInterval(GOSSIP_INTERVAL_MS).withLogDataSizeExceeding(500);
     const { a, handleA } = await twoReplicas('size-both', 49_591, reportingOptions);
-    handleA.update<GSet<string>>('too-big', () => GSet.empty<string>(), (set) => set.add('y'.repeat(FRAME_CAP_BYTES * 2)));
+    handleA.update<GSet<string>>(
+      'too-big',
+      () => GSet.empty<string>(),
+      (set) => set.add('y'.repeat(FRAME_CAP_BYTES * 2)),
+    );
 
     await awaitCondition(() => warningsOf(a).length > 0 && sizeWarningsOf(a).length > 0, {
       timeoutMs: 4_000,

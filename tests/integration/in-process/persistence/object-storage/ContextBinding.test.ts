@@ -32,7 +32,10 @@ import { join } from 'node:path';
 import { FilesystemObjectStorageBackend } from '../../../../../src/persistence/object-storage/FilesystemObjectStorageBackend.js';
 import { FilesystemObjectStorageOptions } from '../../../../../src/persistence/object-storage/FilesystemObjectStorageOptions.js';
 import { ObjectStorageDurableStateStore } from '../../../../../src/persistence/durable-state-stores/ObjectStorageDurableStateStore.js';
-import { ObjectStorageDurableStateStoreOptions, type ObjectStorageDurableStateStoreOptionsBuilder } from '../../../../../src/persistence/durable-state-stores/ObjectStorageDurableStateStoreOptions.js';
+import {
+  ObjectStorageDurableStateStoreOptions,
+  type ObjectStorageDurableStateStoreOptionsBuilder,
+} from '../../../../../src/persistence/durable-state-stores/ObjectStorageDurableStateStoreOptions.js';
 import { ObjectStorageSnapshotStore } from '../../../../../src/persistence/snapshot-stores/ObjectStorageSnapshotStore.js';
 import { ObjectStorageSnapshotStoreOptions } from '../../../../../src/persistence/snapshot-stores/ObjectStorageSnapshotStoreOptions.js';
 import { reEncryptObjectStorage } from '../../../../../src/persistence/object-storage/ReEncryptionSweep.js';
@@ -82,14 +85,16 @@ const TEMP_TREE_BUDGET_MS = 30_000;
 
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'actor-ts-context-'));
-  const backendOptions = FilesystemObjectStorageOptions.create()
-    .withDir(dir);
+  const backendOptions = FilesystemObjectStorageOptions.create().withDir(dir);
   backend = new FilesystemObjectStorageBackend(backendOptions);
 }, TEMP_TREE_BUDGET_MS);
-afterEach(
-  () => { try { rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ } },
-  TEMP_TREE_BUDGET_MS,
-);
+afterEach(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true });
+  } catch {
+    /* ignore */
+  }
+}, TEMP_TREE_BUDGET_MS);
 
 /**
  * On-disk path of a durable-state record, and of a snapshot.  Both carry the
@@ -101,25 +106,25 @@ function bodyFileFor(persistenceId: string, prefix = ''): string {
 }
 
 function snapshotFileFor(persistenceId: string, seq: number): string {
-  return join(
-    dir,
-    OBJECT_STORAGE_SNAPSHOT_NAMESPACE,
-    persistenceId,
-    `${String(seq).padStart(SEQ_PADDING, '0')}.json`,
-  );
+  return join(dir, OBJECT_STORAGE_SNAPSHOT_NAMESPACE, persistenceId, `${String(seq).padStart(SEQ_PADDING, '0')}.json`);
 }
 
 const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s);
 const fromUtf8 = (b: Uint8Array): string => new TextDecoder().decode(b);
 
 async function caught(run: () => Promise<unknown>): Promise<Error | null> {
-  try { await run(); return null; } catch (e) { return e as Error; }
+  try {
+    await run();
+    return null;
+  } catch (e) {
+    return e as Error;
+  }
 }
 
 /* ===================== the exploit, and what closes it ==================== */
 
 describe('#612 — cross-persistenceId replay under unencrypted + HMAC', () => {
-  test('one pid\'s authentic body replayed onto another pid\'s key is refused', async () => {
+  test("one pid's authentic body replayed onto another pid's key is refused", async () => {
     // The configuration the docs describe: no client-side encryption,
     // a flat deployment-wide integrity key.  Nothing here derives per
     // pid, so before the binding the tag was equally valid everywhere.
@@ -349,8 +354,7 @@ describe('#612 — FLAG_CONTEXT_BOUND', () => {
       .withIntegrity({ mode: 'hmac-sha256', integrityKey: INTEGRITY_KEY });
     const bound = new ObjectStorageDurableStateStore(boundOptions);
     await bound.upsert('tagged', 0, { x: 1 });
-    expect(new Uint8Array(readFileSync(bodyFileFor('tagged')))[4]! & FLAG_CONTEXT_BOUND)
-      .toBe(FLAG_CONTEXT_BOUND);
+    expect(new Uint8Array(readFileSync(bodyFileFor('tagged')))[4]! & FLAG_CONTEXT_BOUND).toBe(FLAG_CONTEXT_BOUND);
 
     // No encryption and no integrity: there is nothing to bind the key
     // to, so the flag would be a claim the decoder cannot check.
@@ -365,8 +369,7 @@ describe('#612 — FLAG_CONTEXT_BOUND', () => {
   test('a plain body forging the flag is rejected rather than believed', async () => {
     const framed = await encodeBody(utf8('{"revision":1}'), { compression: 'none' });
     framed[4] = framed[4]! | FLAG_CONTEXT_BOUND;
-    await expect(decodeBody(framed, { context: 'anything' }))
-      .rejects.toThrow(/carries neither encryption nor an integrity tag/);
+    await expect(decodeBody(framed, { context: 'anything' })).rejects.toThrow(/carries neither encryption nor an integrity tag/);
   });
 
   test('a bound body decoded without a context is refused, not silently unbound', async () => {
@@ -375,14 +378,12 @@ describe('#612 — FLAG_CONTEXT_BOUND', () => {
       integrity: { integrityKey: INTEGRITY_KEY },
       context: 'some/key.json',
     });
-    await expect(decodeBody(framed, { integrity: { integrityKey: INTEGRITY_KEY } }))
-      .rejects.toThrow(/no context was supplied/);
+    await expect(decodeBody(framed, { integrity: { integrityKey: INTEGRITY_KEY } })).rejects.toThrow(/no context was supplied/);
   });
 
   test('requireContextBinding without a context is a configuration error', async () => {
     const framed = await encodeBody(utf8('payload'), { compression: 'none' });
-    await expect(decodeBody(framed, { requireContextBinding: true }))
-      .rejects.toThrow(/nothing to verify the binding against/);
+    await expect(decodeBody(framed, { requireContextBinding: true })).rejects.toThrow(/nothing to verify the binding against/);
   });
 
   test('a pre-#612 body still decodes — the migration is backwards compatible', async () => {
@@ -409,8 +410,9 @@ describe('#612 — FLAG_CONTEXT_BOUND', () => {
       context: '',
     });
     expect(framed[4]! & FLAG_CONTEXT_BOUND).toBe(0);
-    await expect(decodeBody(framed, { integrity: { integrityKey: INTEGRITY_KEY }, requireContextBinding: true, context: '' }))
-      .rejects.toThrow(/nothing to verify the binding against/);
+    await expect(
+      decodeBody(framed, { integrity: { integrityKey: INTEGRITY_KEY }, requireContextBinding: true, context: '' }),
+    ).rejects.toThrow(/nothing to verify the binding against/);
   });
 
   test('a context is only bound where an authenticator carries it', async () => {
@@ -435,10 +437,10 @@ describe('#612 — reEncryptObjectStorage migrates a corpus to bound bodies', ()
     const storageKey = `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}p/00000000000000000001.json`;
     const { deriveSubkey } = await import('../../../../../src/persistence/object-storage/Encryption.js');
     const subKey = await deriveSubkey(MASTER_KEY, 'p', info);
-    const unbound = await encodeBody(
-      utf8(JSON.stringify({ persistenceId: 'p', sequenceNr: 1, state: { v: 1 }, timestamp: 1 })),
-      { compression: 'none', encryption: { subKey, keyVersion: 0 } },
-    );
+    const unbound = await encodeBody(utf8(JSON.stringify({ persistenceId: 'p', sequenceNr: 1, state: { v: 1 }, timestamp: 1 })), {
+      compression: 'none',
+      encryption: { subKey, keyVersion: 0 },
+    });
     expect(unbound[4]! & FLAG_CONTEXT_BOUND).toBe(0);
     await backend.put(storageKey, unbound, { contentType: 'application/json' });
 
@@ -479,20 +481,20 @@ describe('#612 — reEncryptObjectStorage migrates a corpus to bound bodies', ()
     const storageKey = `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}q/00000000000000000001.json`;
     const { deriveSubkey } = await import('../../../../../src/persistence/object-storage/Encryption.js');
     const subKey = await deriveSubkey(MASTER_KEY, 'q', info);
-    const unbound = await encodeBody(
-      utf8(JSON.stringify({ persistenceId: 'q', sequenceNr: 1, state: { v: 2 }, timestamp: 1 })),
-      {
-        compression: 'none',
-        encryption: { subKey, keyVersion: 0 },
-        integrity: { integrityKey: INTEGRITY_KEY },
-      },
-    );
+    const unbound = await encodeBody(utf8(JSON.stringify({ persistenceId: 'q', sequenceNr: 1, state: { v: 2 }, timestamp: 1 })), {
+      compression: 'none',
+      encryption: { subKey, keyVersion: 0 },
+      integrity: { integrityKey: INTEGRITY_KEY },
+    });
     expect(unbound[4]! & FLAG_CONTEXT_BOUND).toBe(0);
     expect(unbound[4]! & FLAG_INTEGRITY_HMAC).toBe(FLAG_INTEGRITY_HMAC);
     await backend.put(storageKey, unbound, { contentType: 'application/json' });
 
     const result = await reEncryptObjectStorage(backend, {
-      keyPrefix: '', keyring, info, integrity,
+      keyPrefix: '',
+      keyring,
+      info,
+      integrity,
     });
     expect(result.rewrote).toBe(1);
 
@@ -508,11 +510,13 @@ describe('#612 — reEncryptObjectStorage migrates a corpus to bound bodies', ()
       context: storageKey,
     });
     expect(reread.contextBound).toBe(true);
-    await expect(decodeBody(rewritten, {
-      encryption: { subKey },
-      integrity: { integrityKey: INTEGRITY_KEY },
-      context: `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}q/00000000000000000002.json`,
-    })).rejects.toThrow(/integrity check failed/);
+    await expect(
+      decodeBody(rewritten, {
+        encryption: { subKey },
+        integrity: { integrityKey: INTEGRITY_KEY },
+        context: `${OBJECT_STORAGE_SNAPSHOT_NAMESPACE}q/00000000000000000002.json`,
+      }),
+    ).rejects.toThrow(/integrity check failed/);
 
     // And the store reads it back with both strict settings on.
     const strictOptions = ObjectStorageSnapshotStoreOptions.create()

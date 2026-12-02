@@ -42,24 +42,38 @@ export class TcpSocketActor extends BrokerActor<TcpSocketOptionsType, TcpSocketC
    */
   private connectAbort: ((cause: Error) => void) | null = null;
 
-  constructor(options: TcpSocketOptions = {}) { super(options); }
+  constructor(options: TcpSocketOptions = {}) {
+    super(options);
+  }
 
-  protected configKey(): string { return ConfigKeys.io.broker.tcp.root; }
+  protected configKey(): string {
+    return ConfigKeys.io.broker.tcp.root;
+  }
   protected builtInDefaultOptions(): Partial<TcpSocketOptionsType> {
     return { framing: DEFAULT_FRAMING, keepAliveMs: DEFAULT_TCP_KEEP_ALIVE_MS };
   }
   protected readOptionsFromConfig(config: Config): Partial<TcpSocketOptionsType> {
     return readTcpSocketOptionsFromConfig(config);
   }
-  protected override retiredLeaves(): RetiredLeaves { return RETIRED_TCP_SOCKET_LEAVES; }
+  protected override retiredLeaves(): RetiredLeaves {
+    return RETIRED_TCP_SOCKET_LEAVES;
+  }
   protected requiredOptions(): ReadonlyArray<keyof TcpSocketOptionsType> {
     return ['host', 'port', 'target'];
   }
-  protected override optionsValidator(): TcpSocketOptionsValidator { return new TcpSocketOptionsValidator(); }
-  protected endpointLabel(): string { return `tcp://${this.options.host}:${this.options.port}`; }
+  protected override optionsValidator(): TcpSocketOptionsValidator {
+    return new TcpSocketOptionsValidator();
+  }
+  protected endpointLabel(): string {
+    return `tcp://${this.options.host}:${this.options.port}`;
+  }
 
-  protected override idleTimeoutMs(): number | undefined { return this.options.idleTimeoutMs; }
-  protected override connectTimeoutMs(): number | undefined { return this.options.connectTimeoutMs; }
+  protected override idleTimeoutMs(): number | undefined {
+    return this.options.idleTimeoutMs;
+  }
+  protected override connectTimeoutMs(): number | undefined {
+    return this.options.connectTimeoutMs;
+  }
 
   /**
    * An idle peer is abandoned the same way a peer that breached a framing cap
@@ -94,7 +108,11 @@ export class TcpSocketActor extends BrokerActor<TcpSocketOptionsType, TcpSocketC
         done = true;
         this.connectAbort = null;
         sock.removeAllListeners();
-        try { sock.destroy(); } catch { /* already gone */ }
+        try {
+          sock.destroy();
+        } catch {
+          /* already gone */
+        }
         reject(cause);
       };
       sock.once('connect', () => {
@@ -134,11 +152,11 @@ export class TcpSocketActor extends BrokerActor<TcpSocketOptionsType, TcpSocketC
   private applyKeepAlive(sock: NetSocket): void {
     const keepAliveMs = this.options.keepAliveMs ?? DEFAULT_TCP_KEEP_ALIVE_MS;
     if (keepAliveMs <= 0) return;
-    try { sock.setKeepAlive(true, keepAliveMs); }
-    catch (e) {
+    try {
+      sock.setKeepAlive(true, keepAliveMs);
+    } catch (e) {
       this.log.warn(
-        `TcpSocketActor: could not enable TCP keepalive on ${this.redactedEndpointLabel()}: `
-        + `${(e as Error).message}`,
+        `TcpSocketActor: could not enable TCP keepalive on ${this.redactedEndpointLabel()}: ` + `${(e as Error).message}`,
       );
     }
   }
@@ -157,17 +175,22 @@ export class TcpSocketActor extends BrokerActor<TcpSocketOptionsType, TcpSocketC
       sock.removeAllListeners();
       sock.end(() => resolve());
       // Hard-cap: if `end()` doesn't fire within 1s, destroy + resolve.
-      setTimeout(() => { try { sock.destroy(); } catch { /* ignore */ } resolve(); }, 1_000);
+      setTimeout(() => {
+        try {
+          sock.destroy();
+        } catch {
+          /* ignore */
+        }
+        resolve();
+      }, 1_000);
     });
   }
 
   protected async dispatchOutgoing(env: OutboundEnvelope<TcpOutbound>): Promise<void> {
     if (!this.socket) throw new Error('TcpSocketActor: socket not open');
-    const bytes = env.payload instanceof Uint8Array
-      ? env.payload
-      : new TextEncoder().encode(env.payload);
+    const bytes = env.payload instanceof Uint8Array ? env.payload : new TextEncoder().encode(env.payload);
     return new Promise<void>((resolve, reject) => {
-      this.socket!.write(bytes, (err) => err ? reject(err) : resolve());
+      this.socket!.write(bytes, (err) => (err ? reject(err) : resolve()));
     });
   }
 
@@ -226,7 +249,11 @@ export class TcpSocketActor extends BrokerActor<TcpSocketOptionsType, TcpSocketC
     this.socket = null;
     if (sock) {
       sock.removeAllListeners();
-      try { sock.destroy(); } catch { /* already gone */ }
+      try {
+        sock.destroy();
+      } catch {
+        /* already gone */
+      }
     }
     this.handleConnectionLost(cause);
   }

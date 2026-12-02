@@ -95,43 +95,47 @@ export function validatedSnapshotAdapter<S, J>(
 
 /* ----------------------------- internals ------------------------------ */
 
-function runEncode<J>(
-  codec: Codec<J>, payload: J, manifest: string, version: number,
-  options: ValidatedAdapterOptions,
-): J {
+function runEncode<J>(codec: Codec<J>, payload: J, manifest: string, version: number, options: ValidatedAdapterOptions): J {
   try {
     return codec.encode(payload) as J;
   } catch (err) {
     throw new MigrationError(
       `validatedAdapter: codec '${codec.name ?? 'anonymous'}' rejected encode for `
-      + `${manifest}@v${version}: ${(err as Error).message ?? String(err)} `
-      + `[input=${preview(payload, options)}]`,
-      manifest, version,
+        + `${manifest}@v${version}: ${(err as Error).message ?? String(err)} `
+        + `[input=${preview(payload, options)}]`,
+      manifest,
+      version,
     );
   }
 }
 
-function runDecode<J>(
-  codec: Codec<J>, stored: StoredFrame, options: ValidatedAdapterOptions,
-): J {
+function runDecode<J>(codec: Codec<J>, stored: StoredFrame, options: ValidatedAdapterOptions): J {
   try {
     return codec.decode(stored.payload) as J;
   } catch (err) {
     throw new MigrationError(
       `validatedAdapter: codec '${codec.name ?? 'anonymous'}' rejected decode for `
-      + `${stored.manifest}@v${stored.version}: ${(err as Error).message ?? String(err)} `
-      + `[wire=${preview(stored.payload, options)}]`,
-      stored.manifest, stored.version,
+        + `${stored.manifest}@v${stored.version}: ${(err as Error).message ?? String(err)} `
+        + `[wire=${preview(stored.payload, options)}]`,
+      stored.manifest,
+      stored.version,
     );
   }
 }
 
 function preview(wire: unknown, options: ValidatedAdapterOptions): string {
   if (options.previewWire) {
-    try { return options.previewWire(wire); } catch { /* fall through */ }
+    try {
+      return options.previewWire(wire);
+    } catch {
+      /* fall through */
+    }
   }
   let serialized: string;
-  try { serialized = JSON.stringify(wire); }
-  catch { serialized = String(wire); }
+  try {
+    serialized = JSON.stringify(wire);
+  } catch {
+    serialized = String(wire);
+  }
   return serialized.length > 200 ? `${serialized.slice(0, 200)}…` : serialized;
 }

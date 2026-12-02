@@ -66,7 +66,9 @@ const gates: Gate[] = [];
 
 const newGate = (): Gate => {
   let open: () => void = () => undefined;
-  const opened = new Promise<void>((resolve) => { open = resolve; });
+  const opened = new Promise<void>((resolve) => {
+    open = resolve;
+  });
   const gate = { opened, open };
   gates.push(gate);
   return gate;
@@ -99,7 +101,9 @@ class Recipient extends Actor<RecipientMessage> {
     private readonly journal: string[],
     private readonly handlerKind: HandlerKind = 'synchronous',
     private readonly gate: Gate | null = null,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override onReceive(message: RecipientMessage): void | Promise<void> {
     return match(message)
@@ -135,7 +139,9 @@ class Thrower extends Actor<RecipientMessage> {
   constructor(
     private readonly journal: string[],
     private readonly handlerKind: HandlerKind,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override onReceive(message: RecipientMessage): void | Promise<void> {
     return match(message)
@@ -165,7 +171,9 @@ class Thrower extends Actor<RecipientMessage> {
 class Stasher extends Actor<StasherMessage> {
   private stashedOnce = false;
 
-  constructor(private readonly journal: string[]) { super(); }
+  constructor(private readonly journal: string[]) {
+    super();
+  }
 
   override onReceive(message: StasherMessage): void {
     match(message)
@@ -196,13 +204,18 @@ class Supervising extends Actor<'start'> {
     private readonly child: () => Actor<RecipientMessage>,
     private readonly failures: string[],
     private readonly handle: ChildHandle,
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override supervisorStrategy(): SupervisorStrategy {
-    return new OneForOneStrategy((error) => {
-      this.failures.push((error as Error).message);
-      return Directive.Resume;
-    }, { maxRetries: -1 });
+    return new OneForOneStrategy(
+      (error) => {
+        this.failures.push((error as Error).message);
+        return Directive.Resume;
+      },
+      { maxRetries: -1 },
+    );
   }
 
   override onReceive(): void {
@@ -215,14 +228,18 @@ class DeadLetterCollector extends Actor<DeadLetter> {
   constructor(
     private readonly letters: DeadLetter[],
     private readonly ready: { value: boolean },
-  ) { super(); }
+  ) {
+    super();
+  }
 
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, DeadLetter);
     this.ready.value = true;
   }
 
-  override onReceive(letter: DeadLetter): void { this.letters.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    this.letters.push(letter);
+  }
 }
 
 /** A queue that refuses every signal, the way a third-party bound that ignores the exemption would. */
@@ -241,13 +258,10 @@ afterEach(async () => {
 });
 
 function newSystem(name: string, logger: RecordingLogger | null = null): ActorSystem {
-  const systemOptions = logger === null
-    ? ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off)
-    : ActorSystemOptions.create()
-      .withLogger(logger)
-      .withLogLevel(LogLevel.Debug);
+  const systemOptions =
+    logger === null
+      ? ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off)
+      : ActorSystemOptions.create().withLogger(logger).withLogLevel(LogLevel.Debug);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   return system;
@@ -344,7 +358,12 @@ describe('the release fires as the behavior is handed the message — #1468', ()
 
     expect(calls.value).toBe(1);
     expect(journal).toEqual(['release:1', 'receive:1']);
-    expect(ref.getCell().explainPlan().map((entry) => entry.outcome)).toEqual(['ok']);
+    expect(
+      ref
+        .getCell()
+        .explainPlan()
+        .map((entry) => entry.outcome),
+    ).toEqual(['ok']);
   });
 });
 
@@ -361,7 +380,9 @@ describe('a release whose message is never handled is never called — #1468', (
 
     const message = changed(1);
     let calls = 0;
-    cell.postSignalEnvelope({ message, sender: null }, () => { calls++; });
+    cell.postSignalEnvelope({ message, sender: null }, () => {
+      calls++;
+    });
     await awaitCondition(() => letters.some((letter) => letter.message === message), {
       timeoutMs: 4_000,
       label: 'the signal reached dead letters',
@@ -388,7 +409,9 @@ describe('a release whose message is never handled is never called — #1468', (
     const message = changed(1);
     let calls = 0;
     ref.stop();
-    cell.postSignalEnvelope({ message, sender: null }, () => { calls++; });
+    cell.postSignalEnvelope({ message, sender: null }, () => {
+      calls++;
+    });
     // Held while the envelope waits: the control that makes "nothing held
     // afterwards" mean the termination let go of it.
     expect(cell._pendingReleasesForTest()?.size).toBe(1);
@@ -427,7 +450,9 @@ describe('a release whose message is never handled is never called — #1468', (
     const unsubscribe = system.eventStream.subscribeFunction(DeadLetter, (letter) => {
       if (posted || letter.message !== queued) return;
       posted = true;
-      cell.postSignalEnvelope({ message: late, sender: null }, () => { calls++; });
+      cell.postSignalEnvelope({ message: late, sender: null }, () => {
+        calls++;
+      });
     });
     try {
       ref.stop();
@@ -460,7 +485,9 @@ describe('a release whose message is never handled is never called — #1468', (
     let calls = 0;
     // Not a message of the recipient's protocol (#662 took `Terminated` out
     // of it), so the cast: this posts it the way the cell posts a signal.
-    cell.postSignalEnvelope({ message: forged as unknown as RecipientMessage, sender: null }, () => { calls++; });
+    cell.postSignalEnvelope({ message: forged as unknown as RecipientMessage, sender: null }, () => {
+      calls++;
+    });
     ref.tell(probe('after'));
     await awaitCondition(() => journal.includes('receive:after'), {
       timeoutMs: 4_000,
@@ -528,9 +555,8 @@ describe('one release per message, however its handling goes — #1468', () => {
 /* ------------------------ it rides the exempt door ------------------------ */
 
 describe('a releasable signal keeps the exemption from the bound — #1468, #729', () => {
-  const boundedOptions = (): ActorOptions<RecipientMessage> => ActorOptions.create<RecipientMessage>()
-    .withMailboxCapacity(1)
-    .withMailboxOverflow('drop-head');
+  const boundedOptions = (): ActorOptions<RecipientMessage> =>
+    ActorOptions.create<RecipientMessage>().withMailboxCapacity(1).withMailboxOverflow('drop-head');
 
   test('the control: a plain tell waiting in a full drop-head queue is evicted by the next one', async () => {
     const system = newSystem('release-bound-control');
@@ -641,13 +667,19 @@ describe('the seam holds nothing it does not need — #1468', () => {
     const message = changed(1);
     let calls = 0;
 
-    expect(() => cell.postSignalEnvelope({ message, sender: null }, () => { calls++; }))
-      .toThrow('refused by the mailbox');
+    expect(() =>
+      cell.postSignalEnvelope({ message, sender: null }, () => {
+        calls++;
+      }),
+    ).toThrow('refused by the mailbox');
     expect(cell._pendingReleasesForTest()).toBeNull();
     // Nothing lingers to be mistaken for a pending release: the same message
     // meets the mailbox's refusal again, not a refusal of a second release.
-    expect(() => cell.postSignalEnvelope({ message, sender: null }, () => { calls++; }))
-      .toThrow('refused by the mailbox');
+    expect(() =>
+      cell.postSignalEnvelope({ message, sender: null }, () => {
+        calls++;
+      }),
+    ).toThrow('refused by the mailbox');
     expect(calls).toBe(0);
   });
 

@@ -54,9 +54,7 @@ import {
 import { awaitCondition } from '../../util/AwaitCondition.js';
 
 const newSystem = (name: string): ActorSystem => {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, systemOptions);
 };
 
@@ -167,10 +165,7 @@ const onTypedSignal = (stash: StashBuffer<TypedWatcherMessage>, signal: Signal):
 /** `post-stop` and `pre-restart` are not what this file is about. */
 const onTypedOtherSignal = (): Behavior<TypedWatcherMessage> => Behaviors.same;
 
-const onTypedTerminated = (
-  stash: StashBuffer<TypedWatcherMessage>,
-  signal: TerminatedSignal,
-): Behavior<TypedWatcherMessage> => {
+const onTypedTerminated = (stash: StashBuffer<TypedWatcherMessage>, signal: TerminatedSignal): Behavior<TypedWatcherMessage> => {
   // Parked while the death's own envelope is the one being handled, so the
   // buffer records its marker.  The replayed `lost` is an ordinary message,
   // handled once by `onTypedLost` — no stash loop to guard against.
@@ -181,10 +176,7 @@ const onTypedTerminated = (
 
 const onTypedLost = (): Behavior<TypedWatcherMessage> => Behaviors.same;
 
-const onTypedWatch = (
-  context: TypedActorContext<TypedWatcherMessage>,
-  message: WatchMessage,
-): Behavior<TypedWatcherMessage> => {
+const onTypedWatch = (context: TypedActorContext<TypedWatcherMessage>, message: WatchMessage): Behavior<TypedWatcherMessage> => {
   context.watch(message.target);
   probe.watched.value = true;
   return Behaviors.same;
@@ -224,10 +216,7 @@ const typedStashingWatcher = (): Behavior<TypedWatcherMessage> =>
  * Returns once `unstashAll()` has run, so the recording below reads a completed
  * replay rather than an empty one.
  */
-const stashAndReplayADeath = async (
-  system: ActorSystem,
-  watcher: ActorRef<WatcherMessage>,
-): Promise<void> => {
+const stashAndReplayADeath = async (system: ActorSystem, watcher: ActorRef<WatcherMessage>): Promise<void> => {
   const target = system.spawn(DyingTarget, 'target');
   watcher.tell({ kind: 'watch', target });
   await awaitCondition(() => probe.watched.value, {
@@ -276,10 +265,7 @@ describe('the undroppable marker across the two stash replays — #729, #1319', 
     const system = newSystem('1319-typed-stash-replay');
     const mailbox = new ReplayRecordingMailbox<TypedWatcherMessage>();
     const watcherOptions = ActorOptions.create<TypedWatcherMessage>().withMailbox(() => mailbox);
-    const watcher = system.spawnAnonymous(
-      typedActor<TypedWatcherMessage>(typedStashingWatcher()),
-      watcherOptions,
-    );
+    const watcher = system.spawnAnonymous(typedActor<TypedWatcherMessage>(typedStashingWatcher()), watcherOptions);
 
     await stashAndReplayADeath(system, watcher);
 
@@ -371,12 +357,11 @@ describe('the survival claim is qualified where it is made — #729, #1319', () 
  * added the third sender and updated two of them.  A reader who lands on the
  * cell — the file that owns the door — was told there are two.
  */
-const EXEMPT_DOOR_BLOCKS: ReadonlyMap<string, { readonly source: string; readonly declaration: string }> =
-  new Map([
-    ['Envelope.undroppable', { source: MAILBOX_SOURCE, declaration: 'readonly undroppable?: boolean;' }],
-    ['ActorOptions.mailboxCapacity', { source: ACTOR_OPTIONS_SOURCE, declaration: 'readonly mailboxCapacity?: number;' }],
-    ['ActorCell._createMailbox', { source: ACTOR_CELL_SOURCE, declaration: 'private _createMailbox(' }],
-  ]);
+const EXEMPT_DOOR_BLOCKS: ReadonlyMap<string, { readonly source: string; readonly declaration: string }> = new Map([
+  ['Envelope.undroppable', { source: MAILBOX_SOURCE, declaration: 'readonly undroppable?: boolean;' }],
+  ['ActorOptions.mailboxCapacity', { source: ACTOR_OPTIONS_SOURCE, declaration: 'readonly mailboxCapacity?: number;' }],
+  ['ActorCell._createMailbox', { source: ACTOR_CELL_SOURCE, declaration: 'private _createMailbox(' }],
+]);
 
 /**
  * The spelled-out count in "Four senders use it" / "Four envelopes take it".

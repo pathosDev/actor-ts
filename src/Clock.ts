@@ -40,7 +40,9 @@ export interface Clock {
  * thing that shows up in a stack rather than an anonymous literal.
  */
 export class SystemClock implements Clock {
-  now(): number { return Date.now(); }
+  now(): number {
+    return Date.now();
+  }
 }
 
 /**

@@ -15,7 +15,7 @@ import type { HttpServerBackend, ServerListenOptions } from '../../../src/http/i
  */
 
 /** `true` exactly when `A` and `B` are the same type. */
-type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 /** Compiles only for `true`. */
 type Assert<Condition extends true> = Condition;

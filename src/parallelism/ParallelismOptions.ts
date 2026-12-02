@@ -84,15 +84,33 @@ export class ParallelismOptionsBuilder extends OptionsBuilder<ParallelismOptions
     return new ParallelismOptionsBuilder();
   }
 
-  withWorkers(workers: number | 'auto'): this { return this.set('workers', workers); }
-  withModule(module: URL | string | ReadonlyArray<URL | string>): this { return this.set('module', module); }
-  withOffload(offload: ReadonlyArray<string>): this { return this.set('offload', offload); }
-  withPlacement(placement: PlacementStrategy): this { return this.set('placement', placement); }
-  withLeader(leader: MeshLeader): this { return this.set('leader', leader); }
-  withSpawnTimeoutMs(spawnTimeoutMs: number): this { return this.set('spawnTimeoutMs', spawnTimeoutMs); }
-  withBufferSize(bufferSize: number): this { return this.set('bufferSize', bufferSize); }
-  withBootstrap(bootstrap: URL | string): this { return this.set('bootstrap', bootstrap); }
-  withBackend(backend: WorkerBackend): this { return this.set('backend', backend); }
+  withWorkers(workers: number | 'auto'): this {
+    return this.set('workers', workers);
+  }
+  withModule(module: URL | string | ReadonlyArray<URL | string>): this {
+    return this.set('module', module);
+  }
+  withOffload(offload: ReadonlyArray<string>): this {
+    return this.set('offload', offload);
+  }
+  withPlacement(placement: PlacementStrategy): this {
+    return this.set('placement', placement);
+  }
+  withLeader(leader: MeshLeader): this {
+    return this.set('leader', leader);
+  }
+  withSpawnTimeoutMs(spawnTimeoutMs: number): this {
+    return this.set('spawnTimeoutMs', spawnTimeoutMs);
+  }
+  withBufferSize(bufferSize: number): this {
+    return this.set('bufferSize', bufferSize);
+  }
+  withBootstrap(bootstrap: URL | string): this {
+    return this.set('bootstrap', bootstrap);
+  }
+  withBackend(backend: WorkerBackend): this {
+    return this.set('backend', backend);
+  }
 }
 
 export class ParallelismOptionsValidator extends OptionsValidator<ParallelismOptionsType> {
@@ -139,10 +157,10 @@ export class ParallelismOptionsValidator extends OptionsValidator<ParallelismOpt
       this.fail(
         'offload',
         `${JSON.stringify(source)} would match the /system tree — system actors are not spawned through `
-        + "spawn(), so the entry would do nothing, and no node may address /system by name across the wire. "
-        + 'To run framework actors on a worker use the placement the cluster already has: '
-        + '`actor-ts.worker-mesh.worker-roles` with a singleton or sharding role, or '
-        + '`actor-ts.parallelism.leader = "worker"` for the shard coordinator',
+          + 'spawn(), so the entry would do nothing, and no node may address /system by name across the wire. '
+          + 'To run framework actors on a worker use the placement the cluster already has: '
+          + '`actor-ts.worker-mesh.worker-roles` with a singleton or sharding role, or '
+          + '`actor-ts.parallelism.leader = "worker"` for the shard coordinator',
         source,
       );
     }
@@ -164,9 +182,7 @@ export type ParallelismConfigDefaults = Pick<
   'workers' | 'offload' | 'placement' | 'leader' | 'spawnTimeoutMs' | 'bufferSize'
 >;
 
-export function readParallelismOptionsFromConfig(
-  config: Config = Config.load(),
-): ParallelismConfigDefaults {
+export function readParallelismOptionsFromConfig(config: Config = Config.load()): ParallelismConfigDefaults {
   const keys = ConfigKeys.parallelism;
   const out: { -readonly [K in keyof ParallelismConfigDefaults]: ParallelismConfigDefaults[K] } = {};
   if (config.hasPath(keys.workers)) {
@@ -196,10 +212,7 @@ export function readParallelismOptionsFromConfig(
  * defaults.  Takes the union, because a builder *is* its settings — a bag of
  * own properties — and the spread inside `mergeOptions` reads both forms.
  */
-export function withParallelismConfigDefaults(
-  options: ParallelismOptions | undefined,
-  config: Config,
-): ParallelismOptionsType {
+export function withParallelismConfigDefaults(options: ParallelismOptions | undefined, config: Config): ParallelismOptionsType {
   return mergeOptions<ParallelismOptionsType>(
     {},
     readParallelismOptionsFromConfig(config),

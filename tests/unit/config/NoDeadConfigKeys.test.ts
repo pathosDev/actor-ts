@@ -120,10 +120,7 @@ function leafPaths(tree: ConfigObject, prefix = ''): string[] {
 }
 
 /** Every `actor-ts.*` path in the ConfigKeys tree, mapped to its accessor. */
-function configKeyPaths(
-  tree: Record<string, unknown>,
-  accessor: string[] = [],
-): Map<string, string[]> {
+function configKeyPaths(tree: Record<string, unknown>, accessor: string[] = []): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const [key, value] of Object.entries(tree)) {
     const trail = [...accessor, key];
@@ -163,7 +160,7 @@ function codeOf(source: string): string {
       out += ' ';
       continue;
     }
-    if (character === '\'' || character === '"' || character === '`') {
+    if (character === "'" || character === '"' || character === '`') {
       index++;
       while (index < source.length && source[index] !== character) index += source[index] === '\\' ? 2 : 1;
       index++;
@@ -217,11 +214,13 @@ const entryOfProbe = new Map<string, ReaderEntry>();
 const probes: readonly ConfigProbe[] = CONFIG_READER_REGISTRY.flatMap((entry) => {
   const ofEntry: ConfigProbe[] = [
     { label: entryLabel(entry), read: entry.read },
-    ...(entry.contexts ?? []).map((context): ConfigProbe => ({
-      label: `${entryLabel(entry)} [${context.name}]`,
-      read: entry.read,
-      overlay: context.overlay,
-    })),
+    ...(entry.contexts ?? []).map(
+      (context): ConfigProbe => ({
+        label: `${entryLabel(entry)} [${context.name}]`,
+        read: entry.read,
+        overlay: context.overlay,
+      }),
+    ),
   ];
   for (const probe of ofEntry) entryOfProbe.set(probe.label, entry);
   return ofEntry;
@@ -232,7 +231,8 @@ const secondAnswers = new Map(baselines.map((baseline) => [baseline.probe.label,
 const perturbations: readonly LeafPerturbation[] = [
   ...referenceLeaves.map((leaf) => perturbationFor(leaf, literalAt(leaf))),
   ...[...UNPUBLISHED_LEAVES].map(([leaf, unpublished]) =>
-    introductionFor(leaf, unpublished.value, unpublished.reason, unpublished.override)),
+    introductionFor(leaf, unpublished.value, unpublished.reason, unpublished.override),
+  ),
 ];
 const verdicts = new Map(perturbations.map((perturbation) => [perturbation.leaf, observeLeaf(perturbation, baselines)]));
 const gatedLeaves = [...verdicts.keys()];
@@ -261,42 +261,51 @@ function secondValueRemedy(perturbation: LeafPerturbation): string {
 
 function unreadMessage(verdict: LeafVerdict): string {
   const { leaf, kind, value } = verdict.perturbation;
-  const refusals = verdict.refusedBy.length === 0
-    ? ''
-    : ` ${verdict.refusedBy.length} refused it on its merits (${verdict.refusedBy.join('; ')}), which shows a check, `
-      + `not a read: if the reader keeps the leaf but takes only some values, ${secondValueRemedy(verdict.perturbation)}.`;
+  const refusals =
+    verdict.refusedBy.length === 0
+      ? ''
+      : ` ${verdict.refusedBy.length} refused it on its merits (${verdict.refusedBy.join('; ')}), which shows a check, `
+        + `not a read: if the reader keeps the leaf but takes only some values, ${secondValueRemedy(verdict.perturbation)}.`;
   const { secondValue } = verdict.perturbation;
-  const setTo = secondValue === undefined
-    ? `set to ${JSON.stringify(value)}, none of the ${probes.length} probes answered to its value.`
-    : `set to ${JSON.stringify(value)} and to ${JSON.stringify(secondValue)}, none of the ${probes.length} probes `
-      + 'answered the two differently: from empty, a reader that keeps only whether the value is empty answers to '
-      + 'either, so only two non-empty values show that the value itself is kept.';
-  return `${leaf} (${kind}, ${shippedAs(verdict.perturbation)}) is read by no registered reader: `
+  const setTo =
+    secondValue === undefined
+      ? `set to ${JSON.stringify(value)}, none of the ${probes.length} probes answered to its value.`
+      : `set to ${JSON.stringify(value)} and to ${JSON.stringify(secondValue)}, none of the ${probes.length} probes `
+        + 'answered the two differently: from empty, a reader that keeps only whether the value is empty answers to '
+        + 'either, so only two non-empty values show that the value itself is kept.';
+  return (
+    `${leaf} (${kind}, ${shippedAs(verdict.perturbation)}) is read by no registered reader: `
     + `${setTo}${refusals} `
     + 'Fix the reader that should read it, register that reader (an entry in tests/util/ConfigReaderRegistry.ts '
     + 'and the exact-object suite it names), delete the key, or — if it is knowingly unimplemented — list it in '
-    + 'KNOWN_DEAD_KEYS with the issue that will remove it.';
+    + 'KNOWN_DEAD_KEYS with the issue that will remove it.'
+  );
 }
 
 function kindMismatchMessage(verdict: LeafVerdict): string {
   const { leaf, kind, value } = verdict.perturbation;
-  const remedy = verdict.perturbation.literal === undefined
-    ? 'fix the accessor, or introduce the leaf in tests/util/ConfigReaderRegistry.ts at a value of the kind it has.'
-    : 'fix the accessor, or, where the literal cannot show the kind, add the leaf to PERTURBATION_OVERRIDES or '
-      + 'KIND_DECLARATIONS in tests/util/ConfigPerturbation.ts with the reason.';
-  return `${leaf} (${kind}, ${shippedAs(verdict.perturbation)}) set to ${JSON.stringify(value)} was refused `
+  const remedy =
+    verdict.perturbation.literal === undefined
+      ? 'fix the accessor, or introduce the leaf in tests/util/ConfigReaderRegistry.ts at a value of the kind it has.'
+      : 'fix the accessor, or, where the literal cannot show the kind, add the leaf to PERTURBATION_OVERRIDES or '
+        + 'KIND_DECLARATIONS in tests/util/ConfigPerturbation.ts with the reason.';
+  return (
+    `${leaf} (${kind}, ${shippedAs(verdict.perturbation)}) set to ${JSON.stringify(value)} was refused `
     + `as the wrong kind — ${verdict.kindMismatches.join('; ')}. A getter refusing a value of the leaf's own kind `
-    + `means the reader takes the leaf as another kind than it ships as: ${remedy}`;
+    + `means the reader takes the leaf as another kind than it ships as: ${remedy}`
+  );
 }
 
 function offKindMessage(verdict: LeafVerdict): string {
   const { leaf, kind, offKindValues } = verdict.perturbation;
   const offered = (offKindValues ?? []).map((value) => JSON.stringify(value)).join(' or ');
-  return `${leaf} (${kind}, ${shippedAs(verdict.perturbation)}) is read with an accessor of another kind: `
+  return (
+    `${leaf} (${kind}, ${shippedAs(verdict.perturbation)}) is read with an accessor of another kind: `
     + `${verdict.offKindAcceptedBy.join(', ')} took ${offered}, which the accessor of the `
     + `leaf's own kind refuses, and answered differently. Read it with that accessor — or, where the literal `
     + 'does not show the kind (1.0 parses as 1, a byte count shipped without its unit, an enum with an off '
-    + 'member), declare it in KIND_DECLARATIONS in tests/util/ConfigPerturbation.ts with the reason.';
+    + 'member), declare it in KIND_DECLARATIONS in tests/util/ConfigPerturbation.ts with the reason.'
+  );
 }
 
 /**
@@ -308,19 +317,20 @@ function offKindMessage(verdict: LeafVerdict): string {
 function observedOnlyThroughASubReader(verdict: LeafVerdict): string[] {
   return verdict.observedBy.filter((label) => {
     const callers = entryOfProbe.get(label)?.calledBy;
-    return callers !== undefined
-      && !verdict.observedBy.some((other) => callers.includes(entryOfProbe.get(other)!.name));
+    return callers !== undefined && !verdict.observedBy.some((other) => callers.includes(entryOfProbe.get(other)!.name));
   });
 }
 
 function subReaderOnlyMessage(verdict: LeafVerdict, subReaders: readonly string[]): string {
   const { leaf, kind } = verdict.perturbation;
   const callers = [...new Set(subReaders.flatMap((label) => entryOfProbe.get(label)!.calledBy!))];
-  return `${leaf} (${kind}, ${shippedAs(verdict.perturbation)}) is read by ${subReaders.join(', ')}, and by none of `
+  return (
+    `${leaf} (${kind}, ${shippedAs(verdict.perturbation)}) is read by ${subReaders.join(', ')}, and by none of `
     + `${callers.join(', ')}, which ${callers.length === 1 ? 'calls' : 'call'} it at runtime: the sub-reader answers `
     + 'when it is run on its own, but the '
     + 'runtime reads the leaf only through its caller, which no longer calls it or drops what it returns. Hand the '
-    + 'answer on in the caller, or give the caller\'s entry the contexts the sub-reader is observed under.';
+    + "answer on in the caller, or give the caller's entry the contexts the sub-reader is observed under."
+  );
 }
 
 describe('reference.conf has no dead keys', () => {
@@ -338,8 +348,8 @@ describe('reference.conf has no dead keys', () => {
     expect(
       accessor,
       `${leaf} ships in reference.conf but no ConfigKeys entry covers it. `
-      + 'Add one, delete the key, or — if it is knowingly unimplemented — '
-      + 'list it in KNOWN_DEAD_KEYS with the issue that will remove it.',
+        + 'Add one, delete the key, or — if it is knowingly unimplemented — '
+        + 'list it in KNOWN_DEAD_KEYS with the issue that will remove it.',
     ).not.toBeNull();
   });
 
@@ -362,8 +372,7 @@ describe('reference.conf has no dead keys', () => {
   test('every KNOWN_DEAD_KEYS entry is still a real reference.conf key', () => {
     // Otherwise the exception outlives the key and quietly excuses nothing.
     for (const [key, reason] of KNOWN_DEAD_KEYS) {
-      expect(referenceLeaves, `${key} is excused (${reason}) but no longer in reference.conf`)
-        .toContain(key);
+      expect(referenceLeaves, `${key} is excused (${reason}) but no longer in reference.conf`).toContain(key);
     }
   });
 
@@ -375,8 +384,7 @@ describe('reference.conf has no dead keys', () => {
 
   test('every KNOWN_DEAD_KEYS entry is still read by nothing', () => {
     for (const [key, reason] of KNOWN_DEAD_KEYS) {
-      expect(verdictOf(key).observedBy, `${key} is excused (${reason}) but a reader observes it now`)
-        .toEqual([]);
+      expect(verdictOf(key).observedBy, `${key} is excused (${reason}) but a reader observes it now`).toEqual([]);
     }
   });
 });
@@ -395,7 +403,7 @@ describe('the reader registry', () => {
     expect(
       baseline.outcome.kind === 'threw' ? String(baseline.outcome.error) : 'answered',
       `${label} throws over the reference config${baseline.probe.overlay ? ' and its context' : ''}, so no leaf can `
-      + 'be observed through it. A context needs the companion leaves its branch requires.',
+        + 'be observed through it. A context needs the companion leaves its branch requires.',
     ).toBe('answered');
   });
 
@@ -406,7 +414,8 @@ describe('the reader registry', () => {
     // A reader whose answer moves on its own — a fresh closure, a clock, a
     // random id — would count every leaf as read.
     expect(
-      baseline.outcome.kind === 'returned' && second.kind === 'returned'
+      baseline.outcome.kind === 'returned'
+        && second.kind === 'returned'
         && Bun.deepEquals(second.value, baseline.outcome.value, true),
       `${label} answers the same config differently on a second call; project its answer onto the data it read`,
     ).toBe(true);
@@ -433,12 +442,12 @@ describe('the reader registry', () => {
       expect(
         new RegExp(`\\b${name}\\b`).test(code),
         `${suite} does not name ${name} in its code: the registry entry has to name the suite whose `
-        + 'exact-object cases bind it',
+          + 'exact-object cases bind it',
       ).toBe(true);
       expect(
         /\bexpectExactOptions\(/.test(code),
         `${suite} names ${name} but asserts nothing with expectExactOptions (tests/util/ExactOptions.ts): `
-        + 'give it the exact-object reference case, or name the suite that has one',
+          + 'give it the exact-object reference case, or name the suite that has one',
       ).toBe(true);
     },
   );
@@ -451,12 +460,11 @@ describe('the reader registry', () => {
     }
     const registered = new Set(CONFIG_READER_REGISTRY.map((entry) => entry.name));
 
-    expect(exported.size, 'the export scan found almost nothing: the pattern no longer matches the readers')
-      .toBeGreaterThan(80);
+    expect(exported.size, 'the export scan found almost nothing: the pattern no longer matches the readers').toBeGreaterThan(80);
     expect(
       [...exported].filter((name) => !registered.has(name) && !READERS_OUTSIDE_THE_REGISTRY.has(name)).sort(),
       'exported readers the gate never runs: register each (and name the suite that binds it), or excuse it in '
-      + 'READERS_OUTSIDE_THE_REGISTRY with the reason',
+        + 'READERS_OUTSIDE_THE_REGISTRY with the reason',
     ).toEqual([]);
     for (const name of [...registered, ...READERS_OUTSIDE_THE_REGISTRY.keys()]) {
       expect(exported, `${name} is listed but no longer exported from src/`).toContain(name);
@@ -473,8 +481,10 @@ describe('the reader registry', () => {
     const called = new Map<string, Set<string>>();
     for (const file of sourceFiles(join(REPOSITORY_ROOT, 'src'))) {
       const code = codeOf(readFileSync(file, 'utf8'));
-      const functions = [...code.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*[<(]/gm)]
-        .map((declaration) => ({ name: declaration[1]!, at: declaration.index! }));
+      const functions = [...code.matchAll(/^(?:export\s+)?(?:async\s+)?function\s+(\w+)\s*[<(]/gm)].map((declaration) => ({
+        name: declaration[1]!,
+        at: declaration.index!,
+      }));
       for (const callee of registered) {
         for (const call of code.matchAll(new RegExp(`\\b${callee}\\s*\\(`, 'g'))) {
           const caller = functions.filter((candidate) => candidate.at < call.index!).at(-1)?.name;
@@ -490,12 +500,14 @@ describe('the reader registry', () => {
     const sorted = (relation: ReadonlyMap<string, ReadonlySet<string>>): Record<string, string[]> =>
       Object.fromEntries([...relation].map(([callee, callers]) => [callee, [...callers].sort()]));
 
-    expect(called.size, 'the call scan found no registered reader calling another: it no longer matches the source')
-      .toBeGreaterThan(2);
+    expect(
+      called.size,
+      'the call scan found no registered reader calling another: it no longer matches the source',
+    ).toBeGreaterThan(2);
     expect(
       sorted(declared),
       'calledBy does not match the calls in src/: give each registered reader another one calls the names of its '
-      + 'callers, and drop the ones that no longer call it',
+        + 'callers, and drop the ones that no longer call it',
     ).toEqual(sorted(called));
   });
 
@@ -505,14 +517,16 @@ describe('the reader registry', () => {
       expect(override.value, `${leaf}'s override is its own literal`).not.toEqual(literalAt(leaf));
       if (override.secondValue !== undefined) {
         expect(override.secondValue, `${leaf}'s second value is its first`).not.toEqual(override.value);
-        expect([literalAt(leaf), ''], `${leaf}'s second value is empty, or its own literal`)
-          .not.toContainEqual(override.secondValue);
+        expect([literalAt(leaf), ''], `${leaf}'s second value is empty, or its own literal`).not.toContainEqual(
+          override.secondValue,
+        );
       }
     }
     for (const [leaf, declaration] of KIND_DECLARATIONS) {
       expect(referenceLeaves, `KIND_DECLARATIONS names ${leaf}, which reference.conf does not ship`).toContain(leaf);
-      expect(declaration.kind, `${leaf}'s declared kind is the one its literal already shows`)
-        .not.toBe(inferKind(literalAt(leaf)));
+      expect(declaration.kind, `${leaf}'s declared kind is the one its literal already shows`).not.toBe(
+        inferKind(literalAt(leaf)),
+      );
     }
   });
 
@@ -540,8 +554,7 @@ describe('the reader registry', () => {
       expect(coveringAccessor(leaf), `no ConfigKeys entry covers ${leaf}`).not.toBeNull();
       expect(unpublished.reason.length, leaf).toBeGreaterThan(20);
       if (unpublished.override !== undefined) {
-        expect(unpublished.override.value, `${leaf}'s override is the value it is introduced at`)
-          .not.toEqual(unpublished.value);
+        expect(unpublished.override.value, `${leaf}'s override is the value it is introduced at`).not.toEqual(unpublished.value);
         expect(unpublished.override.reason.length, leaf).toBeGreaterThan(20);
       }
     }
@@ -555,8 +568,10 @@ describe('the reader registry', () => {
     // leaf is, so the blocks reference.conf does not ship are covered too,
     // where introducing the key creates the block.
     const blocks = [...new Set(gatedLeaves.map(blockOf))];
-    expect(blocks.filter((block) => !reference.hasPath(block)).length, 'no block outside reference.conf is covered')
-      .toBeGreaterThan(10);
+    expect(
+      blocks.filter((block) => !reference.hasPath(block)).length,
+      'no block outside reference.conf is covered',
+    ).toBeGreaterThan(10);
     const observed = blocks.flatMap((block) => {
       const canary = introductionFor(`${block}.no-such-leaf`, PERTURBATION_WORD, 'a key no reader has');
       const verdict = observeLeaf(canary, baselines);

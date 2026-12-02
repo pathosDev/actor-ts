@@ -10,12 +10,7 @@ import {
   PersistenceExtensionId,
   PersistentActor,
 } from '../../../../src/persistence/index.js';
-import {
-  ActorLifecycleEvent,
-  ActorRestarted,
-  ActorStopped,
-  DeadLetter,
-} from '../../../../src/SystemMessages.js';
+import { ActorLifecycleEvent, ActorRestarted, ActorStopped, DeadLetter } from '../../../../src/SystemMessages.js';
 import { awaitCondition } from '../../../util/AwaitCondition.js';
 
 /* --------------------------- shared types -------------------------------- */
@@ -44,20 +39,26 @@ type Observations = {
   incarnations: number;
 };
 
-const newObservations = (): Observations =>
-  ({ failures: [], recovered: [], handled: [], incarnations: 0 });
+const newObservations = (): Observations => ({ failures: [], recovered: [], handled: [], incarnations: 0 });
 
 class Account extends PersistentActor<Command, Event, State> {
   readonly persistenceId: string;
-  constructor(persistenceId: string, protected readonly observations: Observations) {
+  constructor(
+    persistenceId: string,
+    protected readonly observations: Observations,
+  ) {
     super();
     this.persistenceId = persistenceId;
   }
-  initialState(): State { return { balance: 0 }; }
+  initialState(): State {
+    return { balance: 0 };
+  }
   onEvent(state: State, event: Event): State {
     return { balance: state.balance + event.amount };
   }
-  override onRecoveryComplete(state: State): void { this.observations.recovered.push(state); }
+  override onRecoveryComplete(state: State): void {
+    this.observations.recovered.push(state);
+  }
   async onCommand(state: State, command: Command): Promise<void> {
     await match(command)
       .with({ kind: 'deposit' }, (c) => this.onDeposit(c))
@@ -78,7 +79,9 @@ class Account extends PersistentActor<Command, Event, State> {
 
 /** Records the failure and returns — the override shape this suite is about. */
 class SwallowingAccount extends Account {
-  override onRecoveryFailure(reason: Error): void { this.observations.failures.push(reason); }
+  override onRecoveryFailure(reason: Error): void {
+    this.observations.failures.push(reason);
+  }
 }
 
 /* ------------------------------ listeners -------------------------------- */
@@ -91,30 +94,42 @@ class SwallowingAccount extends Account {
 type ListenerReady = { value: boolean };
 
 class DeadLetterListener extends Actor<DeadLetter> {
-  constructor(private readonly seen: DeadLetter[], private readonly ready: ListenerReady) { super(); }
+  constructor(
+    private readonly seen: DeadLetter[],
+    private readonly ready: ListenerReady,
+  ) {
+    super();
+  }
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, DeadLetter);
     this.ready.value = true;
   }
-  override onReceive(letter: DeadLetter): void { this.seen.push(letter); }
+  override onReceive(letter: DeadLetter): void {
+    this.seen.push(letter);
+  }
 }
 
 /** One subscription takes Started / Stopped / Restarted — matching is by `instanceof`. */
 class LifecycleListener extends Actor<ActorLifecycleEvent> {
-  constructor(private readonly seen: ActorLifecycleEvent[], private readonly ready: ListenerReady) { super(); }
+  constructor(
+    private readonly seen: ActorLifecycleEvent[],
+    private readonly ready: ListenerReady,
+  ) {
+    super();
+  }
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, ActorLifecycleEvent);
     this.ready.value = true;
   }
-  override onReceive(event: ActorLifecycleEvent): void { this.seen.push(event); }
+  override onReceive(event: ActorLifecycleEvent): void {
+    this.seen.push(event);
+  }
 }
 
 /* ------------------------------- harness --------------------------------- */
 
 function makeSystem(name: string): { system: ActorSystem; journal: InMemoryJournal; snapshots: InMemorySnapshotStore } {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   const journal = new InMemoryJournal();
   const snapshots = new InMemorySnapshotStore();
@@ -140,9 +155,7 @@ async function seedUnrecoverable(
   await snapshots.save<State>(persistenceId, Number.MAX_SAFE_INTEGER, { balance: 99_999 });
 }
 
-async function spawnListeners(
-  system: ActorSystem,
-): Promise<{ deadLetters: DeadLetter[]; lifecycle: ActorLifecycleEvent[] }> {
+async function spawnListeners(system: ActorSystem): Promise<{ deadLetters: DeadLetter[]; lifecycle: ActorLifecycleEvent[] }> {
   const deadLetters: DeadLetter[] = [];
   const lifecycle: ActorLifecycleEvent[] = [];
   const deadLetterReady: ListenerReady = { value: false };
@@ -164,10 +177,7 @@ describe('PersistentActor — a swallowed recovery failure', () => {
     const { deadLetters } = await spawnListeners(system);
 
     const observations = newObservations();
-    const ref = system.spawn(
-      () => new SwallowingAccount('acct-dead-letter', observations),
-      'account',
-    );
+    const ref = system.spawn(() => new SwallowingAccount('acct-dead-letter', observations), 'account');
     await awaitCondition(() => observations.failures.length === 1, {
       label: 'the swallowing hook observed the recovery failure',
     });
@@ -178,10 +188,9 @@ describe('PersistentActor — a swallowed recovery failure', () => {
     // published: still queued → drained by finalizeTermination, arriving
     // later → dead-lettered by postUserMessage.  Before the fix it was
     // stashed, and nothing was published at all.
-    await awaitCondition(
-      () => deadLetters.some((letter) => (letter.message as Command).kind === 'deposit'),
-      { label: 'the post-failure command reached dead letters' },
-    );
+    await awaitCondition(() => deadLetters.some((letter) => (letter.message as Command).kind === 'deposit'), {
+      label: 'the post-failure command reached dead letters',
+    });
     expect(observations.handled).toEqual([]);
     expect(observations.recovered).toEqual([]);
     await system.terminate();
@@ -193,18 +202,14 @@ describe('PersistentActor — a swallowed recovery failure', () => {
     const { lifecycle } = await spawnListeners(system);
 
     const observations = newObservations();
-    const ref = system.spawn(
-      () => {
-        observations.incarnations++;
-        return new SwallowingAccount('acct-stops', observations);
-      },
-      'account',
-    );
+    const ref = system.spawn(() => {
+      observations.incarnations++;
+      return new SwallowingAccount('acct-stops', observations);
+    }, 'account');
 
-    await awaitCondition(
-      () => lifecycle.some((e) => e instanceof ActorStopped && e.actor.equals(ref)),
-      { label: 'the actor whose recovery failed stopped itself' },
-    );
+    await awaitCondition(() => lifecycle.some((e) => e instanceof ActorStopped && e.actor.equals(ref)), {
+      label: 'the actor whose recovery failed stopped itself',
+    });
     // The hook handled the failure, so supervision never sees it — one
     // replay attempt, not a dozen.
     expect(observations.incarnations).toBe(1);
@@ -224,7 +229,9 @@ describe('PersistentActor — a throwing onRecoveryComplete', () => {
 
     const observations = newObservations();
     class ThrowingCompleteAccount extends Account {
-      override onRecoveryFailure(reason: Error): void { this.observations.failures.push(reason); }
+      override onRecoveryFailure(reason: Error): void {
+        this.observations.failures.push(reason);
+      }
       override onRecoveryComplete(state: State): void {
         this.observations.recovered.push(state);
         // Only the first incarnation throws, so the restart converges and
@@ -232,13 +239,10 @@ describe('PersistentActor — a throwing onRecoveryComplete', () => {
         if (this.observations.recovered.length === 1) throw new Error('hook exploded');
       }
     }
-    system.spawn(
-      () => {
-        observations.incarnations++;
-        return new ThrowingCompleteAccount('acct-hook', observations);
-      },
-      'account',
-    );
+    system.spawn(() => {
+      observations.incarnations++;
+      return new ThrowingCompleteAccount('acct-hook', observations);
+    }, 'account');
 
     await awaitCondition(() => observations.incarnations > 1, {
       label: 'supervision restarted the actor after the hook threw',
@@ -260,13 +264,10 @@ describe('PersistentActor — the default onRecoveryFailure', () => {
     const observations = newObservations();
     // No override — the default rethrows, so `preStart` rejects and
     // ActorCell turns it into an ActorInitializationError.
-    const ref = system.spawn(
-      () => {
-        observations.incarnations++;
-        return new Account('acct-default', observations);
-      },
-      'account',
-    );
+    const ref = system.spawn(() => {
+      observations.incarnations++;
+      return new Account('acct-default', observations);
+    }, 'account');
 
     // Deliberately not an exact count: pinning it would couple this test
     // to defaultStrategy's 10-per-60s budget.  Note ActorRestarted is
@@ -276,10 +277,10 @@ describe('PersistentActor — the default onRecoveryFailure', () => {
     await awaitCondition(() => observations.incarnations > 1, {
       label: 'supervision restarted the actor after the recovery failure',
     });
-    await awaitCondition(
-      () => lifecycle.some((e) => e instanceof ActorStopped && e.actor.equals(ref)),
-      { label: 'the restart budget ran out and the actor stopped', timeoutMs: 5_000 },
-    );
+    await awaitCondition(() => lifecycle.some((e) => e instanceof ActorStopped && e.actor.equals(ref)), {
+      label: 'the restart budget ran out and the actor stopped',
+      timeoutMs: 5_000,
+    });
     expect(observations.recovered).toEqual([]);
     await system.terminate();
     // The 5 s restart-budget wait exactly equals bun's default cap; without a

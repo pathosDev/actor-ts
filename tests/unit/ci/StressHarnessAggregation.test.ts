@@ -111,19 +111,14 @@ const failingTestCase = (attributes: string): string =>
  * real, and it is the one `parseSummary` is tested against.
  */
 const reportOf = (...testCases: readonly string[]): string =>
-  `<testsuites name="bun test" tests="${testCases.length}">\n`
-  + `${testCases.join('\n')}\n</testsuites>`;
+  `<testsuites name="bun test" tests="${testCases.length}">\n` + `${testCases.join('\n')}\n</testsuites>`;
 
 /**
  * A run that reported. `status` follows from the failures unless the caller
  * overrides it — the one case where it must not is a non-zero exit with no
  * failing test, which is its own signal and must not read as green.
  */
-function reportedRun(
-  index: number,
-  failures: readonly ReportedTestCase[],
-  overrides: Partial<CollectedRun> = {},
-): CollectedRun {
+function reportedRun(index: number, failures: readonly ReportedTestCase[], overrides: Partial<CollectedRun> = {}): CollectedRun {
   return {
     index,
     status: failures.length === 0 ? 0 : 1,
@@ -204,10 +199,12 @@ describe('the harness reads a JUnit report the way bun writes one', () => {
    * to report "3/3 green" for a night in which nothing ran.
    */
   test('a skipped test is neither executed nor a failure', () => {
-    const parsed = parseReport(reportOf(
-      '<testcase name="quarantined" classname="LeaseMajority" file="tests/multi-node/LeaseMajority.test.ts">'
-      + '\n  <skipped />\n</testcase>',
-    ));
+    const parsed = parseReport(
+      reportOf(
+        '<testcase name="quarantined" classname="LeaseMajority" file="tests/multi-node/LeaseMajority.test.ts">'
+          + '\n  <skipped />\n</testcase>',
+      ),
+    );
 
     expect(parsed.executed).toBe(0);
     expect(parsed.skipped).toBe(1);
@@ -216,10 +213,12 @@ describe('the harness reads a JUnit report the way bun writes one', () => {
 
   /** `<error>` is the other failing child the parser's contract names. */
   test('an <error> child counts as a failure', () => {
-    const parsed = parseReport(reportOf(
-      '<testcase name="crashes in beforeAll" classname="Suite" file="tests/A.test.ts">'
-      + '\n  <error type="Error" />\n</testcase>',
-    ));
+    const parsed = parseReport(
+      reportOf(
+        '<testcase name="crashes in beforeAll" classname="Suite" file="tests/A.test.ts">'
+          + '\n  <error type="Error" />\n</testcase>',
+      ),
+    );
 
     expect(parsed.executed).toBe(1);
     expect(parsed.failures.map((failure) => failure.name)).toEqual(['crashes in beforeAll']);
@@ -255,13 +254,9 @@ describe('the harness reads a JUnit report the way bun writes one', () => {
    * survives a reporter that does not.
    */
   test('a raw > inside an attribute value does not truncate the tag', () => {
-    const parsed = parseReport(reportOf(
-      failingTestCase('name="rejects a > b" classname="Guard" file="tests/Guard.test.ts"'),
-    ));
+    const parsed = parseReport(reportOf(failingTestCase('name="rejects a > b" classname="Guard" file="tests/Guard.test.ts"')));
 
-    expect(parsed.failures).toEqual([
-      { file: 'tests/Guard.test.ts', suite: 'Guard', name: 'rejects a > b' },
-    ]);
+    expect(parsed.failures).toEqual([{ file: 'tests/Guard.test.ts', suite: 'Guard', name: 'rejects a > b' }]);
   });
 
   test.each([
@@ -273,9 +268,7 @@ describe('the harness reads a JUnit report the way bun writes one', () => {
     { what: 'an apostrophe', escaped: 'don&apos;t retry', decoded: "don't retry" },
   ])('a test name escaped with $what decodes back to one name', ({ escaped, decoded }) => {
     expect(unescapeXml(escaped)).toBe(decoded);
-    const parsed = parseReport(reportOf(
-      failingTestCase(`name="${escaped}" classname="Suite" file="tests/A.test.ts"`),
-    ));
+    const parsed = parseReport(reportOf(failingTestCase(`name="${escaped}" classname="Suite" file="tests/A.test.ts"`)));
     expect(parsed.failures[0]!.name).toBe(decoded);
   });
 
@@ -285,9 +278,7 @@ describe('the harness reads a JUnit report the way bun writes one', () => {
   });
 
   test('every attribute of a tag is read, decoded, and keyed by name', () => {
-    const attributes = attributesOf(
-      ' name="a &gt; b" classname="Suite" file="tests\\A.test.ts" line="12" assertions="1"',
-    );
+    const attributes = attributesOf(' name="a &gt; b" classname="Suite" file="tests\\A.test.ts" line="12" assertions="1"');
 
     expect(attributes.get('name')).toBe('a > b');
     expect(attributes.get('file')).toBe('tests\\A.test.ts');
@@ -312,17 +303,13 @@ describe('a test keeps one identity however its file is spelled', () => {
   });
 
   test('the three spellings collapse to a single identity through parseReport', () => {
-    const spellings = [
-      'tests/Actor.test.ts',
-      'tests\\Actor.test.ts',
-      join(process.cwd(), 'tests', 'Actor.test.ts'),
-    ];
+    const spellings = ['tests/Actor.test.ts', 'tests\\Actor.test.ts', join(process.cwd(), 'tests', 'Actor.test.ts')];
     // Interpolated raw: XML attribute values have no backslash escape, so a
     // Windows separator goes into the report exactly as bun writes it.
     const identities = spellings.map((file) => {
-      const parsed = parseReport(reportOf(failingTestCase(
-        `name="stops a failing child" classname="supervision" file="${file}"`,
-      )));
+      const parsed = parseReport(
+        reportOf(failingTestCase(`name="stops a failing child" classname="supervision" file="${file}"`)),
+      );
       return identityOf(parsed.failures[0]!);
     });
 
@@ -332,8 +319,7 @@ describe('a test keeps one identity however its file is spelled', () => {
 
   /** A top-level `test` has no `describe`, so bun leaves `classname` empty. */
   test('a test outside any describe gets a stable placeholder, not an empty gap', () => {
-    expect(identityOf({ file: 'tests/A.test.ts', suite: '', name: 'works' }))
-      .toBe('tests/A.test.ts :: (top level) :: works');
+    expect(identityOf({ file: 'tests/A.test.ts', suite: '', name: 'works' })).toBe('tests/A.test.ts :: (top level) :: works');
   });
 
   /**
@@ -360,10 +346,7 @@ describe('aggregate tells a flaky test from a broken one', () => {
    * everything in one bucket would still print a plausible table.
    */
   test('a test that failed in some runs but not all is flaky', () => {
-    const aggregated = aggregate(
-      [reportedRun(1, [lease]), reportedRun(2, [lease]), reportedRun(3, [])],
-      3,
-    );
+    const aggregated = aggregate([reportedRun(1, [lease]), reportedRun(2, [lease]), reportedRun(3, [])], 3);
 
     expect(aggregated.greenRuns).toBe(1);
     expect(aggregated.consistent).toEqual([]);
@@ -376,10 +359,7 @@ describe('aggregate tells a flaky test from a broken one', () => {
   });
 
   test('a test that failed in every run is consistent, not flaky', () => {
-    const aggregated = aggregate(
-      [reportedRun(1, [lease]), reportedRun(2, [lease]), reportedRun(3, [lease])],
-      3,
-    );
+    const aggregated = aggregate([reportedRun(1, [lease]), reportedRun(2, [lease]), reportedRun(3, [lease])], 3);
 
     expect(aggregated.flaky).toEqual([]);
     expect(aggregated.consistent).toHaveLength(1);
@@ -388,10 +368,7 @@ describe('aggregate tells a flaky test from a broken one', () => {
   });
 
   test('two tests failing in the same run are two offenders', () => {
-    const aggregated = aggregate(
-      [reportedRun(1, [lease, bootstrap]), reportedRun(2, [lease])],
-      2,
-    );
+    const aggregated = aggregate([reportedRun(1, [lease, bootstrap]), reportedRun(2, [lease])], 2);
 
     expect(aggregated.consistent.map((entry) => entry.identity)).toEqual([identityOf(lease)]);
     expect(aggregated.flaky.map((entry) => entry.identity)).toEqual([identityOf(bootstrap)]);
@@ -440,10 +417,7 @@ describe('aggregate tells a flaky test from a broken one', () => {
    * is how a broken night reaches the un-quarantine streak.
    */
   test('a non-zero exit with no failing test is its own signal and is not green', () => {
-    const aggregated = aggregate(
-      [reportedRun(1, []), reportedRun(2, [], { status: 1 })],
-      2,
-    );
+    const aggregated = aggregate([reportedRun(1, []), reportedRun(2, [], { status: 1 })], 2);
 
     expect(aggregated.runsRedWithoutFailures).toEqual([2]);
     expect(aggregated.greenRuns).toBe(1);
@@ -499,10 +473,7 @@ describe('aggregate tells a flaky test from a broken one', () => {
    * nothing about the arithmetic is specific to that.
    */
   test('a test that fails twice inside one run counts that run once', () => {
-    const aggregated = aggregate(
-      [reportedRun(1, [lease, lease]), reportedRun(2, [lease, lease])],
-      2,
-    );
+    const aggregated = aggregate([reportedRun(1, [lease, lease]), reportedRun(2, [lease, lease])], 2);
 
     expect(aggregated.consistent).toHaveLength(1);
     expect(aggregated.flaky).toEqual([]);
@@ -515,10 +486,7 @@ describe('aggregate tells a flaky test from a broken one', () => {
   });
 
   test('the same identity twice in one run of many is still flaky, not lost', () => {
-    const aggregated = aggregate(
-      [reportedRun(1, [lease, lease]), reportedRun(2, []), reportedRun(3, [])],
-      3,
-    );
+    const aggregated = aggregate([reportedRun(1, [lease, lease]), reportedRun(2, []), reportedRun(3, [])], 3);
 
     expect(aggregated.flaky).toHaveLength(1);
     expect(aggregated.flaky[0]!.failedRuns).toEqual([1]);
@@ -541,14 +509,12 @@ describe('aggregate tells a flaky test from a broken one', () => {
     // `unexplainedRedRuns` is a self-check on the identity map rather than a
     // statement about the suite, so the assertion that matters most is that it
     // is empty on inputs where the map worked.
-    const aggregated = aggregate(
-      [reportedRun(1, [lease, lease]), reportedRun(2, [bootstrap]), reportedRun(3, [])],
-      3,
-    );
+    const aggregated = aggregate([reportedRun(1, [lease, lease]), reportedRun(2, [bootstrap]), reportedRun(3, [])], 3);
 
     expect(aggregated.unexplainedRedRuns).toEqual([]);
-    expect([...aggregated.flaky].map((entry) => entry.identity).sort())
-      .toEqual([identityOf(bootstrap), identityOf(lease)].sort());
+    expect([...aggregated.flaky].map((entry) => entry.identity).sort()).toEqual(
+      [identityOf(bootstrap), identityOf(lease)].sort(),
+    );
   });
 });
 
@@ -570,17 +536,14 @@ describe('the order-control flags reach the child, and its seed comes back', () 
   test('a seed is passed with the shuffle it seeds, never on its own', () => {
     // `parseArguments` sets `randomize` when `--seed` is given; this is the
     // second half of that contract, at the point the child is built.
-    expect(bunArgumentsFor({ ...defaultOptions, randomize: true, seed: 42 }))
-      .toEqual(['--randomize', '--seed=42']);
+    expect(bunArgumentsFor({ ...defaultOptions, randomize: true, seed: 42 })).toEqual(['--randomize', '--seed=42']);
     // A non-finite seed is dropped rather than passed as `--seed=NaN`, which
     // bun would reject and which would make every run fail identically.
-    expect(bunArgumentsFor({ ...defaultOptions, randomize: true, seed: Number.NaN }))
-      .toEqual(['--randomize']);
+    expect(bunArgumentsFor({ ...defaultOptions, randomize: true, seed: Number.NaN })).toEqual(['--randomize']);
   });
 
   test('the seed is read back out of the run log bun wrote it to', () => {
-    expect(seedOf('bun test v1.4.0\n\n 12 pass\n 0 fail\nRan 12 tests. --seed=123456\n'))
-      .toBe(123456);
+    expect(seedOf('bun test v1.4.0\n\n 12 pass\n 0 fail\nRan 12 tests. --seed=123456\n')).toBe(123456);
     expect(seedOf('bun test v1.4.0\n 12 pass\n 0 fail\n')).toBeUndefined();
     expect(seedOf('')).toBeUndefined();
   });
@@ -605,8 +568,7 @@ describe('collectRun keeps a hang and a truncated report apart', () => {
    * cause, and the two are reported with different remedies.
    */
   test('a killed run is not also reported as a missing report', () => {
-    const collected = withTemporaryDirectory((directory) =>
-      collectRun(killedOutcome, join(directory, 'run-1.junit.xml')));
+    const collected = withTemporaryDirectory((directory) => collectRun(killedOutcome, join(directory, 'run-1.junit.xml')));
 
     expect(collected.timedOut).toBe(true);
     expect(collected.reportMissing).toBe(false);
@@ -615,8 +577,7 @@ describe('collectRun keeps a hang and a truncated report apart', () => {
   });
 
   test('a run that exited without writing a report is reported as missing', () => {
-    const collected = withTemporaryDirectory((directory) =>
-      collectRun(exitedOutcome, join(directory, 'run-1.junit.xml')));
+    const collected = withTemporaryDirectory((directory) => collectRun(exitedOutcome, join(directory, 'run-1.junit.xml')));
 
     expect(collected.reportMissing).toBe(true);
     expect(collected.timedOut).toBe(false);
@@ -675,10 +636,7 @@ describe('the rendered summary says what was and was not measured', () => {
   });
 
   test('the flaky and consistent tables are labelled and counted separately', () => {
-    const output = render(
-      aggregate([reportedRun(1, [lease, bootstrap]), reportedRun(2, [lease])], 2),
-      defaultOptions,
-    );
+    const output = render(aggregate([reportedRun(1, [lease, bootstrap]), reportedRun(2, [lease])], 2), defaultOptions);
 
     expect(output).toContain('FLAKY — failed in some runs but not all (1)');
     expect(output).toContain('CONSISTENTLY FAILING — failed in every run (1)');
@@ -686,7 +644,6 @@ describe('the rendered summary says what was and was not measured', () => {
     expect(output).toContain(identityOf(bootstrap));
     expect(output).toContain('runs: 1');
   });
-
 });
 
 describe('the harness options parse the way the workflows invoke them', () => {
@@ -704,7 +661,7 @@ describe('the harness options parse the way the workflows invoke them', () => {
   });
 
   /** Verbatim from `.github/workflows/nightly-flakes.yml`'s worker-suites job. */
-  test('the nightly worker-suites job\'s arguments parse as three path filters', () => {
+  test("the nightly worker-suites job's arguments parse as three path filters", () => {
     const options = parseArguments([
       '--runs=3',
       '--run-timeout=480000',
@@ -736,7 +693,6 @@ describe('the harness options parse the way the workflows invoke them', () => {
     expect(options.randomize).toBe(true);
     expect(options.seed).toBeUndefined();
   });
-
 });
 
 describe('the harness is importable, which is what makes the above possible', () => {
@@ -757,8 +713,8 @@ describe('the harness is importable, which is what makes the above possible', ()
     expect(
       sideEffectsAtModuleScope,
       'A statement with a side effect sits at module scope in scripts/stress-test.mjs, so '
-      + 'importing it runs a stress loop. Move it inside main() — the import.meta.main guard '
-      + 'is what lets this file exist.',
+        + 'importing it runs a stress loop. Move it inside main() — the import.meta.main guard '
+        + 'is what lets this file exist.',
     ).toEqual([]);
   });
 

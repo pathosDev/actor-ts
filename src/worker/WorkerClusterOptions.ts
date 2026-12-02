@@ -248,9 +248,7 @@ export class WorkerClusterOptionsBuilder extends OptionsBuilder<WorkerClusterOpt
    * same reason as `backend`.  Default: an `error` line through the pool's
    * logger.
    */
-  withOnWorkerPermanentlyDown(
-    onWorkerPermanentlyDown: (info: WorkerPermanentlyDownInfo) => void,
-  ): this {
+  withOnWorkerPermanentlyDown(onWorkerPermanentlyDown: (info: WorkerPermanentlyDownInfo) => void): this {
     return this.set('onWorkerPermanentlyDown', onWorkerPermanentlyDown);
   }
 
@@ -345,13 +343,16 @@ export class WorkerClusterOptionsValidator extends OptionsValidator<WorkerCluste
     // and since #883 both numbers can come from a config file, so the last
     // slot has to be inside the range too (#1439).  Only the numeric case can
     // be checked here — `'auto'` resolves later.
-    if (typeof s.workers === 'number' && s.basePort !== undefined
-      && Number.isInteger(s.workers) && s.workers >= 1
-      && s.basePort + s.workers - 1 > MAX_PORT) {
+    if (
+      typeof s.workers === 'number'
+      && s.basePort !== undefined
+      && Number.isInteger(s.workers)
+      && s.workers >= 1
+      && s.basePort + s.workers - 1 > MAX_PORT
+    ) {
       this.fail(
         'workers',
-        `with basePort ${s.basePort} the last slot would be port ${s.basePort + s.workers - 1}, `
-        + `above ${MAX_PORT}`,
+        `with basePort ${s.basePort} the last slot would be port ${s.basePort + s.workers - 1}, ` + `above ${MAX_PORT}`,
         s.workers,
       );
     }
@@ -374,13 +375,12 @@ export class WorkerClusterOptionsValidator extends OptionsValidator<WorkerCluste
     if (s.maxRestarts !== undefined && (!Number.isInteger(s.maxRestarts) || s.maxRestarts < -1)) {
       this.fail('maxRestarts', 'must be an integer >= -1 (-1 = unlimited restarts, the backoff still grows)', s.maxRestarts);
     }
-    if (s.restartMinBackoffMs !== undefined && s.restartMaxBackoffMs !== undefined
-      && s.restartMaxBackoffMs < s.restartMinBackoffMs) {
-      this.fail(
-        'restartMaxBackoffMs',
-        `must be >= restartMinBackoffMs (${s.restartMinBackoffMs})`,
-        s.restartMaxBackoffMs,
-      );
+    if (
+      s.restartMinBackoffMs !== undefined
+      && s.restartMaxBackoffMs !== undefined
+      && s.restartMaxBackoffMs < s.restartMinBackoffMs
+    ) {
+      this.fail('restartMaxBackoffMs', `must be >= restartMinBackoffMs (${s.restartMinBackoffMs})`, s.restartMaxBackoffMs);
     }
   }
 }
@@ -506,21 +506,24 @@ export function checkWorkerModuleUrl(specifier: URL | string): WorkerModuleUrlRe
   const url = parseBootstrapUrl(specifier);
   if (url === undefined) {
     return {
-      reason: 'must be an absolute URL — resolve a relative specifier against the caller first, '
+      reason:
+        'must be an absolute URL — resolve a relative specifier against the caller first, '
         + "as in new URL('./worker.js', import.meta.url)",
       value: specifier,
     };
   }
   if (url.protocol !== BOOTSTRAP_ALLOWED_PROTOCOL) {
     return {
-      reason: `must use the ${BOOTSTRAP_ALLOWED_PROTOCOL} scheme — a data:, blob: or remote `
+      reason:
+        `must use the ${BOOTSTRAP_ALLOWED_PROTOCOL} scheme — a data:, blob: or remote `
         + 'specifier hands the worker code from outside the deployment',
       value: url.href,
     };
   }
   if (url.host !== BOOTSTRAP_ALLOWED_HOST) {
     return {
-      reason: 'must be a host-less file: URL — a host makes it a UNC path '
+      reason:
+        'must be a host-less file: URL — a host makes it a UNC path '
         + `(\\\\${url.host}\\…), so the module is fetched off that server; file:///path is the `
         + 'intended form, and file://localhost/path normalises to it',
       value: url.href,
@@ -537,7 +540,8 @@ export function checkWorkerModuleUrl(specifier: URL | string): WorkerModuleUrlRe
   // primary toolchain is the permissive one (#1515).
   if (url.pathname.startsWith('//')) {
     return {
-      reason: 'has no host but a path beginning // — that is the same UNC fetch the host rule '
+      reason:
+        'has no host but a path beginning // — that is the same UNC fetch the host rule '
         + 'refuses, spelled with one slash more; file:///path is the intended form',
       value: url.href,
     };
@@ -548,7 +552,8 @@ export function checkWorkerModuleUrl(specifier: URL | string): WorkerModuleUrlRe
   // host rather than at the root and the UNC message is the accurate one.
   if (typeof specifier === 'string' && SCHEME_RELATIVE_FILE_URL.test(asTheUrlParserReadsIt(specifier))) {
     return {
-      reason: 'is a scheme-relative spelling the URL parser anchors at the filesystem root as '
+      reason:
+        'is a scheme-relative spelling the URL parser anchors at the filesystem root as '
         + `${url.href} — write file:///… , or resolve it against import.meta.url`,
       value: specifier,
     };
@@ -587,9 +592,17 @@ export function checkWorkerModuleUrl(specifier: URL | string): WorkerModuleUrlRe
  */
 export type WorkerClusterConfigDefaults = Pick<
   WorkerClusterOptionsType,
-  'workers' | 'systemName' | 'hostname' | 'basePort' | 'readyTimeoutMs'
-  | 'restartPolicy' | 'restartMinBackoffMs' | 'restartMaxBackoffMs'
-  | 'restartRandomFactor' | 'maxRestarts' | 'restartWindowMs'
+  | 'workers'
+  | 'systemName'
+  | 'hostname'
+  | 'basePort'
+  | 'readyTimeoutMs'
+  | 'restartPolicy'
+  | 'restartMinBackoffMs'
+  | 'restartMaxBackoffMs'
+  | 'restartRandomFactor'
+  | 'maxRestarts'
+  | 'restartWindowMs'
 >;
 
 /**
@@ -602,9 +615,7 @@ export type WorkerClusterConfigDefaults = Pick<
  * named by its `ACTOR_TS_*` variable or found in the working directory, and a
  * `.env` beside them (#1785).
  */
-export function readWorkerClusterOptionsFromConfig(
-  config: Config = Config.load(),
-): WorkerClusterConfigDefaults {
+export function readWorkerClusterOptionsFromConfig(config: Config = Config.load()): WorkerClusterConfigDefaults {
   const keys = ConfigKeys.workerCluster;
   const out: { -readonly [K in keyof WorkerClusterConfigDefaults]: WorkerClusterConfigDefaults[K] } = {};
   if (config.hasPath(keys.workers)) {
@@ -656,15 +667,8 @@ export function readWorkerClusterOptionsFromConfig(
  * {@link WorkerClusterOptionsValidator} sees, so a bad `restart-policy` in a
  * config file is rejected exactly like a bad one in code.
  */
-export function withWorkerClusterConfigDefaults(
-  options: WorkerClusterOptionsType,
-  config?: Config,
-): WorkerClusterOptionsType {
-  return mergeOptions<WorkerClusterOptionsType>(
-    {},
-    readWorkerClusterOptionsFromConfig(config),
-    options,
-  );
+export function withWorkerClusterConfigDefaults(options: WorkerClusterOptionsType, config?: Config): WorkerClusterOptionsType {
+  return mergeOptions<WorkerClusterOptionsType>({}, readWorkerClusterOptionsFromConfig(config), options);
 }
 
 /**

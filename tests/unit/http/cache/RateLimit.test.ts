@@ -34,12 +34,11 @@ describe('rateLimit — fixed-window counter', () => {
 
   test('different keys do not share the window', async () => {
     const cache = new InMemoryCache();
-    const limited = rateLimit({ cache, windowMs: 60_000, max: 1,
-      key: (request) => request.headers['x-user'] ?? '<anon>' });
+    const limited = rateLimit({ cache, windowMs: 60_000, max: 1, key: (request) => request.headers['x-user'] ?? '<anon>' });
     const handler = limited(okHandler);
     expect((await handler(makeRequest('/', { 'x-user': 'alice' }))).status).toBe(200);
     expect((await handler(makeRequest('/', { 'x-user': 'alice' }))).status).toBe(429);
-    expect((await handler(makeRequest('/', { 'x-user': 'bob' }))).status).toBe(200);  // different bucket
+    expect((await handler(makeRequest('/', { 'x-user': 'bob' }))).status).toBe(200); // different bucket
   });
 
   test('window reset: after windowMs the counter resets', async () => {
@@ -48,7 +47,7 @@ describe('rateLimit — fixed-window counter', () => {
     const handler = limited(okHandler);
     expect((await handler(makeRequest('/'))).status).toBe(200);
     expect((await handler(makeRequest('/'))).status).toBe(429);
-    await sleep(50);  // window expired
+    await sleep(50); // window expired
     expect((await handler(makeRequest('/'))).status).toBe(200);
   });
 
@@ -64,7 +63,10 @@ describe('rateLimit — fixed-window counter', () => {
   test('custom onLimit response is used when limit hit', async () => {
     const cache = new InMemoryCache();
     const limited = rateLimit({
-      cache, windowMs: 60_000, max: 1, key: () => 'k',
+      cache,
+      windowMs: 60_000,
+      max: 1,
+      key: () => 'k',
       onLimit: (context) => complete(503, { custom: true, count: context.count }),
     });
     const handler = limited(okHandler);
@@ -77,7 +79,9 @@ describe('rateLimit — fixed-window counter', () => {
     const broken = new InMemoryCache();
     // Override incr to throw — simulates a Redis outage.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (broken as any).incr = async () => { throw new Error('redis down'); };
+    (broken as any).incr = async () => {
+      throw new Error('redis down');
+    };
     const limited = rateLimit({ cache: broken, windowMs: 60_000, max: 1, key: () => 'k', logger: new RecordingLogger() });
     const handler = limited(okHandler);
     // Even though max=1, 5 requests should all succeed because the

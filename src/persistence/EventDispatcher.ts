@@ -56,11 +56,7 @@ export type EventDispatcherIncomplete<Unhandled extends string> = {
  * an `EventDispatcherIncomplete<missing>` that isn't callable, so the
  * user sees a type error at the call site.
  */
-export interface EventDispatcherBuilder<
-  S,
-  E extends { readonly kind: string },
-  Handled extends E['kind'],
-> {
+export interface EventDispatcherBuilder<S, E extends { readonly kind: string }, Handled extends E['kind']> {
   /**
    * Register a handler for `kind`.  Returns a new builder type with
    * `K` added to the handled set.  Re-registering the same kind is a
@@ -85,27 +81,17 @@ export interface EventDispatcherBuilder<
     : EventDispatcherIncomplete<Exclude<E['kind'], Handled>>;
 }
 
-class EventDispatcherBuilderImplementation<
-  S,
-  E extends { readonly kind: string },
-  Handled extends E['kind'],
-> implements EventDispatcherBuilder<S, E, Handled> {
-  constructor(
-    private readonly handlers: ReadonlyMap<
-      string,
-      (state: S, event: E) => S
-    >,
-  ) {}
+class EventDispatcherBuilderImplementation<S, E extends { readonly kind: string }, Handled extends E['kind']>
+  implements EventDispatcherBuilder<S, E, Handled>
+{
+  constructor(private readonly handlers: ReadonlyMap<string, (state: S, event: E) => S>) {}
 
   on<K extends Exclude<E['kind'], Handled>>(
     kind: K,
     handler: (state: S, event: Extract<E, { readonly kind: K }>) => S,
   ): EventDispatcherBuilder<S, E, Handled | K> {
     if (this.handlers.has(kind)) {
-      throw new Error(
-        `eventDispatcher: kind '${kind}' was registered twice — ` +
-        `each kind must have exactly one handler.`,
-      );
+      throw new Error(`eventDispatcher: kind '${kind}' was registered twice — ` + `each kind must have exactly one handler.`);
     }
     const next = new Map<string, (state: S, event: E) => S>(this.handlers);
     next.set(kind, handler as unknown as (state: S, event: E) => S);
@@ -127,9 +113,7 @@ class EventDispatcherBuilderImplementation<
         // case the user forces a cast or the event union shifts at
         // runtime (e.g. legacy persisted events from before a kind
         // was renamed).
-        throw new Error(
-          `eventDispatcher: no handler registered for event.kind='${event.kind}'.`,
-        );
+        throw new Error(`eventDispatcher: no handler registered for event.kind='${event.kind}'.`);
       }
       return handler(state, event);
     };
@@ -145,9 +129,6 @@ class EventDispatcherBuilderImplementation<
  * discriminated union) MUST be supplied explicitly — TypeScript can't
  * infer the union from the first `.on()` call alone.
  */
-export function eventDispatcher<
-  S,
-  E extends { readonly kind: string },
->(): EventDispatcherBuilder<S, E, never> {
+export function eventDispatcher<S, E extends { readonly kind: string }>(): EventDispatcherBuilder<S, E, never> {
   return new EventDispatcherBuilderImplementation<S, E, never>(new Map());
 }

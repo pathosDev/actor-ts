@@ -65,23 +65,27 @@ class WarningRecorder implements Logger {
 
   debug(_message: string): void {}
   info(_message: string): void {}
-  warn(message: string): void { (this.root ?? this).warnings.push(message); }
+  warn(message: string): void {
+    (this.root ?? this).warnings.push(message);
+  }
   error(_message: string): void {}
 
-  withSource(_source: string): Logger { return new WarningRecorder(this.level, this.root ?? this); }
+  withSource(_source: string): Logger {
+    return new WarningRecorder(this.level, this.root ?? this);
+  }
   withFields(_fields: LogContextData): Logger {
     return new WarningRecorder(this.level, this.root ?? this);
   }
 }
 
 async function startNode(
-  systemName: string, port: number, options: {
+  systemName: string,
+  port: number,
+  options: {
     seeds?: string[];
   } = {},
 ): Promise<NodeSetup> {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const sys = ActorSystem.create(systemName, sysOptions);
   const clusterOptions = ClusterOptions.create()
     .withHost('h')
@@ -118,8 +122,7 @@ describe('DurableDistributedDataStore — wrapper', () => {
     const loaded = await fresh.load();
     expect(loaded.size).toBe(4);
     expect((loaded.get('hits') as GCounter).value()).toBe(5);
-    expect(new Set((loaded.get('tags') as GSet<string>).value()))
-      .toEqual(new Set(['alpha', 'beta']));
+    expect(new Set((loaded.get('tags') as GSet<string>).value())).toEqual(new Set(['alpha', 'beta']));
     expect((loaded.get('cart') as ORSet<string>).has('apple')).toBe(true);
     expect((loaded.get('config') as LWWRegister<number>).value()).toBe(42);
   });
@@ -131,29 +134,24 @@ describe('DurableDistributedData — actor integration', () => {
     const durable = new InMemoryDurableStateStore();
 
     const a1 = await startNode('ddata-1', 75_001);
-    const ddOptions = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(durable);
+    const ddOptions = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(durable);
     const dd1 = a1.sys.extension(DistributedDataId).start(a1.cluster, ddOptions);
-    dd1.update<GCounter>('counter', GCounter.empty,
-      (c) => c.increment(dd1.selfReplicaId(), 7));
-    dd1.update<ORSet<string>>('cart', () => ORSet.empty<string>(),
-      (s) => s.add(dd1.selfReplicaId(), 'apple'));
+    dd1.update<GCounter>('counter', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 7));
+    dd1.update<ORSet<string>>(
+      'cart',
+      () => ORSet.empty<string>(),
+      (s) => s.add(dd1.selfReplicaId(), 'apple'),
+    );
     // Wait for the durable save (fire-and-forget) to settle.
     await sleep(80);
     await stopNode(a1);
 
     // Restart — fresh ActorSystem + Cluster + DD instance, same durable store.
     const a2 = await startNode('ddata-1', 75_001);
-    const ddOptions2 = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(durable);
+    const ddOptions2 = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(durable);
     const dd2 = a2.sys.extension(DistributedDataId).start(a2.cluster, ddOptions2);
     // Wait for preStart's load() to populate the view.
-    await waitFor(
-      () => dd2.get<GCounter>('counter') !== undefined,
-      'the restarted replica loaded its durable view',
-    );
+    await waitFor(() => dd2.get<GCounter>('counter') !== undefined, 'the restarted replica loaded its durable view');
 
     expect(dd2.get<GCounter>('counter')!.value()).toBe(7);
     expect(dd2.get<ORSet<string>>('cart')!.has('apple')).toBe(true);
@@ -173,23 +171,16 @@ describe('DurableDistributedData — actor integration', () => {
       'both replicas see the two-node cluster',
     );
 
-    const ddOptions = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(storeA);
+    const ddOptions = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(storeA);
     const ddA1 = a1.sys.extension(DistributedDataId).start(a1.cluster, ddOptions);
-    const ddOptions2 = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(storeB);
+    const ddOptions2 = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(storeB);
     const ddB1 = b1.sys.extension(DistributedDataId).start(b1.cluster, ddOptions2);
-    ddA1.update<GCounter>('shared', GCounter.empty,
-      (c) => c.increment(ddA1.selfReplicaId(), 5));
-    ddB1.update<GCounter>('shared', GCounter.empty,
-      (c) => c.increment(ddB1.selfReplicaId(), 3));
+    ddA1.update<GCounter>('shared', GCounter.empty, (c) => c.increment(ddA1.selfReplicaId(), 5));
+    ddB1.update<GCounter>('shared', GCounter.empty, (c) => c.increment(ddB1.selfReplicaId(), 3));
 
     // Wait for gossip convergence on both sides — value should be 8 everywhere.
     await waitFor(
-      () => ddA1.get<GCounter>('shared')?.value() === 8
-        && ddB1.get<GCounter>('shared')?.value() === 8,
+      () => ddA1.get<GCounter>('shared')?.value() === 8 && ddB1.get<GCounter>('shared')?.value() === 8,
       'both replicas converged on 8 before the shutdown',
     );
 
@@ -209,20 +200,15 @@ describe('DurableDistributedData — actor integration', () => {
       'the cold-restarted cluster re-formed',
     );
 
-    const ddOptions3 = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(storeA);
+    const ddOptions3 = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(storeA);
     const ddA2 = a2.sys.extension(DistributedDataId).start(a2.cluster, ddOptions3);
-    const ddOptions4 = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(storeB);
+    const ddOptions4 = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(storeB);
     const ddB2 = b2.sys.extension(DistributedDataId).start(b2.cluster, ddOptions4);
 
     // Each replica recovered its own contribution from disk; gossip
     // re-merges them across the cluster.  Result: 8 everywhere again.
     await waitFor(
-      () => ddA2.get<GCounter>('shared')?.value() === 8
-        && ddB2.get<GCounter>('shared')?.value() === 8,
+      () => ddA2.get<GCounter>('shared')?.value() === 8 && ddB2.get<GCounter>('shared')?.value() === 8,
       'both replicas converged on 8 again after the cold restart',
     );
 
@@ -233,14 +219,10 @@ describe('DurableDistributedData — actor integration', () => {
   test('4. delete propagates to the durable store', async () => {
     const durable = new InMemoryDurableStateStore();
     const a1 = await startNode('ddata-3', 75_021);
-    const ddOptions = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(durable);
+    const ddOptions = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(durable);
     const dd1 = a1.sys.extension(DistributedDataId).start(a1.cluster, ddOptions);
-    dd1.update<GCounter>('to-keep', GCounter.empty,
-      (c) => c.increment(dd1.selfReplicaId(), 1));
-    dd1.update<GCounter>('to-delete', GCounter.empty,
-      (c) => c.increment(dd1.selfReplicaId(), 99));
+    dd1.update<GCounter>('to-keep', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 1));
+    dd1.update<GCounter>('to-delete', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 99));
     // Both saves are fire-and-forget with no completion the handle exposes, and
     // the delete has to land *after* the write it removes — otherwise the
     // restart below would prove nothing, because the key was never saved.
@@ -253,14 +235,9 @@ describe('DurableDistributedData — actor integration', () => {
 
     // Restart — only `to-keep` should be present.
     const a2 = await startNode('ddata-3', 75_021);
-    const ddOptions2 = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(durable);
+    const ddOptions2 = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(durable);
     const dd2 = a2.sys.extension(DistributedDataId).start(a2.cluster, ddOptions2);
-    await waitFor(
-      () => dd2.get<GCounter>('to-keep') !== undefined,
-      'the restarted replica loaded the surviving key',
-    );
+    await waitFor(() => dd2.get<GCounter>('to-keep') !== undefined, 'the restarted replica loaded the surviving key');
 
     expect(dd2.get<GCounter>('to-keep')!.value()).toBe(1);
     expect(dd2.get<GCounter>('to-delete')).toBeUndefined();
@@ -307,29 +284,24 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
   test('an empty list persists every key, which is the pre-option behaviour', async () => {
     const durable = new InMemoryDurableStateStore();
     const a1 = await startNode('ddata-keys-1', 75_031);
-    const ddOptions = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableKeys([])
-      .withDurableStore(durable);
+    const ddOptions = DistributedDataOptions.create().withGossipInterval(80).withDurableKeys([]).withDurableStore(durable);
     const dd1 = a1.sys.extension(DistributedDataId).start(a1.cluster, ddOptions);
     dd1.update<GCounter>('cart-42', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 1));
     dd1.update<GCounter>('session-9', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 2));
     dd1.update<GCounter>('unrelated', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 3));
-    await awaitCondition(async () => {
-      const record = await persistedView(durable, a1.cluster.selfAddress.toString());
-      return record.has('cart-42') && record.has('session-9') && record.has('unrelated');
-    }, { timeoutMs: 4_000, intervalMs: 20, label: 'all three keys reached the durable record' });
+    await awaitCondition(
+      async () => {
+        const record = await persistedView(durable, a1.cluster.selfAddress.toString());
+        return record.has('cart-42') && record.has('session-9') && record.has('unrelated');
+      },
+      { timeoutMs: 4_000, intervalMs: 20, label: 'all three keys reached the durable record' },
+    );
     await stopNode(a1);
 
     const a2 = await startNode('ddata-keys-1', 75_031);
-    const ddOptions2 = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(durable);
+    const ddOptions2 = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(durable);
     const dd2 = a2.sys.extension(DistributedDataId).start(a2.cluster, ddOptions2);
-    await waitFor(
-      () => dd2.get<GCounter>('unrelated') !== undefined,
-      'the restarted replica loaded its durable view',
-    );
+    await waitFor(() => dd2.get<GCounter>('unrelated') !== undefined, 'the restarted replica loaded its durable view');
 
     expect(dd2.get<GCounter>('cart-42')!.value()).toBe(1);
     expect(dd2.get<GCounter>('session-9')!.value()).toBe(2);
@@ -366,14 +338,9 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
     // Restarted with NO whitelist, so what comes back is what the record
     // holds rather than what a second filter would let through.
     const a2 = await startNode('ddata-keys-2', 75_041);
-    const ddOptions2 = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(durable);
+    const ddOptions2 = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(durable);
     const dd2 = a2.sys.extension(DistributedDataId).start(a2.cluster, ddOptions2);
-    await waitFor(
-      () => dd2.get<GCounter>('cart-42') !== undefined,
-      'the restarted replica loaded the whitelisted keys',
-    );
+    await waitFor(() => dd2.get<GCounter>('cart-42') !== undefined, 'the restarted replica loaded the whitelisted keys');
 
     expect(dd2.get<GCounter>('cart-42')!.value()).toBe(1);
     expect(dd2.get<GCounter>('session-9')!.value()).toBe(2);
@@ -398,10 +365,7 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
     const dd = node.sys.extension(DistributedDataId).start(node.cluster, ddOptions);
     dd.update<GCounter>('cart-42', GCounter.empty, (c) => c.increment(dd.selfReplicaId(), 1));
     dd.update<GCounter>('unrelated', GCounter.empty, (c) => c.increment(dd.selfReplicaId(), 3));
-    await waitFor(
-      () => dd.get<GCounter>('unrelated') !== undefined,
-      'both updates were applied to the live view',
-    );
+    await waitFor(() => dd.get<GCounter>('unrelated') !== undefined, 'both updates were applied to the live view');
 
     expect(dd.get<GCounter>('cart-42')!.value()).toBe(1);
     expect(dd.get<GCounter>('unrelated')!.value()).toBe(3);
@@ -416,16 +380,17 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
     // frozen — it is gone from disk as soon as anything else is written.
     const durable = new InMemoryDurableStateStore();
     const a1 = await startNode('ddata-keys-4', 75_061);
-    const wideOptions = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableStore(durable);
+    const wideOptions = DistributedDataOptions.create().withGossipInterval(80).withDurableStore(durable);
     const dd1 = a1.sys.extension(DistributedDataId).start(a1.cluster, wideOptions);
     dd1.update<GCounter>('cart-42', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 1));
     dd1.update<GCounter>('unrelated', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 3));
-    await awaitCondition(async () => {
-      const record = await persistedView(durable, a1.cluster.selfAddress.toString());
-      return record.has('cart-42') && record.has('unrelated');
-    }, { timeoutMs: 4_000, intervalMs: 20, label: 'both keys reached the wide durable record' });
+    await awaitCondition(
+      async () => {
+        const record = await persistedView(durable, a1.cluster.selfAddress.toString());
+        return record.has('cart-42') && record.has('unrelated');
+      },
+      { timeoutMs: 4_000, intervalMs: 20, label: 'both keys reached the wide durable record' },
+    );
     await stopNode(a1);
 
     const a2 = await startNode('ddata-keys-4', 75_061);
@@ -444,14 +409,17 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
     // very first save the narrowed replica makes — `preStart`'s load re-saves
     // what it loaded — so waiting on its absence alone would return before the
     // increment was persisted and make the value assertion below a race.
-    await awaitCondition(async () => {
-      const record = await persistedView(durable, a2.cluster.selfAddress.toString());
-      return !record.has('unrelated') && (record.get('cart-42') as GCounter | undefined)?.value() === 2;
-    }, {
-      timeoutMs: 4_000,
-      intervalMs: 20,
-      label: 'the narrowed record holds the incremented key and no longer holds the other',
-    });
+    await awaitCondition(
+      async () => {
+        const record = await persistedView(durable, a2.cluster.selfAddress.toString());
+        return !record.has('unrelated') && (record.get('cart-42') as GCounter | undefined)?.value() === 2;
+      },
+      {
+        timeoutMs: 4_000,
+        intervalMs: 20,
+        label: 'the narrowed record holds the incremented key and no longer holds the other',
+      },
+    );
     await stopNode(a2);
 
     const a3 = await startNode('ddata-keys-4', 75_061);
@@ -482,9 +450,7 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
       .withTransport(new InMemoryTransport(new NodeAddress('ddata-keys-5', 'h', 75_071)))
       .withGossipIntervalMs(80);
     const cluster = await Cluster.join(sys, clusterOptions);
-    const ddOptions = DistributedDataOptions.create()
-      .withGossipInterval(80)
-      .withDurableKeys(['cart-*']);
+    const ddOptions = DistributedDataOptions.create().withGossipInterval(80).withDurableKeys(['cart-*']);
     sys.extension(DistributedDataId).start(cluster, ddOptions);
 
     await waitFor(

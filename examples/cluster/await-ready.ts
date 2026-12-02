@@ -12,12 +12,7 @@
  * the bootstrap — shown on node A at the end.
  */
 import { LogLevel } from '../../src/index.js';
-import {
-  Cluster,
-  ClusterBootstrapOptions,
-  InMemoryTransport,
-  NodeAddress,
-} from '../../src/cluster/index.js';
+import { Cluster, ClusterBootstrapOptions, InMemoryTransport, NodeAddress } from '../../src/cluster/index.js';
 
 const SYSTEM_NAME = 'await-ready';
 const HOST = '127.0.0.1';
@@ -47,8 +42,7 @@ const joinerOptions = ClusterBootstrapOptions.create(SYSTEM_NAME)
   .withAwaitReady({ minimumMembers: 2, timeoutMs: 8_000 });
 const joiner = await Cluster.bootstrap(joinerOptions);
 console.log(
-  `cluster ready with ${joiner.cluster.upMembers().length} members `
-  + `(node B formed new cluster: ${joiner.formedNewCluster})`,
+  `cluster ready with ${joiner.cluster.upMembers().length} members ` + `(node B formed new cluster: ${joiner.formedNewCluster})`,
 );
 
 // The same wait, standalone: node A's view converges to two members too.

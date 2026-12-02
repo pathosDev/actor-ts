@@ -50,7 +50,9 @@ class FakeMemcached implements MemcachedClientLike {
     return this.store.delete(key);
   }
   async increment(
-    key: string, amount: number, options: { initial?: number; expires?: number } = {},
+    key: string,
+    amount: number,
+    options: { initial?: number; expires?: number } = {},
   ): Promise<{ value: number | null }> {
     this.log.push({ op: 'increment', args: [key, amount, options] });
     const entry = this.store.get(key);
@@ -78,7 +80,7 @@ function asText(value: string | Uint8Array): string {
 }
 
 function secondsAhead(seconds: number | undefined): number {
-  if (seconds === undefined) return 0;  // 0 = no expiry in memcached
+  if (seconds === undefined) return 0; // 0 = no expiry in memcached
   return Math.floor(Date.now() / 1000) + seconds;
 }
 
@@ -102,18 +104,16 @@ describe('MemcachedCache — contract', () => {
 describe('MemcachedCache — round-trip', () => {
   test('set with TTL converts ms → seconds (rounded up)', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
-    await cache.set('k', { x: 1 }, 1500);  // 1.5s → 2s
+    await cache.set('k', { x: 1 }, 1500); // 1.5s → 2s
     const setCall = fake.log.find((l) => l.op === 'set');
     expect((setCall!.args[2] as { expires: number }).expires).toBe(2);
   });
 
   test('set without TTL stores with no expires (memcached default = no expiry)', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('k', 'v');
     // memjs's default-arg `{}` may absorb our undefined, so we assert
@@ -125,8 +125,7 @@ describe('MemcachedCache — round-trip', () => {
 
   test('get parses JSON; miss returns None', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('k', { hello: 'world' });
     expect((await cache.get<{ hello: string }>('k')).toNullable()).toEqual({ hello: 'world' });
@@ -135,8 +134,7 @@ describe('MemcachedCache — round-trip', () => {
 
   test('TTL of 0.5s rounds up to 1 second (memcached minimum)', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('k', 1, 500);
     const setCall = fake.log.find((l) => l.op === 'set');
@@ -147,8 +145,7 @@ describe('MemcachedCache — round-trip', () => {
 describe('MemcachedCache — atomic ops', () => {
   test('setIfAbsent uses memcached ADD; second call returns false', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     expect(await cache.setIfAbsent('k', 'v1')).toBe(true);
     expect(await cache.setIfAbsent('k', 'v2')).toBe(false);
@@ -158,8 +155,7 @@ describe('MemcachedCache — atomic ops', () => {
 
   test('incr seeds counter at 1 on first call (initial: 1)', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     expect(await cache.incr('rate', 60_000)).toBe(1);
     expect(await cache.incr('rate', 60_000)).toBe(2);
@@ -173,9 +169,7 @@ describe('MemcachedCache — atomic ops', () => {
 describe('MemcachedCache — keyPrefix', () => {
   test('prefix prepended to every key', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake)
-      .withKeyPrefix('app:');
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake).withKeyPrefix('app:');
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('user:42', { id: 42 });
     expect(fake.store.has('app:user:42')).toBe(true);
@@ -186,30 +180,52 @@ describe('MemcachedCache — keyPrefix', () => {
 describe('MemcachedCache — failure tolerance', () => {
   test('get swallows transient errors and returns None', async () => {
     const broken: MemcachedClientLike = {
-      async get() { throw new Error('econnrefused'); },
-      async set() { return true; },
-      async add() { return true; },
-      async delete() { return true; },
-      async increment() { return { value: 0 }; },
-      async quit() { /* no-op */ },
+      async get() {
+        throw new Error('econnrefused');
+      },
+      async set() {
+        return true;
+      },
+      async add() {
+        return true;
+      },
+      async delete() {
+        return true;
+      },
+      async increment() {
+        return { value: 0 };
+      },
+      async quit() {
+        /* no-op */
+      },
     };
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(broken);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(broken);
     const cache = new MemcachedCache(memcachedOptions);
     expect((await cache.get('k')).isNone()).toBe(true);
   });
 
   test('incr propagates errors (atomicity required)', async () => {
     const broken: MemcachedClientLike = {
-      async get() { return { value: null }; },
-      async set() { return true; },
-      async add() { return true; },
-      async delete() { return true; },
-      async increment() { throw new Error('boom'); },
-      async quit() { /* no-op */ },
+      async get() {
+        return { value: null };
+      },
+      async set() {
+        return true;
+      },
+      async add() {
+        return true;
+      },
+      async delete() {
+        return true;
+      },
+      async increment() {
+        throw new Error('boom');
+      },
+      async quit() {
+        /* no-op */
+      },
     };
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(broken);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(broken);
     const cache = new MemcachedCache(memcachedOptions);
     await expect(cache.incr('k')).rejects.toThrow();
   });
@@ -218,8 +234,7 @@ describe('MemcachedCache — failure tolerance', () => {
 describe('MemcachedCache — close', () => {
   test('close calls quit on the client', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('k', 1);
     await cache.close();
@@ -230,8 +245,7 @@ describe('MemcachedCache — close', () => {
 describe('MemcachedCache — mget / mset (#14)', () => {
   test('mget falls back to parallel GETs (memjs has no native MGET)', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('a', 1);
     await cache.set('b', 'two');
@@ -246,10 +260,15 @@ describe('MemcachedCache — mget / mset (#14)', () => {
 
   test('mset falls back to parallel SETs with the shared TTL', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
-    await cache.mset(new Map([['a', 1], ['b', 2]] as const), 3_000);
+    await cache.mset(
+      new Map([
+        ['a', 1],
+        ['b', 2],
+      ] as const),
+      3_000,
+    );
     const sets = fake.log.filter((l) => l.op === 'set');
     expect(sets).toHaveLength(2);
     // ttlMs=3000 → expires=3 seconds (ceil + 1s floor).
@@ -261,32 +280,26 @@ describe('MemcachedCache — mget / mset (#14)', () => {
 
   test('mget honours the keyPrefix', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake)
-      .withKeyPrefix('app:');
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake).withKeyPrefix('app:');
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('a', 1);
     await cache.mget(['a', 'b']);
     // Of the three gets (one from set's verification path? no — just
     // two from mget itself), each must carry the prefixed key.
-    const mgetCalls = fake.log
-      .filter((l) => l.op === 'get')
-      .slice(-2);                       // skip the set'setCall audit-noise
+    const mgetCalls = fake.log.filter((l) => l.op === 'get').slice(-2); // skip the set'setCall audit-noise
     expect(mgetCalls.map((l) => l.args[0])).toEqual(['app:a', 'app:b']);
   });
 
   test('mset on empty Map is a no-op', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     await cache.mset(new Map());
     expect(fake.log.filter((l) => l.op === 'set')).toHaveLength(0);
   });
 
   test('mset rejects bogus ttlMs', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     await expect(cache.mset(new Map([['a', 1]]), 0)).rejects.toThrow(/ttlMs/);
     await expect(cache.mset(new Map([['a', 1]]), -5)).rejects.toThrow(/ttlMs/);
@@ -321,8 +334,7 @@ describe('MemcachedCache — protocol-injection hardening', () => {
    */
   test('exploit: CRLF in key is rejected on get/set/delete', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     const malicious = 'user-42\r\nFLUSHALL\r\n';
     await expect(cache.get(malicious)).rejects.toThrow(/protocol injection|control character/);
@@ -334,68 +346,57 @@ describe('MemcachedCache — protocol-injection hardening', () => {
   });
 
   test('exploit: bare LF (\\n) in key is rejected', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     await expect(cache.set('a\nb', 'x')).rejects.toThrow(/protocol injection|control character/);
   });
 
   test('exploit: bare CR (\\r) in key is rejected', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     await expect(cache.set('a\rb', 'x')).rejects.toThrow(/protocol injection|control character/);
   });
 
   test('exploit: space in key is rejected (memcached treats space as delimiter)', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     await expect(cache.set('a b', 'x')).rejects.toThrow(/protocol injection|control character/);
   });
 
   test('exploit: tab in key is rejected', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     await expect(cache.set('a\tb', 'x')).rejects.toThrow(/protocol injection|control character/);
   });
 
   test('exploit: NUL byte in key is rejected', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     await expect(cache.set('a\0b', 'x')).rejects.toThrow(/protocol injection|control character/);
   });
 
   test('exploit: 251-byte key rejected (memcached protocol limit is 250)', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     const tooLong = 'a'.repeat(251);
     await expect(cache.set(tooLong, 'x')).rejects.toThrow(/250-byte limit/);
   });
 
   test('exploit: mget rejects malicious keys', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
-    await expect(cache.mget(['a', 'b\r\nFLUSHALL\r\n', 'c']))
-      .rejects.toThrow(/protocol injection|control character/);
+    await expect(cache.mget(['a', 'b\r\nFLUSHALL\r\n', 'c'])).rejects.toThrow(/protocol injection|control character/);
   });
 
   test('exploit: mset rejects malicious keys', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
-    await expect(cache.mset(new Map([['a\r\nDELETE\r\n', 1]])))
-      .rejects.toThrow(/protocol injection|control character/);
+    await expect(cache.mset(new Map([['a\r\nDELETE\r\n', 1]]))).rejects.toThrow(/protocol injection|control character/);
   });
 
   test('regression: normal alphanumeric keys still work', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('user-42', 'safe');
     const value = await cache.get<string>('user-42');
@@ -403,8 +404,7 @@ describe('MemcachedCache — protocol-injection hardening', () => {
   });
 
   test('regression: 250-byte key is accepted (boundary)', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     const justRight = 'a'.repeat(250);
     await cache.set(justRight, 'x');
@@ -413,16 +413,14 @@ describe('MemcachedCache — protocol-injection hardening', () => {
 
   test('regression: typical pid-like keys with dashes and colons work', async () => {
     const fake = new FakeMemcached();
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(fake);
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(fake);
     const cache = new MemcachedCache(memcachedOptions);
     await cache.set('actor:user:42:profile', 'safe');
     expect((await cache.get<string>('actor:user:42:profile')).toNullable()).toBe('safe');
   });
 
   test('rejects empty-string key', async () => {
-    const memcachedOptions = MemcachedCacheOptions.create()
-      .withClient(new FakeMemcached());
+    const memcachedOptions = MemcachedCacheOptions.create().withClient(new FakeMemcached());
     const cache = new MemcachedCache(memcachedOptions);
     await expect(cache.set('', 'x')).rejects.toThrow(/non-empty string/);
   });
@@ -467,19 +465,18 @@ describe('MemcachedCache — reading the config block', () => {
   });
 
   test('the shipped block alone names the server list and nothing else', () => {
-    expectExactOptions(
-      readMemcachedCacheOptionsFromConfig(Config.parseString(REFERENCE_CONF)),
-      { servers: DEFAULT_MEMCACHED_SERVERS },
-    );
+    expectExactOptions(readMemcachedCacheOptionsFromConfig(Config.parseString(REFERENCE_CONF)), {
+      servers: DEFAULT_MEMCACHED_SERVERS,
+    });
   });
 
   test('a list is not the shape — the leaf is one comma-separated string', () => {
     // memjs's `Client.create` takes a string and the field is `servers?: string`,
     // so this is the spelling the block has to publish.
     expect(DEFAULT_MEMCACHED_SERVERS).toBe('localhost:11211');
-    expect(readMemcachedCacheOptionsFromConfig(
-      Config.parseString('actor-ts.cache.memcached.servers = "a:11211,b:11211"'),
-    ).servers).toBe('a:11211,b:11211');
+    expect(
+      readMemcachedCacheOptionsFromConfig(Config.parseString('actor-ts.cache.memcached.servers = "a:11211,b:11211"')).servers,
+    ).toBe('a:11211,b:11211');
   });
 
   test('memcachedCacheKeysUnder composes the kebab spellings under any root', () => {

@@ -24,12 +24,7 @@
  */
 
 /** The five operations every framework is measured on. */
-export type ScenarioName =
-  | 'spawn'
-  | 'tell-throughput'
-  | 'ask-round-trip'
-  | 'ping-pong'
-  | 'parallel-workload';
+export type ScenarioName = 'spawn' | 'tell-throughput' | 'ask-round-trip' | 'ping-pong' | 'parallel-workload';
 
 /** One row of the published table: a scenario at one parameterisation. */
 export type WorkloadCase = {
@@ -81,25 +76,32 @@ export const WORKLOAD: ReadonlyArray<WorkloadCase> = [
   // bookkeeping would be a visible share of it — and because the
   // cross-language arms have to route spawning through an actor anyway,
   // where the batch amortises the one round trip that costs.
-  { scenario: 'spawn',           case: 'batch=100',   unit: 'actor',    iterations: 100,   opsPerIteration: 100,     warmupIterations: 50 },
+  { scenario: 'spawn', case: 'batch=100', unit: 'actor', iterations: 100, opsPerIteration: 100, warmupIterations: 50 },
 
   // Two batch sizes, because the interesting difference between frameworks
   // here is how throughput *scales* with queue depth, not its value at one
   // depth.  A framework that wins at 1k and loses at 10k is telling you
   // something about its scheduler that neither row says alone.
-  { scenario: 'tell-throughput', case: 'batch=1k',    unit: 'msg',      iterations: 100,   opsPerIteration: 1_000,   warmupIterations: 50 },
-  { scenario: 'tell-throughput', case: 'batch=10k',   unit: 'msg',      iterations: 30,    opsPerIteration: 10_000,  warmupIterations: 15 },
+  { scenario: 'tell-throughput', case: 'batch=1k', unit: 'msg', iterations: 100, opsPerIteration: 1_000, warmupIterations: 50 },
+  { scenario: 'tell-throughput', case: 'batch=10k', unit: 'msg', iterations: 30, opsPerIteration: 10_000, warmupIterations: 15 },
 
   // Sequential and depth-1 on purpose: this row is round-trip *latency*, so
   // p50/p99 are the point and throughput is a derived convenience.  A
   // pipelined variant would answer a different question and is deliberately
   // not folded in here.
-  { scenario: 'ask-round-trip',  case: 'sequential',  unit: 'ask',      iterations: 5_000, opsPerIteration: 1,       warmupIterations: 2_000 },
+  { scenario: 'ask-round-trip', case: 'sequential', unit: 'ask', iterations: 5_000, opsPerIteration: 1, warmupIterations: 2_000 },
 
   // Two actors volleying: the one scenario where the framework's scheduler
   // is the entire subject, with no user code, no payload and no allocation
   // worth speaking of between the hops.
-  { scenario: 'ping-pong',       case: 'exchanges=10k', unit: 'exchange', iterations: 20,  opsPerIteration: 10_000, warmupIterations: 10 },
+  {
+    scenario: 'ping-pong',
+    case: 'exchanges=10k',
+    unit: 'exchange',
+    iterations: 20,
+    opsPerIteration: 10_000,
+    warmupIterations: 10,
+  },
 
   // The one scenario multithreading exists for (#1565): sixty-four independent
   // actors — well above any core count in the table, so distribution is
@@ -110,8 +112,26 @@ export const WORKLOAD: ReadonlyArray<WorkloadCase> = [
   // nact and XState run them on one thread and say so.  `light` is a few
   // microseconds of work per message, where the thread boundary costs more
   // than it saves; `heavy` is where it pays.
-  { scenario: 'parallel-workload', case: 'load=light', unit: 'msg', iterations: 200, opsPerIteration: 64, warmupIterations: 100, actorCount: 64, workIterationsPerMessage: 5_000 },
-  { scenario: 'parallel-workload', case: 'load=heavy', unit: 'msg', iterations: 50,  opsPerIteration: 64, warmupIterations: 20,  actorCount: 64, workIterationsPerMessage: 100_000 },
+  {
+    scenario: 'parallel-workload',
+    case: 'load=light',
+    unit: 'msg',
+    iterations: 200,
+    opsPerIteration: 64,
+    warmupIterations: 100,
+    actorCount: 64,
+    workIterationsPerMessage: 5_000,
+  },
+  {
+    scenario: 'parallel-workload',
+    case: 'load=heavy',
+    unit: 'msg',
+    iterations: 50,
+    opsPerIteration: 64,
+    warmupIterations: 20,
+    actorCount: 64,
+    workIterationsPerMessage: 100_000,
+  },
 ];
 
 /**
@@ -126,9 +146,11 @@ export const WORKLOAD: ReadonlyArray<WorkloadCase> = [
 export function workRounds(seed: number, rounds: number): number {
   let x = seed >>> 0;
   for (let i = 0; i < rounds; i++) {
-    x ^= x << 13; x >>>= 0;
+    x ^= x << 13;
+    x >>>= 0;
     x ^= x >>> 17;
-    x ^= x << 5; x >>>= 0;
+    x ^= x << 5;
+    x >>>= 0;
   }
   return x >>> 0;
 }
@@ -139,7 +161,7 @@ export function workRounds(seed: number, rounds: number): number {
  * because xorshift is stuck there.  Mirrored by the cross-language arms.
  */
 export function workSeed(actorIndex: number, messageIndex: number): number {
-  const seed = (Math.imul(actorIndex + 1, 0x9E3779B1) ^ Math.imul(messageIndex + 1, 0x85EBCA77)) >>> 0;
+  const seed = (Math.imul(actorIndex + 1, 0x9e3779b1) ^ Math.imul(messageIndex + 1, 0x85ebca77)) >>> 0;
   return seed === 0 ? 1 : seed;
 }
 
@@ -173,8 +195,7 @@ export function workloadCase(scenario: ScenarioName, caseName: string): Workload
   const found = WORKLOAD.find((w) => w.scenario === scenario && w.case === caseName);
   if (!found) {
     throw new Error(
-      `Unknown workload case "${scenario}/${caseName}".  Known: `
-      + WORKLOAD.map((w) => `${w.scenario}/${w.case}`).join(', '),
+      `Unknown workload case "${scenario}/${caseName}".  Known: ` + WORKLOAD.map((w) => `${w.scenario}/${w.case}`).join(', '),
     );
   }
   return found;

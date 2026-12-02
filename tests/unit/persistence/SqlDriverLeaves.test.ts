@@ -21,16 +21,8 @@ import {
   PostgresSnapshotStore,
   registerMsSqlPlugins,
 } from '../../../src/persistence/index.js';
-import {
-  buildMsSqlPool,
-  resetMsSqlModuleCache,
-  type MsSqlConnection,
-} from '../../../src/persistence/journals/MsSqlClient.js';
-import {
-  buildPgPool,
-  resetPgModuleCache,
-  type PostgresConnection,
-} from '../../../src/persistence/journals/PostgresClient.js';
+import { buildMsSqlPool, resetMsSqlModuleCache, type MsSqlConnection } from '../../../src/persistence/journals/MsSqlClient.js';
+import { buildPgPool, resetPgModuleCache, type PostgresConnection } from '../../../src/persistence/journals/PostgresClient.js';
 import {
   buildMariaDbPool,
   parseMariaDbUrl,
@@ -110,13 +102,28 @@ const msSqlParsedStrings: string[] = [];
  * real driver never produced.
  */
 const MSSQL_PARSES: ReadonlyMap<string, Record<string, unknown>> = new Map([
-  ['Server=db.internal,1433;Database=app;User Id=ledger;Password=secret;Encrypt=true', {
-    options: { encrypt: true }, pool: {}, port: 1433, server: 'db.internal', database: 'app',
-    password: 'secret', user: 'ledger',
-  }],
-  ['Server=db.internal;Database=app', {
-    options: {}, pool: {}, port: 1433, server: 'db.internal', database: 'app',
-  }],
+  [
+    'Server=db.internal,1433;Database=app;User Id=ledger;Password=secret;Encrypt=true',
+    {
+      options: { encrypt: true },
+      pool: {},
+      port: 1433,
+      server: 'db.internal',
+      database: 'app',
+      password: 'secret',
+      user: 'ledger',
+    },
+  ],
+  [
+    'Server=db.internal;Database=app',
+    {
+      options: {},
+      pool: {},
+      port: 1433,
+      server: 'db.internal',
+      database: 'app',
+    },
+  ],
 ]);
 
 /** node-mssql's `ConnectionPool`, as far as a store reaches into it. */
@@ -270,24 +277,28 @@ describe('Postgres: the typed connection fields reach pg under its own names', (
       caFile: caPath,
     });
 
-    expect(pgPoolConfigs).toStrictEqual([{
-      connectionString: 'postgres://db.internal/app',
-      max: 20,
-      idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
-      ssl: { ca: CA_PEM },
-    }]);
+    expect(pgPoolConfigs).toStrictEqual([
+      {
+        connectionString: 'postgres://db.internal/app',
+        max: 20,
+        idleTimeoutMillis: 30_000,
+        connectionTimeoutMillis: 5_000,
+        ssl: { ca: CA_PEM },
+      },
+    ]);
   });
 
   test('one field set is one key, and the rest of poolConfig stays as written', async () => {
     const poolConfig = { application_name: 'ledger', ssl: { servername: 'db.internal' } };
     await buildPgPool({ poolConfig, maxPoolSize: 4, caFile: caPath });
 
-    expect(pgPoolConfigs).toStrictEqual([{
-      application_name: 'ledger',
-      max: 4,
-      ssl: { servername: 'db.internal', ca: CA_PEM },
-    }]);
+    expect(pgPoolConfigs).toStrictEqual([
+      {
+        application_name: 'ledger',
+        max: 4,
+        ssl: { servername: 'db.internal', ca: CA_PEM },
+      },
+    ]);
     // The caller's object is copied, never written to.
     expect(poolConfig).toStrictEqual({ application_name: 'ledger', ssl: { servername: 'db.internal' } });
   });
@@ -359,7 +370,11 @@ describe('Postgres: a setting made in two places is refused, naming both', () =>
     [{ maxPoolSize: 20, poolConfig: { max: 10 } }, 'maxPoolSize', 'poolConfig.max'],
     [{ maxPoolSize: 20, poolConfig: { poolSize: 10 } }, 'maxPoolSize', 'poolConfig.poolSize'],
     [{ idleTimeoutMs: 1_000, poolConfig: { idleTimeoutMillis: 2_000 } }, 'idleTimeoutMs', 'poolConfig.idleTimeoutMillis'],
-    [{ connectTimeoutMs: 1_000, poolConfig: { connectionTimeoutMillis: 0 } }, 'connectTimeoutMs', 'poolConfig.connectionTimeoutMillis'],
+    [
+      { connectTimeoutMs: 1_000, poolConfig: { connectionTimeoutMillis: 0 } },
+      'connectTimeoutMs',
+      'poolConfig.connectionTimeoutMillis',
+    ],
   ];
 
   test.each(postgresStores)('$name refuses a typed field beside the same key in poolConfig', ({ build }) => {
@@ -438,17 +453,21 @@ describe('Postgres: a poolConfig.ssl beside a url that carries ssl parameters', 
   test.each(postgresStores)('$name reads a connectionString inside poolConfig as the url it is', ({ build }) => {
     // buildPgPool falls back to poolConfig.connectionString when no url is set,
     // and pg merges it exactly as it merges a url.
-    const error = refusal(() => build({
-      poolConfig: { connectionString: 'postgres://db.internal/app?sslmode=require', ssl: { ...CA_OBJECT } },
-    }));
+    const error = refusal(() =>
+      build({
+        poolConfig: { connectionString: 'postgres://db.internal/app?sslmode=require', ssl: { ...CA_OBJECT } },
+      }),
+    );
     expect(error.message).toContain('sslmode');
   });
 
   test.each(postgresStores)('$name never quotes the url, which carries credentials', ({ build }) => {
-    const error = refusal(() => build({
-      url: 'postgres://ledger:hunter2@db.internal/app?sslmode=verify-full',
-      poolConfig: { ssl: { ...CA_OBJECT } },
-    }));
+    const error = refusal(() =>
+      build({
+        url: 'postgres://ledger:hunter2@db.internal/app?sslmode=verify-full',
+        poolConfig: { ssl: { ...CA_OBJECT } },
+      }),
+    );
     expect(error.message).not.toContain('hunter2');
     expect(error.message).not.toContain('db.internal');
   });
@@ -456,10 +475,12 @@ describe('Postgres: a poolConfig.ssl beside a url that carries ssl parameters', 
   test.each(postgresStores)('$name keeps either side on its own, and a url with no ssl parameter', ({ build }) => {
     expect(() => build({ url: 'postgres://db.internal/app?sslmode=verify-full' })).not.toThrow();
     expect(() => build({ poolConfig: { ssl: { ...CA_OBJECT } } })).not.toThrow();
-    expect(() => build({
-      url: 'postgres://db.internal/app?application_name=ledger',
-      poolConfig: { ssl: { ...CA_OBJECT } },
-    })).not.toThrow();
+    expect(() =>
+      build({
+        url: 'postgres://db.internal/app?application_name=ledger',
+        poolConfig: { ssl: { ...CA_OBJECT } },
+      }),
+    ).not.toThrow();
   });
 });
 
@@ -484,34 +505,102 @@ describe('MariaDB: a url is parsed the way the connector parses it', () => {
   // bare flag read as the connector reads them, `0x10` through its radix-less
   // parseInt, and `ssl=TRUE` as false.
   const fixtures: ReadonlyArray<readonly [string, Record<string, unknown>]> = [
-    ['mariadb://u:p%40ss@db.internal:3307/app', {
-      user: 'u', password: 'p@ss', host: 'db.internal', port: 3307, database: 'app',
-    }],
-    ['mariadb://u:p@h/app?connectionLimit=5&idleTimeout=600&acquireTimeout=2000&connectTimeout=500', {
-      user: 'u', password: 'p', host: 'h', port: undefined, database: 'app',
-      connectionLimit: 5, idleTimeout: 600, acquireTimeout: 2000, connectTimeout: 500,
-    }],
-    ['mariadb://u:p@h/app?ssl=TRUE', {
-      user: 'u', password: 'p', host: 'h', port: undefined, database: 'app', ssl: false,
-    }],
-    ['mariadb://u:p@h/app?ssl=false&resetAfterUse=false&noControlAfterUse=true', {
-      user: 'u', password: 'p', host: 'h', port: undefined, database: 'app',
-      ssl: false, resetAfterUse: false, noControlAfterUse: true,
-    }],
-    ['mariadb://u:p@[::1]:3306/app?a=1&connectAttributes=%7B%22x%22%3A1%7D', {
-      user: 'u', password: 'p', host: '::1', port: 3306, database: 'app', connectAttributes: { x: 1 },
-    }],
-    ['mariadb://u:p@h/app?x+y=a+b&k=%2Fv&flag', {
-      user: 'u', password: 'p', host: 'h', port: undefined, database: 'app', 'x+y': 'a+b', '': 'flag',
-    }],
-    ['mariadb://u:p@h/app?acquireTimeout=0x10&connectionLimit=1.9&minimumIdle=2', {
-      user: 'u', password: 'p', host: 'h', port: undefined, database: 'app',
-      acquireTimeout: 16, connectionLimit: 1, minimumIdle: 2,
-    }],
-    ['mariadb://h/my%20db?timezone=Z&charset=utf8mb4', {
-      user: undefined, password: undefined, host: 'h', port: undefined, database: 'my db',
-      timezone: 'Z', charset: 'utf8mb4',
-    }],
+    [
+      'mariadb://u:p%40ss@db.internal:3307/app',
+      {
+        user: 'u',
+        password: 'p@ss',
+        host: 'db.internal',
+        port: 3307,
+        database: 'app',
+      },
+    ],
+    [
+      'mariadb://u:p@h/app?connectionLimit=5&idleTimeout=600&acquireTimeout=2000&connectTimeout=500',
+      {
+        user: 'u',
+        password: 'p',
+        host: 'h',
+        port: undefined,
+        database: 'app',
+        connectionLimit: 5,
+        idleTimeout: 600,
+        acquireTimeout: 2000,
+        connectTimeout: 500,
+      },
+    ],
+    [
+      'mariadb://u:p@h/app?ssl=TRUE',
+      {
+        user: 'u',
+        password: 'p',
+        host: 'h',
+        port: undefined,
+        database: 'app',
+        ssl: false,
+      },
+    ],
+    [
+      'mariadb://u:p@h/app?ssl=false&resetAfterUse=false&noControlAfterUse=true',
+      {
+        user: 'u',
+        password: 'p',
+        host: 'h',
+        port: undefined,
+        database: 'app',
+        ssl: false,
+        resetAfterUse: false,
+        noControlAfterUse: true,
+      },
+    ],
+    [
+      'mariadb://u:p@[::1]:3306/app?a=1&connectAttributes=%7B%22x%22%3A1%7D',
+      {
+        user: 'u',
+        password: 'p',
+        host: '::1',
+        port: 3306,
+        database: 'app',
+        connectAttributes: { x: 1 },
+      },
+    ],
+    [
+      'mariadb://u:p@h/app?x+y=a+b&k=%2Fv&flag',
+      {
+        user: 'u',
+        password: 'p',
+        host: 'h',
+        port: undefined,
+        database: 'app',
+        'x+y': 'a+b',
+        '': 'flag',
+      },
+    ],
+    [
+      'mariadb://u:p@h/app?acquireTimeout=0x10&connectionLimit=1.9&minimumIdle=2',
+      {
+        user: 'u',
+        password: 'p',
+        host: 'h',
+        port: undefined,
+        database: 'app',
+        acquireTimeout: 16,
+        connectionLimit: 1,
+        minimumIdle: 2,
+      },
+    ],
+    [
+      'mariadb://h/my%20db?timezone=Z&charset=utf8mb4',
+      {
+        user: undefined,
+        password: undefined,
+        host: 'h',
+        port: undefined,
+        database: 'my db',
+        timezone: 'Z',
+        charset: 'utf8mb4',
+      },
+    ],
   ];
 
   test.each(fixtures)('%s', (url, expected) => {
@@ -549,31 +638,35 @@ describe('MariaDB: the typed connection fields reach the connector under its own
       caFile: caPath,
     });
 
-    expect(mariaDbPoolArguments).toStrictEqual([{
-      user: 'ledger',
-      password: 'secret',
-      host: 'db.internal',
-      port: 3307,
-      database: 'app',
-      timezone: 'Z',
-      connectionLimit: 15,
-      acquireTimeout: 4_000,
-      idleTimeout: 600,
-      connectTimeout: 750,
-      ssl: { ca: CA_PEM },
-    }]);
+    expect(mariaDbPoolArguments).toStrictEqual([
+      {
+        user: 'ledger',
+        password: 'secret',
+        host: 'db.internal',
+        port: 3307,
+        database: 'app',
+        timezone: 'Z',
+        connectionLimit: 15,
+        acquireTimeout: 4_000,
+        idleTimeout: 600,
+        connectTimeout: 750,
+        ssl: { ca: CA_PEM },
+      },
+    ]);
   });
 
   test('one field set is one key, laid over poolConfig, which is copied rather than written to', async () => {
     const poolConfig = { host: 'db.internal', database: 'app', ssl: { servername: 'db.internal' } };
     await buildMariaDbPool({ poolConfig, maxPoolSize: 4, caFile: caPath });
 
-    expect(mariaDbPoolArguments).toStrictEqual([{
-      host: 'db.internal',
-      database: 'app',
-      connectionLimit: 4,
-      ssl: { servername: 'db.internal', ca: CA_PEM },
-    }]);
+    expect(mariaDbPoolArguments).toStrictEqual([
+      {
+        host: 'db.internal',
+        database: 'app',
+        connectionLimit: 4,
+        ssl: { servername: 'db.internal', ca: CA_PEM },
+      },
+    ]);
     expect(poolConfig).toStrictEqual({ host: 'db.internal', database: 'app', ssl: { servername: 'db.internal' } });
   });
 
@@ -661,8 +754,9 @@ describe('MariaDB: a setting made in two places is refused, naming both', () => 
       expect(error.message).not.toContain('hunter2');
     }
     // Matched loosely, as everywhere a file could say two things.
-    expect(refusal(() => build({ maxPoolSize: 8, url: 'mariadb://db.internal/app?ConnectionLimit=1' })).field)
-      .toBe('maxPoolSize');
+    expect(refusal(() => build({ maxPoolSize: 8, url: 'mariadb://db.internal/app?ConnectionLimit=1' })).field).toBe(
+      'maxPoolSize',
+    );
   });
 
   test.each(mariaDbStores)('$name keeps a typed field beside a url that sets something else', ({ build }) => {
@@ -672,7 +766,11 @@ describe('MariaDB: a setting made in two places is refused, naming both', () => 
   test.each(mariaDbStores)('$name refuses ca-file beside a url whose ssl switches TLS off', ({ build }) => {
     // The connector reads the url's ssl as true for exactly `true` and as false
     // for anything else — run against it, ssl=TRUE meant plaintext.
-    for (const url of ['mariadb://db.internal/app?ssl=false', 'mariadb://db.internal/app?ssl=0', 'mariadb://db.internal/app?ssl=TRUE']) {
+    for (const url of [
+      'mariadb://db.internal/app?ssl=false',
+      'mariadb://db.internal/app?ssl=0',
+      'mariadb://db.internal/app?ssl=TRUE',
+    ]) {
       const error = refusal(() => build({ url, caFile: caPath }));
       expect(error.field).toBe('caFile');
       expect(error.message).toContain("url's ssl");
@@ -731,17 +829,19 @@ describe('SQL Server: the typed connection fields reach node-mssql under its own
     });
 
     expect(msSqlParsedStrings).toStrictEqual([MSSQL_URL]);
-    expect(msSqlPoolConfigs).toStrictEqual([{
-      options: { encrypt: true, cryptoCredentialsDetails: { ca: CA_PEM } },
-      pool: { max: 25, idleTimeoutMillis: 45_000 },
-      port: 1433,
-      server: 'db.internal',
-      database: 'app',
-      password: 'secret',
-      user: 'ledger',
-      connectionTimeout: 3_000,
-      requestTimeout: 120_000,
-    }]);
+    expect(msSqlPoolConfigs).toStrictEqual([
+      {
+        options: { encrypt: true, cryptoCredentialsDetails: { ca: CA_PEM } },
+        pool: { max: 25, idleTimeoutMillis: 45_000 },
+        port: 1433,
+        server: 'db.internal',
+        database: 'app',
+        password: 'secret',
+        user: 'ledger',
+        connectionTimeout: 3_000,
+        requestTimeout: 120_000,
+      },
+    ]);
   });
 
   test('one field set is one key, laid over poolConfig, which is copied rather than written to', async () => {
@@ -752,11 +852,13 @@ describe('SQL Server: the typed connection fields reach node-mssql under its own
     };
     await buildMsSqlPool({ poolConfig, maxPoolSize: 4, caFile: caPath });
 
-    expect(msSqlPoolConfigs).toStrictEqual([{
-      server: 'db.internal',
-      pool: { min: 2, max: 4 },
-      options: { encrypt: true, cryptoCredentialsDetails: { minVersion: 'TLSv1.2', ca: CA_PEM } },
-    }]);
+    expect(msSqlPoolConfigs).toStrictEqual([
+      {
+        server: 'db.internal',
+        pool: { min: 2, max: 4 },
+        options: { encrypt: true, cryptoCredentialsDetails: { minVersion: 'TLSv1.2', ca: CA_PEM } },
+      },
+    ]);
     expect(poolConfig).toStrictEqual({
       server: 'db.internal',
       pool: { min: 2 },
@@ -767,9 +869,16 @@ describe('SQL Server: the typed connection fields reach node-mssql under its own
   test('a timeout alone touches neither pool nor options', async () => {
     await buildMsSqlPool({ url: 'Server=db.internal;Database=app', requestTimeoutMs: 60_000 });
 
-    expect(msSqlPoolConfigs).toStrictEqual([{
-      options: {}, pool: {}, port: 1433, server: 'db.internal', database: 'app', requestTimeout: 60_000,
-    }]);
+    expect(msSqlPoolConfigs).toStrictEqual([
+      {
+        options: {},
+        pool: {},
+        port: 1433,
+        server: 'db.internal',
+        database: 'app',
+        requestTimeout: 60_000,
+      },
+    ]);
   });
 });
 
@@ -807,15 +916,17 @@ describe('SQL Server: a url and a ca-file set from configuration alone reach nod
       await system.whenReady();
 
       expect(msSqlParsedStrings).toStrictEqual([MSSQL_URL]);
-      expect(msSqlPoolConfigs).toStrictEqual([{
-        options: { encrypt: true, cryptoCredentialsDetails: { ca: CA_PEM } },
-        pool: {},
-        port: 1433,
-        server: 'db.internal',
-        database: 'app',
-        password: 'secret',
-        user: 'ledger',
-      }]);
+      expect(msSqlPoolConfigs).toStrictEqual([
+        {
+          options: { encrypt: true, cryptoCredentialsDetails: { ca: CA_PEM } },
+          pool: {},
+          port: 1433,
+          server: 'db.internal',
+          database: 'app',
+          password: 'secret',
+          user: 'ledger',
+        },
+      ]);
     } finally {
       await system.terminate();
     }
@@ -850,12 +961,24 @@ describe('SQL Server: the typed fields are validated when a store is built', () 
 describe('SQL Server: a setting made in two places is refused, naming both', () => {
   const poolConfigPairs: ReadonlyArray<readonly [Partial<MsSqlConnection>, string, string]> = [
     [{ maxPoolSize: 8, poolConfig: { pool: { max: 4 } } }, 'maxPoolSize', 'poolConfig.pool.max'],
-    [{ idleTimeoutMs: 1_000, poolConfig: { pool: { idleTimeoutMillis: 2_000 } } }, 'idleTimeoutMs', 'poolConfig.pool.idleTimeoutMillis'],
+    [
+      { idleTimeoutMs: 1_000, poolConfig: { pool: { idleTimeoutMillis: 2_000 } } },
+      'idleTimeoutMs',
+      'poolConfig.pool.idleTimeoutMillis',
+    ],
     [{ connectTimeoutMs: 1_000, poolConfig: { connectionTimeout: 2_000 } }, 'connectTimeoutMs', 'poolConfig.connectionTimeout'],
-    [{ connectTimeoutMs: 1_000, poolConfig: { options: { connectTimeout: 2_000 } } }, 'connectTimeoutMs', 'poolConfig.options.connectTimeout'],
+    [
+      { connectTimeoutMs: 1_000, poolConfig: { options: { connectTimeout: 2_000 } } },
+      'connectTimeoutMs',
+      'poolConfig.options.connectTimeout',
+    ],
     [{ connectTimeoutMs: 1_000, poolConfig: { timeout: 2_000 } }, 'connectTimeoutMs', 'poolConfig.timeout'],
     [{ requestTimeoutMs: 1_000, poolConfig: { requestTimeout: 2_000 } }, 'requestTimeoutMs', 'poolConfig.requestTimeout'],
-    [{ requestTimeoutMs: 1_000, poolConfig: { options: { requestTimeout: 2_000 } } }, 'requestTimeoutMs', 'poolConfig.options.requestTimeout'],
+    [
+      { requestTimeoutMs: 1_000, poolConfig: { options: { requestTimeout: 2_000 } } },
+      'requestTimeoutMs',
+      'poolConfig.options.requestTimeout',
+    ],
     [{ requestTimeoutMs: 1_000, poolConfig: { timeout: 2_000 } }, 'requestTimeoutMs', 'poolConfig.timeout'],
   ];
 
@@ -896,7 +1019,10 @@ describe('SQL Server: a setting made in two places is refused, naming both', () 
       expect(error.field).toBe('caFile');
       expect(error.message).toContain("the url's");
     }
-    for (const url of ['Server=db.internal;Database=app;Encrypt=true', 'Server=db.internal;Database=app;TrustServerCertificate=false']) {
+    for (const url of [
+      'Server=db.internal;Database=app;Encrypt=true',
+      'Server=db.internal;Database=app;TrustServerCertificate=false',
+    ]) {
       expect(() => build({ url, caFile: caPath })).not.toThrow();
     }
   });
@@ -914,7 +1040,8 @@ describe('SQL Server: a setting made in two places is refused, naming both', () 
       expect(error.message).toMatch(reason);
     }
     // options.encrypt wins over a top-level encrypt, as node-mssql reads them.
-    expect(() => build({ poolConfig: { server: 'db.internal', encrypt: false, options: { encrypt: true } }, caFile: caPath }))
-      .not.toThrow();
+    expect(() =>
+      build({ poolConfig: { server: 'db.internal', encrypt: false, options: { encrypt: true } }, caFile: caPath }),
+    ).not.toThrow();
   });
 });

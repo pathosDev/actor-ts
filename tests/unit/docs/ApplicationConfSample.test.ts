@@ -32,9 +32,7 @@ import { ConfigKeys } from '../../../src/config/ConfigKeys.js';
  * key.
  */
 
-const DOCUMENTATION_ROOT = join(
-  import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs',
-);
+const DOCUMENTATION_ROOT = join(import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs');
 
 /**
  * The sample on each page, found by its section heading — the pages are
@@ -112,10 +110,7 @@ function selectableStrategies(): string[] {
     refusal = (error as Error).message;
   }
   const listed = /must be one of (.+) \(got /.exec(refusal)?.[1];
-  expect(
-    listed,
-    `the selector accepted an unknown strategy, or reworded its refusal: "${refusal}"`,
-  ).toBeDefined();
+  expect(listed, `the selector accepted an unknown strategy, or reworded its refusal: "${refusal}"`).toBeDefined();
   return listed!.split(' | ');
 }
 
@@ -123,8 +118,7 @@ describe('the application.conf sample on the configuration page', () => {
   test.each([...SAMPLES])('$language: links the full list of keys from the sample', ({ page, heading, fullList }) => {
     expect(
       sectionProse(page, heading),
-      `${heading} shows a selection of blocks; its prose has to link ${fullList}, `
-      + 'the page that carries every key.',
+      `${heading} shows a selection of blocks; its prose has to link ${fullList}, ` + 'the page that carries every key.',
     ).toContain(`](${fullList})`);
   });
 
@@ -134,10 +128,9 @@ describe('the application.conf sample on the configuration page', () => {
     for (const key of [RESOLVER.activeStrategy, RESOLVER.stableAfter, RESOLVER.downAllWhenUnstable]) {
       expect(sample.hasPath(key), `${heading} does not show ${key}`).toBe(true);
     }
-    expect(
-      sample.getString(RESOLVER.activeStrategy),
-      `${heading}: active-strategy is not the shipped default`,
-    ).toBe(reference.getString(RESOLVER.activeStrategy));
+    expect(sample.getString(RESOLVER.activeStrategy), `${heading}: active-strategy is not the shipped default`).toBe(
+      reference.getString(RESOLVER.activeStrategy),
+    );
     expect(
       readSplitBrainResolverOptionsFromConfig(sample),
       `${heading}: stable-after / down-all-when-unstable read back other than the shipped defaults`,
@@ -147,7 +140,11 @@ describe('the application.conf sample on the configuration page', () => {
   test.each([...SAMPLES])('$language: lists the strategies the selector accepts, and no other', ({ page, heading }) => {
     const line = sampleLines(page, heading).find((candidate) => /^\s*active-strategy\s*=/.test(candidate));
     expect(line, `${heading} has no active-strategy line`).toBeDefined();
-    const listed = line!.split('#')[1]?.split('|').map((name) => name.trim()) ?? [];
+    const listed =
+      line!
+        .split('#')[1]
+        ?.split('|')
+        .map((name) => name.trim()) ?? [];
     expect([...listed].sort(), `${heading}: ${line!.trim()}`).toEqual([...selectableStrategies()].sort());
   });
 
@@ -155,7 +152,6 @@ describe('the application.conf sample on the configuration page', () => {
     // Prose comments are translated, so the fences differ byte-wise by design;
     // what may not differ is what they configure.
     const [english, german] = SAMPLES.map(({ page, heading }) => sampleConfig(page, heading).toJSON());
-    expect(german, 'the German sample configures something the English one does not')
-      .toStrictEqual(english);
+    expect(german, 'the German sample configures something the English one does not').toStrictEqual(english);
   });
 });

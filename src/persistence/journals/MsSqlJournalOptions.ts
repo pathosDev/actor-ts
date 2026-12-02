@@ -107,7 +107,9 @@ export const MsSqlJournalOptions = MsSqlJournalOptionsBuilder;
  * SQL Server store shares are `MsSqlOptionsValidatorBase`'s.
  */
 export class MsSqlJournalOptionsValidator extends MsSqlOptionsValidatorBase<MsSqlJournalOptionsType> {
-  constructor() { super('MsSqlJournalOptions'); }
+  constructor() {
+    super('MsSqlJournalOptions');
+  }
 
   protected rules(s: Partial<MsSqlJournalOptionsType>): void {
     this.checkConnection(s);

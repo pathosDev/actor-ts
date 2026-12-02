@@ -151,9 +151,12 @@ function measureGrowth(
   const milliseconds = sizes.map(() => Number.POSITIVE_INFINITY);
   for (let round = 0; round < MEASUREMENT_ROUNDS; round++) {
     inputs.forEach((input, i) => {
-      milliseconds[i] = Math.min(milliseconds[i]!, perCallMilliseconds(() => {
-        sink = run(input);
-      }));
+      milliseconds[i] = Math.min(
+        milliseconds[i]!,
+        perCallMilliseconds(() => {
+          sink = run(input);
+        }),
+      );
     });
   }
   const ratios = milliseconds.slice(1).map((current, i) => current / milliseconds[i]!);
@@ -175,116 +178,187 @@ function expectLinearGrowth(label: string, measurement: GrowthMeasurement): void
 }
 
 describe('scans over remote input are linear (#1198)', () => {
-  test('redactUrlCredentials — a run of scheme characters with no "://"', () => {
-    // The `Location` header of a redirect, filled with characters that keep
-    // `[A-Za-z0-9+.-]*` alive at every start position.
-    expectLinearGrowth(
-      'redactUrlCredentials (scheme-character run)',
-      measureGrowth((size) => 'a'.repeat(size), (input) => redactUrlCredentials(input)),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'redactUrlCredentials — a run of scheme characters with no "://"',
+    () => {
+      // The `Location` header of a redirect, filled with characters that keep
+      // `[A-Za-z0-9+.-]*` alive at every start position.
+      expectLinearGrowth(
+        'redactUrlCredentials (scheme-character run)',
+        measureGrowth(
+          (size) => 'a'.repeat(size),
+          (input) => redactUrlCredentials(input),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('redactUrlCredentials — an authority that never closes', () => {
-    expectLinearGrowth(
-      'redactUrlCredentials (unterminated authority)',
-      measureGrowth((size) => `https://${'a'.repeat(size)}`, (input) => redactUrlCredentials(input)),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'redactUrlCredentials — an authority that never closes',
+    () => {
+      expectLinearGrowth(
+        'redactUrlCredentials (unterminated authority)',
+        measureGrowth(
+          (size) => `https://${'a'.repeat(size)}`,
+          (input) => redactUrlCredentials(input),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('redactUrlCredentials — a userinfo that runs on past line breaks', () => {
-    // A secret read from a file keeps the scan going past its newline
-    // (#1458), so a value of nothing but line breaks and `@`s is one long
-    // userinfo, and one with a `://` on every line is many short ones.
-    expectLinearGrowth(
-      'redactUrlCredentials (line breaks)',
-      measureGrowth((size) => `https://u${'\n@'.repeat(size / 2)}h`, (input) => redactUrlCredentials(input)),
-    );
-    expectLinearGrowth(
-      'redactUrlCredentials (a URL on every line)',
-      measureGrowth((size) => 'a://u\n@h\n'.repeat(Math.ceil(size / 9)), (input) => redactUrlCredentials(input)),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'redactUrlCredentials — a userinfo that runs on past line breaks',
+    () => {
+      // A secret read from a file keeps the scan going past its newline
+      // (#1458), so a value of nothing but line breaks and `@`s is one long
+      // userinfo, and one with a `://` on every line is many short ones.
+      expectLinearGrowth(
+        'redactUrlCredentials (line breaks)',
+        measureGrowth(
+          (size) => `https://u${'\n@'.repeat(size / 2)}h`,
+          (input) => redactUrlCredentials(input),
+        ),
+      );
+      expectLinearGrowth(
+        'redactUrlCredentials (a URL on every line)',
+        measureGrowth(
+          (size) => 'a://u\n@h\n'.repeat(Math.ceil(size / 9)),
+          (input) => redactUrlCredentials(input),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('redactedUrlLabel — one userinfo over a list, every stretch of it a question', () => {
-    // A configured endpoint, and the label is published on every reconnect
-    // tick (#1458).  One userinfo runs from the `://` to the last `@`, and
-    // each comma and each `/` inside it asks whether a host stood in front of
-    // it — a parse of that stretch.  `b:x` is no host, so no answer ends the
-    // walk early.
-    expectLinearGrowth(
-      'redactedUrlLabel (stretches inside one userinfo)',
-      measureGrowth(
-        (size) => `nats://${'u:p@h1:4222,a@b:x/'.repeat(Math.ceil(size / 17))}@h`,
-        (input) => redactedUrlLabel(input),
-      ),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'redactedUrlLabel — one userinfo over a list, every stretch of it a question',
+    () => {
+      // A configured endpoint, and the label is published on every reconnect
+      // tick (#1458).  One userinfo runs from the `://` to the last `@`, and
+      // each comma and each `/` inside it asks whether a host stood in front of
+      // it — a parse of that stretch.  `b:x` is no host, so no answer ends the
+      // walk early.
+      expectLinearGrowth(
+        'redactedUrlLabel (stretches inside one userinfo)',
+        measureGrowth(
+          (size) => `nats://${'u:p@h1:4222,a@b:x/'.repeat(Math.ceil(size / 17))}@h`,
+          (input) => redactedUrlLabel(input),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('redactedUrlLabel — one userinfo of many short stretches, each a valid host', () => {
-    // Every comma asks whether the stretch in front of it is a host, and
-    // `a` is one — so a parse that re-read the userinfo from its start, not
-    // from the last comma, would read the whole growing prefix each time and
-    // succeed at the end of it.  An invalid stretch stops a parse early and
-    // hides exactly that cost.
-    expectLinearGrowth(
-      'redactedUrlLabel (valid host stretches)',
-      measureGrowth((size) => `nats://${'a,'.repeat(size / 2)}@h`, (input) => redactedUrlLabel(input)),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'redactedUrlLabel — one userinfo of many short stretches, each a valid host',
+    () => {
+      // Every comma asks whether the stretch in front of it is a host, and
+      // `a` is one — so a parse that re-read the userinfo from its start, not
+      // from the last comma, would read the whole growing prefix each time and
+      // succeed at the end of it.  An invalid stretch stops a parse early and
+      // hides exactly that cost.
+      expectLinearGrowth(
+        'redactedUrlLabel (valid host stretches)',
+        measureGrowth(
+          (size) => `nats://${'a,'.repeat(size / 2)}@h`,
+          (input) => redactedUrlLabel(input),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('redactedUrlLabel — a scheme-less list, one userinfo per entry', () => {
-    expectLinearGrowth(
-      'redactedUrlLabel (scheme-less entries)',
-      measureGrowth((size) => 'u:p/q@h1:4222,'.repeat(Math.ceil(size / 14)), (input) => redactedUrlLabel(input)),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'redactedUrlLabel — a scheme-less list, one userinfo per entry',
+    () => {
+      expectLinearGrowth(
+        'redactedUrlLabel (scheme-less entries)',
+        measureGrowth(
+          (size) => 'u:p/q@h1:4222,'.repeat(Math.ceil(size / 14)),
+          (input) => redactedUrlLabel(input),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('resolveStaticPath — a run of slashes inside the request path', () => {
-    // Not leading (that is rejected outright) and not trailing, so the
-    // trailing-slash strip retries the run from every position.
-    expectLinearGrowth(
-      'resolveStaticPath (interior slash run)',
-      measureGrowth(
-        (size) => `a${'/'.repeat(size)}b`,
-        (input) => resolveStaticPath('/srv/static', input, { dotfiles: 'deny' }),
-      ),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'resolveStaticPath — a run of slashes inside the request path',
+    () => {
+      // Not leading (that is rejected outright) and not trailing, so the
+      // trailing-slash strip retries the run from every position.
+      expectLinearGrowth(
+        'resolveStaticPath (interior slash run)',
+        measureGrowth(
+          (size) => `a${'/'.repeat(size)}b`,
+          (input) => resolveStaticPath('/srv/static', input, { dotfiles: 'deny' }),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('addressMatchesPins — a run of dots inside a resolved hostname', () => {
-    const pins = [parseAddressPin('svc.cluster.local', 'test')];
-    expectLinearGrowth(
-      'addressMatchesPins (interior dot run)',
-      measureGrowth((size) => `a${'.'.repeat(size)}b`, (input) => addressMatchesPins(input, pins)),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'addressMatchesPins — a run of dots inside a resolved hostname',
+    () => {
+      const pins = [parseAddressPin('svc.cluster.local', 'test')];
+      expectLinearGrowth(
+        'addressMatchesPins (interior dot run)',
+        measureGrowth(
+          (size) => `a${'.'.repeat(size)}b`,
+          (input) => addressMatchesPins(input, pins),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
   // The rest of the sites the same pattern reached are behind these two: the
   // four logging sinks and the D1 client strip a trailing slash from a
   // configured endpoint, `normalizeSegment` and the static-file listing strip
   // both ends of a path segment.  Nothing hostile reaches those, but they are
   // where the shape gets copied from, so they are measured at the helper.
-  test('stripTrailing — a run that is not at the end', () => {
-    expectLinearGrowth(
-      'stripTrailing',
-      measureGrowth((size) => `a${'/'.repeat(size)}b`, (input) => stripTrailing(input, '/')),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'stripTrailing — a run that is not at the end',
+    () => {
+      expectLinearGrowth(
+        'stripTrailing',
+        measureGrowth(
+          (size) => `a${'/'.repeat(size)}b`,
+          (input) => stripTrailing(input, '/'),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('stripSurrounding — a run at neither end', () => {
-    expectLinearGrowth(
-      'stripSurrounding',
-      measureGrowth((size) => `a${'/'.repeat(size)}b`, (input) => stripSurrounding(input, '/')),
-    );
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'stripSurrounding — a run at neither end',
+    () => {
+      expectLinearGrowth(
+        'stripSurrounding',
+        measureGrowth(
+          (size) => `a${'/'.repeat(size)}b`,
+          (input) => stripSurrounding(input, '/'),
+        ),
+      );
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 
-  test('the harness measures something — a deliberately quadratic scan fails it', () => {
-    // Guards the guard: if `measureGrowth` ever stopped measuring (a call
-    // optimised away, a budget that ends after one iteration), every
-    // assertion above would pass vacuously.  This one has to fail the same
-    // check the others pass.
-    const quadratic = (input: string): unknown => input.replace(/\/+$/, '');
-    const measurement = measureGrowth((size) => `a${'/'.repeat(size)}b`, quadratic, CONTROL_SIZES);
-    expect(Math.max(...measurement.ratios)).toBeGreaterThan(MAXIMUM_STEP_RATIO);
-  }, MEASUREMENT_TIMEOUT_MS);
+  test(
+    'the harness measures something — a deliberately quadratic scan fails it',
+    () => {
+      // Guards the guard: if `measureGrowth` ever stopped measuring (a call
+      // optimised away, a budget that ends after one iteration), every
+      // assertion above would pass vacuously.  This one has to fail the same
+      // check the others pass.
+      const quadratic = (input: string): unknown => input.replace(/\/+$/, '');
+      const measurement = measureGrowth((size) => `a${'/'.repeat(size)}b`, quadratic, CONTROL_SIZES);
+      expect(Math.max(...measurement.ratios)).toBeGreaterThan(MAXIMUM_STEP_RATIO);
+    },
+    MEASUREMENT_TIMEOUT_MS,
+  );
 });

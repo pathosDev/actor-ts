@@ -38,7 +38,8 @@
 import { spawn } from 'node:child_process';
 
 export const name = 'startup failure exit';
-export const description = 'a failed startup task, or a store that cannot open, ends a process awaiting runUntilTerminated, non-zero';
+export const description =
+  'a failed startup task, or a store that cannot open, ends a process awaiting runUntilTerminated, non-zero';
 
 /** How long each child gets to fail its startup, shut down and exit. */
 const CHILD_EXIT_TIMEOUT_MS = 20_000;
@@ -65,7 +66,7 @@ export async function run({ runtime }) {
   if (!uncaught.stderr.includes(FAILED_TASK)) {
     throw new Error(
       `uncaught: the child exited with ${uncaught.code}, but its stderr does not name the failed `
-      + `startup task "${FAILED_TASK}" — it stopped for another reason. ${uncaught.describe()}`,
+        + `startup task "${FAILED_TASK}" — it stopped for another reason. ${uncaught.describe()}`,
     );
   }
 
@@ -81,11 +82,10 @@ export async function run({ runtime }) {
   if (persistence.code !== CAUGHT_EXIT_CODE) {
     throw new Error(`persistence: expected the status main set, ${CAUGHT_EXIT_CODE}; ${persistence.describe()}`);
   }
-  if (!persistence.stdout.includes(`CAUGHT Startup task "${WARM_UP_TASK}"`)
-    || !persistence.stdout.includes(UNOPENABLE_STORE)) {
+  if (!persistence.stdout.includes(`CAUGHT Startup task "${WARM_UP_TASK}"`) || !persistence.stdout.includes(UNOPENABLE_STORE)) {
     throw new Error(
       `persistence: runUntilTerminated() did not reject with the warm-up's failure to open the `
-      + `${UNOPENABLE_STORE}; ${persistence.describe()}`,
+        + `${UNOPENABLE_STORE}; ${persistence.describe()}`,
     );
   }
 }
@@ -101,8 +101,12 @@ async function runChild(runtime, importFromBuild, mode) {
   let stderr = '';
   child.stdout.setEncoding('utf8');
   child.stderr.setEncoding('utf8');
-  child.stdout.on('data', (chunk) => { stdout += chunk; });
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  child.stdout.on('data', (chunk) => {
+    stdout += chunk;
+  });
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk;
+  });
   const exited = new Promise((resolve) => {
     child.on('exit', (code, signal) => resolve({ code, signal }));
   });
@@ -111,7 +115,8 @@ async function runChild(runtime, importFromBuild, mode) {
     const outcome = await withDeadline(
       exited,
       CHILD_EXIT_TIMEOUT_MS,
-      () => `${mode}: the child did not exit on its own after its startup failed — the system `
+      () =>
+        `${mode}: the child did not exit on its own after its startup failed — the system `
         + 'stayed up, or runUntilTerminated() left a handle behind. '
         + `stdout=${JSON.stringify(stdout)} stderr=${JSON.stringify(stderr)}`,
     );
@@ -141,10 +146,7 @@ async function runChild(runtime, importFromBuild, mode) {
  * out, because a child inherits none of the parent's grants.
  */
 function childCommand(runtime, importFromBuild, mode) {
-  const entryUrl = new URL(
-    importFromBuild ? '../../../dist/index.js' : '../../../src/index.ts',
-    import.meta.url,
-  ).href;
+  const entryUrl = new URL(importFromBuild ? '../../../dist/index.js' : '../../../src/index.ts', import.meta.url).href;
   const childPath = urlToPath(new URL('../fixtures/startup-failure-child.mjs', import.meta.url));
   const childArguments = [childPath, entryUrl, mode];
 

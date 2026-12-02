@@ -54,9 +54,7 @@ function isSchemeStart(code: number): boolean {
 }
 
 function isSchemeCharacter(code: number): boolean {
-  return isSchemeStart(code)
-    || (code >= 0x30 && code <= 0x39)
-    || code === 0x2b || code === 0x2d || code === 0x2e;
+  return isSchemeStart(code) || (code >= 0x30 && code <= 0x39) || code === 0x2b || code === 0x2d || code === 0x2e;
 }
 
 function precededByScheme(value: string, separator: number): boolean {

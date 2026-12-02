@@ -39,7 +39,7 @@ type SubscribedResponse = {
 async function subscribed(host: string, controlPort: number): Promise<SubscribedResponse> {
   const response = await fetch(`http://${host}:${controlPort}/test/receptionist/subscribed`);
   if (!response.ok) throw new Error(`/test/receptionist/subscribed on ${host} → ${response.status}`);
-  return await response.json() as SubscribedResponse;
+  return (await response.json()) as SubscribedResponse;
 }
 
 async function registerExtra(host: string, controlPort: number): Promise<void> {
@@ -51,7 +51,6 @@ async function deregisterExtra(host: string, controlPort: number): Promise<void>
   const response = await fetch(`http://${host}:${controlPort}/test/receptionist/deregister-extra`, { method: 'POST' });
   if (!response.ok) throw new Error(`/test/receptionist/deregister-extra on ${host} → ${response.status}`);
 }
-
 
 export const scenario: Scenario = {
   name: '08-receptionist-subscribe',
@@ -66,14 +65,16 @@ export const scenario: Scenario = {
     //    `live.length`-worker pool (initial Listing on Subscribe +
     //    any cluster-gossip-arrived remotes).
     console.log(`[08] waiting for every subscriber to observe baseline ${live.length} workers...`);
-    await Promise.all(live.map(async (host) => {
-      await waitFor(
-        `${host} subscriber sees ${live.length} workers`,
-        async () => (await subscribed(host, context.controlPort)).count === live.length,
-        15_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      live.map(async (host) => {
+        await waitFor(
+          `${host} subscriber sees ${live.length} workers`,
+          async () => (await subscribed(host, context.controlPort)).count === live.length,
+          15_000,
+          300,
+        );
+      }),
+    );
 
     // Snapshot the updates counter on every subscriber — we'll
     // verify it monotonically increases on each change.
@@ -92,27 +93,31 @@ export const scenario: Scenario = {
     const expectedAfterAdd = live.length + 1;
     console.log(`[08] registering extra worker on ${trigger}, expecting every subscriber to see ${expectedAfterAdd}...`);
     await registerExtra(trigger, context.controlPort);
-    await Promise.all(live.map(async (host) => {
-      await waitFor(
-        `${host} subscriber sees ${expectedAfterAdd}`,
-        async () => (await subscribed(host, context.controlPort)).count === expectedAfterAdd,
-        15_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      live.map(async (host) => {
+        await waitFor(
+          `${host} subscriber sees ${expectedAfterAdd}`,
+          async () => (await subscribed(host, context.controlPort)).count === expectedAfterAdd,
+          15_000,
+          300,
+        );
+      }),
+    );
     console.log(`[08] all ${live.length} subscribers observed +1`);
 
     // 3. Deregister.  Count returns to baseline.
     console.log(`[08] deregistering extra worker on ${trigger}, expecting every subscriber back to ${live.length}...`);
     await deregisterExtra(trigger, context.controlPort);
-    await Promise.all(live.map(async (host) => {
-      await waitFor(
-        `${host} subscriber back to ${live.length}`,
-        async () => (await subscribed(host, context.controlPort)).count === live.length,
-        15_000,
-        300,
-      );
-    }));
+    await Promise.all(
+      live.map(async (host) => {
+        await waitFor(
+          `${host} subscriber back to ${live.length}`,
+          async () => (await subscribed(host, context.controlPort)).count === live.length,
+          15_000,
+          300,
+        );
+      }),
+    );
 
     // 4. Verify updates monotonically increased on every subscriber.
     //    Each saw at least 2 NEW updates (the register and the

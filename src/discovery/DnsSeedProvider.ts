@@ -1,11 +1,7 @@
 import { NodeAddress } from '../cluster/NodeAddress.js';
 import { addressMatchesPins, parseAddressPin } from '../util/CidrMatch.js';
 import type { AddressPin } from '../util/CidrMatch.js';
-import {
-  DEFAULT_DNS_CACHE_TTL_MS,
-  DEFAULT_DNS_USE_SRV,
-  DnsSeedProviderOptionsValidator,
-} from './DnsSeedProviderOptions.js';
+import { DEFAULT_DNS_CACHE_TTL_MS, DEFAULT_DNS_USE_SRV, DnsSeedProviderOptionsValidator } from './DnsSeedProviderOptions.js';
 import type { DnsSeedProviderOptions, DnsSeedProviderOptionsType } from './DnsSeedProviderOptions.js';
 import type { SeedProvider } from './SeedProvider.js';
 
@@ -40,8 +36,7 @@ export class DnsSeedProvider implements SeedProvider {
     this.options = options as DnsSeedProviderOptionsType;
     new DnsSeedProviderOptionsValidator().validate(this.options);
     this.cacheTtlMs = this.options.cacheTtlMs ?? DEFAULT_DNS_CACHE_TTL_MS;
-    this.pins = (this.options.pinnedAddresses ?? [])
-      .map((entry) => parseAddressPin(entry, 'DnsSeedProviderOptions'));
+    this.pins = (this.options.pinnedAddresses ?? []).map((entry) => parseAddressPin(entry, 'DnsSeedProviderOptions'));
   }
 
   async lookup(): Promise<NodeAddress[]> {
@@ -57,17 +52,19 @@ export class DnsSeedProvider implements SeedProvider {
   }
 
   /** Test hook — drop the cached entry so the next `lookup()` re-queries DNS. */
-  invalidateCacheForTest(): void { this.cached = null; }
+  invalidateCacheForTest(): void {
+    this.cached = null;
+  }
 
   private async doLookup(): Promise<NodeAddress[]> {
     if (this.options.useSrv ?? DEFAULT_DNS_USE_SRV) {
       const resolveSrv = this.options.resolveSrv ?? defaultResolveSrv;
       const records = await resolveSrv(this.options.hostname);
-      return this.applyPins(records.map(r => new NodeAddress(this.options.systemName, r.name, r.port)));
+      return this.applyPins(records.map((r) => new NodeAddress(this.options.systemName, r.name, r.port)));
     }
     const resolve = this.options.resolve ?? defaultResolve;
     const ips = await resolve(this.options.hostname);
-    return this.applyPins(ips.map(ip => new NodeAddress(this.options.systemName, ip, this.options.port)));
+    return this.applyPins(ips.map((ip) => new NodeAddress(this.options.systemName, ip, this.options.port)));
   }
 
   /**
@@ -86,7 +83,7 @@ export class DnsSeedProvider implements SeedProvider {
       if (addressMatchesPins(address.host, this.pins)) return true;
       this.options.log?.(
         `DnsSeedProvider: discarding ${address.toString()} — `
-        + `${this.options.hostname} resolved to an address outside pinnedAddresses`,
+          + `${this.options.hostname} resolved to an address outside pinnedAddresses`,
       );
       return false;
     });
@@ -101,5 +98,5 @@ async function defaultResolve(hostname: string): Promise<string[]> {
 async function defaultResolveSrv(hostname: string): Promise<Array<{ name: string; port: number }>> {
   const dns = await import('node:dns/promises');
   const records = await dns.resolveSrv(hostname);
-  return records.map(r => ({ name: r.name, port: r.port }));
+  return records.map((r) => ({ name: r.name, port: r.port }));
 }

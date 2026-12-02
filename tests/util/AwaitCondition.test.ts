@@ -13,7 +13,9 @@ describe('awaitCondition', () => {
 
   test('resolves once a background step flips the condition', async () => {
     let done = false;
-    setTimeout(() => { done = true; }, 20);
+    setTimeout(() => {
+      done = true;
+    }, 20);
     await awaitCondition(() => done, { label: 'background step finished' });
     expect(done).toBe(true);
   });
@@ -29,8 +31,9 @@ describe('awaitCondition', () => {
   });
 
   test('throws a diagnostic error naming the label on timeout', async () => {
-    await expect(awaitCondition(() => false, { timeoutMs: 30, intervalMs: 1, label: 'never happens' }))
-      .rejects.toThrow(/awaitCondition: never happens did not become true within 30ms \(waited \d+ms, \d+ polls\)/);
+    await expect(awaitCondition(() => false, { timeoutMs: 30, intervalMs: 1, label: 'never happens' })).rejects.toThrow(
+      /awaitCondition: never happens did not become true within 30ms \(waited \d+ms, \d+ polls\)/,
+    );
   });
 
   test('waits at least the timeout before failing', async () => {
@@ -44,16 +47,19 @@ describe('awaitCondition', () => {
 
   test('propagates a throwing predicate instead of retrying it', async () => {
     let calls = 0;
-    const predicate = (): boolean => { calls++; throw new Error('broken check'); };
+    const predicate = (): boolean => {
+      calls++;
+      throw new Error('broken check');
+    };
     await expect(awaitCondition(predicate, { timeoutMs: 500 })).rejects.toThrow(/broken check/);
     expect(calls).toBe(1);
   });
 
   test('rejects invalid timings', async () => {
-    await expect(awaitCondition(() => false, { timeoutMs: 0 }))
-      .rejects.toThrow(/timeoutMs must be a positive finite number/);
-    await expect(awaitCondition(() => false, { intervalMs: Number.NaN }))
-      .rejects.toThrow(/intervalMs must be a positive finite number/);
+    await expect(awaitCondition(() => false, { timeoutMs: 0 })).rejects.toThrow(/timeoutMs must be a positive finite number/);
+    await expect(awaitCondition(() => false, { intervalMs: Number.NaN })).rejects.toThrow(
+      /intervalMs must be a positive finite number/,
+    );
   });
 });
 

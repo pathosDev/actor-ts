@@ -156,7 +156,12 @@ function matchOf<T>(leaf: Leaf<T>, captured: readonly string[], rest?: string): 
   // Defined rather than assigned, like the query parameters: a parameter
   // named `__proto__` is an own parameter, not a prototype write.
   leaf.parameterNames.forEach((name, position) => {
-    Object.defineProperty(params, name, { value: captured[position] ?? '', enumerable: true, writable: true, configurable: true });
+    Object.defineProperty(params, name, {
+      value: captured[position] ?? '',
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   });
   if (rest !== undefined) params['*'] = rest;
   return { value: leaf.value, params };

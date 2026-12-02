@@ -19,11 +19,16 @@ type PartSpec = { name: string; filename?: string; contentType?: string; body: s
 function body(parts: ReadonlyArray<PartSpec>, { preamble = '', epilogue = '' } = {}): Uint8Array {
   const chunks: Uint8Array[] = [encoder.encode(preamble)];
   for (const part of parts) {
-    const disposition = part.rawDisposition
+    const disposition =
+      part.rawDisposition
       ?? `form-data; name="${part.name}"${part.filename === undefined ? '' : `; filename="${part.filename}"`}`;
     let head = `--${BOUNDARY}\r\nContent-Disposition: ${disposition}\r\n`;
     if (part.contentType !== undefined) head += `Content-Type: ${part.contentType}\r\n`;
-    chunks.push(encoder.encode(`${head}\r\n`), typeof part.body === 'string' ? encoder.encode(part.body) : part.body, encoder.encode('\r\n'));
+    chunks.push(
+      encoder.encode(`${head}\r\n`),
+      typeof part.body === 'string' ? encoder.encode(part.body) : part.body,
+      encoder.encode('\r\n'),
+    );
   }
   chunks.push(encoder.encode(`--${BOUNDARY}--\r\n${epilogue}`));
   return Buffer.concat(chunks);
@@ -38,7 +43,10 @@ function streamed(bytes: Uint8Array, chunkSizes: ReadonlyArray<number> = [bytes.
   let index = 0;
   const stream = new ReadableStream<Uint8Array>({
     pull(controller) {
-      if (offset >= bytes.byteLength) { controller.close(); return; }
+      if (offset >= bytes.byteLength) {
+        controller.close();
+        return;
+      }
       const size = Math.max(1, chunkSizes[index++ % chunkSizes.length]!);
       controller.enqueue(bytes.slice(offset, offset + size));
       offset += size;
@@ -72,19 +80,24 @@ async function collect(source: StreamedHttpRequest | HttpRequest): Promise<Array
   const out: Array<[string, string, string?]> = [];
   for await (const part of multipartParts(source)) {
     if (part.kind === 'field') out.push([part.name, part.value]);
-    else out.push([part.name, new TextDecoder().decode(new Uint8Array(await new Response(part.body).arrayBuffer())), part.filename]);
+    else
+      out.push([part.name, new TextDecoder().decode(new Uint8Array(await new Response(part.body).arrayBuffer())), part.filename]);
   }
   return out;
 }
 
 describe('entity() on a multipart body', () => {
   test('decodes fields and files, repeated names as arrays', () => {
-    const form = entity<Record<string, unknown>>(request(body([
-      { name: 'title', body: 'Grüße' },
-      { name: 'tag', body: 'a' },
-      { name: 'tag', body: 'b' },
-      { name: 'doc', filename: 'report.pdf', contentType: 'application/pdf', body: new Uint8Array([0, 1, 2, 13, 10]) },
-    ])));
+    const form = entity<Record<string, unknown>>(
+      request(
+        body([
+          { name: 'title', body: 'Grüße' },
+          { name: 'tag', body: 'a' },
+          { name: 'tag', body: 'b' },
+          { name: 'doc', filename: 'report.pdf', contentType: 'application/pdf', body: new Uint8Array([0, 1, 2, 13, 10]) },
+        ]),
+      ),
+    );
     expect(form.title).toBe('Grüße');
     expect(form.tag).toEqual(['a', 'b']);
     const doc = form.doc as UploadedFile;
@@ -94,10 +107,14 @@ describe('entity() on a multipart body', () => {
   });
 
   test('ignores a preamble and an epilogue, and accepts a part without a Content-Type', () => {
-    const form = decodeMultipartForm(request(body(
-      [{ name: 'f', filename: 'a.bin', body: 'x' }],
-      { preamble: 'This is the preamble.\r\n', epilogue: 'trailing words' },
-    )));
+    const form = decodeMultipartForm(
+      request(
+        body([{ name: 'f', filename: 'a.bin', body: 'x' }], {
+          preamble: 'This is the preamble.\r\n',
+          epilogue: 'trailing words',
+        }),
+      ),
+    );
     expect((form.f as UploadedFile).contentType).toBe('application/octet-stream');
   });
 
@@ -108,11 +125,17 @@ describe('entity() on a multipart body', () => {
   });
 
   test('a filename* in UTF-8 wins over the plain one', () => {
-    const form = decodeMultipartForm(request(body([{
-      name: 'f',
-      rawDisposition: `form-data; name="f"; filename="fallback.txt"; filename*=UTF-8''%E2%82%AC-rate.txt`,
-      body: 'x',
-    }])));
+    const form = decodeMultipartForm(
+      request(
+        body([
+          {
+            name: 'f',
+            rawDisposition: `form-data; name="f"; filename="fallback.txt"; filename*=UTF-8''%E2%82%AC-rate.txt`,
+            body: 'x',
+          },
+        ]),
+      ),
+    );
     expect((form.f as UploadedFile).filename).toBe('€-rate.txt');
   });
 
@@ -151,21 +174,26 @@ describe('caps answer 413', () => {
 
   test('a field over maxFieldBytes, a file of the same size under maxFileBytes', () => {
     const big = 'x'.repeat(100);
-    expect(failureOf(() => decodeMultipartForm(request(body([{ name: 'f', body: big }])), { maxFieldBytes: 99 })).status)
-      .toBe(Status.PayloadTooLarge);
+    expect(failureOf(() => decodeMultipartForm(request(body([{ name: 'f', body: big }])), { maxFieldBytes: 99 })).status).toBe(
+      Status.PayloadTooLarge,
+    );
     const form = decodeMultipartForm(request(body([{ name: 'f', filename: 'a', body: big }])), { maxFieldBytes: 99 });
     expect((form.f as UploadedFile).size).toBe(100);
   });
 
   test('a file over maxFileBytes', () => {
-    const error = failureOf(() => decodeMultipartForm(request(body([{ name: 'f', filename: 'a', body: 'x'.repeat(11) }])), { maxFileBytes: 10 }));
+    const error = failureOf(() =>
+      decodeMultipartForm(request(body([{ name: 'f', filename: 'a', body: 'x'.repeat(11) }])), { maxFileBytes: 10 }),
+    );
     expect(error.status).toBe(Status.PayloadTooLarge);
     expect(error.extra).toEqual({ maxFileBytes: 10 });
   });
 
   test('a part header block over maxPartHeaderBytes', () => {
     const longName = 'n'.repeat(200);
-    const error = failureOf(() => decodeMultipartForm(request(body([{ name: longName, body: 'x' }])), { maxPartHeaderBytes: 100 }));
+    const error = failureOf(() =>
+      decodeMultipartForm(request(body([{ name: longName, body: 'x' }])), { maxPartHeaderBytes: 100 }),
+    );
     expect(error.status).toBe(Status.PayloadTooLarge);
   });
 
@@ -188,7 +216,11 @@ describe('malformed bodies answer 400', () => {
     ['no boundary at all', CONTENT_TYPE, encoder.encode('just some text')],
     ['a part without a name', CONTENT_TYPE, body([{ name: '', rawDisposition: 'form-data', body: 'x' }])],
     ['a part that is not form-data', CONTENT_TYPE, body([{ name: '', rawDisposition: 'attachment; name="a"', body: 'x' }])],
-    ['text after a boundary', CONTENT_TYPE, encoder.encode(`--${BOUNDARY}garbage\r\nContent-Disposition: form-data; name="a"\r\n\r\nx\r\n--${BOUNDARY}--`)],
+    [
+      'text after a boundary',
+      CONTENT_TYPE,
+      encoder.encode(`--${BOUNDARY}garbage\r\nContent-Disposition: form-data; name="a"\r\n\r\nx\r\n--${BOUNDARY}--`),
+    ],
     ['a header line without a colon', CONTENT_TYPE, encoder.encode(`--${BOUNDARY}\r\nno colon here\r\n\r\nx\r\n--${BOUNDARY}--`)],
   ])('%s', (_what, contentType, bytes) => {
     expect(failureOf(() => decodeMultipartForm(request(bytes, contentType))).status).toBe(Status.BadRequest);
@@ -262,7 +294,9 @@ describe('multipartParts() over a streamed body', () => {
         if (done) controller.close();
         else controller.enqueue(value);
       },
-      cancel() { cancelled = true; },
+      cancel() {
+        cancelled = true;
+      },
     });
     for await (const part of multipartParts({ ...source, body: watched })) {
       if (part.name === 'owner') break;
@@ -282,7 +316,8 @@ describe('properties', () => {
     name: fc.string({ minLength: 1, maxLength: 8 }).filter((s) => !/["\\\r\n]/.test(s)),
     file: fc.boolean(),
     // Bodies that like to contain pieces of the delimiter.
-    body: fc.array(fc.constantFrom('a', '-', '\r', '\n', `--${BOUNDARY}`, '\r\n--', BOUNDARY.slice(0, 5)), { maxLength: 12 })
+    body: fc
+      .array(fc.constantFrom('a', '-', '\r', '\n', `--${BOUNDARY}`, '\r\n--', BOUNDARY.slice(0, 5)), { maxLength: 12 })
       .map((pieces) => pieces.join(''))
       // A sender picks a boundary its content does not contain; a body holding
       // the delimiter itself is not a valid form, whatever the chunking.  The
@@ -291,33 +326,42 @@ describe('properties', () => {
   });
 
   test('any chunking of a valid body yields what the buffered decoder reads', async () => {
-    await fc.assert(fc.asyncProperty(
-      fc.array(partArbitrary, { minLength: 1, maxLength: 5 }),
-      fc.array(fc.integer({ min: 1, max: 40 }), { minLength: 1, maxLength: 6 }),
-      async (parts, chunkSizes) => {
-        const bytes = body(parts.map((part) => ({ name: part.name, body: part.body, ...(part.file ? { filename: 'f.bin' } : {}) })));
-        const streamedParts = await collect(streamed(bytes, chunkSizes));
-        expect(streamedParts.map(([name, value]) => [name, value])).toEqual(parts.map((part) => [part.name, part.body]));
-      },
-    ));
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(partArbitrary, { minLength: 1, maxLength: 5 }),
+        fc.array(fc.integer({ min: 1, max: 40 }), { minLength: 1, maxLength: 6 }),
+        async (parts, chunkSizes) => {
+          const bytes = body(
+            parts.map((part) => ({ name: part.name, body: part.body, ...(part.file ? { filename: 'f.bin' } : {}) })),
+          );
+          const streamedParts = await collect(streamed(bytes, chunkSizes));
+          expect(streamedParts.map(([name, value]) => [name, value])).toEqual(parts.map((part) => [part.name, part.body]));
+        },
+      ),
+    );
   });
 
   test('arbitrary bytes are answered with a 400 or a 413, never anything else', () => {
-    fc.assert(fc.property(
-      fc.oneof(
-        fc.uint8Array({ maxLength: 300 }),
-        fc.array(fc.constantFrom(`--${BOUNDARY}`, '\r\n', 'Content-Disposition: form-data; name="a"', 'x', '--', ';', ': '), { maxLength: 20 })
-          .map((pieces) => encoder.encode(pieces.join(''))),
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.uint8Array({ maxLength: 300 }),
+          fc
+            .array(fc.constantFrom(`--${BOUNDARY}`, '\r\n', 'Content-Disposition: form-data; name="a"', 'x', '--', ';', ': '), {
+              maxLength: 20,
+            })
+            .map((pieces) => encoder.encode(pieces.join(''))),
+        ),
+        (bytes) => {
+          try {
+            decodeMultipartForm(request(bytes));
+          } catch (e) {
+            if (!(e instanceof HttpError)) throw e;
+            expect<number[]>([Status.BadRequest, Status.PayloadTooLarge]).toContain(e.status);
+          }
+        },
       ),
-      (bytes) => {
-        try {
-          decodeMultipartForm(request(bytes));
-        } catch (e) {
-          if (!(e instanceof HttpError)) throw e;
-          expect<number[]>([Status.BadRequest, Status.PayloadTooLarge]).toContain(e.status);
-        }
-      },
-    ));
+    );
   });
 });
 

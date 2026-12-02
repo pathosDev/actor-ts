@@ -27,7 +27,6 @@ import { CLUSTER_MEMBERSHIP_CHECK_NAME } from '../cluster/ClusterHealthChecks.js
 import { isHealthy } from './HealthCheck.js';
 import { healthChecksOf } from './HealthCheckExtension.js';
 
-
 /**
  * Build a Route tree exposing cluster-management HTTP endpoints.  The
  * caller binds the returned routes into their HTTP server — management
@@ -93,32 +92,35 @@ export function managementRoutes(
   const clusterMembers: Route = !options.enableMembersEndpoint
     ? get(async () => complete(Status.NotFound, 'members endpoint disabled'))
     : get(async () => {
-    if (!cluster) return complete(Status.ServiceUnavailable, 'no cluster');
-    return completeJson(Status.OK, {
-      members: cluster.getMembers().map((m) => ({
-        address: m.address.toString(),
-        status: m.status,
-        version: m.version,
-        roles: Array.from(m.roles),
-        // The application version the member states — omitted, not `null`, for
-        // one that states none, the member record's own rule (#843).  Advisory:
-        // what a rolling update has where, never an input to anything.
-        ...(m.appVersion === undefined ? {} : { appVersion: m.appVersion }),
-      })),
-      self: cluster.selfAddress.toString(),
-    });
-  });
+        if (!cluster) return complete(Status.ServiceUnavailable, 'no cluster');
+        return completeJson(Status.OK, {
+          members: cluster.getMembers().map((m) => ({
+            address: m.address.toString(),
+            status: m.status,
+            version: m.version,
+            roles: Array.from(m.roles),
+            // The application version the member states — omitted, not `null`, for
+            // one that states none, the member record's own rule (#843).  Advisory:
+            // what a rolling update has where, never an input to anything.
+            ...(m.appVersion === undefined ? {} : { appVersion: m.appVersion }),
+          })),
+          self: cluster.selfAddress.toString(),
+        });
+      });
 
   const clusterLeader: Route = !options.enableLeaderEndpoint
     ? get(async () => complete(Status.NotFound, 'leader endpoint disabled'))
     : get(async () => {
-    if (!cluster) return complete(Status.ServiceUnavailable, 'no cluster');
-    const leader = cluster.leader();
-    return completeJson(Status.OK, {
-      leader: leader.fold(() => null as string | null, (m) => m.address.toString()),
-      isSelf: leader.exists((m) => m.address.equals(cluster.selfAddress)),
-    });
-  });
+        if (!cluster) return complete(Status.ServiceUnavailable, 'no cluster');
+        const leader = cluster.leader();
+        return completeJson(Status.OK, {
+          leader: leader.fold(
+            () => null as string | null,
+            (m) => m.address.toString(),
+          ),
+          isSelf: leader.exists((m) => m.address.equals(cluster.selfAddress)),
+        });
+      });
 
   const liveness = get(async () => {
     const results = await health.checkLiveness();
@@ -157,19 +159,20 @@ export function managementRoutes(
     });
   });
 
-  const leaveRoute: Route = options.enableLeaveEndpoint && cluster
-    ? post(async () => {
-      // Fire-and-forget leave — the caller typically uses this as a PreStop
-      // hook and doesn't wait for completion in-request.  Nothing is awaited
-      // and nothing needs to be: `leave()` claims the leave synchronously,
-      // before the 202 goes out, so a second request or a coordinated-shutdown
-      // run does not start another.  The leave broadcast follows the sharding
-      // hand-off, bounded by each type's hand-off-timeout (#1465), so the peers
-      // may hear of it some seconds after this reply.
-      void cluster.leave();
-      return complete(Status.Accepted, 'leaving');
-    })
-    : get(async () => complete(Status.NotFound, 'leave endpoint disabled'));
+  const leaveRoute: Route =
+    options.enableLeaveEndpoint && cluster
+      ? post(async () => {
+          // Fire-and-forget leave — the caller typically uses this as a PreStop
+          // hook and doesn't wait for completion in-request.  Nothing is awaited
+          // and nothing needs to be: `leave()` claims the leave synchronously,
+          // before the 202 goes out, so a second request or a coordinated-shutdown
+          // run does not start another.  The leave broadcast follows the sharding
+          // hand-off, bounded by each type's hand-off-timeout (#1465), so the peers
+          // may hear of it some seconds after this reply.
+          void cluster.leave();
+          return complete(Status.Accepted, 'leaving');
+        })
+      : get(async () => complete(Status.NotFound, 'leave endpoint disabled'));
 
   /**
    * GET /cluster/shards?type=<typeName> — the current shard map for one
@@ -192,23 +195,23 @@ export function managementRoutes(
   const clusterShards: Route = !options.enableShardsEndpoint
     ? get(async () => complete(Status.NotFound, 'shards endpoint disabled'))
     : get(async (request) => {
-    if (!cluster) return complete(Status.ServiceUnavailable, 'no cluster');
-    const typeRaw = request.query['type'];
-    const typeName = Array.isArray(typeRaw) ? typeRaw[0] : typeRaw;
-    if (!typeName) {
-      return complete(Status.BadRequest, 'missing query param `type`');
-    }
-    const view = cluster.sharding.shardMap(typeName);
-    if (!view) {
-      return complete(
-        Status.NotFound,
-        `no shard map for type "${typeName}" on this node yet — `
-        + 'the coordinator has not published one, or no region/proxy for the type '
-        + 'was started here',
-      );
-    }
-    return completeJson(Status.OK, view);
-  });
+        if (!cluster) return complete(Status.ServiceUnavailable, 'no cluster');
+        const typeRaw = request.query['type'];
+        const typeName = Array.isArray(typeRaw) ? typeRaw[0] : typeRaw;
+        if (!typeName) {
+          return complete(Status.BadRequest, 'missing query param `type`');
+        }
+        const view = cluster.sharding.shardMap(typeName);
+        if (!view) {
+          return complete(
+            Status.NotFound,
+            `no shard map for type "${typeName}" on this node yet — `
+              + 'the coordinator has not published one, or no region/proxy for the type '
+              + 'was started here',
+          );
+        }
+        return completeJson(Status.OK, view);
+      });
 
   /**
    * POST /cluster/down — operator-initiated force-down.  Request body
@@ -217,24 +220,25 @@ export function managementRoutes(
    * already terminal.  Disabled by default; flip `enableDownEndpoint`
    * after auth has been wired up at the proxy/ingress layer.
    */
-  const downRoute: Route = options.enableDownEndpoint && cluster
-    ? post(async (request) => {
-      if (!request.body) return complete(Status.BadRequest, 'missing JSON body');
-      let parsed: { address?: string };
-      try {
-        parsed = JSON.parse(new TextDecoder().decode(request.body));
-      } catch (e) {
-        return complete(Status.BadRequest, `invalid JSON: ${(e as Error).message}`);
-      }
-      if (!parsed.address || typeof parsed.address !== 'string') {
-        return complete(Status.BadRequest, 'body must contain a string `address` field');
-      }
-      const ok = cluster.down(parsed.address);
-      return ok
-        ? completeJson(Status.Accepted, { downed: parsed.address })
-        : complete(Status.NotFound, `no member at ${parsed.address}`);
-    })
-    : get(async () => complete(Status.NotFound, 'down endpoint disabled'));
+  const downRoute: Route =
+    options.enableDownEndpoint && cluster
+      ? post(async (request) => {
+          if (!request.body) return complete(Status.BadRequest, 'missing JSON body');
+          let parsed: { address?: string };
+          try {
+            parsed = JSON.parse(new TextDecoder().decode(request.body));
+          } catch (e) {
+            return complete(Status.BadRequest, `invalid JSON: ${(e as Error).message}`);
+          }
+          if (!parsed.address || typeof parsed.address !== 'string') {
+            return complete(Status.BadRequest, 'body must contain a string `address` field');
+          }
+          const ok = cluster.down(parsed.address);
+          return ok
+            ? completeJson(Status.Accepted, { downed: parsed.address })
+            : complete(Status.NotFound, `no member at ${parsed.address}`);
+        })
+      : get(async () => complete(Status.NotFound, 'down endpoint disabled'));
 
   /**
    * GET /metrics — Prometheus text format, or 503 when the installed
@@ -266,31 +270,34 @@ export function managementRoutes(
    */
   const metricsRoute: Route = options.enableMetricsEndpoint
     ? get(async () => {
-      const metrics = system.extension(MetricsExtensionId);
-      if (!isCollectable(metrics.get())) {
-        return complete(
-          Status.ServiceUnavailable,
-          'metrics endpoint unavailable: the installed MetricsRegistry does not '
-          + 'support collect() — its metrics live in the collector it forwards to '
-          + '(with promClientRegistry, scrape prom-client\'s own registry instead). '
-          + 'Set enableMetricsEndpoint: false to stop exposing this route.',
-        );
-      }
-      return {
-        status: Status.OK,
-        body: renderPrometheusSamples(metrics.collectAll()),
-        contentType: 'text/plain; version=0.0.4; charset=utf-8',
-      };
-    })
+        const metrics = system.extension(MetricsExtensionId);
+        if (!isCollectable(metrics.get())) {
+          return complete(
+            Status.ServiceUnavailable,
+            'metrics endpoint unavailable: the installed MetricsRegistry does not '
+              + 'support collect() — its metrics live in the collector it forwards to '
+              + "(with promClientRegistry, scrape prom-client's own registry instead). "
+              + 'Set enableMetricsEndpoint: false to stop exposing this route.',
+          );
+        }
+        return {
+          status: Status.OK,
+          body: renderPrometheusSamples(metrics.collectAll()),
+          contentType: 'text/plain; version=0.0.4; charset=utf-8',
+        };
+      })
     : get(async () => complete(Status.NotFound, 'metrics endpoint disabled'));
 
-  let clusterSubtree: Route = path('cluster', concat(
-    path('members', clusterMembers),
-    path('leader', clusterLeader),
-    path('shards', clusterShards),
-    path('leave', leaveRoute),
-    path('down', downRoute),
-  ));
+  let clusterSubtree: Route = path(
+    'cluster',
+    concat(
+      path('members', clusterMembers),
+      path('leader', clusterLeader),
+      path('shards', clusterShards),
+      path('leave', leaveRoute),
+      path('down', downRoute),
+    ),
+  );
 
   // Apply bearer-token (or similar) auth to the cluster subtree if
   // configured.  Health/ready stay anonymous by default (Kubernetes
@@ -303,10 +310,7 @@ export function managementRoutes(
   // The two probe segments are resolved settings rather than literals: an
   // operator fronting several services on one ingress renames them from
   // `application.conf` instead of rebuilding the image.
-  let healthSubtree: Route = concat(
-    path(options.livenessPath, liveness),
-    path(options.readinessPath, readiness),
-  );
+  let healthSubtree: Route = concat(path(options.livenessPath, liveness), path(options.readinessPath, readiness));
   if (options.auth && options.authProtectHealth === true) {
     healthSubtree = withMiddleware(options.auth, healthSubtree);
   }
@@ -365,8 +369,8 @@ function warnOnUnguardedClusterEndpoints(
   if (exposed.length === 0) return;
   system.log.warn(
     `managementRoutes: ${exposed.join(', ')} ${exposed.length === 1 ? 'is' : 'are'} served with neither `
-    + '`auth` nor `ipAllowlist` — anyone who reaches this port can use '
-    + `${exposed.length === 1 ? 'it' : 'them'}.  Set one, or keep the management port firewalled `
-    + '(see the management HTTP endpoints page).',
+      + '`auth` nor `ipAllowlist` — anyone who reaches this port can use '
+      + `${exposed.length === 1 ? 'it' : 'them'}.  Set one, or keep the management port firewalled `
+      + '(see the management HTTP endpoints page).',
   );
 }

@@ -135,10 +135,7 @@ describe('readObjectStoragePluginOptionsFromConfig', () => {
       s3 { bucket = "b", region = "auto", endpoint = "" }
     `);
 
-    expectExactOptions(
-      readObjectStoragePluginOptionsFromConfig(config).backend,
-      { kind: 's3', bucket: 'b', region: 'auto' },
-    );
+    expectExactOptions(readObjectStoragePluginOptionsFromConfig(config).backend, { kind: 's3', bucket: 'b', region: 'auto' });
   });
 
   test('the sub-block of the backend that was not selected is ignored', () => {
@@ -150,10 +147,7 @@ describe('readObjectStoragePluginOptionsFromConfig', () => {
       s3 { bucket = "unused", region = "unused" }
     `);
 
-    expectExactOptions(
-      readObjectStoragePluginOptionsFromConfig(config).backend,
-      { kind: 'filesystem', dir: '/tmp/x' },
-    );
+    expectExactOptions(readObjectStoragePluginOptionsFromConfig(config).backend, { kind: 'filesystem', dir: '/tmp/x' });
   });
 
   test('an unknown backend names the two it accepts and says custom is code-only', () => {
@@ -164,8 +158,9 @@ describe('readObjectStoragePluginOptionsFromConfig', () => {
   });
 
   test('an unknown compression algorithm is refused rather than passed on', () => {
-    expect(() => readObjectStoragePluginOptionsFromConfig(objectStorageConfig('compression.algorithm = "brotli"')))
-      .toThrow(/compression\.algorithm/);
+    expect(() => readObjectStoragePluginOptionsFromConfig(objectStorageConfig('compression.algorithm = "brotli"'))).toThrow(
+      /compression\.algorithm/,
+    );
   });
 });
 
@@ -182,8 +177,9 @@ describe('key material has no path through the config block (#873)', () => {
 
   test('an unknown encryption mode is refused too, so a typo cannot become plaintext', () => {
     // The dangerous shape is a mode that falls through to no encryption at all.
-    expect(() => readObjectStoragePluginOptionsFromConfig(objectStorageConfig('encryption.mode = "sse_kms"')))
-      .toThrow(/encryption\.mode/);
+    expect(() => readObjectStoragePluginOptionsFromConfig(objectStorageConfig('encryption.mode = "sse_kms"'))).toThrow(
+      /encryption\.mode/,
+    );
   });
 
   test('a master key written into the block is not read, whatever it is called', () => {
@@ -212,33 +208,36 @@ describe('key material has no path through the config block (#873)', () => {
 
 describe('ObjectStoragePluginOptionsValidator over config-sourced values', () => {
   test('s3 without a bucket is named as such, not reported as a missing backend', () => {
-    const options = readObjectStoragePluginOptionsFromConfig(objectStorageConfig(`
+    const options = readObjectStoragePluginOptionsFromConfig(
+      objectStorageConfig(`
       backend = "s3"
       s3 { bucket = "", region = "eu-central-1" }
-    `));
+    `),
+    );
 
-    expect(() => new ObjectStoragePluginOptionsValidator().validate(options))
-      .toThrow(/backend\.bucket/);
+    expect(() => new ObjectStoragePluginOptionsValidator().validate(options)).toThrow(/backend\.bucket/);
   });
 
   test('s3 without a region is refused as well', () => {
-    const options = readObjectStoragePluginOptionsFromConfig(objectStorageConfig(`
+    const options = readObjectStoragePluginOptionsFromConfig(
+      objectStorageConfig(`
       backend = "s3"
       s3 { bucket = "b", region = "" }
-    `));
+    `),
+    );
 
-    expect(() => new ObjectStoragePluginOptionsValidator().validate(options))
-      .toThrow(/backend\.region/);
+    expect(() => new ObjectStoragePluginOptionsValidator().validate(options)).toThrow(/backend\.region/);
   });
 
   test('filesystem without a directory is refused', () => {
-    const options = readObjectStoragePluginOptionsFromConfig(objectStorageConfig(`
+    const options = readObjectStoragePluginOptionsFromConfig(
+      objectStorageConfig(`
       backend = "filesystem"
       filesystem { dir = "" }
-    `));
+    `),
+    );
 
-    expect(() => new ObjectStoragePluginOptionsValidator().validate(options))
-      .toThrow(/backend\.dir/);
+    expect(() => new ObjectStoragePluginOptionsValidator().validate(options)).toThrow(/backend\.dir/);
   });
 
   test('sse-kms without a key ARN is refused', () => {
@@ -246,8 +245,7 @@ describe('ObjectStoragePluginOptionsValidator over config-sourced values', () =>
       objectStorageConfig('encryption { mode = "sse-kms", kms-key-id = "" }'),
     );
 
-    expect(() => new ObjectStoragePluginOptionsValidator().validate(options))
-      .toThrow(/encryption\.kmsKeyId/);
+    expect(() => new ObjectStoragePluginOptionsValidator().validate(options)).toThrow(/encryption\.kmsKeyId/);
   });
 
   test('keep-n accepts 0 — that is how pruning is switched off — and rejects a negative', () => {
@@ -269,18 +267,18 @@ describe('ObjectStoragePluginOptionsValidator over config-sourced values', () =>
   test('a non-positive filesystem lock timeout is refused', () => {
     const validator = new ObjectStoragePluginOptionsValidator();
 
-    expect(() => validator.validate({ backend: { kind: 'filesystem', dir: '/tmp/x', lockTimeoutMs: 0 } }))
-      .toThrow(/backend\.lockTimeoutMs/);
-    expect(() => validator.validate({ backend: { kind: 'filesystem', dir: '/tmp/x', staleLockMs: -1 } }))
-      .toThrow(/backend\.staleLockMs/);
+    expect(() => validator.validate({ backend: { kind: 'filesystem', dir: '/tmp/x', lockTimeoutMs: 0 } })).toThrow(
+      /backend\.lockTimeoutMs/,
+    );
+    expect(() => validator.validate({ backend: { kind: 'filesystem', dir: '/tmp/x', staleLockMs: -1 } })).toThrow(
+      /backend\.staleLockMs/,
+    );
   });
 
   test('an unset optional always passes, and so does the shipped reference block', () => {
     const validator = new ObjectStoragePluginOptionsValidator();
 
     expect(() => validator.validate({})).not.toThrow();
-    expect(() => validator.validate(
-      readObjectStoragePluginOptionsFromConfig(Config.parseString(REFERENCE_CONF)),
-    )).not.toThrow();
+    expect(() => validator.validate(readObjectStoragePluginOptionsFromConfig(Config.parseString(REFERENCE_CONF)))).not.toThrow();
   });
 });

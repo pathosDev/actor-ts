@@ -20,7 +20,9 @@ import type { ProcessSignal } from './util/ProcessSignal.js';
  */
 export abstract class Reason {
   abstract readonly name: string;
-  toString(): string { return this.name; }
+  toString(): string {
+    return this.name;
+  }
 }
 
 export class UnknownReason extends Reason {
@@ -63,9 +65,13 @@ export class ClusterJoinUnsuccessfulReason extends Reason {
 }
 /** Received SIGTERM / SIGINT from the process. */
 export class ProcessTerminateReason extends Reason {
-  constructor(public readonly signal: ProcessSignal) { super(); }
+  constructor(public readonly signal: ProcessSignal) {
+    super();
+  }
   readonly name = 'ProcessTerminateReason';
-  override toString(): string { return `ProcessTerminateReason(${this.signal})`; }
+  override toString(): string {
+    return `ProcessTerminateReason(${this.signal})`;
+  }
 }
 
 /**
@@ -103,9 +109,11 @@ function reportsFailure(reason: Reason): boolean {
  * startup tear the system down after any run, and a caller of `run()` decides.
  */
 function toldTheNodeToGo(reason: Reason): boolean {
-  return reason instanceof ProcessTerminateReason
+  return (
+    reason instanceof ProcessTerminateReason
     || reason instanceof ClusterDowningReason
-    || reason instanceof ClusterJoinUnsuccessfulReason;
+    || reason instanceof ClusterJoinUnsuccessfulReason
+  );
 }
 
 /** A single task.  Returning a Promise makes the task async. */
@@ -183,7 +191,7 @@ export const Phases = {
   ActorSystemTerminate: 'actor-system-terminate',
 } as const;
 
-type DefaultPhase = typeof Phases[keyof typeof Phases];
+type DefaultPhase = (typeof Phases)[keyof typeof Phases];
 
 /**
  * Lifecycle coordinator that runs registered tasks in well-known phases.
@@ -353,7 +361,7 @@ export class CoordinatedShutdown implements Extension {
       throw new Error(`CoordinatedShutdown: unknown phase "${phase}"`);
     }
     const list = this.tasks.get(phase) ?? [];
-    if (list.some(t => t.name === name)) {
+    if (list.some((t) => t.name === name)) {
       throw new Error(`CoordinatedShutdown: task "${name}" already registered in phase "${phase}"`);
     }
     list.push({ name, task });
@@ -437,9 +445,13 @@ export class CoordinatedShutdown implements Extension {
   }
 
   /** True once `run()` has been kicked off. */
-  get isRunning(): boolean { return this._running; }
+  get isRunning(): boolean {
+    return this._running;
+  }
   /** True once `run()` has completed (successful or not). */
-  get isComplete(): boolean { return this._completed; }
+  get isComplete(): boolean {
+    return this._completed;
+  }
 
   /**
    * @internal The run in flight, or `null` when there is none — before the
@@ -526,14 +538,14 @@ export class CoordinatedShutdown implements Extension {
    * than registered: on Deno that would throw, and on Windows there is no
    * SIGTERM to catch under any runtime.
    */
-  installProcessHooks(
-    signals: ReadonlyArray<ProcessSignal> = ['SIGTERM', 'SIGINT'],
-  ): void {
+  installProcessHooks(signals: ReadonlyArray<ProcessSignal> = ['SIGTERM', 'SIGINT']): void {
     if (this._processHooksInstalled) return;
     const backend = getProcessSignals();
     for (const signal of signals) {
       if (!backend.supports(signal)) continue;
-      const handler = (): void => { this.onProcessSignal(signal); };
+      const handler = (): void => {
+        this.onProcessSignal(signal);
+      };
       backend.add(signal, handler);
       this._processHooks.push({ signal, handler });
     }
@@ -650,7 +662,7 @@ export class CoordinatedShutdown implements Extension {
         if (!this.phases.has(dependency) && !declared.has(dependency)) {
           throw new ConfigError(
             `${path}.${entry.name}.depends-on names "${dependency}", which is `
-            + 'neither a canonical phase nor another phase declared here',
+              + 'neither a canonical phase nor another phase declared here',
           );
         }
       }
@@ -680,8 +692,8 @@ export class CoordinatedShutdown implements Extension {
       if (dependsOn.length === 0) {
         throw new ConfigError(
           `${path}.${entry.name} declares a new phase, so it must name depends-on: `
-          + 'a phase with no dependencies sorts into the first batch and would run '
-          + `before "${Phases.BeforeServiceUnbind}"`,
+            + 'a phase with no dependencies sorts into the first batch and would run '
+            + `before "${Phases.BeforeServiceUnbind}"`,
         );
       }
       return { entry, dependsOn };
@@ -691,7 +703,10 @@ export class CoordinatedShutdown implements Extension {
       if (ready.length === 0) {
         throw new ConfigError(
           `${path}: the phases declared here depend on each other in a cycle: `
-          + pending.map(({ entry }) => entry.name).sort().join(', '),
+            + pending
+              .map(({ entry }) => entry.name)
+              .sort()
+              .join(', '),
         );
       }
       for (const { entry, dependsOn } of ready) {
@@ -793,7 +808,8 @@ export class CoordinatedShutdown implements Extension {
    * abandoned — and hand back the error the run halts with.
    */
   private reportDeadlinePassed(phase: string, reason: Reason): Error {
-    const message = `the coordinated-shutdown pipeline (${reason}) passed its overall deadline of `
+    const message =
+      `the coordinated-shutdown pipeline (${reason}) passed its overall deadline of `
       + `${this.overallTimeoutMs} ms (${ConfigKeys.coordinatedShutdown.overallTimeout}) in phase "${phase}"; `
       + `still pending: ${this.describePendingTasks()}`;
     this.system.log.error(`[shutdown] ${message}`);
@@ -817,14 +833,13 @@ export class CoordinatedShutdown implements Extension {
   private async awaitAbandonedTasks(): Promise<void> {
     if (this._pendingTasks.size === 0) return;
     const deadline = this._deadline;
-    const allSettled = Promise.all([...this._pendingTasks.values()].map((task) => task.settled))
-      .then(() => 'settled' as const);
+    const allSettled = Promise.all([...this._pendingTasks.values()].map((task) => task.settled)).then(() => 'settled' as const);
     const outcome = deadline === null ? await allSettled : await Promise.race([allSettled, deadline.expired]);
     if (outcome === 'expired') {
       this.system.log.error(
         `[shutdown] the overall deadline of ${this.overallTimeoutMs} ms `
-        + `(${ConfigKeys.coordinatedShutdown.overallTimeout}) passed with abandoned tasks still running; `
-        + `exiting without them: ${this.describePendingTasks()}`,
+          + `(${ConfigKeys.coordinatedShutdown.overallTimeout}) passed with abandoned tasks still running; `
+          + `exiting without them: ${this.describePendingTasks()}`,
       );
     }
   }
@@ -858,8 +873,8 @@ export class CoordinatedShutdown implements Extension {
       const status = this.exitStatus(true);
       this.system.log.error(
         `the coordinated-shutdown pipeline (${reason}) halted in phase "${phase}"; `
-        + `${ConfigKeys.coordinatedShutdown.exitProcess} is on, so the process exits with status ${status} `
-        + 'once the log sinks are flushed, without the remaining phases or a teardown',
+          + `${ConfigKeys.coordinatedShutdown.exitProcess} is on, so the process exits with status ${status} `
+          + 'once the log sinks are flushed, without the remaining phases or a teardown',
         error,
       );
       await this.exitWith(status);
@@ -918,9 +933,9 @@ export class CoordinatedShutdown implements Extension {
     const tasks = [...(this.tasks.get(phase) ?? [])];
     if (tasks.length === 0) return;
 
-    const promises = tasks.map(t => this.runOneTask(t, def, reason));
+    const promises = tasks.map((t) => this.runOneTask(t, def, reason));
     if (def.recover) {
-      await Promise.all(promises.map(p => p.catch(() => {})));
+      await Promise.all(promises.map((p) => p.catch(() => {})));
     } else {
       await Promise.all(promises);
     }
@@ -956,7 +971,14 @@ export class CoordinatedShutdown implements Extension {
       running = Promise.reject(e);
     }
     const key = `${def.name}/${t.name}`;
-    const settled = running.then(() => {}, () => {}).finally(() => { this._pendingTasks.delete(key); });
+    const settled = running
+      .then(
+        () => {},
+        () => {},
+      )
+      .finally(() => {
+        this._pendingTasks.delete(key);
+      });
     this._pendingTasks.set(key, { phase: def.name, name: t.name, settled });
     try {
       await Promise.race([running, timeout]);
@@ -967,12 +989,10 @@ export class CoordinatedShutdown implements Extension {
         // for it but an exit, up to the deadline.
         this.system.log.error(
           `[shutdown] ${e.message} and is still running; abandoned, the pipeline moves on `
-          + `(still pending in "${def.name}": ${this.describePendingTasks(def.name)})`,
+            + `(still pending in "${def.name}": ${this.describePendingTasks(def.name)})`,
         );
       } else {
-        this.system.log.warn(
-          `[shutdown] task "${t.name}" in phase "${def.name}" failed: ${(e as Error).message}`,
-        );
+        this.system.log.warn(`[shutdown] task "${t.name}" in phase "${def.name}" failed: ${(e as Error).message}`);
       }
       if (!def.recover) throw e;
     } finally {
@@ -1049,12 +1069,10 @@ export type CoordinatedShutdownConfiguration = {
  * system apply the defaults.  Exported so that what is read can be checked
  * without building a system around it (#1425).
  */
-export function readCoordinatedShutdownOptionsFromConfig(
-  config: Config,
-): CoordinatedShutdownConfiguration {
+export function readCoordinatedShutdownOptionsFromConfig(config: Config): CoordinatedShutdownConfiguration {
   const keys = ConfigKeys.coordinatedShutdown;
   const out: {
-    -readonly [K in keyof CoordinatedShutdownConfiguration]?: CoordinatedShutdownConfiguration[K]
+    -readonly [K in keyof CoordinatedShutdownConfiguration]?: CoordinatedShutdownConfiguration[K];
   } = {};
   if (config.hasPath(keys.defaultPhaseTimeout)) {
     out.defaultPhaseTimeoutMs = config.getDuration(keys.defaultPhaseTimeout);
@@ -1104,15 +1122,12 @@ const PHASE_OVERRIDE_KEYS: ReadonlySet<string> = new Set(['timeout', 'recover', 
 export function readPhaseOverrides(config: Config, path: string): PhaseOverride[] {
   return Object.entries(config.getObject(path)).map(([name, raw]) => {
     if (!isPlainObject(raw)) {
-      throw new ConfigError(
-        `${path}.${name} must be a block of timeout / recover / depends-on, not a bare value`,
-      );
+      throw new ConfigError(`${path}.${name} must be a block of timeout / recover / depends-on, not a bare value`);
     }
     for (const key of Object.keys(raw)) {
       if (!PHASE_OVERRIDE_KEYS.has(key)) {
         throw new ConfigError(
-          `${path}.${name}.${key} is not a phase setting — expected one of `
-          + `${[...PHASE_OVERRIDE_KEYS].join(', ')}`,
+          `${path}.${name}.${key} is not a phase setting — expected one of ` + `${[...PHASE_OVERRIDE_KEYS].join(', ')}`,
         );
       }
     }
@@ -1138,8 +1153,8 @@ function readExitCode(config: Config, path: string): number {
   if (code < 0 || code > MAX_PROCESS_EXIT_CODE) {
     throw new ConfigError(
       `${path} must be between 0 and ${MAX_PROCESS_EXIT_CODE}, got ${code} — `
-      + 'a status outside that range is truncated by the operating system, so the '
-      + 'exit an operator sees would not be the one configured',
+        + 'a status outside that range is truncated by the operating system, so the '
+        + 'exit an operator sees would not be the one configured',
     );
   }
   return code;

@@ -39,7 +39,9 @@ describe('counterTotal', () => {
 describe('handlerLatency', () => {
   test('is null before any observation — an unknown percentile is not 0 ms', () => {
     expect(handlerLatency([], 'actor_message_handler_seconds')).toBeNull();
-    const empty = snapshot((registry) => { registry.histogram('actor_message_handler_seconds'); });
+    const empty = snapshot((registry) => {
+      registry.histogram('actor_message_handler_seconds');
+    });
     expect(handlerLatency(empty, 'actor_message_handler_seconds')).toBeNull();
   });
 

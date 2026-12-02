@@ -20,11 +20,7 @@ import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
-import {
-  DistributedDataId,
-  GCounter,
-  ORSet,
-} from '../../../src/crdt/index.js';
+import { DistributedDataId, GCounter, ORSet } from '../../../src/crdt/index.js';
 import type { Crdt, CrdtIdentityFunction, ReplicaId } from '../../../src/crdt/index.js';
 import type { WireMessage } from '../../../src/cluster/Protocol.js';
 import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
@@ -109,15 +105,13 @@ describe('learnIdentity — once per key', () => {
     // `preStart` has run, so there is nothing observable to wait on here.
     await sleep(80);
 
-    data.update<ORSet<Item>>('cart', countingCartFactory,
-      (cart) => cart.add(data.selfReplicaId(), BOOK_10));
+    data.update<ORSet<Item>>('cart', countingCartFactory, (cart) => cart.add(data.selfReplicaId(), BOOK_10));
     await awaitCondition(() => data.get<ORSet<Item>>('cart') !== undefined, {
       label: 'the first update created the cart and taught its identity',
     });
     const afterFirstUpdate = factoryInvocations;
 
-    data.update<ORSet<Item>>('cart', countingCartFactory,
-      (cart) => cart.add(data.selfReplicaId(), COFFEE));
+    data.update<ORSet<Item>>('cart', countingCartFactory, (cart) => cart.add(data.selfReplicaId(), COFFEE));
     await awaitCondition(() => (data.get<ORSet<Item>>('cart')?.size ?? 0) === 2, {
       label: 'the second update was applied to the existing cart',
     });
@@ -146,7 +140,9 @@ class UnnameableIdentityCounter implements Crdt<UnnameableIdentityCounter> {
     return new UnnameableIdentityCounter(this.inner.merge(other.inner));
   }
 
-  toJSON(): unknown { return this.inner.toJSON(); }
+  toJSON(): unknown {
+    return this.inner.toJSON();
+  }
 
   customIdentity(): CrdtIdentityFunction | undefined {
     throw new Error('this value cannot say what its identity is');
@@ -156,7 +152,9 @@ class UnnameableIdentityCounter implements Crdt<UnnameableIdentityCounter> {
     return new UnnameableIdentityCounter(this.inner.increment(replica, 1));
   }
 
-  value(): number { return this.inner.value(); }
+  value(): number {
+    return this.inner.value();
+  }
 }
 
 describe('learnIdentity — deriving the identity is allowed to fail', () => {
@@ -170,16 +168,22 @@ describe('learnIdentity — deriving the identity is allowed to fail', () => {
     // The same startup settle as above.
     await sleep(80);
 
-    data.update<UnnameableIdentityCounter>('hits', () => new UnnameableIdentityCounter(),
-      (counter) => counter.increment(data.selfReplicaId()));
+    data.update<UnnameableIdentityCounter>(
+      'hits',
+      () => new UnnameableIdentityCounter(),
+      (counter) => counter.increment(data.selfReplicaId()),
+    );
     await awaitCondition(() => data.get<UnnameableIdentityCounter>('hits')?.value() === 1, {
       label: 'the update was applied even though its identity could not be derived',
     });
 
     // And the actor is still the same one, still serving: an escape would have
     // failed it and lost this second update with the first.
-    data.update<UnnameableIdentityCounter>('hits', () => new UnnameableIdentityCounter(),
-      (counter) => counter.increment(data.selfReplicaId()));
+    data.update<UnnameableIdentityCounter>(
+      'hits',
+      () => new UnnameableIdentityCounter(),
+      (counter) => counter.increment(data.selfReplicaId()),
+    );
     await awaitCondition(() => data.get<UnnameableIdentityCounter>('hits')?.value() === 2, {
       label: 'a later update on the same key is still served',
     });
@@ -217,12 +221,10 @@ describe('repairKeying — a repair reaches the subscribers', () => {
     data.subscribe<ORSet<Item>>('cart', (cart) => publishedSizes.push(cart.size));
     expect(publishedSizes).toEqual([2]);
 
-    data.update<ORSet<Item>>('cart', cartFactory,
-      (cart) => cart.add(data.selfReplicaId(), COFFEE));
-    await awaitCondition(
-      () => (data.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item.sku === 'coffee-1'),
-      { label: 'the local add was applied on top of the repaired cart' },
-    );
+    data.update<ORSet<Item>>('cart', cartFactory, (cart) => cart.add(data.selfReplicaId(), COFFEE));
+    await awaitCondition(() => (data.get<ORSet<Item>>('cart')?.value() ?? []).some((item) => item.sku === 'coffee-1'), {
+      label: 'the local add was applied on top of the repaired cart',
+    });
 
     // Replay, then the repair collapsing two entries into one, then the add.
     // A repair written straight into the view shows up here as `[2, 2]`.
@@ -245,8 +247,7 @@ describe('onDelete — the identity goes with the value', () => {
     // The same startup settle as above.
     await sleep(80);
 
-    data.update<ORSet<Item>>('cart', strictCartFactory,
-      (cart) => cart.add(data.selfReplicaId(), BOOK_12));
+    data.update<ORSet<Item>>('cart', strictCartFactory, (cart) => cart.add(data.selfReplicaId(), BOOK_12));
     await awaitCondition(() => data.get<ORSet<Item>>('cart') !== undefined, {
       label: 'the cart exists and `bySkuStrict` has been learned for it',
     });

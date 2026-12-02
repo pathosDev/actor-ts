@@ -31,7 +31,9 @@ export class DurableDistributedDataStore {
   ) {}
 
   /** Persistence id used inside the underlying `DurableStateStore`. */
-  private get persistenceId(): string { return `ddata|${this.replicaId}`; }
+  private get persistenceId(): string {
+    return `ddata|${this.replicaId}`;
+  }
 
   /**
    * Load the persisted state, decode each entry into a `Crdt<any>`,
@@ -53,9 +55,7 @@ export class DurableDistributedDataStore {
    * the alternative is a decode that *cannot* be told even when the caller
    * knows.
    */
-  async load(
-    identityFor: (key: string) => CrdtIdentityFunction | undefined = () => undefined,
-  ): Promise<Map<string, Crdt<any>>> {
+  async load(identityFor: (key: string) => CrdtIdentityFunction | undefined = () => undefined): Promise<Map<string, Crdt<any>>> {
     const option = await this.store.load<DurableDDataPayload>(this.persistenceId);
     if (option.isNone()) return new Map();
     const out = new Map<string, Crdt<any>>();
@@ -97,12 +97,11 @@ export class DurableDistributedDataStore {
     // derived from untrusted input was absent from every snapshot and
     // disappeared across a restart the replica had reported it surviving
     // (#767).  `Object.fromEntries` defines the property instead.
-    const entries = Object.fromEntries(
-      Array.from(map, ([key, crdt]) => [key, crdt.toJSON() as CrdtJson] as const),
-    ) as Record<string, CrdtJson>;
-    const written = await this.store.upsert<DurableDDataPayload>(
-      this.persistenceId, this.revision, { entries },
-    );
+    const entries = Object.fromEntries(Array.from(map, ([key, crdt]) => [key, crdt.toJSON() as CrdtJson] as const)) as Record<
+      string,
+      CrdtJson
+    >;
+    const written = await this.store.upsert<DurableDDataPayload>(this.persistenceId, this.revision, { entries });
     this.revision = written.revision;
   }
 

@@ -69,8 +69,7 @@ afterAll(() => {
 
 describe('Kubernetes page samples compile', () => {
   test('every compiled fence on the four pages is clean', () => {
-    expect({ status: result.status, output: result.status === 0 ? '' : result.output })
-      .toEqual({ status: 0, output: '' });
+    expect({ status: result.status, output: result.status === 0 ? '' : result.output }).toEqual({ status: 0, output: '' });
   });
 
   test('the samples were actually compiled, not classified away', () => {

@@ -18,11 +18,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import fc from 'fast-check';
-import {
-  runScheduledSharding,
-  shardingScenario,
-  shardingScheduler,
-} from '../util/ScheduledSharding.js';
+import { runScheduledSharding, shardingScenario, shardingScheduler } from '../util/ScheduledSharding.js';
 
 /** Cases per night — about four minutes at the ~80 ms a case measured locally. */
 const NIGHTLY_RUNS = 3_000;
@@ -34,16 +30,16 @@ const NIGHTLY_MAXIMUM_ASKS = 8;
 const NIGHTLY_TIMEOUT_MS = 20 * 60_000;
 
 describe('the sharding coordinator handshake under a controlled frame order — deep', () => {
-  test('one home per shard, no placement ahead of a claim, no shard left homeless — whichever frame lands first', async () => {
-    await fc.assert(
-      fc.asyncProperty(
-        shardingScheduler(),
-        shardingScenario(NIGHTLY_MAXIMUM_ASKS),
-        async (scheduler, scenario) => {
+  test(
+    'one home per shard, no placement ahead of a claim, no shard left homeless — whichever frame lands first',
+    async () => {
+      await fc.assert(
+        fc.asyncProperty(shardingScheduler(), shardingScenario(NIGHTLY_MAXIMUM_ASKS), async (scheduler, scenario) => {
           expect(await runScheduledSharding(scheduler, scenario)).toEqual([]);
-        },
-      ),
-      { numRuns: NIGHTLY_RUNS },
-    );
-  }, NIGHTLY_TIMEOUT_MS);
+        }),
+        { numRuns: NIGHTLY_RUNS },
+      );
+    },
+    NIGHTLY_TIMEOUT_MS,
+  );
 });

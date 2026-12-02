@@ -55,9 +55,15 @@ function matches(document: MongoDocument, filter: MongoDocument): boolean {
     if (condition !== null && typeof condition === 'object' && !Array.isArray(condition)) {
       for (const [operator, operand] of Object.entries(condition as MongoDocument)) {
         switch (operator) {
-          case '$gte': if (!(compare(actual, operand) >= 0)) return false; break;
-          case '$lte': if (!(compare(actual, operand) <= 0)) return false; break;
-          case '$lt': if (!(compare(actual, operand) < 0)) return false; break;
+          case '$gte':
+            if (!(compare(actual, operand) >= 0)) return false;
+            break;
+          case '$lte':
+            if (!(compare(actual, operand) <= 0)) return false;
+            break;
+          case '$lt':
+            if (!(compare(actual, operand) < 0)) return false;
+            break;
           case '$in': {
             const candidates = operand as unknown[];
             // A multikey field matches when ANY of its entries is in the list.
@@ -89,9 +95,18 @@ class FakeCursor<TDocument extends MongoDocument> implements MongoCursorLike<TDo
 
   constructor(private readonly source: () => TDocument[]) {}
 
-  sort(spec: MongoSortSpec): MongoCursorLike<TDocument> { this.sortSpec = spec; return this; }
-  limit(count: number): MongoCursorLike<TDocument> { this.limitCount = count; return this; }
-  skip(count: number): MongoCursorLike<TDocument> { this.skipCount = count; return this; }
+  sort(spec: MongoSortSpec): MongoCursorLike<TDocument> {
+    this.sortSpec = spec;
+    return this;
+  }
+  limit(count: number): MongoCursorLike<TDocument> {
+    this.limitCount = count;
+    return this;
+  }
+  skip(count: number): MongoCursorLike<TDocument> {
+    this.skipCount = count;
+    return this;
+  }
 
   async toArray(): Promise<TDocument[]> {
     let rows = this.source();
@@ -120,7 +135,10 @@ class FakeCollection<TDocument extends MongoDocument> implements MongoCollection
   private readonly documents: TDocument[] = [];
   private readonly uniqueIndexes: UniqueIndex[] = [];
 
-  constructor(private readonly name: string, private readonly log: string[]) {}
+  constructor(
+    private readonly name: string,
+    private readonly log: string[],
+  ) {}
 
   async createIndex(spec: MongoSortSpec, options?: { unique?: boolean; name?: string }): Promise<string> {
     const fields = Object.keys(spec);
@@ -167,11 +185,7 @@ class FakeCollection<TDocument extends MongoDocument> implements MongoCollection
     return found ? clone(found) : null;
   }
 
-  async updateOne(
-    filter: MongoDocument,
-    update: MongoDocument,
-    options?: { upsert?: boolean },
-  ): Promise<MongoUpdateResult> {
+  async updateOne(filter: MongoDocument, update: MongoDocument, options?: { upsert?: boolean }): Promise<MongoUpdateResult> {
     this.log.push(`updateOne ${this.name} ${Object.keys(update).join(',')}`);
     const index = this.documents.findIndex((document) => matches(document, filter));
     if (index >= 0) {
@@ -220,12 +234,10 @@ class FakeCollection<TDocument extends MongoDocument> implements MongoCollection
 
   /** Enforce the registered unique indexes, plus `_id`, which is always unique. */
   private assertUnique(document: TDocument): void {
-    const constraints: UniqueIndex[] = '_id' in document
-      ? [...this.uniqueIndexes, { fields: ['_id'], name: '_id_' }]
-      : this.uniqueIndexes;
+    const constraints: UniqueIndex[] =
+      '_id' in document ? [...this.uniqueIndexes, { fields: ['_id'], name: '_id_' }] : this.uniqueIndexes;
     for (const index of constraints) {
-      const collides = this.documents.some((existing) =>
-        index.fields.every((field) => existing[field] === document[field]));
+      const collides = this.documents.some((existing) => index.fields.every((field) => existing[field] === document[field]));
       if (collides) throw new MongoDuplicateKeyError(this.name, index.name);
     }
   }
@@ -262,7 +274,10 @@ function applyUpdate(current: MongoDocument, update: MongoDocument): MongoDocume
 class FakeDatabase implements MongoDatabaseLike {
   private readonly collections = new Map<string, FakeCollection<MongoDocument>>();
 
-  constructor(private readonly name: string, private readonly log: string[]) {}
+  constructor(
+    private readonly name: string,
+    private readonly log: string[],
+  ) {}
 
   collection<TDocument extends MongoDocument = MongoDocument>(name: string): MongoCollectionLike<TDocument> {
     const existing = this.collections.get(name);
@@ -293,5 +308,7 @@ export class FakeMongoClient implements MongoClientLike {
     return created;
   }
 
-  async close(): Promise<void> { this.closed = true; }
+  async close(): Promise<void> {
+    this.closed = true;
+  }
 }

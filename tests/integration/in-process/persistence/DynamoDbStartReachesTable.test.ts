@@ -49,14 +49,30 @@ class RecordingOperations implements DynamoDbOperations {
     return answer;
   }
 
-  putItem(input: Record<string, unknown>): Promise<unknown> { return this.attempt('putItem', input, {}); }
-  getItem(input: Record<string, unknown>): Promise<DynamoDbGetResult> { return this.attempt('getItem', input, {}); }
-  query(input: Record<string, unknown>): Promise<DynamoDbQueryResult> { return this.attempt('query', input, { Items: [] }); }
-  scan(input: Record<string, unknown>): Promise<DynamoDbQueryResult> { return this.attempt('scan', input, { Items: [] }); }
-  updateItem(input: Record<string, unknown>): Promise<unknown> { return this.attempt('updateItem', input, {}); }
-  deleteItem(input: Record<string, unknown>): Promise<unknown> { return this.attempt('deleteItem', input, {}); }
-  batchWriteItem(input: Record<string, unknown>): Promise<DynamoDbBatchWriteResult> { return this.attempt('batchWriteItem', input, {}); }
-  transactWriteItems(input: Record<string, unknown>): Promise<unknown> { return this.attempt('transactWriteItems', input, {}); }
+  putItem(input: Record<string, unknown>): Promise<unknown> {
+    return this.attempt('putItem', input, {});
+  }
+  getItem(input: Record<string, unknown>): Promise<DynamoDbGetResult> {
+    return this.attempt('getItem', input, {});
+  }
+  query(input: Record<string, unknown>): Promise<DynamoDbQueryResult> {
+    return this.attempt('query', input, { Items: [] });
+  }
+  scan(input: Record<string, unknown>): Promise<DynamoDbQueryResult> {
+    return this.attempt('scan', input, { Items: [] });
+  }
+  updateItem(input: Record<string, unknown>): Promise<unknown> {
+    return this.attempt('updateItem', input, {});
+  }
+  deleteItem(input: Record<string, unknown>): Promise<unknown> {
+    return this.attempt('deleteItem', input, {});
+  }
+  batchWriteItem(input: Record<string, unknown>): Promise<DynamoDbBatchWriteResult> {
+    return this.attempt('batchWriteItem', input, {});
+  }
+  transactWriteItems(input: Record<string, unknown>): Promise<unknown> {
+    return this.attempt('transactWriteItems', input, {});
+  }
 
   async createTable(input: Record<string, unknown>): Promise<unknown> {
     const answer = await this.attempt('createTable', input, {});
@@ -77,7 +93,9 @@ class RecordingOperations implements DynamoDbOperations {
 /** What DynamoDB answers `DescribeTable` with for a table that does not exist. */
 class TableNotFound extends Error {
   readonly name = 'ResourceNotFoundException';
-  constructor(table: string) { super(`Requested resource not found: Table: ${table} not found`); }
+  constructor(table: string) {
+    super(`Requested resource not found: Table: ${table} not found`);
+  }
 }
 
 /** What a case hands back: the store, and one read that reaches the backend through it. */

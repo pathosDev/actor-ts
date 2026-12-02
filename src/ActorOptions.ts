@@ -198,8 +198,7 @@ export type ActorOptionsType<TMessage = unknown> = {
  * second instance instead.  The settings are snapshotted at spawn time, so a
  * builder mutated afterwards never reconfigures a running actor.
  */
-export class ActorOptionsBuilder<TMessage = unknown>
-  extends OptionsBuilder<ActorOptionsType<TMessage>> {
+export class ActorOptionsBuilder<TMessage = unknown> extends OptionsBuilder<ActorOptionsType<TMessage>> {
   /** Start a fresh builder.  Equivalent to `new ActorOptionsBuilder()`. */
   static create<TMessage = unknown>(): ActorOptionsBuilder<TMessage> {
     return new ActorOptionsBuilder<TMessage>();
@@ -265,8 +264,7 @@ export class ActorOptionsBuilder<TMessage = unknown>
  * too, but from inside the cell constructor — here they fail at the `spawn`
  * call that got it wrong.
  */
-export class ActorOptionsValidator<TMessage = unknown>
-  extends OptionsValidator<ActorOptionsType<TMessage>> {
+export class ActorOptionsValidator<TMessage = unknown> extends OptionsValidator<ActorOptionsType<TMessage>> {
   constructor() {
     super('ActorOptions');
   }
@@ -292,11 +290,7 @@ export class ActorOptionsValidator<TMessage = unknown>
     // capacity.  The alternative — relaxing it — trades a real guard for an
     // ergonomic saving of one call.
     if (s.mailboxOverflow !== undefined && s.mailboxCapacity === undefined) {
-      this.fail(
-        'mailboxOverflow',
-        'needs a mailboxCapacity — an unbounded mailbox never overflows',
-        s.mailboxOverflow,
-      );
+      this.fail('mailboxOverflow', 'needs a mailboxCapacity — an unbounded mailbox never overflows', s.mailboxOverflow);
     }
     // Same rule, other direction (#661): a caller-supplied mailbox carries
     // its own bound and policy, so the cell has nowhere to apply these.  They
@@ -305,7 +299,7 @@ export class ActorOptionsValidator<TMessage = unknown>
       this.fail(
         'mailboxCapacity',
         'cannot be combined with mailbox — a supplied mailbox brings its own bound '
-        + '(configure it there, or drop withMailbox and let the capacity build one)',
+          + '(configure it there, or drop withMailbox and let the capacity build one)',
         s.mailboxCapacity,
       );
     }
@@ -316,9 +310,7 @@ export class ActorOptionsValidator<TMessage = unknown>
  * Accepted input wherever an actor is spawned: the fluent
  * {@link ActorOptionsBuilder} OR a plain {@link ActorOptionsType} object.
  */
-export type ActorOptions<TMessage = unknown> =
-  | ActorOptionsBuilder<TMessage>
-  | ActorOptionsType<TMessage>;
+export type ActorOptions<TMessage = unknown> = ActorOptionsBuilder<TMessage> | ActorOptionsType<TMessage>;
 /** Value alias so `ActorOptions.create()` / `new ActorOptions()` resolve to the builder. */
 export const ActorOptions = ActorOptionsBuilder;
 
@@ -390,7 +382,7 @@ export type DefaultMailboxConfiguration = {
 export function readDefaultMailboxFromConfig(config: Config): DefaultMailboxConfiguration {
   const keys = ConfigKeys.mailbox.default;
   const out: {
-    -readonly [K in keyof DefaultMailboxConfiguration]?: DefaultMailboxConfiguration[K]
+    -readonly [K in keyof DefaultMailboxConfiguration]?: DefaultMailboxConfiguration[K];
   } = {};
   if (config.hasPath(keys.capacity)) {
     const capacity = config.getInt(keys.capacity);
@@ -399,9 +391,7 @@ export function readDefaultMailboxFromConfig(config: Config): DefaultMailboxConf
   if (config.hasPath(keys.overflow)) {
     const overflow = config.getString(keys.overflow);
     if (!isBoundedMailboxOverflow(overflow)) {
-      throw new ConfigError(
-        `${keys.overflow} must be one of drop-head | drop-new | reject (got "${overflow}")`,
-      );
+      throw new ConfigError(`${keys.overflow} must be one of drop-head | drop-new | reject (got "${overflow}")`);
     }
     out.overflow = overflow;
   }

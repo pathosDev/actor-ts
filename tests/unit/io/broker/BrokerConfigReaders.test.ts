@@ -81,22 +81,19 @@ describe('the retired-leaf refusal a broker table relies on', () => {
   test('a dotted entry refuses a renamed child under its parent, naming both full paths', () => {
     // A broker block nests: the reconnect policy is a group, and the rename
     // moves its children while the group keeps its name.
-    const refusal = refusalOf(
-      `${ROOT}.reconnect.initialDelayMs = 200`,
-      { 'reconnect.initialDelayMs': 'reconnect.initial-delay' },
-    );
-    expect(refusal.message).toContain(
-      `${ROOT}.reconnect.initialDelayMs has been renamed to ${ROOT}.reconnect.initial-delay`,
-    );
+    const refusal = refusalOf(`${ROOT}.reconnect.initialDelayMs = 200`, {
+      'reconnect.initialDelayMs': 'reconnect.initial-delay',
+    });
+    expect(refusal.message).toContain(`${ROOT}.reconnect.initialDelayMs has been renamed to ${ROOT}.reconnect.initial-delay`);
   });
 
   test('an old child under a renamed parent is caught by its own entry', () => {
     // `circuit-breaker { failureThreshold = 3 }` is half-converted: the group
     // entry cannot see it, because the group is already spelled the new way.
-    const refusal = refusalOf(
-      `${ROOT}.circuit-breaker { failureThreshold = 3, reset = 1s }`,
-      { circuitBreaker: 'circuit-breaker', 'circuit-breaker.failureThreshold': 'circuit-breaker.failure-threshold' },
-    );
+    const refusal = refusalOf(`${ROOT}.circuit-breaker { failureThreshold = 3, reset = 1s }`, {
+      circuitBreaker: 'circuit-breaker',
+      'circuit-breaker.failureThreshold': 'circuit-breaker.failure-threshold',
+    });
     expect(refusal.message).toContain(
       `${ROOT}.circuit-breaker.failureThreshold has been renamed to ${ROOT}.circuit-breaker.failure-threshold`,
     );
@@ -156,7 +153,7 @@ describe('readBrokerAcknowledgmentOptionsFromConfig', () => {
     });
   });
 
-  test('an unset leaf is omitted, and the other leaves of the block are not this reader\'s', () => {
+  test("an unset leaf is omitted, and the other leaves of the block are not this reader's", () => {
     const config = Config.parseString(`${keys.root} {\n  acknowledgment-timeout = 2s\n  client-id = "x"\n}`);
     expectExactOptions(readBrokerAcknowledgmentOptionsFromConfig(config, keys), { acknowledgmentTimeoutMs: 2_000 });
   });
@@ -231,7 +228,9 @@ describe('readBrokerCommonOptionsFromConfig', () => {
       acme.messaging.ledger { outbound-buffer = 9 }
       ${ROOT} { outbound-buffer = 42 }
     `);
-    expectExactOptions(readBrokerCommonOptionsFromConfig(config, brokerCommonKeysUnder('acme.messaging.ledger')), { outboundBuffer: 9 });
+    expectExactOptions(readBrokerCommonOptionsFromConfig(config, brokerCommonKeysUnder('acme.messaging.ledger')), {
+      outboundBuffer: 9,
+    });
   });
 
   test('every shared leaf is spelled in kebab-case, with the unit suffix dropped', () => {
@@ -263,8 +262,9 @@ describe('readBrokerCommonOptionsFromConfig', () => {
     // retry loop as a bound it compared a whole counter against; read with
     // getInt, the start fails on the key that says it.
     const config = Config.parseString(`${ROOT}.reconnect { max-attempts = 7.5 }`);
-    expect(() => readBrokerCommonOptionsFromConfig(config, brokerCommonKeysUnder(ROOT)))
-      .toThrow(`Config at "${ROOT}.reconnect.max-attempts" is not a integer`);
+    expect(() => readBrokerCommonOptionsFromConfig(config, brokerCommonKeysUnder(ROOT))).toThrow(
+      `Config at "${ROOT}.reconnect.max-attempts" is not a integer`,
+    );
   });
 
   test('circuit-breaker names a breaker by id, and the empty id is read as written', () => {
@@ -316,26 +316,44 @@ class ProbeBroker extends BrokerActor<ProbeOptions, never, string> {
   preStartFailure: unknown = null;
   preStartSettled = false;
 
-  constructor() { super({ endpoint: 'probe.local' }); }
+  constructor() {
+    super({ endpoint: 'probe.local' });
+  }
 
-  protected configKey(): string { return ROOT; }
-  protected builtInDefaultOptions(): Partial<ProbeOptions> { return {}; }
-  protected readOptionsFromConfig(_config: Config): Partial<ProbeOptions> { return {}; }
-  protected requiredOptions(): ReadonlyArray<keyof ProbeOptions> { return ['endpoint']; }
-  protected endpointLabel(): string { return 'probe.local'; }
+  protected configKey(): string {
+    return ROOT;
+  }
+  protected builtInDefaultOptions(): Partial<ProbeOptions> {
+    return {};
+  }
+  protected readOptionsFromConfig(_config: Config): Partial<ProbeOptions> {
+    return {};
+  }
+  protected requiredOptions(): ReadonlyArray<keyof ProbeOptions> {
+    return ['endpoint'];
+  }
+  protected endpointLabel(): string {
+    return 'probe.local';
+  }
   protected async connectImplementation(): Promise<void> {}
   protected async disconnectImplementation(): Promise<void> {}
   protected async dispatchOutgoing(_envelope: OutboundEnvelope<string>): Promise<void> {}
   protected override onCommand(_command: never): void {}
 
   override async preStart(): Promise<void> {
-    try { await super.preStart(); }
-    catch (e) { this.preStartFailure = e; }
-    finally { this.preStartSettled = true; }
+    try {
+      await super.preStart();
+    } catch (e) {
+      this.preStartFailure = e;
+    } finally {
+      this.preStartSettled = true;
+    }
   }
 
   /** What `preStart` resolved — the base class keeps it protected. */
-  resolved(): ProbeOptions { return this.options; }
+  resolved(): ProbeOptions {
+    return this.options;
+  }
 }
 
 /** Start a {@link ProbeBroker} under `hocon` and wait for its `preStart` to settle. */
@@ -350,7 +368,8 @@ async function startProbe<B extends ProbeBroker = ProbeBroker>(
     return broker as unknown as Actor<never>;
   });
   await awaitCondition(() => broker?.preStartSettled === true, {
-    timeoutMs: 4_000, label: "the probe broker's preStart settled",
+    timeoutMs: 4_000,
+    label: "the probe broker's preStart settled",
   });
   return { broker: broker!, terminate: () => system.terminate() };
 }
@@ -430,13 +449,15 @@ const RETIRED_CIRCUIT_BREAKER_SPELLINGS: ReadonlyArray<RetiredSpelling> = [
   { retired: 'circuit-breaker.resetMs', retiredBlock: 'circuit-breaker { failure-threshold = 3, resetMs = 1000 }' },
   { retired: 'circuit-breaker.failure-threshold', retiredBlock: 'circuit-breaker { failure-threshold = 3, reset = 1000 }' },
   { retired: 'circuit-breaker.reset', retiredBlock: 'circuit-breaker { reset = 1000 }' },
-].map((spelling): RetiredSpelling => ({
-  ...spelling,
-  current: 'circuit-breaker',
-  currentBlock: 'circuit-breaker = "probe-breaker"',
-  field: 'circuitBreaker',
-  resolved: 'probe-breaker',
-}));
+].map(
+  (spelling): RetiredSpelling => ({
+    ...spelling,
+    current: 'circuit-breaker',
+    currentBlock: 'circuit-breaker = "probe-breaker"',
+    field: 'circuitBreaker',
+    resolved: 'probe-breaker',
+  }),
+);
 
 describe('the shared leaves under a broker root', () => {
   test('the retired table names exactly the five reconnect and buffer spellings, each with its replacement', () => {
@@ -451,22 +472,25 @@ describe('the shared leaves under a broker root', () => {
     );
   });
 
-  test.each([...RETIRED_CIRCUIT_BREAKER_SPELLINGS])('$retired fails preStart, naming the id and the code that moved', async (spelling) => {
-    const { broker, terminate } = await startProbe(`${ROOT} { ${spelling.retiredBlock} }`);
-    try {
-      expect(broker.preStartFailure).toBeInstanceOf(ConfigError);
-      const message = (broker.preStartFailure as ConfigError).message;
-      expect(message).toContain(`${ROOT}.${spelling.retired} has been renamed to ${ROOT}.circuit-breaker`);
-      // The rename moved code too, so the default note — "no code change is
-      // needed" — would be false; the table's own says where everything went.
-      expect(message).not.toContain('no code change is needed');
-      expect(message).toContain('circuit-breaker = "<id>"');
-      expect(message).toContain('actor-ts.circuit-breaker.<id>');
-      expect(message).toContain('withCircuitBreaker(id)');
-    } finally {
-      await terminate();
-    }
-  });
+  test.each([...RETIRED_CIRCUIT_BREAKER_SPELLINGS])(
+    '$retired fails preStart, naming the id and the code that moved',
+    async (spelling) => {
+      const { broker, terminate } = await startProbe(`${ROOT} { ${spelling.retiredBlock} }`);
+      try {
+        expect(broker.preStartFailure).toBeInstanceOf(ConfigError);
+        const message = (broker.preStartFailure as ConfigError).message;
+        expect(message).toContain(`${ROOT}.${spelling.retired} has been renamed to ${ROOT}.circuit-breaker`);
+        // The rename moved code too, so the default note — "no code change is
+        // needed" — would be false; the table's own says where everything went.
+        expect(message).not.toContain('no code change is needed');
+        expect(message).toContain('circuit-breaker = "<id>"');
+        expect(message).toContain('actor-ts.circuit-breaker.<id>');
+        expect(message).toContain('withCircuitBreaker(id)');
+      } finally {
+        await terminate();
+      }
+    },
+  );
 
   test('the reconnect and buffer spellings keep the default note: their code did not move', async () => {
     const { broker, terminate } = await startProbe(`${ROOT} { outboundBuffer = 7 }`);
@@ -488,15 +512,18 @@ describe('the shared leaves under a broker root', () => {
     }
   });
 
-  test.each([...RETIRED_COMMON_SPELLINGS, RETIRED_CIRCUIT_BREAKER_SPELLINGS[0]!])('$current starts the actor and reaches its options', async (spelling) => {
-    const { broker, terminate } = await startProbe(`${ROOT} { ${spelling.currentBlock} }`);
-    try {
-      expect(broker.preStartFailure).toBeNull();
-      expectExactOptions<unknown>(broker.resolved()[spelling.field], spelling.resolved);
-    } finally {
-      await terminate();
-    }
-  });
+  test.each([...RETIRED_COMMON_SPELLINGS, RETIRED_CIRCUIT_BREAKER_SPELLINGS[0]!])(
+    '$current starts the actor and reaches its options',
+    async (spelling) => {
+      const { broker, terminate } = await startProbe(`${ROOT} { ${spelling.currentBlock} }`);
+      try {
+        expect(broker.preStartFailure).toBeNull();
+        expectExactOptions<unknown>(broker.resolved()[spelling.field], spelling.resolved);
+      } finally {
+        await terminate();
+      }
+    },
+  );
 
   test('the full kebab block starts the actor with every field resolved', async () => {
     const { broker, terminate } = await startProbe(FULL_COMMON_BLOCK);
@@ -524,19 +551,25 @@ class ContractProbe extends ProbeBroker {
   constructor(
     private readonly read: (config: Config) => Partial<ProbeOptions>,
     private readonly retired: RetiredLeaves = {},
-  ) { super(); }
+  ) {
+    super();
+  }
 
-  protected override readOptionsFromConfig(config: Config): Partial<ProbeOptions> { return this.read(config); }
-  protected override retiredLeaves(): RetiredLeaves { return this.retired; }
+  protected override readOptionsFromConfig(config: Config): Partial<ProbeOptions> {
+    return this.read(config);
+  }
+  protected override retiredLeaves(): RetiredLeaves {
+    return this.retired;
+  }
 }
 
 /** The hook as it is meant to be written: full paths under `configKey()`. */
 const readTagAtFullPath = (config: Config): Partial<ProbeOptions> =>
-  (config.hasPath(`${ROOT}.tag`) ? { tag: config.getString(`${ROOT}.tag`) } : {});
+  config.hasPath(`${ROOT}.tag`) ? { tag: config.getString(`${ROOT}.tag`) } : {};
 
 /** The hook as the old contract had it: a name relative to the block. */
 const readTagRelative = (config: Config): Partial<ProbeOptions> =>
-  (config.hasPath('tag') ? { tag: config.getString('tag') } : {});
+  config.hasPath('tag') ? { tag: config.getString('tag') } : {};
 
 describe('readOptionsFromConfig is handed the system config', () => {
   test('a full path under configKey() reaches the resolved options', async () => {
@@ -575,7 +608,7 @@ describe('readOptionsFromConfig is handed the system config', () => {
   });
 
   test.each([
-    ['another broker\'s block', 'actor-ts.io.broker.kafka.brokers'],
+    ["another broker's block", 'actor-ts.io.broker.kafka.brokers'],
     ['a root that only shares the prefix', `${ROOT}-two.tag`],
     ['the parent of configKey()', 'actor-ts.io.broker'],
   ])('a path outside configKey() is refused: %s', async (_name, path) => {
@@ -598,10 +631,14 @@ describe('readOptionsFromConfig is handed the system config', () => {
 
   test('the view is still a Config, and getConfig(configKey()) hands out the block', async () => {
     let wasConfig = false;
-    const { broker, terminate } = await startProbe(`${ROOT} { tag = "via-block" }`, () => new ContractProbe((config) => {
-      wasConfig = config instanceof Config;
-      return { tag: config.getConfig(ROOT).getString('tag') };
-    }));
+    const { broker, terminate } = await startProbe(
+      `${ROOT} { tag = "via-block" }`,
+      () =>
+        new ContractProbe((config) => {
+          wasConfig = config instanceof Config;
+          return { tag: config.getConfig(ROOT).getString('tag') };
+        }),
+    );
     try {
       expect(broker.preStartFailure).toBeNull();
       expect(wasConfig).toBe(true);
@@ -612,9 +649,13 @@ describe('readOptionsFromConfig is handed the system config', () => {
   });
 
   test('the hook is not called when the block is absent', async () => {
-    const { broker, terminate } = await startProbe('actor-ts.io.broker.kafka { brokers = ["k:9092"] }', () => new ContractProbe(() => {
-      throw new Error('called without a block');
-    }));
+    const { broker, terminate } = await startProbe(
+      'actor-ts.io.broker.kafka { brokers = ["k:9092"] }',
+      () =>
+        new ContractProbe(() => {
+          throw new Error('called without a block');
+        }),
+    );
     try {
       expect(broker.preStartFailure).toBeNull();
     } finally {
@@ -623,7 +664,7 @@ describe('readOptionsFromConfig is handed the system config', () => {
   });
 });
 
-describe('retiredLeaves() refuses a subclass\'s own retired spellings', () => {
+describe("retiredLeaves() refuses a subclass's own retired spellings", () => {
   test('a retired spelling fails preStart, naming both full paths', async () => {
     const { broker, terminate } = await startProbe(
       `${ROOT} { tagName = "old" }`,
@@ -631,8 +672,7 @@ describe('retiredLeaves() refuses a subclass\'s own retired spellings', () => {
     );
     try {
       expect(broker.preStartFailure).toBeInstanceOf(ConfigError);
-      expect((broker.preStartFailure as ConfigError).message)
-        .toContain(`${ROOT}.tagName has been renamed to ${ROOT}.tag`);
+      expect((broker.preStartFailure as ConfigError).message).toContain(`${ROOT}.tagName has been renamed to ${ROOT}.tag`);
     } finally {
       await terminate();
     }
@@ -658,8 +698,9 @@ describe('retiredLeaves() refuses a subclass\'s own retired spellings', () => {
     );
     try {
       expect(broker.preStartFailure).toBeInstanceOf(ConfigError);
-      expect((broker.preStartFailure as ConfigError).message)
-        .toContain(`${ROOT}.framing.maxLineLen has been renamed to ${ROOT}.framing.max-line-bytes`);
+      expect((broker.preStartFailure as ConfigError).message).toContain(
+        `${ROOT}.framing.maxLineLen has been renamed to ${ROOT}.framing.max-line-bytes`,
+      );
     } finally {
       await terminate();
     }
@@ -710,10 +751,7 @@ class Sink extends Actor<unknown> {
  * read the way the actor reads it — through `configKey()`, the retired tables
  * and the system-config view — with no driver installed and nothing dialled.
  */
-async function startBroker(
-  hocon: string,
-  create: (target: ActorRef<never>) => Actor<never>,
-): Promise<BrokerStart> {
+async function startBroker(hocon: string, create: (target: ActorRef<never>) => Actor<never>): Promise<BrokerStart> {
   const system = createTestActorSystem({ name: 'broker-blocks', config: Config.parseString(hocon) });
   try {
     const target = system.spawnAnonymous(() => new Sink()) as unknown as ActorRef<never>;
@@ -725,9 +763,13 @@ async function startBroker(
       const startable = actor as unknown as StartableBroker;
       const preStart = startable.preStart.bind(actor);
       startable.preStart = async (): Promise<void> => {
-        try { await preStart(); }
-        catch (e) { failure = e; }
-        finally { settled = true; }
+        try {
+          await preStart();
+        } catch (e) {
+          failure = e;
+        } finally {
+          settled = true;
+        }
       };
       startable.connectImplementation = async (): Promise<void> => {};
       startable.disconnectImplementation = async (): Promise<void> => {};
@@ -841,35 +883,43 @@ const BLOCKS: ReadonlyArray<BlockUnderTest> = [
     required: 'imap { host = "imap.local" }',
     ownTable: true,
     spellings: [
-      ...([
-        ['onProcessed', 'on-processed', '"mark-seen"', { onProcessed: 'mark-seen' }],
-        ['moveToMailbox', 'move-to-mailbox', '"Archive"', { moveToMailbox: 'Archive' }],
-        ['disableIdle', 'disable-idle', 'true', { disableIdle: true }],
-        ['maxIdleTimeMs', 'max-idle-time', '5m', { maxIdleTimeMs: 300_000 }],
-        ['pollIntervalMs', 'poll-interval', '45s', { pollIntervalMs: 45_000 }],
-        // The cap on one message: `25M` is a size, 26 214 400 bytes.
-        ['maxMessageBytes', 'max-message-bytes', '25M', { maxMessageBytes: 26_214_400 }],
-        ['acknowledgmentTimeoutMs', 'acknowledgment-timeout', '30s', { acknowledgmentTimeoutMs: 30_000 }],
-      ] as const).map(([retired, current, value, fields]): BlockSpelling => ({
-        retired: `imap.${retired}`,
-        current: `imap.${current}`,
-        retiredHocon: `imap { ${retired} = ${value} }`,
-        currentHocon: `imap { ${current} = ${value} }`,
-        field: 'imap',
-        resolved: { host: 'imap.local', ...fields },
-      })),
-      ...([
-        // The cap on pooled SMTP connections.
-        ['maxConnections', 'max-connections', 3, { maxConnections: 3 }],
-        ['maxMessages', 'max-messages', 50, { maxMessages: 50 }],
-      ] as const).map(([retired, current, value, fields]): BlockSpelling => ({
-        retired: `smtp.${retired}`,
-        current: `smtp.${current}`,
-        retiredHocon: `smtp { host = "smtp.local", from = "alerts@example.test", ${retired} = ${value} }`,
-        currentHocon: `smtp { host = "smtp.local", from = "alerts@example.test", ${current} = ${value} }`,
-        field: 'smtp',
-        resolved: { host: 'smtp.local', from: 'alerts@example.test', ...fields },
-      })),
+      ...(
+        [
+          ['onProcessed', 'on-processed', '"mark-seen"', { onProcessed: 'mark-seen' }],
+          ['moveToMailbox', 'move-to-mailbox', '"Archive"', { moveToMailbox: 'Archive' }],
+          ['disableIdle', 'disable-idle', 'true', { disableIdle: true }],
+          ['maxIdleTimeMs', 'max-idle-time', '5m', { maxIdleTimeMs: 300_000 }],
+          ['pollIntervalMs', 'poll-interval', '45s', { pollIntervalMs: 45_000 }],
+          // The cap on one message: `25M` is a size, 26 214 400 bytes.
+          ['maxMessageBytes', 'max-message-bytes', '25M', { maxMessageBytes: 26_214_400 }],
+          ['acknowledgmentTimeoutMs', 'acknowledgment-timeout', '30s', { acknowledgmentTimeoutMs: 30_000 }],
+        ] as const
+      ).map(
+        ([retired, current, value, fields]): BlockSpelling => ({
+          retired: `imap.${retired}`,
+          current: `imap.${current}`,
+          retiredHocon: `imap { ${retired} = ${value} }`,
+          currentHocon: `imap { ${current} = ${value} }`,
+          field: 'imap',
+          resolved: { host: 'imap.local', ...fields },
+        }),
+      ),
+      ...(
+        [
+          // The cap on pooled SMTP connections.
+          ['maxConnections', 'max-connections', 3, { maxConnections: 3 }],
+          ['maxMessages', 'max-messages', 50, { maxMessages: 50 }],
+        ] as const
+      ).map(
+        ([retired, current, value, fields]): BlockSpelling => ({
+          retired: `smtp.${retired}`,
+          current: `smtp.${current}`,
+          retiredHocon: `smtp { host = "smtp.local", from = "alerts@example.test", ${retired} = ${value} }`,
+          currentHocon: `smtp { host = "smtp.local", from = "alerts@example.test", ${current} = ${value} }`,
+          field: 'smtp',
+          resolved: { host: 'smtp.local', from: 'alerts@example.test', ...fields },
+        }),
+      ),
     ],
   },
   {
@@ -980,19 +1030,23 @@ const BLOCKS: ReadonlyArray<BlockUnderTest> = [
         field: 'clientId',
         resolved: 'orders-service',
       },
-      ...([
-        ['groupId', 'group-id', '"orders"', { groupId: 'orders' }],
-        ['fromBeginning', 'from-beginning', 'true', { fromBeginning: true }],
-        ['commitMode', 'commit-mode', '"manual"', { commitMode: 'manual' }],
-        ['commitTimeoutMs', 'commit-timeout', '5s', { commitTimeoutMs: 5_000 }],
-      ] as const).map(([retired, current, value, fields]): BlockSpelling => ({
-        retired: `consumer.${retired}`,
-        current: `consumer.${current}`,
-        retiredHocon: `consumer { ${retired} = ${value} }`,
-        currentHocon: `consumer { ${current} = ${value} }`,
-        field: 'consumer',
-        resolved: fields,
-      })),
+      ...(
+        [
+          ['groupId', 'group-id', '"orders"', { groupId: 'orders' }],
+          ['fromBeginning', 'from-beginning', 'true', { fromBeginning: true }],
+          ['commitMode', 'commit-mode', '"manual"', { commitMode: 'manual' }],
+          ['commitTimeoutMs', 'commit-timeout', '5s', { commitTimeoutMs: 5_000 }],
+        ] as const
+      ).map(
+        ([retired, current, value, fields]): BlockSpelling => ({
+          retired: `consumer.${retired}`,
+          current: `consumer.${current}`,
+          retiredHocon: `consumer { ${retired} = ${value} }`,
+          currentHocon: `consumer { ${current} = ${value} }`,
+          field: 'consumer',
+          resolved: fields,
+        }),
+      ),
     ],
   },
   {
@@ -1251,15 +1305,22 @@ const BLOCKS: ReadonlyArray<BlockUnderTest> = [
 ];
 
 /** Every (block, spelling) pair, flattened for `test.each`. */
-const BLOCK_SPELLINGS = BLOCKS.flatMap((block) => block.spellings.map((spelling) => ({
-  ...spelling, block, label: `${block.name}: ${spelling.retired}`,
-})));
+const BLOCK_SPELLINGS = BLOCKS.flatMap((block) =>
+  block.spellings.map((spelling) => ({
+    ...spelling,
+    block,
+    label: `${block.name}: ${spelling.retired}`,
+  })),
+);
 
 describe('each broker block refuses its retired spellings and reads their replacements', () => {
-  test.each(BLOCKS.map((block) => [block.name, block] as const))('%s — configKey() is its ConfigKeys group\'s root', (_name, block) => {
-    const actor = block.create(null as unknown as ActorRef<never>) as unknown as { configKey(): string };
-    expect(actor.configKey()).toBe(block.root);
-  });
+  test.each(BLOCKS.map((block) => [block.name, block] as const))(
+    "%s — configKey() is its ConfigKeys group's root",
+    (_name, block) => {
+      const actor = block.create(null as unknown as ActorRef<never>) as unknown as { configKey(): string };
+      expect(actor.configKey()).toBe(block.root);
+    },
+  );
 
   test.each(BLOCKS.filter((block) => block.ownTable).map((block) => [block.name, block] as const))(
     '%s — the retired table names exactly the spellings listed here',
@@ -1281,8 +1342,9 @@ describe('each broker block refuses its retired spellings and reads their replac
     const { root, required, create } = spelling.block;
     const started = await startBroker(`${root} {\n${required}\n${spelling.retiredHocon}\n}`, create);
     expect(started.failure).toBeInstanceOf(ConfigError);
-    expect((started.failure as ConfigError).message)
-      .toContain(`${root}.${spelling.retired} has been renamed to ${root}.${spelling.current}`);
+    expect((started.failure as ConfigError).message).toContain(
+      `${root}.${spelling.retired} has been renamed to ${root}.${spelling.current}`,
+    );
   });
 
   test.each(BLOCK_SPELLINGS)('$label — its replacement starts the actor and reaches its options', async (spelling) => {
@@ -1387,8 +1449,9 @@ describe('readEmailBridgeOptionsFromConfig', () => {
 
   test('the retired on-processed value is refused by its full kebab path', () => {
     const config = Config.parseString(`${root}.imap.on-processed = "markSeen"`);
-    expect(() => readEmailBridgeOptionsFromConfig(config))
-      .toThrow(`${root}.imap.on-processed = "markSeen" has been renamed to "mark-seen"`);
+    expect(() => readEmailBridgeOptionsFromConfig(config)).toThrow(
+      `${root}.imap.on-processed = "markSeen" has been renamed to "mark-seen"`,
+    );
   });
 });
 
@@ -1451,9 +1514,13 @@ async function startGrpcServer(hocon: string): Promise<BrokerStart> {
       const startable = actor as unknown as StartableGrpcServer;
       const preStart = startable.preStart.bind(actor);
       startable.preStart = async (): Promise<void> => {
-        try { await preStart(); }
-        catch (e) { failure = e; }
-        finally { settled = true; }
+        try {
+          await preStart();
+        } catch (e) {
+          failure = e;
+        } finally {
+          settled = true;
+        }
       };
       startable.bindServer = async (): Promise<void> => {};
       server = startable;
@@ -1508,8 +1575,9 @@ describe('the gRPC server block', () => {
   test.each([...GRPC_SERVER_SPELLINGS])('$retired fails preStart in resolveOptions, naming both full paths', async (spelling) => {
     const started = await startGrpcServer(`${root} {\n${GRPC_SERVER_REQUIRED}\n${spelling.retiredHocon}\n}`);
     expect(started.failure).toBeInstanceOf(ConfigError);
-    expect((started.failure as ConfigError).message)
-      .toContain(`${root}.${spelling.retired} has been renamed to ${root}.${spelling.current}`);
+    expect((started.failure as ConfigError).message).toContain(
+      `${root}.${spelling.retired} has been renamed to ${root}.${spelling.current}`,
+    );
   });
 
   test.each([...GRPC_SERVER_SPELLINGS])('$current starts the server and reaches its options', async (spelling) => {
@@ -1641,8 +1709,9 @@ describe('readJetStreamOptionsFromConfig', () => {
 
   test('a retired deliver-policy kind is refused by its full kebab path', () => {
     const config = Config.parseString(`${root}.consumer.deliver-policy { kind = "byStartSeq", start-seq = 1 }`);
-    expect(() => readJetStreamOptionsFromConfig(config))
-      .toThrow(`${root}.consumer.deliver-policy.kind = 'byStartSeq' has been renamed to 'by-start-sequence'`);
+    expect(() => readJetStreamOptionsFromConfig(config)).toThrow(
+      `${root}.consumer.deliver-policy.kind = 'byStartSeq' has been renamed to 'by-start-sequence'`,
+    );
   });
 
   test('the deliver-policy by-start-time arm reads into its kind', () => {
@@ -1681,7 +1750,7 @@ describe('readJetStreamOptionsFromConfig', () => {
   test('a start-seq past the exact range of a number fails preStart, naming the field', async () => {
     const started = await startBroker(
       `${root} {\nservers = ["nats://h:4222"]\nstream { name = "S", subjects = ["s.>"] }\n`
-      + 'consumer { durable = "d", deliver-policy { kind = "by-start-sequence", start-seq = 18446744073709551616 } }\n}',
+        + 'consumer { durable = "d", deliver-policy { kind = "by-start-sequence", start-seq = 18446744073709551616 } }\n}',
       () => new JetStreamActor() as unknown as Actor<never>,
     );
     expect(started.failure).toBeInstanceOf(OptionsError);
@@ -1693,7 +1762,7 @@ describe('readJetStreamOptionsFromConfig', () => {
   test('a start-time past 9999-12-31T23:59:59.999Z fails preStart, naming the field', async () => {
     const started = await startBroker(
       `${root} {\nservers = ["nats://h:4222"]\nstream { name = "S", subjects = ["s.>"] }\n`
-      + 'consumer { durable = "d", deliver-policy { kind = "by-start-time", start-time = 253402300800000 } }\n}',
+        + 'consumer { durable = "d", deliver-policy { kind = "by-start-time", start-time = 253402300800000 } }\n}',
       () => new JetStreamActor() as unknown as Actor<never>,
     );
     expect(started.failure).toBeInstanceOf(OptionsError);
@@ -2077,9 +2146,13 @@ const FRAMING_CAPS = [
 ] as const;
 
 /** Every (TCP block, cap) pair, flattened for `test.each`. */
-const FRAMING_CAP_CASES = TCP_BLOCKS.flatMap((block) => FRAMING_CAPS.map((cap) => ({
-  ...cap, block, label: `${block.name}: framing.${cap.retired}`,
-})));
+const FRAMING_CAP_CASES = TCP_BLOCKS.flatMap((block) =>
+  FRAMING_CAPS.map((cap) => ({
+    ...cap,
+    block,
+    label: `${block.name}: framing.${cap.retired}`,
+  })),
+);
 
 /*
  * The framing block is the one both TCP actors carry, and its retired caps are
@@ -2131,9 +2204,13 @@ const MISSPELT_FRAMING_CAPS = [
 ] as const;
 
 /** Every (TCP block, misspelt cap) pair, flattened for `test.each`. */
-const MISSPELT_FRAMING_CAP_CASES = TCP_BLOCKS.flatMap((block) => MISSPELT_FRAMING_CAPS.map((cap) => ({
-  ...cap, block, label: `${block.name}: framing.${cap.leaf}`,
-})));
+const MISSPELT_FRAMING_CAP_CASES = TCP_BLOCKS.flatMap((block) =>
+  MISSPELT_FRAMING_CAPS.map((cap) => ({
+    ...cap,
+    block,
+    label: `${block.name}: framing.${cap.leaf}`,
+  })),
+);
 
 /** The leaves a framing block takes, as the refusal of any other one lists them. */
 const FRAMING_LEAVES_LISTED = 'the block takes kind, delimiter, max-line-bytes, max-frame-bytes';
@@ -2149,10 +2226,7 @@ const FRAMING_LEAVES_LISTED = 'the block takes kind, delimiter, max-line-bytes, 
 describe('a TCP framing block refuses a leaf it does not have, under both roots', () => {
   test.each(MISSPELT_FRAMING_CAP_CASES)('$label fails preStart, naming the leaf and the four there are', async (cap) => {
     const { root, required, create } = cap.block;
-    const started = await startBroker(
-      `${root} {\n${required}\nframing { kind = "${cap.kind}", ${cap.leaf} = 64 }\n}`,
-      create,
-    );
+    const started = await startBroker(`${root} {\n${required}\nframing { kind = "${cap.kind}", ${cap.leaf} = 64 }\n}`, create);
     expect(started.failure).toBeInstanceOf(ConfigError);
     const message = (started.failure as ConfigError).message;
     expect(message).toContain(`${root}.framing.${cap.leaf} is not a framing leaf`);
@@ -2165,10 +2239,7 @@ describe('a TCP framing block refuses a leaf it does not have, under both roots'
     // length-prefixed cap misspelt under `lines` is refused as well.
     const { root, required, create } = cap.block;
     const otherKind = cap.kind === 'lines' ? 'length-prefixed' : 'lines';
-    const started = await startBroker(
-      `${root} {\n${required}\nframing { kind = "${otherKind}", ${cap.leaf} = 64 }\n}`,
-      create,
-    );
+    const started = await startBroker(`${root} {\n${required}\nframing { kind = "${otherKind}", ${cap.leaf} = 64 }\n}`, create);
     expect(started.failure).toBeInstanceOf(ConfigError);
     expect((started.failure as ConfigError).message).toContain(`${root}.framing.${cap.leaf}`);
   });
@@ -2198,7 +2269,7 @@ describe('a TCP framing block refuses a leaf it does not have, under both roots'
   test.each(TCP_BLOCKS)('$name: the four leaves together still start the actor', async (block) => {
     const started = await startBroker(
       `${block.root} {\n${block.required}\n`
-      + 'framing { kind = "lines", delimiter = "|", max-line-bytes = 64, max-frame-bytes = 128 }\n}',
+        + 'framing { kind = "lines", delimiter = "|", max-line-bytes = 64, max-frame-bytes = 128 }\n}',
       block.create,
     );
     expect(started.failure).toBeNull();
@@ -2212,9 +2283,15 @@ describe('a TCP framing block refuses a leaf it does not have, under both roots'
  * options validator refuses it, the same rule a framing built in code meets.
  */
 describe('a TCP framing kind that does not exist is refused at start, under both roots', () => {
-  test.each(TCP_BLOCKS.flatMap((block) => ['line', 'length_prefixed', 'lengthPrefixed'].map((kind) => ({
-    block, kind, label: `${block.name}: kind = "${kind}"`,
-  }))))('$label fails preStart with an OptionsError naming framing.kind', async ({ block, kind }) => {
+  test.each(
+    TCP_BLOCKS.flatMap((block) =>
+      ['line', 'length_prefixed', 'lengthPrefixed'].map((kind) => ({
+        block,
+        kind,
+        label: `${block.name}: kind = "${kind}"`,
+      })),
+    ),
+  )('$label fails preStart with an OptionsError naming framing.kind', async ({ block, kind }) => {
     const started = await startBroker(
       `${block.root} {\n${block.required}\nframing { kind = "${kind}", max-line-bytes = 64 }\n}`,
       block.create,
@@ -2249,9 +2326,15 @@ describe('a framing object carrying a retired cap field is refused at start, by 
     },
   ] as const;
 
-  test.each(ACTORS.flatMap((actor) => RETIRED_FIELDS.map((retired) => ({
-    ...retired, actor, label: `${actor.name}: ${retired.json}`,
-  }))))('$label fails preStart, naming the field and its replacement', async ({ json, field, current, actor }) => {
+  test.each(
+    ACTORS.flatMap((actor) =>
+      RETIRED_FIELDS.map((retired) => ({
+        ...retired,
+        actor,
+        label: `${actor.name}: ${retired.json}`,
+      })),
+    ),
+  )('$label fails preStart, naming the field and its replacement', async ({ json, field, current, actor }) => {
     const framing = JSON.parse(json) as TcpFraming;
     const started = await startBroker('', (target) => actor.create(target, framing));
     expect(started.failure).toBeInstanceOf(OptionsError);

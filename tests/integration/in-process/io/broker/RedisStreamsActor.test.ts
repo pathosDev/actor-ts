@@ -24,11 +24,7 @@ import type { ActorSystem } from '../../../../../src/ActorSystem.js';
 import { createTestActorSystem } from '../../../../util/TestActorSystem.js';
 import { LogLevel, type Logger } from '../../../../../src/Logger.js';
 import type { LogContextData } from '../../../../../src/LogContext.js';
-import {
-  BrokerConnected,
-  BrokerDisconnected,
-  BrokerReconnectAttempt,
-} from '../../../../../src/io/broker/BrokerEvents.js';
+import { BrokerConnected, BrokerDisconnected, BrokerReconnectAttempt } from '../../../../../src/io/broker/BrokerEvents.js';
 import {
   RedisStreamsActor,
   type IoredisClientEvent,
@@ -109,7 +105,10 @@ class FakePendingEntries {
     for (const id of ids) {
       this.acknowledged.push(`${stream} ${id}`);
       const index = this.entries.findIndex((entry) => entry.stream === stream && entry.id === id);
-      if (index >= 0) { this.entries.splice(index, 1); removed++; }
+      if (index >= 0) {
+        this.entries.splice(index, 1);
+        removed++;
+      }
     }
     return removed;
   }
@@ -132,7 +131,9 @@ class FakePendingEntries {
       entry.lastDeliveredAtMs = this.clock();
       entry.deliveries++;
       const flat: string[] = [];
-      for (const [name, value] of Object.entries(entry.fields ?? {})) { flat.push(name, value); }
+      for (const [name, value] of Object.entries(entry.fields ?? {})) {
+        flat.push(name, value);
+      }
       claimed.push([entry.id, entry.fields === null ? null : flat]);
     }
     const cursor = next?.id ?? '0-0';
@@ -261,13 +262,17 @@ class FakeRedisClient implements IoredisClientLike {
   /** Hand the next `xreadgroup()` one entry to deliver. */
   queueEntry(stream: string, id: string, fields: Record<string, string>): void {
     const flat: string[] = [];
-    for (const [name, value] of Object.entries(fields)) { flat.push(name, value); }
+    for (const [name, value] of Object.entries(fields)) {
+      flat.push(name, value);
+    }
     this.pendingReply = [[stream, [[id, flat]]]];
   }
 
   /** Fire a driver lifecycle signal, the way ioredis would. */
   emit(event: IoredisClientEvent, error?: Error): void {
-    for (const listener of this.listeners.get(event) ?? []) { listener(error); }
+    for (const listener of this.listeners.get(event) ?? []) {
+      listener(error);
+    }
   }
 
   /** Streams this client was asked to `XGROUP CREATE … MKSTREAM`. */
@@ -298,7 +303,9 @@ class FakeRedisStreamsActor extends RedisStreamsActor {
     return client;
   }
 
-  publicConnectionState(): string { return this.connectionState; }
+  publicConnectionState(): string {
+    return this.connectionState;
+  }
 
   /**
    * The consumer client of generation `n` (0-based).  Each connect opens the
@@ -318,10 +325,16 @@ class CapturingLogger implements Logger {
   readonly level = LogLevel.Warn;
   debug(): void {}
   info(): void {}
-  warn(message: string): void { this.warnings.push(message); }
+  warn(message: string): void {
+    this.warnings.push(message);
+  }
   error(): void {}
-  withSource(_source: string): Logger { return this; }
-  withFields(_fields: LogContextData): Logger { return this; }
+  withSource(_source: string): Logger {
+    return this;
+  }
+  withFields(_fields: LogContextData): Logger {
+    return this;
+  }
 
   /** WARN records naming the consumer loop — the ones #742 is about. */
   get loopWarnings(): string[] {
@@ -333,15 +346,22 @@ class CapturingLogger implements Logger {
 
 class CapturingTarget extends Actor<RedisStreamEntry> {
   readonly received: RedisStreamEntry[] = [];
-  override onReceive(entry: RedisStreamEntry): void { this.received.push(entry); }
+  override onReceive(entry: RedisStreamEntry): void {
+    this.received.push(entry);
+  }
 }
 
 /** Counts one event class as it reaches the event stream. */
 function countEvents(system: ActorSystem, eventClass: abstract new (...args: never[]) => object): () => number {
   let count = 0;
-  const subscriber = system.spawnAnonymous(() => new (class extends Actor<unknown> {
-    override onReceive(_: unknown): void { count++; }
-  })());
+  const subscriber = system.spawnAnonymous(
+    () =>
+      new (class extends Actor<unknown> {
+        override onReceive(_: unknown): void {
+          count++;
+        }
+      })(),
+  );
   system.eventStream.subscribe(subscriber, eventClass as never);
   return () => count;
 }
@@ -374,13 +394,13 @@ async function bootActor(
   beforeStart: (actor: FakeRedisStreamsActor) => void = () => {},
 ): Promise<Booted> {
   const target = new CapturingTarget();
-  const targetRef = system.spawnAnonymous(
-    () => target as unknown as Actor<RedisStreamEntry>,
-  ) as ActorRef<RedisStreamEntry>;
+  const targetRef = system.spawnAnonymous(() => target as unknown as Actor<RedisStreamEntry>) as ActorRef<RedisStreamEntry>;
   options.withTarget(targetRef);
 
   let resolveActor!: (actor: FakeRedisStreamsActor) => void;
-  const ready = new Promise<FakeRedisStreamsActor>((resolve) => { resolveActor = resolve; });
+  const ready = new Promise<FakeRedisStreamsActor>((resolve) => {
+    resolveActor = resolve;
+  });
   const ref = system.spawnAnonymous(() => {
     const actor = new FakeRedisStreamsActor(options);
     beforeStart(actor);
@@ -389,17 +409,18 @@ async function bootActor(
   });
   const actor = await ready;
   await awaitCondition(() => actor.firstConnectSettled, {
-    timeoutMs: 4_000, label: "the actor's first connect attempt settled",
+    timeoutMs: 4_000,
+    label: "the actor's first connect attempt settled",
   });
   return { ref: ref as ActorRef<RedisStreamsCommand>, actor, target };
 }
 
 /** Wait for a second generation of clients — i.e. the reconnect landed. */
 async function awaitReconnect(actor: FakeRedisStreamsActor, generation: number): Promise<void> {
-  await awaitCondition(
-    () => actor.clients.length >= (generation + 1) * 2 && actor.publicConnectionState() === 'connected',
-    { timeoutMs: 4_000, label: `generation ${generation} connected` },
-  );
+  await awaitCondition(() => actor.clients.length >= (generation + 1) * 2 && actor.publicConnectionState() === 'connected', {
+    timeoutMs: 4_000,
+    label: `generation ${generation} connected`,
+  });
 }
 
 /* ====================================================================== */
@@ -414,12 +435,13 @@ describe('RedisStreamsActor — driver failure signals (#742)', () => {
       const reconnectAttempts = countEvents(system, BrokerReconnectAttempt);
       const { actor } = await bootActor(system, consumerOptions());
       expect(actor.publicConnectionState()).toBe('connected');
-      expect(actor.clients).toHaveLength(2);  // producer + consumer
+      expect(actor.clients).toHaveLength(2); // producer + consumer
 
       actor.consumerClient(0).emit('error', new Error('ECONNRESET'));
 
       await awaitCondition(() => disconnected() >= 1, {
-        timeoutMs: 4_000, label: 'BrokerDisconnected reached its subscriber',
+        timeoutMs: 4_000,
+        label: 'BrokerDisconnected reached its subscriber',
       });
       await awaitReconnect(actor, 1);
       // The surplus a per-emit escalation would produce needs a window to
@@ -436,7 +458,7 @@ describe('RedisStreamsActor — driver failure signals (#742)', () => {
     }
   });
 
-  test("a straggling emit from the dead client does not abort the reconnect", async () => {
+  test('a straggling emit from the dead client does not abort the reconnect', async () => {
     const system = createTestActorSystem({ name: 'redis-stale-emit' });
     try {
       const disconnected = countEvents(system, BrokerDisconnected);
@@ -470,7 +492,8 @@ describe('RedisStreamsActor — driver failure signals (#742)', () => {
 
       ref.stop();
       await awaitCondition(() => actor.clients[1]!.quitCalls === 1, {
-        timeoutMs: 4_000, label: 'the consumer client was quit on stop',
+        timeoutMs: 4_000,
+        label: 'the consumer client was quit on stop',
       });
       // Wiring `end`/`close` into `handleConnectionLost` created a new way for
       // an ordinary shutdown to be announced as an outage, since `quit()` is
@@ -499,7 +522,8 @@ describe('RedisStreamsActor — consumer-loop failure classification (#742)', ()
       failing.readFailure = new Error('Connection is closed.');
 
       await awaitCondition(() => disconnected() >= 1, {
-        timeoutMs: 4_000, label: 'the loop failure published BrokerDisconnected',
+        timeoutMs: 4_000,
+        label: 'the loop failure published BrokerDisconnected',
       });
       await awaitReconnect(actor, 1);
       expect(reconnectAttempts()).toBe(1);
@@ -526,9 +550,7 @@ describe('RedisStreamsActor — consumer-loop failure classification (#742)', ()
 
       // NOGROUP is the shape a Redis restart that lost the dataset produces:
       // the connection is fine, but only a reconnect re-runs the bootstrap.
-      actor.consumerClient(0).readFailure = new Error(
-        "NOGROUP No such key 'orders' or consumer group 'workers'",
-      );
+      actor.consumerClient(0).readFailure = new Error("NOGROUP No such key 'orders' or consumer group 'workers'");
       await awaitReconnect(actor, 1);
 
       const revived = actor.consumerClient(1);
@@ -537,7 +559,8 @@ describe('RedisStreamsActor — consumer-loop failure classification (#742)', ()
 
       revived.queueEntry(CONSUMED_STREAM, '7-0', { sku: 'book-1' });
       await awaitCondition(() => target.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the revived loop delivered an entry',
+        timeoutMs: 4_000,
+        label: 'the revived loop delivered an entry',
       });
       expect(target.received[0]!.fields).toEqual({ sku: 'book-1' });
     } finally {
@@ -548,7 +571,9 @@ describe('RedisStreamsActor — consumer-loop failure classification (#742)', ()
   test('a command-level rejection retries on the same connection and warns once', async () => {
     const logger = new CapturingLogger();
     const system = createTestActorSystem({
-      name: 'redis-command-error', logger, logLevel: LogLevel.Warn,
+      name: 'redis-command-error',
+      logger,
+      logLevel: LogLevel.Warn,
     });
     try {
       const disconnected = countEvents(system, BrokerDisconnected);
@@ -561,7 +586,8 @@ describe('RedisStreamsActor — consumer-loop failure classification (#742)', ()
       // Three retries at REDIS_STREAMS_COMMAND_RETRY_DELAY_MS apart — enough
       // that a per-iteration warn would be plainly visible.
       await awaitCondition(() => client.readCalls >= readsAtFailure + 3, {
-        timeoutMs: 4_000, label: 'the loop retried the failing command three times',
+        timeoutMs: 4_000,
+        label: 'the loop retried the failing command three times',
       });
       // The claim is that the extra warns are absent, so nothing counts up to
       // poll for; see SETTLE_MS.
@@ -582,7 +608,9 @@ describe('RedisStreamsActor — consumer-loop failure classification (#742)', ()
   test('a failure whose message changed is logged immediately', async () => {
     const logger = new CapturingLogger();
     const system = createTestActorSystem({
-      name: 'redis-command-error-changed', logger, logLevel: LogLevel.Warn,
+      name: 'redis-command-error-changed',
+      logger,
+      logLevel: LogLevel.Warn,
     });
     try {
       const { actor } = await bootActor(system, consumerOptions());
@@ -590,19 +618,22 @@ describe('RedisStreamsActor — consumer-loop failure classification (#742)', ()
 
       client.readFailure = new Error('ERR first failure');
       await awaitCondition(() => logger.loopWarnings.length >= 1, {
-        timeoutMs: 4_000, label: 'the first command failure was logged',
+        timeoutMs: 4_000,
+        label: 'the first command failure was logged',
       });
       // Let two repeats be swallowed before the message changes, so the count
       // the second record carries is a number the test put there.
       const readsAtFirstWarning = client.readCalls;
       await awaitCondition(() => client.readCalls >= readsAtFirstWarning + 2, {
-        timeoutMs: 4_000, label: 'two identical failures were suppressed',
+        timeoutMs: 4_000,
+        label: 'two identical failures were suppressed',
       });
       expect(logger.loopWarnings).toHaveLength(1);
 
       client.readFailure = new Error('ERR second failure');
       await awaitCondition(() => logger.loopWarnings.length >= 2, {
-        timeoutMs: 4_000, label: 'the changed message was logged without waiting out the window',
+        timeoutMs: 4_000,
+        label: 'the changed message was logged without waiting out the window',
       });
 
       expect(logger.loopWarnings[0]).toContain('ERR first failure');
@@ -621,7 +652,7 @@ describe('RedisStreamsActor — connect can fail (#742)', () => {
     try {
       const connected = countEvents(system, BrokerConnected);
       const disconnected = countEvents(system, BrokerDisconnected);
-      let failuresLeft = 2;  // producer of the first attempt, then its retry
+      let failuresLeft = 2; // producer of the first attempt, then its retry
       const { actor } = await bootActor(system, consumerOptions(), (instance) => {
         instance.prepareClient = (client) => {
           if (failuresLeft > 0) {
@@ -641,7 +672,8 @@ describe('RedisStreamsActor — connect can fail (#742)', () => {
 
       // The base class's backoff is what recovers it.
       await awaitCondition(() => actor.publicConnectionState() === 'connected', {
-        timeoutMs: 4_000, label: 'the configured backoff reconnected',
+        timeoutMs: 4_000,
+        label: 'the configured backoff reconnected',
       });
       expect(connected()).toBe(1);
     } finally {
@@ -674,13 +706,12 @@ type VirtualBooted = Booted & { readonly system: ActorSystem; readonly scheduler
  * `ManualScheduler` decides exactly when each one fires, and the fake PEL
  * reads its idle times off the same clock.
  */
-async function bootVirtual(
-  name: string,
-  options: ReturnType<typeof RedisStreamsOptions.create>,
-): Promise<VirtualBooted> {
+async function bootVirtual(name: string, options: ReturnType<typeof RedisStreamsOptions.create>): Promise<VirtualBooted> {
   const scheduler = new ManualScheduler();
   const system = createTestActorSystem({ name, scheduler });
-  const booted = await bootActor(system, options, (actor) => { actor.pel.clock = () => scheduler.now(); });
+  const booted = await bootActor(system, options, (actor) => {
+    actor.pel.clock = () => scheduler.now();
+  });
   return { ...booted, system, scheduler };
 }
 
@@ -697,24 +728,27 @@ async function runReclaimPass(booted: VirtualBooted): Promise<void> {
   const callsBefore = client.autoClaimCalls.length;
   const pendingBefore = booted.scheduler.pendingCount;
   booted.scheduler.advance(RECLAIM_INTERVAL_MS);
-  await awaitCondition(
-    () => client.autoClaimCalls.length > callsBefore && booted.scheduler.pendingCount === pendingBefore,
-    { timeoutMs: 4_000, label: 'a reclaim pass ran and armed the next one' },
-  );
+  await awaitCondition(() => client.autoClaimCalls.length > callsBefore && booted.scheduler.pendingCount === pendingBefore, {
+    timeoutMs: 4_000,
+    label: 'a reclaim pass ran and armed the next one',
+  });
 }
 
 /** Every `DeadLetter` whose message is a Redis stream entry. */
 function collectDeadLetteredEntries(system: ActorSystem): RedisStreamEntry[] {
   const seen: RedisStreamEntry[] = [];
   system.eventStream.subscribe(
-    system.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
-      override onReceive(letter: DeadLetter): void {
-        const message = letter.message as Partial<RedisStreamEntry> | null;
-        if (typeof message === 'object' && message !== null && typeof message.stream === 'string') {
-          seen.push(message as RedisStreamEntry);
-        }
-      }
-    })()),
+    system.spawnAnonymous(
+      () =>
+        new (class extends Actor<DeadLetter> {
+          override onReceive(letter: DeadLetter): void {
+            const message = letter.message as Partial<RedisStreamEntry> | null;
+            if (typeof message === 'object' && message !== null && typeof message.stream === 'string') {
+              seen.push(message as RedisStreamEntry);
+            }
+          }
+        })(),
+    ),
     DeadLetter,
   );
   return seen;
@@ -727,7 +761,8 @@ describe('RedisStreamsActor — reclaim of pending entries (#462)', () => {
       const { actor, target, scheduler } = booted;
       actor.consumerClient(0).queueEntry(CONSUMED_STREAM, '1-0', { sku: 'a' });
       await awaitCondition(() => target.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the fresh entry was delivered',
+        timeoutMs: 4_000,
+        label: 'the fresh entry was delivered',
       });
       expect('deliveryAttempt' in target.received[0]!).toBe(false);
 
@@ -748,27 +783,36 @@ describe('RedisStreamsActor — reclaim of pending entries (#462)', () => {
       const { actor, target, ref } = booted;
       actor.consumerClient(0).queueEntry(CONSUMED_STREAM, '1-0', { sku: 'a' });
       await awaitCondition(() => target.received.length >= 1, {
-        timeoutMs: 4_000, label: 'the fresh entry was delivered',
+        timeoutMs: 4_000,
+        label: 'the fresh entry was delivered',
       });
       expect(target.received[0]).toEqual({ stream: CONSUMED_STREAM, id: '1-0', fields: { sku: 'a' }, deliveryAttempt: 1 });
 
       // Half the idle time: claimed by nobody.
       await runReclaimPass(booted);
-      expect(reclaimClient(actor).autoClaimCalls[0]).toEqual(
-        [CONSUMED_STREAM, 'workers', 'worker-1', String(RECLAIM_MIN_IDLE_MS), '0-0', 'COUNT', '100'],
-      );
+      expect(reclaimClient(actor).autoClaimCalls[0]).toEqual([
+        CONSUMED_STREAM,
+        'workers',
+        'worker-1',
+        String(RECLAIM_MIN_IDLE_MS),
+        '0-0',
+        'COUNT',
+        '100',
+      ]);
       expect(target.received).toHaveLength(1);
 
       // The full idle time: taken over and delivered again, with Redis's count.
       await runReclaimPass(booted);
       await awaitCondition(() => target.received.length >= 2, {
-        timeoutMs: 4_000, label: 'the reclaimed entry was delivered again',
+        timeoutMs: 4_000,
+        label: 'the reclaimed entry was delivered again',
       });
       expect(target.received[1]).toEqual({ stream: CONSUMED_STREAM, id: '1-0', fields: { sku: 'a' }, deliveryAttempt: 2 });
 
       ref.tell({ kind: 'acknowledgment', stream: CONSUMED_STREAM, id: '1-0' });
       await awaitCondition(() => actor.pel.entries.length === 0, {
-        timeoutMs: 4_000, label: 'the acknowledgment took the entry out of the pending list',
+        timeoutMs: 4_000,
+        label: 'the acknowledgment took the entry out of the pending list',
       });
       await runReclaimPass(booted);
       await runReclaimPass(booted);
@@ -784,17 +828,24 @@ describe('RedisStreamsActor — reclaim of pending entries (#462)', () => {
       const { actor, target } = booted;
       for (const id of ['1-0', '2-0', '3-0']) {
         actor.pel.add({
-          stream: CONSUMED_STREAM, id, fields: { id }, consumer: DEAD_CONSUMER, deliveries: 1, lastDeliveredAtMs: -60_000,
+          stream: CONSUMED_STREAM,
+          id,
+          fields: { id },
+          consumer: DEAD_CONSUMER,
+          deliveries: 1,
+          lastDeliveredAtMs: -60_000,
         });
       }
 
       await runReclaimPass(booted);
       await awaitCondition(() => target.received.length >= 2, {
-        timeoutMs: 4_000, label: 'the first page was delivered',
+        timeoutMs: 4_000,
+        label: 'the first page was delivered',
       });
       await runReclaimPass(booted);
       await awaitCondition(() => target.received.length >= 3, {
-        timeoutMs: 4_000, label: 'the second page was delivered',
+        timeoutMs: 4_000,
+        label: 'the second page was delivered',
       });
       await runReclaimPass(booted);
 
@@ -803,7 +854,9 @@ describe('RedisStreamsActor — reclaim of pending entries (#462)', () => {
       // second reaches the end (0-0), and the walk starts over.
       expect(starts.slice(0, 3)).toEqual(['0-0', '3-0', '0-0']);
       expect(target.received.slice(0, 3).map((entry) => [entry.id, entry.deliveryAttempt])).toEqual([
-        ['1-0', 2], ['2-0', 2], ['3-0', 2],
+        ['1-0', 2],
+        ['2-0', 2],
+        ['3-0', 2],
       ]);
       expect(actor.pel.entries.every((entry) => entry.consumer === 'worker-1')).toBe(true);
     } finally {
@@ -818,12 +871,18 @@ describe('RedisStreamsActor — reclaim of pending entries (#462)', () => {
         const { actor, target } = booted;
         actor.pel.redisSevenReplies = redisSeven;
         actor.pel.add({
-          stream: CONSUMED_STREAM, id: '4-0', fields: null, consumer: DEAD_CONSUMER, deliveries: 1, lastDeliveredAtMs: -60_000,
+          stream: CONSUMED_STREAM,
+          id: '4-0',
+          fields: null,
+          consumer: DEAD_CONSUMER,
+          deliveries: 1,
+          lastDeliveredAtMs: -60_000,
         });
 
         await runReclaimPass(booted);
         await awaitCondition(() => actor.pel.acknowledged.includes(`${CONSUMED_STREAM} 4-0`), {
-          timeoutMs: 4_000, label: 'the deleted entry was acknowledged',
+          timeoutMs: 4_000,
+          label: 'the deleted entry was acknowledged',
         });
         expect(actor.pel.entries).toHaveLength(0);
         expect(target.received).toHaveLength(0);
@@ -839,7 +898,8 @@ describe('RedisStreamsActor — reclaim of pending entries (#462)', () => {
       const { actor, ref, scheduler } = booted;
       ref.stop();
       await awaitCondition(() => actor.clients[0]!.quitCalls === 1, {
-        timeoutMs: 4_000, label: 'the producer client was quit on stop',
+        timeoutMs: 4_000,
+        label: 'the producer client was quit on stop',
       });
       scheduler.advance(RECLAIM_INTERVAL_MS * 4);
       // The claim is an absence — no pass after the stop — so there is no
@@ -861,15 +921,26 @@ describe('RedisStreamsActor — poison-message policy on reclaimed entries (#991
       const deadLettered = collectDeadLetteredEntries(system);
       // `1-0` failed both its deliveries; `2-0` only one, so it gets its second.
       actor.pel.add({
-        stream: CONSUMED_STREAM, id: '1-0', fields: { n: '1' }, consumer: DEAD_CONSUMER, deliveries: 2, lastDeliveredAtMs: -60_000,
+        stream: CONSUMED_STREAM,
+        id: '1-0',
+        fields: { n: '1' },
+        consumer: DEAD_CONSUMER,
+        deliveries: 2,
+        lastDeliveredAtMs: -60_000,
       });
       actor.pel.add({
-        stream: CONSUMED_STREAM, id: '2-0', fields: { n: '2' }, consumer: DEAD_CONSUMER, deliveries: 1, lastDeliveredAtMs: -60_000,
+        stream: CONSUMED_STREAM,
+        id: '2-0',
+        fields: { n: '2' },
+        consumer: DEAD_CONSUMER,
+        deliveries: 1,
+        lastDeliveredAtMs: -60_000,
       });
 
       await runReclaimPass(booted);
       await awaitCondition(() => deadLettered.length >= 1 && target.received.length >= 1, {
-        timeoutMs: 4_000, label: 'one entry dead-lettered, the other delivered',
+        timeoutMs: 4_000,
+        label: 'one entry dead-lettered, the other delivered',
       });
       expect(deadLettered).toEqual([{ stream: CONSUMED_STREAM, id: '1-0', fields: { n: '1' }, deliveryAttempt: 3 }]);
       expect(target.received).toEqual([{ stream: CONSUMED_STREAM, id: '2-0', fields: { n: '2' }, deliveryAttempt: 2 }]);
@@ -889,12 +960,18 @@ describe('RedisStreamsActor — poison-message policy on reclaimed entries (#991
       const { actor, target, system } = booted;
       const deadLettered = collectDeadLetteredEntries(system);
       actor.pel.add({
-        stream: CONSUMED_STREAM, id: '1-0', fields: { n: '1' }, consumer: DEAD_CONSUMER, deliveries: 1, lastDeliveredAtMs: -60_000,
+        stream: CONSUMED_STREAM,
+        id: '1-0',
+        fields: { n: '1' },
+        consumer: DEAD_CONSUMER,
+        deliveries: 1,
+        lastDeliveredAtMs: -60_000,
       });
 
       await runReclaimPass(booted);
       await awaitCondition(() => actor.pel.acknowledged.includes(`${CONSUMED_STREAM} 1-0`), {
-        timeoutMs: 4_000, label: 'the poison entry was acknowledged',
+        timeoutMs: 4_000,
+        label: 'the poison entry was acknowledged',
       });
       // The claim is an absence; see SETTLE_MS.
       await sleep(SETTLE_MS);

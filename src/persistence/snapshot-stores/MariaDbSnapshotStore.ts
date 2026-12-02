@@ -16,7 +16,7 @@ import {
  */
 export class MariaDbSnapshotStore extends RelationalSnapshotStore {
   constructor(options: MariaDbSnapshotStoreOptions = {}) {
-    const resolvedOptions = (options as MariaDbSnapshotStoreOptionsType);
+    const resolvedOptions = options as MariaDbSnapshotStoreOptionsType;
     new MariaDbSnapshotStoreOptionsValidator().validate(resolvedOptions);
     super({
       storeName: 'MariaDbSnapshotStore',

@@ -60,7 +60,9 @@ class RecordingOffsetStore extends InMemoryOffsetStore {
 
 /** Collects `ActorStopped`, so a test can tell when a projection has really gone. */
 class StoppedCollector extends Actor<unknown> {
-  constructor(private readonly sink: string[]) { super(); }
+  constructor(private readonly sink: string[]) {
+    super();
+  }
   override onReceive(message: unknown): void {
     if (message instanceof ActorStopped) this.sink.push(message.actor.path.toString());
   }
@@ -122,8 +124,7 @@ async function seed(journal: InMemoryJournal, persistenceId: string, count: numb
   await journal.append(persistenceId, entries, from - 1);
 }
 
-const numbersOf = (events: ReadonlyArray<PersistentEvent<CountedEvent>>): number[] =>
-  events.map((event) => event.event.n);
+const numbersOf = (events: ReadonlyArray<PersistentEvent<CountedEvent>>): number[] => events.map((event) => event.event.n);
 
 /**
  * The mailbox is real even though the clock is not, so a tick the scheduler
@@ -151,7 +152,9 @@ describe('handleGroup — one tick, cut into groups of groupAfterEnvelopes', () 
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
       .withGroupAfterEnvelopes(3)
-      .withHandleGroup((events) => { groups.push(numbersOf(events)); });
+      .withHandleGroup((events) => {
+        groups.push(numbersOf(events));
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await waitFor(async () => (await fixture.offsetStore.loadSequence('group-shape', 'stream')) === 7);
@@ -165,7 +168,7 @@ describe('handleGroup — one tick, cut into groups of groupAfterEnvelopes', () 
     await fixture.system.terminate();
   });
 
-  test('a group projection commits once per group, to the group\'s last sequenceNr', async () => {
+  test("a group projection commits once per group, to the group's last sequenceNr", async () => {
     const fixture = newFixture('proj-group-commit-pid');
     await seed(fixture.journal, 'stream', 7);
 
@@ -176,7 +179,9 @@ describe('handleGroup — one tick, cut into groups of groupAfterEnvelopes', () 
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
       .withGroupAfterEnvelopes(3)
-      .withHandleGroup(() => { calls++; });
+      .withHandleGroup(() => {
+        calls++;
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await waitFor(async () => (await fixture.offsetStore.loadSequence('group-commit-pid', 'stream')) === 7);
@@ -202,7 +207,9 @@ describe('handleGroup — one tick, cut into groups of groupAfterEnvelopes', () 
       .withOffsetStore(fixture.offsetStore)
       .withTag('orders')
       .withGroupAfterEnvelopes(2)
-      .withHandleGroup((events) => { groups.push(numbersOf(events)); })
+      .withHandleGroup((events) => {
+        groups.push(numbersOf(events));
+      })
       .withLiveOptions({ pollIntervalMs: 100 });
     const ref = ProjectionActor.byTag<CountedEvent>(fixture.system, projectionOptions);
 
@@ -234,7 +241,9 @@ describe('handleGroup — one tick, cut into groups of groupAfterEnvelopes', () 
       .withQuery(fixture.query)
       .withOffsetStore(fixture.offsetStore)
       .withPersistenceId('stream')
-      .withHandleGroup((events) => { sizes.push(events.length); });
+      .withHandleGroup((events) => {
+        sizes.push(events.length);
+      });
     const ref = ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, projectionOptions);
 
     await waitFor(async () => (await fixture.offsetStore.loadSequence('group-default', 'stream')) === 25);
@@ -258,7 +267,9 @@ describe('handleGroup — one tick, cut into groups of groupAfterEnvelopes', () 
       offsetStore: fixture.offsetStore,
       persistenceId: 'stream',
       groupAfterEnvelopes: 3,
-      handleGroup: (events) => { groups.push(numbersOf(events)); },
+      handleGroup: (events) => {
+        groups.push(numbersOf(events));
+      },
     });
 
     await waitFor(async () => (await fixture.offsetStore.loadSequence('group-plain', 'stream')) === 4);
@@ -273,7 +284,9 @@ describe('handleGroup — one tick, cut into groups of groupAfterEnvelopes', () 
     await seed(fixture.journal, 'stream', 5);
 
     let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     let started = 0;
     let finished = 0;
     const projectionOptions = ByPersistenceIdProjectionOptions.create<CountedEvent>()
@@ -318,12 +331,26 @@ type Spawn = (fixture: Fixture, slot: Partial<ProjectionOptionsType<CountedEvent
 
 let spawned = 0;
 const factories: ReadonlyArray<readonly [string, Spawn]> = [
-  ['byPersistenceId', (fixture, slot) => ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, {
-    name: `slot-pid-${++spawned}`, query: fixture.query, persistenceId: 'stream', ...slot,
-  })],
-  ['byTag', (fixture, slot) => ProjectionActor.byTag<CountedEvent>(fixture.system, {
-    name: `slot-tag-${++spawned}`, query: fixture.query, tag: 'orders', ...slot,
-  })],
+  [
+    'byPersistenceId',
+    (fixture, slot) =>
+      ProjectionActor.byPersistenceId<CountedEvent>(fixture.system, {
+        name: `slot-pid-${++spawned}`,
+        query: fixture.query,
+        persistenceId: 'stream',
+        ...slot,
+      }),
+  ],
+  [
+    'byTag',
+    (fixture, slot) =>
+      ProjectionActor.byTag<CountedEvent>(fixture.system, {
+        name: `slot-tag-${++spawned}`,
+        query: fixture.query,
+        tag: 'orders',
+        ...slot,
+      }),
+  ],
 ];
 
 const handle = (): void => {};
@@ -350,8 +377,7 @@ for (const [factory, spawn] of factories) {
     test('a groupAfterEnvelopes that is not a positive integer', async () => {
       const fixture = newFixture(`proj-slot-size-${factory}`);
       for (const groupAfterEnvelopes of [0, -3, 2.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-        expect(() => spawn(fixture, { handleGroup, groupAfterEnvelopes }))
-          .toThrow(/groupAfterEnvelopes must be an integer >= 1/);
+        expect(() => spawn(fixture, { handleGroup, groupAfterEnvelopes })).toThrow(/groupAfterEnvelopes must be an integer >= 1/);
       }
       await fixture.system.terminate();
     });
@@ -360,8 +386,9 @@ for (const [factory, spawn] of factories) {
       const fixture = newFixture(`proj-slot-handle-size-${factory}`);
       // A size that silently did nothing would read as tuning that took effect.
       expect(() => spawn(fixture, { handle, groupAfterEnvelopes: 10 })).toThrow(OptionsError);
-      expect(() => spawn(fixture, { handle, groupAfterEnvelopes: 10 }))
-        .toThrow(/groupAfterEnvelopes applies only to handleGroup/);
+      expect(() => spawn(fixture, { handle, groupAfterEnvelopes: 10 })).toThrow(
+        /groupAfterEnvelopes applies only to handleGroup/,
+      );
       await fixture.system.terminate();
     });
 

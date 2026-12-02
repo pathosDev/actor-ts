@@ -40,8 +40,7 @@ import { ORSet } from '../../../src/crdt/ORSet.js';
 
 const DOCS_ROOT = join(import.meta.dir, '..', '..', '..', 'docs', 'src', 'content', 'docs');
 
-const pageSource = (relative: string): string =>
-  readFileSync(join(DOCS_ROOT, ...relative.split('/')), 'utf8');
+const pageSource = (relative: string): string => readFileSync(join(DOCS_ROOT, ...relative.split('/')), 'utf8');
 
 const EN_MAPS = 'distributed-data/crdt-types/maps.mdx';
 const DE_MAPS = 'de/distributed-data/crdt-types/maps.mdx';
@@ -89,7 +88,11 @@ function headingsOf(source: string): ReadonlyArray<readonly [number, string]> {
  * `#kardinalitätsdisziplin` rather than a transliteration.
  */
 const slugOf = (heading: string): string =>
-  heading.toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').trim().replace(/\s+/g, '-');
+  heading
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .trim()
+    .replace(/\s+/g, '-');
 
 /**
  * `source` with fenced code blocks removed.
@@ -145,8 +148,9 @@ describe('#1421 — the maps page points at the nesting boundary', () => {
   test('the two mirrors keep the same heading structure', () => {
     // Text is translated, nesting is not: a section added to one language and
     // forgotten in the other shows up as a different level sequence.
-    expect(headingsOf(pageSource(DE_MAPS)).map(([level]) => level))
-      .toEqual(headingsOf(pageSource(EN_MAPS)).map(([level]) => level));
+    expect(headingsOf(pageSource(DE_MAPS)).map(([level]) => level)).toEqual(
+      headingsOf(pageSource(EN_MAPS)).map(([level]) => level),
+    );
   });
 
   test('both mirrors carry the nested-identity section inside the ORMap chapter', () => {
@@ -155,8 +159,10 @@ describe('#1421 — the maps page points at the nesting boundary', () => {
       const ormap = headings.findIndex(([level, text]) => level === 2 && text === 'ORMap');
       const nextChapter = headings.findIndex(([level], index) => index > ormap && level === 2);
       const inside = headings.slice(ormap + 1, nextChapter === -1 ? undefined : nextChapter);
-      expect(inside.some(([, text]) => /identit/i.test(text)), `nested-identity section in ${page}`)
-        .toBe(true);
+      expect(
+        inside.some(([, text]) => /identit/i.test(text)),
+        `nested-identity section in ${page}`,
+      ).toBe(true);
     }
   });
 });
@@ -169,24 +175,25 @@ describe('#1421 — the sequence the maps page describes, by execution', () => {
   /** A peer's frame for one tenant, written before that peer ran its own `update`. */
   const peerFrame = (): ReturnType<ORMap<string, ORSet<CartItem>>['toJSON']> =>
     ORMap.empty<string, ORSet<CartItem>>()
-      .update('peer', 'tenant-a', () => ORSet.empty<CartItem>(),
-        (cart) => cart.add('peer', { sku: 'book', quantity: 10 }))
+      .update(
+        'peer',
+        'tenant-a',
+        () => ORSet.empty<CartItem>(),
+        (cart) => cart.add('peer', { sku: 'book', quantity: 10 }),
+      )
       .toJSON();
 
   /** What `DistributedData` does today: an inner decode with no identity to hand down. */
-  const decodeValue = (json: unknown): ORSet<CartItem> =>
-    ORSet.fromJSON<CartItem>(json as Parameters<typeof ORSet.fromJSON>[0]);
+  const decodeValue = (json: unknown): ORSet<CartItem> => ORSet.fromJSON<CartItem>(json as Parameters<typeof ORSet.fromJSON>[0]);
 
-  const gossiped = (): ORMap<string, ORSet<CartItem>> =>
-    ORMap.fromJSON<string, ORSet<CartItem>>(peerFrame(), decodeValue);
+  const gossiped = (): ORMap<string, ORSet<CartItem>> => ORMap.fromJSON<string, ORSet<CartItem>>(peerFrame(), decodeValue);
 
   test('a value the decoder built is on the default identity', () => {
     expect(gossiped().get('tenant-a')?.customIdentity()).toBeUndefined();
   });
 
   test('a further update does not teach it — the factory never runs for a key that exists', () => {
-    const own = gossiped().update('self', 'tenant-a', emptyCart,
-      (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
+    const own = gossiped().update('self', 'tenant-a', emptyCart, (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
 
     // The page's claim: `update` reuses the value already under the key, so the
     // one place the inner identity lives is skipped.  The visible cost is two
@@ -196,10 +203,10 @@ describe('#1421 — the sequence the maps page describes, by execution', () => {
   });
 
   test('a remove makes the next update run the factory, and it starts over rather than re-keying', () => {
-    const own = gossiped().update('self', 'tenant-a', emptyCart,
-      (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
-    const readded = own.remove('tenant-a').update('self', 'tenant-a', emptyCart,
-      (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
+    const own = gossiped().update('self', 'tenant-a', emptyCart, (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
+    const readded = own
+      .remove('tenant-a')
+      .update('self', 'tenant-a', emptyCart, (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
 
     expect(readded.get('tenant-a')?.customIdentity()).toBe(bySku as never);
     // One entry, and it is the one this replica just added: the pre-remove
@@ -208,10 +215,10 @@ describe('#1421 — the sequence the maps page describes, by execution', () => {
   });
 
   test('a peer still holding the pre-remove state files its elements under its own key again', () => {
-    const own = gossiped().update('self', 'tenant-a', emptyCart,
-      (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
-    const readded = own.remove('tenant-a').update('self', 'tenant-a', emptyCart,
-      (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
+    const own = gossiped().update('self', 'tenant-a', emptyCart, (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
+    const readded = own
+      .remove('tenant-a')
+      .update('self', 'tenant-a', emptyCart, (cart) => cart.add('self', { sku: 'book', quantity: 3 }));
 
     const merged = readded.merge(gossiped());
 

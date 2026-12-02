@@ -1,9 +1,6 @@
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
 import { OptionsValidator } from '../../util/OptionsValidator.js';
-import type {
-  S3ClientLike,
-  S3Credentials,
-} from './S3ObjectStorageBackend.js';
+import type { S3ClientLike, S3Credentials } from './S3ObjectStorageBackend.js';
 
 export type S3ObjectStorageOptionsType = {
   /** S3 bucket name. */

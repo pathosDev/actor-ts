@@ -83,7 +83,9 @@ class ProbeSocket implements WebsocketSocketAdapter {
   remoteAddress = '127.0.0.1';
   private listeners: WebsocketListeners | null = null;
 
-  send(): void { /* nothing under test writes outbound here */ }
+  send(): void {
+    /* nothing under test writes outbound here */
+  }
   close(code?: number, reason?: string): void {
     if (this.readyState === 3) return;
     this.readyState = 3;
@@ -119,7 +121,9 @@ class GatedHub extends WebsocketServerActor<Out, In, FillerCommand> {
   constructor(private readonly state: HubState) {
     super();
   }
-  onMessage(): void { /* no inbound frame is emitted in these tests */ }
+  onMessage(): void {
+    /* no inbound frame is emitted in these tests */
+  }
   protected override async onSelfMessage(_command: FillerCommand): Promise<void> {
     this.state.entered = true;
     await this.state.gate;
@@ -139,7 +143,9 @@ class ThrottledHub extends WebsocketServerActor<Out, In, FillerCommand> {
   override preStart(): void {
     this.context.throttle({ qps: 1 / 60, burst: 1, onExcess: 'drop' });
   }
-  onMessage(): void { /* no inbound frame is emitted in these tests */ }
+  onMessage(): void {
+    /* no inbound frame is emitted in these tests */
+  }
   protected override onSelfMessage(_command: FillerCommand): void {
     this.state.handled += 1;
   }
@@ -147,9 +153,7 @@ class ThrottledHub extends WebsocketServerActor<Out, In, FillerCommand> {
 
 const systems: ActorSystem[] = [];
 function newSystem(name: string): ActorSystem {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   return system;
@@ -171,7 +175,12 @@ afterEach(async () => {
 });
 
 const request: HttpRequest = {
-  method: 'GET', path: '/ws', headers: {}, query: {}, params: {}, body: null,
+  method: 'GET',
+  path: '/ws',
+  headers: {},
+  query: {},
+  params: {},
+  body: null,
 };
 
 type Harness = {
@@ -192,8 +201,12 @@ type Harness = {
  */
 async function harness(name: string, options: ActorOptions<HubMessage>): Promise<Harness> {
   const system = newSystem(name);
-  let openGate = (): void => { /* replaced below */ };
-  const gate = new Promise<void>((resolve) => { openGate = () => resolve(); });
+  let openGate = (): void => {
+    /* replaced below */
+  };
+  const gate = new Promise<void>((resolve) => {
+    openGate = () => resolve();
+  });
   openGates.push(openGate);
   const state: HubState = { entered: false, handled: 0, gate };
   // Factory form, not the class form: the hub takes a constructor argument
@@ -210,14 +223,8 @@ async function harness(name: string, options: ActorOptions<HubMessage>): Promise
   return { system, hub, state, openGate, park };
 }
 
-function wire(
-  harnessed: Harness,
-  socket: ProbeSocket,
-  policy: ResolvedWebsocketPolicy = DEFAULT_WEBSOCKET_POLICY,
-): void {
-  wireConnection<Out, In, FillerCommand>(
-    harnessed.system, harnessed.hub, request, socket, jsonCodec<Out, In>(), policy,
-  );
+function wire(harnessed: Harness, socket: ProbeSocket, policy: ResolvedWebsocketPolicy = DEFAULT_WEBSOCKET_POLICY): void {
+  wireConnection<Out, In, FillerCommand>(harnessed.system, harnessed.hub, request, socket, jsonCodec<Out, In>(), policy);
 }
 
 /** The one assertion that says the accept survived: the child attached. */
@@ -228,7 +235,7 @@ async function expectConnectionActorSpawned(socket: ProbeSocket, label: string):
 }
 
 describe('websocket-accept survives a bounded hub (#717)', () => {
-  test("drop-new does not discard the accept arriving at a full hub", async () => {
+  test('drop-new does not discard the accept arriving at a full hub', async () => {
     // A queue the caller built, so the accept depends on
     // `BoundedMailbox.enqueueSignal` rather than on the control lane a default
     // hub has (#1431) — this is the case that keeps that override bound.
@@ -255,9 +262,7 @@ describe('websocket-accept survives a bounded hub (#717)', () => {
   });
 
   test('drop-head does not evict the accept once newer frames push it to the head', async () => {
-    const options = ActorOptions.create<HubMessage>()
-      .withMailboxCapacity(1)
-      .withMailboxOverflow('drop-head');
+    const options = ActorOptions.create<HubMessage>().withMailboxCapacity(1).withMailboxOverflow('drop-head');
     const h = await harness('ws-accept-drop-head', options);
 
     // The accept goes in first, so it is the OLDEST queued envelope — which is
@@ -273,12 +278,10 @@ describe('websocket-accept survives a bounded hub (#717)', () => {
   });
 
   test('reject does not refuse the accept, and nothing throws out of the upgrade stack', async () => {
-    const options = ActorOptions.create<HubMessage>()
-      .withMailboxCapacity(1)
-      .withMailboxOverflow('reject');
+    const options = ActorOptions.create<HubMessage>().withMailboxCapacity(1).withMailboxOverflow('reject');
     const h = await harness('ws-accept-reject', options);
 
-    h.hub.tell(filler);                       // depth 1 == capacity
+    h.hub.tell(filler); // depth 1 == capacity
 
     const socket = new ProbeSocket();
     // `reject` used to raise `MailboxFullError` on *this* stack — the
@@ -296,12 +299,14 @@ describe('websocket-accept survives a bounded hub (#717)', () => {
     // entry in the queue and therefore the one the policy picks.  Undroppable
     // is not queue-jumping: it may still be delivered last, it may only not be
     // deleted.
-    const options = ActorOptions.create<HubMessage>()
-      .withMailbox(() => new PriorityMailbox<HubMessage>({
-        priorityFor: (message) => ((message as { kind?: string }).kind === 'filler' ? 0 : 10),
-        capacity: 1,
-        overflow: 'drop-lowest-priority',
-      }));
+    const options = ActorOptions.create<HubMessage>().withMailbox(
+      () =>
+        new PriorityMailbox<HubMessage>({
+          priorityFor: (message) => ((message as { kind?: string }).kind === 'filler' ? 0 : 10),
+          capacity: 1,
+          overflow: 'drop-lowest-priority',
+        }),
+    );
     const h = await harness('ws-accept-priority', options);
 
     const socket = new ProbeSocket();
@@ -320,9 +325,7 @@ describe('websocket-accept survives a bounded hub (#717)', () => {
     // without any mailbox capacity at all.
     const system = newSystem('ws-accept-throttle');
     const state: HubState = { entered: false, handled: 0, gate: Promise.resolve() };
-    const hub = system.spawn(
-      () => new ThrottledHub(state), 'hub',
-    ) as WebsocketServerRef<Out, In, FillerCommand>;
+    const hub = system.spawn(() => new ThrottledHub(state), 'hub') as WebsocketServerRef<Out, In, FillerCommand>;
     // One token per minute with no burst: the budget is spent by the first
     // message and cannot refill inside the test.
     hub.tell(filler);
@@ -332,9 +335,7 @@ describe('websocket-accept survives a bounded hub (#717)', () => {
     });
 
     const socket = new ProbeSocket();
-    wireConnection<Out, In, FillerCommand>(
-      system, hub, request, socket, jsonCodec<Out, In>(), DEFAULT_WEBSOCKET_POLICY,
-    );
+    wireConnection<Out, In, FillerCommand>(system, hub, request, socket, jsonCodec<Out, In>(), DEFAULT_WEBSOCKET_POLICY);
     await expectConnectionActorSpawned(socket, 'the connection actor attached despite a spent throttle budget');
   });
 });
@@ -353,17 +354,16 @@ class RefusingMailbox<T> extends Mailbox<T> {
 
 describe('wireConnection cannot leak an admission slot when the hub refuses (#717)', () => {
   test('a refused accept closes the socket and releases its maxConnections slot', async () => {
-    const options = ActorOptions.create<HubMessage>()
-      .withMailbox(() => new RefusingMailbox<HubMessage>());
+    const options = ActorOptions.create<HubMessage>().withMailbox(() => new RefusingMailbox<HubMessage>());
     // No parking: this hub cannot accept the app message `harness` would send.
     const system = newSystem('ws-accept-refused');
     const state: HubState = { entered: false, handled: 0, gate: Promise.resolve() };
     const hub = system.spawn(() => new GatedHub(state), 'hub', options) as WebsocketServerRef<Out, In, FillerCommand>;
     const wireOne = (socket: ProbeSocket): void => {
-      wireConnection<Out, In, FillerCommand>(
-        system, hub, request, socket, jsonCodec<Out, In>(),
-        { ...DEFAULT_WEBSOCKET_POLICY, maxConnections: 1 },
-      );
+      wireConnection<Out, In, FillerCommand>(system, hub, request, socket, jsonCodec<Out, In>(), {
+        ...DEFAULT_WEBSOCKET_POLICY,
+        maxConnections: 1,
+      });
     };
 
     const first = new ProbeSocket();

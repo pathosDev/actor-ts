@@ -55,9 +55,7 @@ export function defaultsAdapter<E extends object>(spec: DefaultsAdapterSpec<E>):
     toJournal: (event: E): OutboundFrame<E> => ({
       manifest: spec.manifest,
       version: writeVersion,
-      payload: writeVersion === spec.currentVersion
-        ? event
-        : downcastByDefaults(event, spec, writeVersion) as E,
+      payload: writeVersion === spec.currentVersion ? event : (downcastByDefaults(event, spec, writeVersion) as E),
     }),
     fromJournal: (stored: StoredFrame): E => upcastByDefaults(stored, spec) as E,
   };
@@ -76,9 +74,7 @@ export function defaultsSnapshotAdapter<S extends object>(spec: DefaultsAdapterS
     toJournal: (state: S): OutboundFrame<S> => ({
       manifest: spec.manifest,
       version: writeVersion,
-      payload: writeVersion === spec.currentVersion
-        ? state
-        : downcastByDefaults(state, spec, writeVersion) as S,
+      payload: writeVersion === spec.currentVersion ? state : (downcastByDefaults(state, spec, writeVersion) as S),
     }),
     fromJournal: (stored: StoredFrame): S => upcastByDefaults(stored, spec) as S,
   };
@@ -98,7 +94,7 @@ function validateSpec<E>(spec: DefaultsAdapterSpec<E>): void {
     if (fromVersion >= spec.currentVersion) {
       throw new Error(
         `defaultsAdapter has defaults for v${fromVersion} but currentVersion is ${spec.currentVersion} `
-        + `(defaults must apply to versions strictly less than currentVersion)`,
+          + `(defaults must apply to versions strictly less than currentVersion)`,
       );
     }
   }
@@ -107,9 +103,7 @@ function validateSpec<E>(spec: DefaultsAdapterSpec<E>): void {
       throw new Error(`defaultsAdapter writeVersion must be a positive integer, got ${spec.writeVersion}`);
     }
     if (spec.writeVersion > spec.currentVersion) {
-      throw new Error(
-        `defaultsAdapter writeVersion ${spec.writeVersion} cannot exceed currentVersion ${spec.currentVersion}`,
-      );
+      throw new Error(`defaultsAdapter writeVersion ${spec.writeVersion} cannot exceed currentVersion ${spec.currentVersion}`);
     }
     // Every step in (writeVersion, currentVersion] must have a defaults
     // entry — that's where we know which fields to strip on write.
@@ -117,7 +111,7 @@ function validateSpec<E>(spec: DefaultsAdapterSpec<E>): void {
       if (!spec.defaults[version]) {
         throw new Error(
           `defaultsAdapter writeVersion=${spec.writeVersion} requires defaults entries for every `
-          + `step on the path to currentVersion=${spec.currentVersion}; missing defaults[${version}]`,
+            + `step on the path to currentVersion=${spec.currentVersion}; missing defaults[${version}]`,
         );
       }
     }
@@ -128,13 +122,15 @@ function upcastByDefaults<E>(stored: StoredFrame, spec: DefaultsAdapterSpec<E>):
   if (stored.manifest !== spec.manifest) {
     throw new MigrationError(
       `manifest mismatch: defaultsAdapter is for '${spec.manifest}', got '${stored.manifest}'`,
-      stored.manifest, stored.version,
+      stored.manifest,
+      stored.version,
     );
   }
   if (stored.version > spec.currentVersion) {
     throw new MigrationError(
       `cannot downgrade '${stored.manifest}' from v${stored.version} to v${spec.currentVersion}`,
-      stored.manifest, stored.version,
+      stored.manifest,
+      stored.version,
     );
   }
   let payload = stored.payload as Record<string, unknown>;
@@ -151,9 +147,7 @@ function upcastByDefaults<E>(stored: StoredFrame, spec: DefaultsAdapterSpec<E>):
  * path when `writeVersion < currentVersion` (#7) so the emitted
  * payload has exactly the shape an older reader expects.
  */
-function downcastByDefaults<E>(
-  current: E, spec: DefaultsAdapterSpec<E>, targetVersion: number,
-): unknown {
+function downcastByDefaults<E>(current: E, spec: DefaultsAdapterSpec<E>, targetVersion: number): unknown {
   let payload = { ...(current as Record<string, unknown>) };
   for (let version = spec.currentVersion - 1; version >= targetVersion; version--) {
     const fields = spec.defaults[version] as Record<string, unknown> | undefined;

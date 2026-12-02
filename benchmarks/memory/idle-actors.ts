@@ -8,12 +8,12 @@
 import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '../../src/index.js';
 import { memoryGroup } from '../lib/harness.js';
 
-class Noop extends Actor<unknown> { override onReceive(): void {} }
+class Noop extends Actor<unknown> {
+  override onReceive(): void {}
+}
 
 async function main(): Promise<void> {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create('bench-mem', systemOptions);
 
   const group = memoryGroup('memory · idle actors');

@@ -62,7 +62,10 @@ export class JournalConcurrencyError extends Error {
 
 /** Generic persistence failure, raised by plug-ins that wrap external stores. */
 export class JournalError extends Error {
-  constructor(message: string, public readonly cause?: unknown) {
+  constructor(
+    message: string,
+    public readonly cause?: unknown,
+  ) {
     super(message);
     this.name = 'JournalError';
   }

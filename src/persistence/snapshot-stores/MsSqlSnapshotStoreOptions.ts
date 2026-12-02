@@ -97,9 +97,7 @@ export class MsSqlSnapshotStoreOptionsBuilder extends SealedPayloadOptionsBuilde
  * {@link MsSqlSnapshotStoreOptionsBuilder} OR a plain
  * {@link MsSqlSnapshotStoreOptionsType} object.
  */
-export type MsSqlSnapshotStoreOptions =
-  | MsSqlSnapshotStoreOptionsBuilder
-  | Partial<MsSqlSnapshotStoreOptionsType>;
+export type MsSqlSnapshotStoreOptions = MsSqlSnapshotStoreOptionsBuilder | Partial<MsSqlSnapshotStoreOptionsType>;
 /** Value alias so `MsSqlSnapshotStoreOptions.create()` resolves to the builder. */
 export const MsSqlSnapshotStoreOptions = MsSqlSnapshotStoreOptionsBuilder;
 
@@ -110,7 +108,9 @@ export const MsSqlSnapshotStoreOptions = MsSqlSnapshotStoreOptionsBuilder;
  * `MsSqlOptionsValidatorBase`'s.
  */
 export class MsSqlSnapshotStoreOptionsValidator extends MsSqlOptionsValidatorBase<MsSqlSnapshotStoreOptionsType> {
-  constructor() { super('MsSqlSnapshotStoreOptions'); }
+  constructor() {
+    super('MsSqlSnapshotStoreOptions');
+  }
 
   protected rules(s: Partial<MsSqlSnapshotStoreOptionsType>): void {
     this.checkConnection(s);

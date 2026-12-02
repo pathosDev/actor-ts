@@ -108,11 +108,7 @@ type CompletionTally = {
   completedOperations: number;
 };
 
-function toScenarioResult(
-  armCase: ArmCase,
-  result: BenchmarkResult,
-  tally: CompletionTally,
-): ScenarioResult {
+function toScenarioResult(armCase: ArmCase, result: BenchmarkResult, tally: CompletionTally): ScenarioResult {
   // Derived from observation, not from the request: every call contributed
   // its own observed count, so the mean per call times the measured iteration
   // count is what the measured window actually completed.  Warmup calls are
@@ -140,10 +136,12 @@ function toScenarioResult(
     expectedOperations: result.totalOps,
     completedOperations: Math.round(completedPerCall * result.iterations),
     rssDeltaBytes: result.rssDeltaBytes,
-    ...(armCase.workload.actorCount === undefined ? {} : {
-      actorCount: armCase.workload.actorCount,
-      workIterationsPerMessage: armCase.workload.workIterationsPerMessage,
-    }),
+    ...(armCase.workload.actorCount === undefined
+      ? {}
+      : {
+          actorCount: armCase.workload.actorCount,
+          workIterationsPerMessage: armCase.workload.workIterationsPerMessage,
+        }),
     ...(armCase.checksum === undefined ? {} : { checksum: armCase.checksum() }),
     ...(armCase.notes === undefined ? {} : { notes: armCase.notes }),
   };
@@ -178,8 +176,8 @@ export async function runArm(arm: ArmDefinition): Promise<void> {
       if (completed !== armCase.workload.opsPerIteration) {
         throw new Error(
           `${arm.framework.name} / ${armCase.workload.scenario} / ${armCase.workload.case}: `
-          + `completed ${completed} of ${armCase.workload.opsPerIteration} operations. `
-          + 'A comparison row may not be published for work that did not happen (#1027).',
+            + `completed ${completed} of ${armCase.workload.opsPerIteration} operations. `
+            + 'A comparison row may not be published for work that did not happen (#1027).',
         );
       }
     },
@@ -192,24 +190,26 @@ export async function runArm(arm: ArmDefinition): Promise<void> {
     await arm.shutdown?.();
   }
 
-  const scenarios = arm.cases.map((armCase, index) =>
-    toScenarioResult(armCase, results[index]!, tallies[index]!));
+  const scenarios = arm.cases.map((armCase, index) => toScenarioResult(armCase, results[index]!, tallies[index]!));
 
   if (smokeMode) {
     console.log(
       `\n  smoke mode — ${scenarios.length} case(s) executed, results NOT written `
-      + '(one unwarmed iteration measures the JIT, not the framework)',
+        + '(one unwarmed iteration measures the JIT, not the framework)',
     );
     return;
   }
 
-  const path = writeResultFile({
-    schemaVersion: RESULT_SCHEMA_VERSION,
-    framework: arm.framework,
-    runtime,
-    environment: captureEnvironment(),
-    scenarios,
-    skippedScenarios: arm.skipped ?? [],
-  }, roundNumber);
+  const path = writeResultFile(
+    {
+      schemaVersion: RESULT_SCHEMA_VERSION,
+      framework: arm.framework,
+      runtime,
+      environment: captureEnvironment(),
+      scenarios,
+      skippedScenarios: arm.skipped ?? [],
+    },
+    roundNumber,
+  );
   console.log(`\n  wrote ${path}`);
 }

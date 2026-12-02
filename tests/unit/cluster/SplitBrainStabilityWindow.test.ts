@@ -45,12 +45,9 @@ import { expectExactOptions } from '../../util/ExactOptions.js';
 
 describe('SplitBrainResolverOptions — the triad (#839)', () => {
   test('a builder is structurally the plain settings object', () => {
-    const resolverPolicy = SplitBrainResolverOptions.create()
-      .withStableAfterMs(30_000)
-      .withDownAllWhenUnstable(true);
+    const resolverPolicy = SplitBrainResolverOptions.create().withStableAfterMs(30_000).withDownAllWhenUnstable(true);
 
-    expect({ ...resolverPolicy })
-      .toEqual({ stableAfterMs: 30_000, downAllWhenUnstable: true });
+    expect({ ...resolverPolicy }).toEqual({ stableAfterMs: 30_000, downAllWhenUnstable: true });
   });
 
   test('the validator refuses a zero window rather than reading it as "no window"', () => {
@@ -58,27 +55,24 @@ describe('SplitBrainResolverOptions — the triad (#839)', () => {
     // `active-strategy`.  A second spelling here would mean the same
     // deployment could ask for a strategy and get a verdict computed on the
     // first mid-partition tick — the state the window exists to remove.
-    expect(() => new SplitBrainResolverOptionsValidator().validate({ stableAfterMs: 0 }))
-      .toThrow(OptionsError);
-    expect(() => new SplitBrainResolverOptionsValidator().validate({ stableAfterMs: -1 }))
-      .toThrow(OptionsError);
+    expect(() => new SplitBrainResolverOptionsValidator().validate({ stableAfterMs: 0 })).toThrow(OptionsError);
+    expect(() => new SplitBrainResolverOptionsValidator().validate({ stableAfterMs: -1 })).toThrow(OptionsError);
   });
 
   test('an unset window passes, so the built-in default still applies', () => {
     expect(() => new SplitBrainResolverOptionsValidator().validate({})).not.toThrow();
-    expect(() => new SplitBrainResolverOptionsValidator()
-      .validate({ downAllWhenUnstable: true })).not.toThrow();
+    expect(() => new SplitBrainResolverOptionsValidator().validate({ downAllWhenUnstable: true })).not.toThrow();
   });
 
   test('the escalation deadline is derived from the window, not configured beside it', () => {
     // A fourth key would be a number an operator has to keep consistent with
     // this one, and a margin below the window could never observe a single
     // quiet window before escalating.
-    expect(unstableEscalationDeadlineMs(DEFAULT_STABLE_AFTER_MS))
-      .toBe(DEFAULT_STABLE_AFTER_MS * DEFAULT_UNSTABLE_ESCALATION_FACTOR);
+    expect(unstableEscalationDeadlineMs(DEFAULT_STABLE_AFTER_MS)).toBe(
+      DEFAULT_STABLE_AFTER_MS * DEFAULT_UNSTABLE_ESCALATION_FACTOR,
+    );
     expect(unstableEscalationDeadlineMs(1_000)).toBe(3_000);
-    expect(Config.loadReference().hasPath('actor-ts.cluster.split-brain-resolver.unstable-margin'))
-      .toBe(false);
+    expect(Config.loadReference().hasPath('actor-ts.cluster.split-brain-resolver.unstable-margin')).toBe(false);
   });
 
   test('escalation ships off — the posture, stated where it is decided', () => {
@@ -86,8 +80,7 @@ describe('SplitBrainResolverOptions — the triad (#839)', () => {
     // subsystem that ends the whole cluster, and flipping the shipped value
     // is a decision, not a tidy-up.
     expect(DEFAULT_DOWN_ALL_WHEN_UNSTABLE).toBe(false);
-    expect(Config.loadReference()
-      .getBoolean(ConfigKeys.cluster.splitBrainResolver.downAllWhenUnstable)).toBe(false);
+    expect(Config.loadReference().getBoolean(ConfigKeys.cluster.splitBrainResolver.downAllWhenUnstable)).toBe(false);
   });
 });
 
@@ -122,10 +115,8 @@ describe('StabilityWindow — the ceiling on the window (#839)', () => {
     // escalation deadline, so a strategy is asked before the switch that stops
     // the cluster can fire.
     expect(DEFAULT_UNREACHABLE_ARBITRATION_FACTOR).toBeGreaterThan(1);
-    expect(DEFAULT_UNREACHABLE_ARBITRATION_FACTOR)
-      .toBeLessThan(DEFAULT_UNSTABLE_ESCALATION_FACTOR);
-    expect(unreachableArbitrationDeadlineMs(WINDOW_MS))
-      .toBe(WINDOW_MS * DEFAULT_UNREACHABLE_ARBITRATION_FACTOR);
+    expect(DEFAULT_UNREACHABLE_ARBITRATION_FACTOR).toBeLessThan(DEFAULT_UNSTABLE_ESCALATION_FACTOR);
+    expect(unreachableArbitrationDeadlineMs(WINDOW_MS)).toBe(WINDOW_MS * DEFAULT_UNREACHABLE_ARBITRATION_FACTOR);
   });
 
   test('churn cannot starve a peer that has been unreachable the whole time', () => {
@@ -283,12 +274,17 @@ describe('readSplitBrainResolverOptionsFromConfig (#839)', () => {
     // keeps the dotted string as a literal top-level key, so `hasPath` would
     // resolve the *reference* value behind it and this would assert the
     // shipped default rather than what is written here.
-    expectExactOptions(readSplitBrainResolverOptionsFromConfig(Config.parseString(`
+    expectExactOptions(
+      readSplitBrainResolverOptionsFromConfig(
+        Config.parseString(`
       actor-ts.cluster.split-brain-resolver {
         stable-after           = 90s
         down-all-when-unstable = on
       }
-    `)), { stableAfterMs: 90_000, downAllWhenUnstable: true });
+    `),
+      ),
+      { stableAfterMs: 90_000, downAllWhenUnstable: true },
+    );
 
     const partial = Config.parseString('actor-ts.cluster.split-brain-resolver.stable-after = 5s');
     expectExactOptions(readSplitBrainResolverOptionsFromConfig(partial), { stableAfterMs: 5_000 });
@@ -305,11 +301,14 @@ describe('readSplitBrainResolverOptionsFromConfig (#839)', () => {
     });
   });
 
-  test('the switch is a boolean, so HOCON\'s three spellings of one all work', () => {
+  test("the switch is a boolean, so HOCON's three spellings of one all work", () => {
     for (const spelling of ['true', 'on', 'yes']) {
-      expectExactOptions(readSplitBrainResolverOptionsFromConfig(Config.parseString(
-        `actor-ts.cluster.split-brain-resolver.down-all-when-unstable = ${spelling}`,
-      )), { downAllWhenUnstable: true });
+      expectExactOptions(
+        readSplitBrainResolverOptionsFromConfig(
+          Config.parseString(`actor-ts.cluster.split-brain-resolver.down-all-when-unstable = ${spelling}`),
+        ),
+        { downAllWhenUnstable: true },
+      );
     }
   });
 });
@@ -320,10 +319,7 @@ describe('Cluster.join validates the resolver policy (#839)', () => {
    * loop instead of the operator: `Cluster` is where the merged block is
    * resolved, which is the same place `FailureDetector` validates its own.
    */
-  async function joinWith(
-    splitBrainResolver: Partial<SplitBrainResolverOptionsType>,
-    port: number,
-  ): Promise<Cluster> {
+  async function joinWith(splitBrainResolver: Partial<SplitBrainResolverOptionsType>, port: number): Promise<Cluster> {
     const systemName = 'sbr-policy-validation';
     const system = ActorSystem.create(
       systemName,

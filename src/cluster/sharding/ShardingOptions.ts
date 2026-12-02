@@ -45,10 +45,7 @@ export const DEFAULT_PASSIVATION_IDLE_MS = 300_000;
  * union later is not a breaking change; removing one is, so the narrow set is
  * the reversible choice.
  */
-export type EntityReplacementPolicy =
-  | 'least-recently-used'
-  | 'segmented-least-recently-used'
-  | 'least-frequently-used';
+export type EntityReplacementPolicy = 'least-recently-used' | 'segmented-least-recently-used' | 'least-frequently-used';
 
 /** Every accepted {@link EntityReplacementPolicy} — the set the validator checks against. */
 export const ENTITY_REPLACEMENT_POLICIES: readonly EntityReplacementPolicy[] = [
@@ -74,10 +71,7 @@ export const ENTITY_REPLACEMENT_POLICIES: readonly EntityReplacementPolicy[] = [
 export type EntityAdmissionFilter = 'off' | 'frequency-sketch';
 
 /** Every accepted {@link EntityAdmissionFilter} — the set the validator checks against. */
-export const ENTITY_ADMISSION_FILTERS: readonly EntityAdmissionFilter[] = [
-  'off',
-  'frequency-sketch',
-];
+export const ENTITY_ADMISSION_FILTERS: readonly EntityAdmissionFilter[] = ['off', 'frequency-sketch'];
 
 /**
  * Built-in default for {@link ShardingOptionsType.passivationReplacement}
@@ -199,10 +193,7 @@ export const DEFAULT_REGISTER_RETRY_INTERVAL_MS = 500;
 export type EntityRecoveryStrategy = 'all' | 'constant-rate';
 
 /** Every accepted {@link EntityRecoveryStrategy} — the set the validator checks against. */
-export const ENTITY_RECOVERY_STRATEGIES: readonly EntityRecoveryStrategy[] = [
-  'all',
-  'constant-rate',
-];
+export const ENTITY_RECOVERY_STRATEGIES: readonly EntityRecoveryStrategy[] = ['all', 'constant-rate'];
 
 /**
  * Built-in default for {@link ShardingOptionsType.entityRecoveryStrategy}
@@ -895,24 +886,25 @@ export class ShardingOptionsValidator<
       this.fail('numShards', 'must be an integer >= 1', options.numShards);
     }
     if (
-      options.passivationIdleMs !== undefined &&
-      (typeof options.passivationIdleMs !== 'number' || !Number.isFinite(options.passivationIdleMs) || options.passivationIdleMs < 0)
+      options.passivationIdleMs !== undefined
+      && (typeof options.passivationIdleMs !== 'number'
+        || !Number.isFinite(options.passivationIdleMs)
+        || options.passivationIdleMs < 0)
     ) {
       this.fail('passivationIdleMs', 'must be a non-negative finite number', options.passivationIdleMs);
     }
     if (
-      options.shardPassivationIdleMs !== undefined &&
-      (typeof options.shardPassivationIdleMs !== 'number' || !Number.isFinite(options.shardPassivationIdleMs) || options.shardPassivationIdleMs < 0)
+      options.shardPassivationIdleMs !== undefined
+      && (typeof options.shardPassivationIdleMs !== 'number'
+        || !Number.isFinite(options.shardPassivationIdleMs)
+        || options.shardPassivationIdleMs < 0)
     ) {
       this.fail('shardPassivationIdleMs', 'must be a non-negative finite number', options.shardPassivationIdleMs);
     }
     if (options.maxEntities !== undefined && (!Number.isInteger(options.maxEntities) || options.maxEntities < 0)) {
       this.fail('maxEntities', 'must be an integer >= 0', options.maxEntities);
     }
-    if (
-      options.passivationReplacement !== undefined
-      && !ENTITY_REPLACEMENT_POLICIES.includes(options.passivationReplacement)
-    ) {
+    if (options.passivationReplacement !== undefined && !ENTITY_REPLACEMENT_POLICIES.includes(options.passivationReplacement)) {
       this.fail(
         'passivationReplacement',
         `must be one of ${ENTITY_REPLACEMENT_POLICIES.map((policy) => `'${policy}'`).join(', ')}`,
@@ -968,11 +960,7 @@ export class ShardingOptionsValidator<
         || !Number.isFinite(options.passivationStopTimeoutMs)
         || options.passivationStopTimeoutMs < 0)
     ) {
-      this.fail(
-        'passivationStopTimeoutMs',
-        'must be a non-negative finite number',
-        options.passivationStopTimeoutMs,
-      );
+      this.fail('passivationStopTimeoutMs', 'must be a non-negative finite number', options.passivationStopTimeoutMs);
     }
     // Cross-field, and checked against the resolved pair so setting only the
     // filter cannot silently cross the window's default.  A filter with no
@@ -981,8 +969,7 @@ export class ShardingOptionsValidator<
     // Degrading to "no filter" instead would be a configuration that reads as
     // armed and is not (#848).
     const admissionFilter = options.passivationAdmissionFilter ?? DEFAULT_PASSIVATION_ADMISSION_FILTER;
-    const windowProportion =
-      options.passivationAdmissionWindowProportion ?? DEFAULT_PASSIVATION_ADMISSION_WINDOW_PROPORTION;
+    const windowProportion = options.passivationAdmissionWindowProportion ?? DEFAULT_PASSIVATION_ADMISSION_WINDOW_PROPORTION;
     if (admissionFilter !== 'off' && !(windowProportion > 0)) {
       this.fail(
         'passivationAdmissionFilter',
@@ -996,17 +983,14 @@ export class ShardingOptionsValidator<
       this.fail('bufferSize', 'must be an integer >= 0', options.bufferSize);
     }
     if (
-      options.registerRetryIntervalMs !== undefined &&
-      (typeof options.registerRetryIntervalMs !== 'number'
+      options.registerRetryIntervalMs !== undefined
+      && (typeof options.registerRetryIntervalMs !== 'number'
         || !Number.isFinite(options.registerRetryIntervalMs)
         || options.registerRetryIntervalMs <= 0)
     ) {
       this.fail('registerRetryIntervalMs', 'must be a positive finite number', options.registerRetryIntervalMs);
     }
-    if (
-      options.entityRecoveryStrategy !== undefined
-      && !ENTITY_RECOVERY_STRATEGIES.includes(options.entityRecoveryStrategy)
-    ) {
+    if (options.entityRecoveryStrategy !== undefined && !ENTITY_RECOVERY_STRATEGIES.includes(options.entityRecoveryStrategy)) {
       this.fail(
         'entityRecoveryStrategy',
         `must be one of ${ENTITY_RECOVERY_STRATEGIES.map((strategy) => `'${strategy}'`).join(', ')}`,
@@ -1049,11 +1033,7 @@ export class ShardingOptionsValidator<
         || !Number.isFinite(options.regionHeartbeatIntervalMs)
         || options.regionHeartbeatIntervalMs <= 0)
     ) {
-      this.fail(
-        'regionHeartbeatIntervalMs',
-        'must be a positive finite number',
-        options.regionHeartbeatIntervalMs,
-      );
+      this.fail('regionHeartbeatIntervalMs', 'must be a positive finite number', options.regionHeartbeatIntervalMs);
     }
     // Strictly positive, both: every wait is a multiple of the first, so a zero
     // first wait is the respawn loop the backoff exists to end, and a zero
@@ -1065,11 +1045,7 @@ export class ShardingOptionsValidator<
         || !Number.isFinite(options.shardFailureBackoffMinMs)
         || options.shardFailureBackoffMinMs <= 0)
     ) {
-      this.fail(
-        'shardFailureBackoffMinMs',
-        'must be a positive finite number',
-        options.shardFailureBackoffMinMs,
-      );
+      this.fail('shardFailureBackoffMinMs', 'must be a positive finite number', options.shardFailureBackoffMinMs);
     }
     if (
       options.shardFailureBackoffResetAfterMs !== undefined
@@ -1077,11 +1053,7 @@ export class ShardingOptionsValidator<
         || !Number.isFinite(options.shardFailureBackoffResetAfterMs)
         || options.shardFailureBackoffResetAfterMs <= 0)
     ) {
-      this.fail(
-        'shardFailureBackoffResetAfterMs',
-        'must be a positive finite number',
-        options.shardFailureBackoffResetAfterMs,
-      );
+      this.fail('shardFailureBackoffResetAfterMs', 'must be a positive finite number', options.shardFailureBackoffResetAfterMs);
     }
     if (
       options.shardFailureBackoffRandomFactor !== undefined
@@ -1090,11 +1062,7 @@ export class ShardingOptionsValidator<
         || options.shardFailureBackoffRandomFactor < 0
         || options.shardFailureBackoffRandomFactor > 1)
     ) {
-      this.fail(
-        'shardFailureBackoffRandomFactor',
-        'must be a number in [0, 1]',
-        options.shardFailureBackoffRandomFactor,
-      );
+      this.fail('shardFailureBackoffRandomFactor', 'must be a number in [0, 1]', options.shardFailureBackoffRandomFactor);
     }
     // Cross-field, against the resolved pair, the shape the admission-filter
     // rule above uses: a first wait set above the shipped ceiling, or a ceiling
@@ -1120,11 +1088,7 @@ export class ShardingOptionsValidator<
         || !Number.isFinite(options.entityRestartBackoffMinMs)
         || options.entityRestartBackoffMinMs <= 0)
     ) {
-      this.fail(
-        'entityRestartBackoffMinMs',
-        'must be a positive finite number',
-        options.entityRestartBackoffMinMs,
-      );
+      this.fail('entityRestartBackoffMinMs', 'must be a positive finite number', options.entityRestartBackoffMinMs);
     }
     if (
       options.entityRestartBackoffResetAfterMs !== undefined
@@ -1132,11 +1096,7 @@ export class ShardingOptionsValidator<
         || !Number.isFinite(options.entityRestartBackoffResetAfterMs)
         || options.entityRestartBackoffResetAfterMs <= 0)
     ) {
-      this.fail(
-        'entityRestartBackoffResetAfterMs',
-        'must be a positive finite number',
-        options.entityRestartBackoffResetAfterMs,
-      );
+      this.fail('entityRestartBackoffResetAfterMs', 'must be a positive finite number', options.entityRestartBackoffResetAfterMs);
     }
     if (
       options.entityRestartBackoffRandomFactor !== undefined
@@ -1145,11 +1105,7 @@ export class ShardingOptionsValidator<
         || options.entityRestartBackoffRandomFactor < 0
         || options.entityRestartBackoffRandomFactor > 1)
     ) {
-      this.fail(
-        'entityRestartBackoffRandomFactor',
-        'must be a number in [0, 1]',
-        options.entityRestartBackoffRandomFactor,
-      );
+      this.fail('entityRestartBackoffRandomFactor', 'must be a number in [0, 1]', options.entityRestartBackoffRandomFactor);
     }
     const entityBackoffMinMs = options.entityRestartBackoffMinMs ?? DEFAULT_ENTITY_RESTART_BACKOFF_MIN_MS;
     const entityBackoffMaxMs = options.entityRestartBackoffMaxMs ?? DEFAULT_ENTITY_RESTART_BACKOFF_MAX_MS;
@@ -1171,9 +1127,8 @@ export class ShardingOptionsValidator<
  * Accepted input for a sharded-region-configurable API: the fluent
  * {@link ShardingOptionsBuilder} OR a plain {@link ShardingOptionsType} object.
  */
-export type ShardingOptions<
-  TMessage,
-  S extends ShardingOptionsType<TMessage> = ShardingOptionsType<TMessage>,
-> = ShardingOptionsBuilder<TMessage, S> | S;
+export type ShardingOptions<TMessage, S extends ShardingOptionsType<TMessage> = ShardingOptionsType<TMessage>> =
+  | ShardingOptionsBuilder<TMessage, S>
+  | S;
 /** Value alias so `ShardingOptions.create()` / `new ShardingOptions()` resolve to the builder. */
 export const ShardingOptions = ShardingOptionsBuilder;

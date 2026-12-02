@@ -41,10 +41,7 @@ describe('parallelism off by default (#1563)', () => {
 
   test('workers = 0 set explicitly, with a module and a backend in hand, starts no thread and imports nothing', async () => {
     const backend = new FakeWorkerBackend();
-    const parallelism = ParallelismOptions.create()
-      .withWorkers(0)
-      .withModule(ACTORS)
-      .withBackend(backend);
+    const parallelism = ParallelismOptions.create().withWorkers(0).withModule(ACTORS).withBackend(backend);
     const system = ActorSystem.create('off', systemOptions().withParallelism(parallelism));
     const reference = ActorSystem.create('off', systemOptions());
     try {
@@ -57,7 +54,11 @@ describe('parallelism off by default (#1563)', () => {
       expect(counter.path.toString()).toBe(referenceCounter.path.toString());
 
       // Same tree, path for path — the extension left nothing behind.
-      const paths = (s: ActorSystem): string[] => s._inspectTree().map((cell) => cell.path).sort();
+      const paths = (s: ActorSystem): string[] =>
+        s
+          ._inspectTree()
+          .map((cell) => cell.path)
+          .sort();
       expect(paths(system)).toEqual(paths(reference));
       expect(backend.spawned).toHaveLength(0);
       expect(system.extension(ParallelismExtensionId).exportedActors).toEqual([]);
@@ -70,7 +71,8 @@ describe('parallelism off by default (#1563)', () => {
 
   test('a bad offload pattern is a config mistake even when workers = 0, and fails create()', () => {
     const parallelism = ParallelismOptions.create().withWorkers(0).withOffload(['/system/*']);
-    expect(() => ActorSystem.create('bad', systemOptions().withParallelism(parallelism)))
-      .toThrow(/would match the \/system tree/);
+    expect(() => ActorSystem.create('bad', systemOptions().withParallelism(parallelism))).toThrow(
+      /would match the \/system tree/,
+    );
   });
 });

@@ -30,29 +30,35 @@ afterEach(async () => {
 
 describe('the HTTP drain task (#997)', () => {
   test('service-requests-done holds the pipeline until the request in flight has its answer', async () => {
-    const systemOptions = ActorSystemOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const system = ActorSystem.create('http-shutdown-drain-task', systemOptions);
     systems.push(system);
     let signalEntered!: () => void;
-    const entered = new Promise<void>((resolve) => { signalEntered = resolve; });
+    const entered = new Promise<void>((resolve) => {
+      signalEntered = resolve;
+    });
     let handlerFinished = false;
-    const route = path('slow', get(async () => {
-      signalEntered();
-      await new Promise<void>((resolve) => setTimeout(resolve, HANDLER_WORK_MS)); // the handler's own work, which the drain must wait for
-      handlerFinished = true;
-      return completeText(200, 'late but whole');
-    }));
+    const route = path(
+      'slow',
+      get(async () => {
+        signalEntered();
+        await new Promise<void>((resolve) => setTimeout(resolve, HANDLER_WORK_MS)); // the handler's own work, which the drain must wait for
+        handlerFinished = true;
+        return completeText(200, 'late but whole');
+      }),
+    );
     const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(route);
 
     const shutdown = system.extension(CoordinatedShutdownId);
     const drainTaskName = `http-drain-${binding.host}:${binding.port}`;
-    expect(() => { shutdown.addTask(Phases.ServiceRequestsDone, drainTaskName, () => undefined); })
-      .toThrow(/already registered/);
+    expect(() => {
+      shutdown.addTask(Phases.ServiceRequestsDone, drainTaskName, () => undefined);
+    }).toThrow(/already registered/);
 
     let handlerFinishedAtServiceStop: boolean | undefined;
-    shutdown.addTask(Phases.ServiceStop, 'observe-the-drain', () => { handlerFinishedAtServiceStop = handlerFinished; });
+    shutdown.addTask(Phases.ServiceStop, 'observe-the-drain', () => {
+      handlerFinishedAtServiceStop = handlerFinished;
+    });
 
     const response = fetch(`http://127.0.0.1:${binding.port}/slow`);
     await entered;

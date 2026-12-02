@@ -31,9 +31,14 @@ export const scenario: BrokerScenario<RedisContext> = {
 
       const ioredis = await import('ioredis');
       const Redis = (ioredis as { default?: typeof ioredis.default }).default ?? ioredis;
-      const client = new (Redis as unknown as new (url: string) => {
-        xlen(s: string): Promise<number>; quit(): Promise<unknown>;
-      })(context.url);
+      const client = new (
+        Redis as unknown as new (
+          url: string,
+        ) => {
+          xlen(s: string): Promise<number>;
+          quit(): Promise<unknown>;
+        }
+      )(context.url);
       try {
         // The observed length is kept so a failure can say WHICH way it went.
         // The two ways this assertion can fail are opposite defects — 0 means
@@ -42,7 +47,8 @@ export const scenario: BrokerScenario<RedisContext> = {
         // tell them apart, which cost a CI investigation once.
         let observed = -1;
         try {
-          await waitFor('stream length stays within MAXLEN ~ approximation',
+          await waitFor(
+            'stream length stays within MAXLEN ~ approximation',
             async () => {
               observed = await client.xlen(tag);
               // Approximate trim — Redis may leave a few extras at radix
@@ -52,16 +58,16 @@ export const scenario: BrokerScenario<RedisContext> = {
             5_000,
           );
         } catch (e) {
-          const diagnosis = observed === 0
-            ? 'nothing was published — the producer never reached Redis'
-            : observed >= 50
-              ? 'nothing was trimmed — MAXLEN did not reach the XADD'
-              : observed < 0
-                ? 'XLEN never returned — the probe client could not read'
-                : 'trimmed, but outside the tolerated band';
+          const diagnosis =
+            observed === 0
+              ? 'nothing was published — the producer never reached Redis'
+              : observed >= 50
+                ? 'nothing was trimmed — MAXLEN did not reach the XADD'
+                : observed < 0
+                  ? 'XLEN never returned — the probe client could not read'
+                  : 'trimmed, but outside the tolerated band';
           throw new Error(
-            `${(e as Error).message}\n`
-            + `  published 50 entries with MAXLEN ~ ${CAP}; last XLEN was ${observed} — ${diagnosis}`,
+            `${(e as Error).message}\n` + `  published 50 entries with MAXLEN ~ ${CAP}; last XLEN was ${observed} — ${diagnosis}`,
           );
         }
       } finally {

@@ -18,7 +18,9 @@ import { awaitCondition } from '../../util/AwaitCondition.js';
 /** A promise plus its resolver — the shape a controlled interleaving needs. */
 function deferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve!: () => void;
-  const promise = new Promise<void>((r) => { resolve = r; });
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
   return { promise, resolve };
 }
 
@@ -45,8 +47,11 @@ describe('RecoveryPermits', () => {
     // system permanently at exactly the moment the journal comes back.
     const permits = new RecoveryPermits(1);
 
-    await expect(permits.run(async () => { throw new Error('journal is gone'); }))
-      .rejects.toThrow('journal is gone');
+    await expect(
+      permits.run(async () => {
+        throw new Error('journal is gone');
+      }),
+    ).rejects.toThrow('journal is gone');
 
     expect(permits.inFlight).toBe(0);
     await expect(permits.run(async () => 'the next one runs')).resolves.toBe('the next one runs');
@@ -61,10 +66,17 @@ describe('RecoveryPermits', () => {
     const order: string[] = [];
     const first = deferred();
 
-    const held = permits.run(async () => { order.push('held'); await first.promise; });
+    const held = permits.run(async () => {
+      order.push('held');
+      await first.promise;
+    });
     await awaitCondition(() => permits.inFlight === 1, { label: 'the first permit was taken' });
-    const second = permits.run(async () => { order.push('second'); });
-    const third = permits.run(async () => { order.push('third'); });
+    const second = permits.run(async () => {
+      order.push('second');
+    });
+    const third = permits.run(async () => {
+      order.push('third');
+    });
 
     first.resolve();
     await Promise.all([held, second, third]);
@@ -112,10 +124,12 @@ describe('PersistenceExtension — the recovery gate', () => {
     const gates = Array.from({ length: 6 }, () => deferred());
     let started = 0;
 
-    const runs = gates.map((gate) => extension.withRecoveryPermit(async () => {
-      started++;
-      await gate.promise;
-    }));
+    const runs = gates.map((gate) =>
+      extension.withRecoveryPermit(async () => {
+        started++;
+        await gate.promise;
+      }),
+    );
     await awaitCondition(() => started === 6, { label: 'every recovery started immediately' });
 
     expect(extension.recoveryPermits).toBeNull();

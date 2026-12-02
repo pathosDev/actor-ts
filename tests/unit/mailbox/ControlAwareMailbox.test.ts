@@ -35,11 +35,7 @@ import {
   PoisonPill,
   Terminated,
 } from '../../../src/index.js';
-import type {
-  ControlAwareMailboxOptionsType,
-  Envelope,
-  MailboxDropReason,
-} from '../../../src/index.js';
+import type { ControlAwareMailboxOptionsType, Envelope, MailboxDropReason } from '../../../src/index.js';
 import * as mailboxBarrel from '../../../src/mailbox/index.js';
 import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
 import type { MetricSample } from '../../../src/metrics/Metrics.js';
@@ -55,8 +51,7 @@ const ordinary = (message: string): Envelope<string> => ({ message, sender: null
 /** What the exempt door builds — the marker is the only difference. */
 const signal = (message: string): Envelope<string> => ({ message, sender: null, undroppable: true });
 
-const messagesOf = <T>(envelopes: ReadonlyArray<Envelope<T>>): T[] =>
-  envelopes.map((envelope) => envelope.message);
+const messagesOf = <T>(envelopes: ReadonlyArray<Envelope<T>>): T[] => envelopes.map((envelope) => envelope.message);
 
 /** Dequeue until empty — the order an actor would be handed the messages in. */
 const deliveryOrder = <T>(mailbox: ControlAwareMailbox<T>): T[] => {
@@ -79,7 +74,9 @@ const boundedMailbox = (
     isControl,
     capacity,
     ...(overflow === undefined ? {} : { overflow }),
-    onDrop: (reason, envelope) => { drops.push({ reason, message: envelope.message }); },
+    onDrop: (reason, envelope) => {
+      drops.push({ reason, message: envelope.message });
+    },
   });
   return { mailbox, drops };
 };
@@ -122,10 +119,7 @@ describe('control first, FIFO inside each class (#1431)', () => {
 
     expect(mailbox.size).toBe(7);
     expect(mailbox.hasUserMessages()).toBe(true);
-    expect(deliveryOrder(mailbox)).toEqual([
-      'control-1', 'control-2', 'control-3',
-      'bulk-1', 'bulk-2', 'bulk-3', 'bulk-4',
-    ]);
+    expect(deliveryOrder(mailbox)).toEqual(['control-1', 'control-2', 'control-3', 'bulk-1', 'bulk-2', 'bulk-3', 'bulk-4']);
     expect(mailbox.size).toBe(0);
     expect(mailbox.hasUserMessages()).toBe(false);
   });
@@ -184,9 +178,7 @@ describe('a bound applies to the ordinary class only (#1431)', () => {
       { reason: 'drop-head', message: 'bulk-2' },
     ]);
     expect(mailbox.droppedCount).toBe(2);
-    expect(messagesOf(mailbox.drainUser())).toEqual([
-      'control-early', 'control-0', 'control-1', 'control-2', 'bulk-3', 'bulk-4',
-    ]);
+    expect(messagesOf(mailbox.drainUser())).toEqual(['control-early', 'control-0', 'control-1', 'control-2', 'bulk-3', 'bulk-4']);
   });
 
   test('drop-new refuses the ordinary arrival and admits every control one', () => {
@@ -287,8 +279,12 @@ describe('prependUser puts each envelope back at the head of its own class (#143
 
     expect(mailbox.size).toBe(6);
     expect(deliveryOrder(mailbox)).toEqual([
-      'control-stashed-1', 'control-stashed-2', 'control-late',
-      'bulk-stashed-1', 'bulk-stashed-2', 'bulk-late',
+      'control-stashed-1',
+      'control-stashed-2',
+      'control-late',
+      'bulk-stashed-1',
+      'bulk-stashed-2',
+      'bulk-late',
     ]);
   });
 
@@ -323,9 +319,7 @@ describe('prependUser puts each envelope back at the head of its own class (#143
       { reason: 'drop-head', message: 'bulk-2' },
       { reason: 'drop-head', message: 'bulk-1' },
     ]);
-    expect(messagesOf(mailbox.drainUser())).toEqual([
-      'control-stashed', 'control-1', 'bulk-stashed-1', 'bulk-stashed-2',
-    ]);
+    expect(messagesOf(mailbox.drainUser())).toEqual(['control-stashed', 'control-1', 'bulk-stashed-1', 'bulk-stashed-2']);
   });
 
   test('drop-new refuses the ordinary envelopes that do not fit, never a control one', () => {
@@ -346,8 +340,7 @@ describe('prependUser puts each envelope back at the head of its own class (#143
     // `ActorCell.unstashAll` puts a refused batch back into the stash, so a
     // control envelope admitted on the way to the throw would be queued *and*
     // stashed — delivered twice.
-    expect(() => mailbox.prependUser([ordinary('control-stashed'), ordinary('bulk-stashed')]))
-      .toThrow(MailboxFullError);
+    expect(() => mailbox.prependUser([ordinary('control-stashed'), ordinary('bulk-stashed')])).toThrow(MailboxFullError);
     expect(mailbox.size).toBe(2);
     expect(drops).toEqual([]);
 
@@ -367,9 +360,7 @@ describe('prependUser puts each envelope back at the head of its own class (#143
       expect(() => mailbox.prependUser([ordinary('bulk-stashed')])).not.toThrow();
 
       expect(drops).toEqual([]);
-      expect(messagesOf(mailbox.drainUser())).toEqual([
-        'control-0', 'control-1', 'control-2', 'bulk-stashed', 'bulk-1',
-      ]);
+      expect(messagesOf(mailbox.drainUser())).toEqual(['control-0', 'control-1', 'control-2', 'bulk-stashed', 'bulk-1']);
     }
   });
 
@@ -462,7 +453,7 @@ const exhaustiveIsUrgent = (message: ParkedMessage): boolean =>
     .with({ kind: 'work' }, () => false)
     .exhaustive();
 
-describe('the predicate runs on the sender\'s stack and cannot escape it (#1431)', () => {
+describe("the predicate runs on the sender's stack and cannot escape it (#1431)", () => {
   test('a predicate that throws classes the message ordinary, and enqueue does not throw', () => {
     const mailbox = new ControlAwareMailbox<string>({
       isControl: (message) => {
@@ -502,11 +493,7 @@ describe('the predicate runs on the sender\'s stack and cannot escape it (#1431)
     expect(() => mailbox.enqueue({ message: Kill.instance as never, sender: null })).not.toThrow();
     mailbox.enqueue({ message: { kind: 'urgent', index: 0 }, sender: null });
 
-    expect(deliveryOrder(mailbox) as unknown[]).toEqual([
-      { kind: 'urgent', index: 0 },
-      PoisonPill.instance,
-      Kill.instance,
-    ]);
+    expect(deliveryOrder(mailbox) as unknown[]).toEqual([{ kind: 'urgent', index: 0 }, PoisonPill.instance, Kill.instance]);
   });
 });
 
@@ -538,7 +525,9 @@ describe('a predicate that throws is reported, not silent (#1431)', () => {
     const heard: Array<{ readonly cause: unknown; readonly message: string }> = [];
     const mailboxOptions = ControlAwareMailboxOptions.create<string>()
       .withIsControl(unboundIsControl())
-      .withOnControlError((cause, message) => { heard.push({ cause, message }); });
+      .withOnControlError((cause, message) => {
+        heard.push({ cause, message });
+      });
     const mailbox = new ControlAwareMailbox(mailboxOptions);
 
     mailbox.enqueue(ordinary('control-1'));
@@ -555,7 +544,9 @@ describe('a predicate that throws is reported, not silent (#1431)', () => {
     try {
       // The error quotes the message, the way an exhaustive matcher's does.
       const mailbox = new ControlAwareMailbox<string>({
-        isControl: (message) => { throw new Error(`cannot classify ${message}`); },
+        isControl: (message) => {
+          throw new Error(`cannot classify ${message}`);
+        },
       });
       mailbox.enqueue(ordinary('payload-1'));
       mailbox.enqueue(ordinary('payload-2'));
@@ -595,7 +586,9 @@ describe('a predicate that throws is reported, not silent (#1431)', () => {
       let heard = 0;
       const mailbox = new ControlAwareMailbox<string>({
         isControl: unboundIsControl(),
-        onControlError: () => { heard += 1; },
+        onControlError: () => {
+          heard += 1;
+        },
       });
       mailbox.enqueue(ordinary('control-1'));
       mailbox.enqueue(ordinary('control-2'));
@@ -611,7 +604,9 @@ describe('a predicate that throws is reported, not silent (#1431)', () => {
     let heard = 0;
     const mailbox = new ControlAwareMailbox<string>({
       isControl: (message) => (message === 'odd' ? (undefined as unknown as boolean) : isControl(message)),
-      onControlError: () => { heard += 1; },
+      onControlError: () => {
+        heard += 1;
+      },
     });
     mailbox.enqueue(ordinary('odd'));
     mailbox.enqueue(ordinary('control-1'));
@@ -647,7 +642,7 @@ describe('construction validates the options (#1431)', () => {
     }
   });
 
-  test('an unknown overflow policy is refused — including the priority mailbox\'s own', () => {
+  test("an unknown overflow policy is refused — including the priority mailbox's own", () => {
     expect(rejected({ isControl, capacity: 4, overflow: 'drop-oldest' as never }).field).toBe('overflow');
     expect(rejected({ isControl, capacity: 4, overflow: 'drop-lowest-priority' as never }).field).toBe('overflow');
   });
@@ -661,9 +656,7 @@ describe('construction validates the options (#1431)', () => {
   });
 
   test('the builder reaches the same rules', () => {
-    const mailboxOptions = ControlAwareMailboxOptions.create<string>()
-      .withIsControl(isControl)
-      .withCapacity(0);
+    const mailboxOptions = ControlAwareMailboxOptions.create<string>().withIsControl(isControl).withCapacity(0);
     expect(() => new ControlAwareMailbox<string>(mailboxOptions)).toThrow(OptionsError);
   });
 });
@@ -677,9 +670,7 @@ afterEach(async () => {
 });
 
 const startSystem = (name: string, metrics = false): ActorSystem => {
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const systemOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   const system = ActorSystem.create(name, systemOptions);
   systems.push(system);
   if (metrics) system.extension(MetricsExtensionId).enable();
@@ -691,7 +682,9 @@ type Gate = { readonly opened: Promise<void>; readonly open: () => void };
 
 const newGate = (): Gate => {
   let resolveOpened = (): void => {};
-  const opened = new Promise<void>((resolve) => { resolveOpened = resolve; });
+  const opened = new Promise<void>((resolve) => {
+    resolveOpened = resolve;
+  });
   return { opened, open: (): void => resolveOpened() };
 };
 
@@ -769,9 +762,11 @@ class ParkingActor extends Actor<ParkingActorMessage> {
 const isUrgent = (message: ParkedMessage): boolean => 'kind' in message && message.kind === 'urgent';
 
 const mailboxOf = <TMessage>(ref: ActorRef<TMessage>): ControlAwareMailbox<unknown> => {
-  const cell = (ref as unknown as {
-    getCell(): { _mailboxForTest(): ControlAwareMailbox<unknown> };
-  }).getCell();
+  const cell = (
+    ref as unknown as {
+      getCell(): { _mailboxForTest(): ControlAwareMailbox<unknown> };
+    }
+  ).getCell();
   return cell._mailboxForTest();
 };
 
@@ -796,7 +791,9 @@ const captureDeadLetters = async (
       subscribed.value = true;
     }
 
-    override onReceive(letter: DeadLetter): void { letters.push(letter); }
+    override onReceive(letter: DeadLetter): void {
+      letters.push(letter);
+    }
   }
   system.spawn(Listener, 'dead-letter-listener');
   await awaitCondition(() => subscribed.value, { timeoutMs: 4_000, label: 'the dead-letter listener subscribed' });
@@ -808,13 +805,19 @@ const captureDeadLetters = async (
         timeoutMs: 4_000,
         label: 'the fence letter came back',
       });
-      letters.splice(letters.findIndex((letter) => letter.message === fence), 1);
+      letters.splice(
+        letters.findIndex((letter) => letter.message === fence),
+        1,
+      );
     },
   };
 };
 
 const dropSamples = (system: ActorSystem): ReadonlyArray<MetricSample> =>
-  system.extension(MetricsExtensionId).get().collect()
+  system
+    .extension(MetricsExtensionId)
+    .get()
+    .collect()
     .filter((sample) => sample.name === 'actor_mailbox_dropped_total');
 
 describe('under a real actor (#1431)', () => {
@@ -822,8 +825,9 @@ describe('under a real actor (#1431)', () => {
     actorProbe = newActorProbe();
     const system = startSystem('1431-overtake');
     const target = system.spawn(DyingTarget, 'target');
-    const actorOptions = ActorOptions.create<ParkedMessage>()
-      .withMailbox(() => new ControlAwareMailbox<ParkedMessage>({ isControl: isUrgent }));
+    const actorOptions = ActorOptions.create<ParkedMessage>().withMailbox(
+      () => new ControlAwareMailbox<ParkedMessage>({ isControl: isUrgent }),
+    );
     const actor = system.spawn(ParkingActor, 'actor', actorOptions);
     actor.tell({ kind: 'watch', target });
     await awaitCondition(() => actorProbe.watched.value, {
@@ -861,10 +865,13 @@ describe('under a real actor (#1431)', () => {
       .withIsControl(isUrgent)
       .withCapacity(2)
       .withOverflow('drop-new')
-      .withOnDrop((reason) => { reasons.push(reason); })
+      .withOnDrop((reason) => {
+        reasons.push(reason);
+      })
       .withDeadLetterDrops(true);
-    const actorOptions = ActorOptions.create<ParkedMessage>()
-      .withMailbox(() => new ControlAwareMailbox<ParkedMessage>(mailboxOptions));
+    const actorOptions = ActorOptions.create<ParkedMessage>().withMailbox(
+      () => new ControlAwareMailbox<ParkedMessage>(mailboxOptions),
+    );
     const actor = system.spawn(ParkingActor, 'actor', actorOptions);
     await park(actor);
 
@@ -900,8 +907,9 @@ describe('under a real actor (#1431)', () => {
     try {
       actorProbe = newActorProbe();
       const system = startSystem('1431-contained');
-      const actorOptions = ActorOptions.create<ParkedMessage>()
-        .withMailbox(() => new ControlAwareMailbox<ParkedMessage>({ isControl: exhaustiveIsUrgent }));
+      const actorOptions = ActorOptions.create<ParkedMessage>().withMailbox(
+        () => new ControlAwareMailbox<ParkedMessage>({ isControl: exhaustiveIsUrgent }),
+      );
       const actor = system.spawn(ParkingActor, 'actor', actorOptions);
       await park(actor);
 

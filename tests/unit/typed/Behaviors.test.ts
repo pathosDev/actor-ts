@@ -5,12 +5,7 @@ import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorOptions } from '../../../src/ActorOptions.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { JsonLogger, LogLevel, NoopLogger } from '../../../src/Logger.js';
-import {
-  Behaviors,
-  typedActor,
-  type Behavior,
-  type WithStashBehavior,
-} from '../../../src/typed/index.js';
+import { Behaviors, typedActor, type Behavior, type WithStashBehavior } from '../../../src/typed/index.js';
 import { OptionsError } from '../../../src/util/OptionsValidator.js';
 import { TestKit } from '../../../src/testkit/TestKit.js';
 import { TestKitOptions } from '../../../src/testkit/TestKitOptions.js';
@@ -21,9 +16,7 @@ import type { ActorRef } from '../../../src/ActorRef.js';
 import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
 
 const newSys = (name = 'typed-unit'): ActorSystem => {
-  const sysOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const sysOptions = ActorSystemOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
   return ActorSystem.create(name, sysOptions);
 };
 
@@ -36,7 +29,9 @@ describe('Behaviors.receive — basic handler', () => {
       return Behaviors.same;
     });
     const ref = sys.spawnTyped(behavior, 'r');
-    ref.tell('a'); ref.tell('b'); ref.tell('c');
+    ref.tell('a');
+    ref.tell('b');
+    ref.tell('c');
     await awaitCondition(() => seen.length === 3, {
       timeoutMs: 4_000,
       label: 'all three messages reached the handler',
@@ -48,9 +43,13 @@ describe('Behaviors.receive — basic handler', () => {
   test('receiveMessage is the no-context shortcut', async () => {
     const sys = newSys();
     const seen: number[] = [];
-    const behavior = Behaviors.receiveMessage<number>((m) => { seen.push(m); return Behaviors.same; });
+    const behavior = Behaviors.receiveMessage<number>((m) => {
+      seen.push(m);
+      return Behaviors.same;
+    });
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(2);
+    ref.tell(1);
+    ref.tell(2);
     await awaitCondition(() => seen.length === 2, {
       timeoutMs: 4_000,
       label: 'both messages reached the handler',
@@ -61,21 +60,25 @@ describe('Behaviors.receive — basic handler', () => {
 
   test('state transition by returning a new Behavior', async () => {
     const sys = newSys();
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-transition', kitOptions);
     const probe = kit.createTestProbe();
 
     const counter = (n: number): Behavior<'inc' | 'get'> =>
       Behaviors.receive((_context, message) => {
         if (message === 'inc') return counter(n + 1);
-        if (message === 'get') { probe.tell(n); return Behaviors.same; }
+        if (message === 'get') {
+          probe.tell(n);
+          return Behaviors.same;
+        }
         return Behaviors.unhandled;
       });
 
     const ref = kit.system.spawnTypedAnonymous(counter(0));
-    ref.tell('inc'); ref.tell('inc'); ref.tell('inc'); ref.tell('get');
+    ref.tell('inc');
+    ref.tell('inc');
+    ref.tell('inc');
+    ref.tell('get');
     expect(await probe.expectMessage(3, 500)).toBe(3);
     await kit.system.terminate();
     await sys.terminate();
@@ -86,13 +89,11 @@ describe('Behaviors.stopped', () => {
   test('stops the actor when returned from a handler (observed via deathwatch)', async () => {
     const sys = newSys();
     const { Terminated } = await import('../../../src/SystemMessages.js');
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-stop', kitOptions);
     const probe = kit.createTestProbe();
 
-    const behavior = Behaviors.receiveMessage<string>((m) => m === 'die' ? Behaviors.stopped : Behaviors.same);
+    const behavior = Behaviors.receiveMessage<string>((m) => (m === 'die' ? Behaviors.stopped : Behaviors.same));
     const ref = kit.system.spawnTypedAnonymous(behavior);
     // Put a watcher on the target so we receive Terminated when it stops.
     kit.system.eventStream.subscribe(probe, Terminated);
@@ -108,9 +109,7 @@ describe('Behaviors.stopped', () => {
 describe('Behaviors.setup', () => {
   test('runs exactly once with the context before the first message', async () => {
     const sys = newSys();
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-setup', kitOptions);
     const probe = kit.createTestProbe();
     let setupCalls = 0;
@@ -119,14 +118,18 @@ describe('Behaviors.setup', () => {
     const behavior = Behaviors.setup<string>((context) => {
       setupCalls++;
       probe.tell(`path=${context.path.toString()}`);
-      return Behaviors.receiveMessage(() => { handled++; return Behaviors.same; });
+      return Behaviors.receiveMessage(() => {
+        handled++;
+        return Behaviors.same;
+      });
     });
 
     const ref = kit.system.spawnTyped(behavior, 'withSetup');
     const first = await probe.receiveOne(500);
     expect(typeof first).toBe('string');
     expect((first as string).startsWith('path=')).toBe(true);
-    ref.tell('anything'); ref.tell('more');
+    ref.tell('anything');
+    ref.tell('more');
     // "exactly once" only means something once both messages have gone
     // through — the old sleep could expire before either was dequeued and the
     // assertion would then hold for the wrong reason.
@@ -143,9 +146,7 @@ describe('Behaviors.setup', () => {
 describe('Behaviors.withTimers', () => {
   test('lets the behavior schedule timer messages at itself', async () => {
     const sys = newSys();
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-timers', kitOptions);
     const probe = kit.createTestProbe();
 
@@ -167,9 +168,7 @@ describe('Behaviors.withTimers', () => {
 describe('Behaviors.withStash', () => {
   test('stashes messages until unstashAll replays them', async () => {
     const sys = newSys();
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-stash', kitOptions);
     const probe = kit.createTestProbe();
 
@@ -214,12 +213,18 @@ describe('Behaviors.withStash', () => {
     const errors: unknown[] = [];
     const behavior = Behaviors.withStash<string>(2, (stash) =>
       Behaviors.receiveMessage((message) => {
-        try { stash.stash(message); } catch (e) { errors.push(e); }
+        try {
+          stash.stash(message);
+        } catch (e) {
+          errors.push(e);
+        }
         return Behaviors.same;
       }),
     );
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell('a'); ref.tell('b'); ref.tell('c');
+    ref.tell('a');
+    ref.tell('b');
+    ref.tell('c');
     // Capacity 2, three messages — exactly one overflow, so the count cannot
     // run past the value being waited for.
     await awaitCondition(() => errors.length === 1, {
@@ -241,7 +246,10 @@ describe('Behaviors.withStash', () => {
         return Behaviors.same;
       });
       return Behaviors.receiveMessage<string>((message) => {
-        if (message === 'ready') { stash.unstashAll(); return ready; }
+        if (message === 'ready') {
+          stash.unstashAll();
+          return ready;
+        }
         stash.stash(message);
         return Behaviors.same;
       });
@@ -275,7 +283,10 @@ describe('Behaviors.withStash', () => {
         return Behaviors.same;
       });
       return Behaviors.receiveMessage<string>((message) => {
-        if (message === 'ready') { stash.unstashAll(); return ready; }
+        if (message === 'ready') {
+          stash.unstashAll();
+          return ready;
+        }
         stash.stash(message);
         parked.push(message);
         return Behaviors.same;
@@ -286,9 +297,7 @@ describe('Behaviors.withStash', () => {
     // is the only thing standing between a replay and the queue.  Until #772
     // it stood aside: `prependUserMessages` reached the same base
     // `prependUser` the OO stash did.
-    const options = ActorOptions.create<string>()
-      .withMailboxCapacity(4)
-      .withMailboxOverflow('drop-head');
+    const options = ActorOptions.create<string>().withMailboxCapacity(4).withMailboxOverflow('drop-head');
     const ref = sys.spawnAnonymous(typedActor<string>(behavior), options);
 
     ref.tell('p1');
@@ -338,23 +347,27 @@ describe('Behaviors.withStash', () => {
  * that a poisoned actor has finished failing rather than still being retried.
  */
 class StoppedListener extends Actor<ActorStopped> {
-  constructor(private readonly paths: string[], private readonly ready: { value: boolean }) { super(); }
+  constructor(
+    private readonly paths: string[],
+    private readonly ready: { value: boolean },
+  ) {
+    super();
+  }
   override preStart(): void {
     this.system.eventStream.subscribe(this.self, ActorStopped);
     this.ready.value = true;
   }
-  override onReceive(event: ActorStopped): void { this.paths.push(event.actor.path.toString()); }
+  override onReceive(event: ActorStopped): void {
+    this.paths.push(event.actor.path.toString());
+  }
 }
 
 describe('Behaviors.withStash — capacity validation', () => {
-  const innerBehavior = (): Behavior<string> =>
-    Behaviors.receiveMessage(() => Behaviors.same);
+  const innerBehavior = (): Behavior<string> => Behaviors.receiveMessage(() => Behaviors.same);
 
   /** The two clauses the guard closes with, one per half of its domain. */
-  const NEVER_COMPARES_TRUE =
-    ' — a stash whose bound never compares true is not bounded at all';
-  const PAST_THE_ARRAY_CEILING =
-    ' — a bound the backing array can never reach is not a bound at all';
+  const NEVER_COMPARES_TRUE = ' — a stash whose bound never compares true is not bounded at all';
+  const PAST_THE_ARRAY_CEILING = ' — a bound the backing array can never reach is not a bound at all';
 
   /**
    * `[label, capacity, rendered, tail]`.
@@ -456,8 +469,18 @@ describe('Behaviors.withStash — capacity validation', () => {
    */
   test('re-checks a hand-built with-stash node that never went through the combinator', async () => {
     const lines: string[] = [];
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new JsonLogger(LogLevel.Error, '', {}, { write: (line) => { lines.push(line); } }));
+    const sysOptions = ActorSystemOptions.create().withLogger(
+      new JsonLogger(
+        LogLevel.Error,
+        '',
+        {},
+        {
+          write: (line) => {
+            lines.push(line);
+          },
+        },
+      ),
+    );
     const sys = ActorSystem.create('typed-stash-bypass', sysOptions);
 
     const factoryCalls: string[] = [];
@@ -477,21 +500,18 @@ describe('Behaviors.withStash — capacity validation', () => {
     const ref = sys.spawnTypedAnonymous(handWritten);
     ref.tell('would-have-been-stashed');
 
-    const initFailures = (): string[] =>
-      lines.filter((line) => line.includes('capacity must be an integer >= 1'));
-    await awaitCondition(
-      () => initFailures().length >= 1,
-      { timeoutMs: 3_000, label: 'the hand-built with-stash node failed actor initialization' },
-    );
+    const initFailures = (): string[] => lines.filter((line) => line.includes('capacity must be an integer >= 1'));
+    await awaitCondition(() => initFailures().length >= 1, {
+      timeoutMs: 3_000,
+      label: 'the hand-built with-stash node failed actor initialization',
+    });
     // This route's own attribution, and the offending value with it.  An
     // `ActorInitializationError` carries a string, so the `OptionsError`'s
     // structured `options` / `value` fields never reach the operator — this
     // line is the whole diagnostic, and `WithStashBehavior` is what tells them
     // to look at a hand-written node rather than at a `withStash(…)` call they
     // will not find.
-    expect(initFailures()[0]).toContain(
-      'WithStashBehavior: capacity must be an integer >= 1 (got NaN)',
-    );
+    expect(initFailures()[0]).toContain('WithStashBehavior: capacity must be an integer >= 1 (got NaN)');
     expect(initFailures()[0]).not.toContain('Behaviors.withStash');
     // The buffer is built before the inner behavior is, so a rejected capacity
     // means the user's factory never ran and no message was ever accepted.
@@ -555,10 +575,10 @@ describe('Behaviors.withStash — capacity validation', () => {
     ref.tell('c');
     ref.tell('replay');
 
-    await awaitCondition(
-      () => replayed.length === 2,
-      { timeoutMs: 3_000, label: 'the literal-node buffer replayed both parked messages' },
-    );
+    await awaitCondition(() => replayed.length === 2, {
+      timeoutMs: 3_000,
+      label: 'the literal-node buffer replayed both parked messages',
+    });
     expect(factoryCalls).toEqual(['factory']);
     // Two admitted, then the bound — the capacity on the literal and nothing
     // else is what decides where the third message goes.
@@ -594,8 +614,18 @@ describe('Behaviors.withStash — capacity validation', () => {
    */
   test('the rejection is terminal — retries are bounded by the restart budget', async () => {
     const lines: string[] = [];
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new JsonLogger(LogLevel.Error, '', {}, { write: (line) => { lines.push(line); } }));
+    const sysOptions = ActorSystemOptions.create().withLogger(
+      new JsonLogger(
+        LogLevel.Error,
+        '',
+        {},
+        {
+          write: (line) => {
+            lines.push(line);
+          },
+        },
+      ),
+    );
     const sys = ActorSystem.create('typed-stash-bypass-budget', sysOptions);
 
     const stoppedPaths: string[] = [];
@@ -618,18 +648,22 @@ describe('Behaviors.withStash — capacity validation', () => {
     // restart that fails again publishes nothing at all.
     let constructions = 0;
     const build = typedActor<string>(handWritten);
-    const counted = (): Actor<string> => { constructions++; return build(); };
+    const counted = (): Actor<string> => {
+      constructions++;
+      return build();
+    };
 
     const maxRetries = 2;
-    const spawnOptions = ActorOptions.create<string>()
-      .withSupervisorStrategy(new OneForOneStrategy(() => Directive.Restart, { maxRetries }));
+    const spawnOptions = ActorOptions.create<string>().withSupervisorStrategy(
+      new OneForOneStrategy(() => Directive.Restart, { maxRetries }),
+    );
     const ref = sys.spawnAnonymous(counted, spawnOptions);
     ref.tell('would-have-been-stashed');
 
-    await awaitCondition(
-      () => stoppedPaths.includes(ref.path.toString()),
-      { timeoutMs: 3_000, label: 'the actor with the poisoned capacity was stopped for good' },
-    );
+    await awaitCondition(() => stoppedPaths.includes(ref.path.toString()), {
+      timeoutMs: 3_000,
+      label: 'the actor with the poisoned capacity was stopped for good',
+    });
     // One initial construction plus at most the budget's worth of restarts.
     expect(constructions).toBeLessThanOrEqual(maxRetries + 2);
     expect(lines.filter((line) => line.includes('Actor initialization failed'))).toHaveLength(1);
@@ -647,12 +681,19 @@ describe('Behaviors.withStash — capacity validation', () => {
  */
 describe('Behaviors.withStash — messages that never get unstashed', () => {
   class DeadLetterListener extends Actor<DeadLetter> {
-    constructor(private readonly seen: DeadLetter[], private readonly ready: { value: boolean }) { super(); }
+    constructor(
+      private readonly seen: DeadLetter[],
+      private readonly ready: { value: boolean },
+    ) {
+      super();
+    }
     override preStart(): void {
       this.system.eventStream.subscribe(this.self, DeadLetter);
       this.ready.value = true;
     }
-    override onReceive(letter: DeadLetter): void { this.seen.push(letter); }
+    override onReceive(letter: DeadLetter): void {
+      this.seen.push(letter);
+    }
   }
 
   /** Subscribing happens in preStart, so wait for it before provoking anything. */
@@ -681,7 +722,9 @@ describe('Behaviors.withStash — messages that never get unstashed', () => {
     const stashed: string[] = [];
 
     const ref = sys.spawnTypedAnonymous(parking(stashed));
-    ref.tell('a'); ref.tell('b'); ref.tell('c');
+    ref.tell('a');
+    ref.tell('b');
+    ref.tell('c');
     await awaitCondition(() => stashed.length === 3, { label: 'all three messages were stashed' });
 
     ref.stop();
@@ -707,16 +750,17 @@ describe('Behaviors.withStash — messages that never get unstashed', () => {
         return Behaviors.same;
       });
       return Behaviors.receiveMessage<string>((message) => {
-        if (message === 'ready') { stash.unstashAll(); return ready; }
+        if (message === 'ready') {
+          stash.unstashAll();
+          return ready;
+        }
         stash.stash(message);
         parked.push(message);
         return Behaviors.same;
       });
     });
 
-    const options = ActorOptions.create<string>()
-      .withMailboxCapacity(4)
-      .withMailboxOverflow('reject');
+    const options = ActorOptions.create<string>().withMailboxCapacity(4).withMailboxOverflow('reject');
     const ref = sys.spawnAnonymous(typedActor<string>(behavior), options);
 
     ref.tell('p1');
@@ -749,7 +793,8 @@ describe('Behaviors.withStash — messages that never get unstashed', () => {
     // No typed `supervise` wrapper, so the throw escapes to the cell and its
     // default strategy restarts the instance — the `preRestart` path.
     const ref = sys.spawnTypedAnonymous(parking(stashed));
-    ref.tell('a'); ref.tell('b');
+    ref.tell('a');
+    ref.tell('b');
     await awaitCondition(() => stashed.length === 2, { label: 'both messages were stashed' });
 
     ref.tell('boom');
@@ -775,7 +820,8 @@ describe('Behaviors.withStash — messages that never get unstashed', () => {
       new OneForOneStrategy(() => Directive.Restart, { maxRetries: 5, withinTimeRangeMs: 1_000 }),
     );
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell('a'); ref.tell('b');
+    ref.tell('a');
+    ref.tell('b');
     await awaitCondition(() => stashed.length === 2, { label: 'both messages were stashed' });
 
     ref.tell('boom');
@@ -798,14 +844,16 @@ describe('Behaviors.withStash — messages that never get unstashed', () => {
     // Stash outside, supervise inside: the restart re-resolves only the inner
     // behavior, so the outer buffer belongs to something still running.
     const behavior = Behaviors.withStash<string>(4, (outer) =>
-      Behaviors.supervise(Behaviors.receive<string>((_context, message) => {
-        if (message === 'park') outer.stash('kept');
-        else if (message === 'boom') throw new Error('inner failure');
-        else if (message === 'measure') outerSize = outer.size;
-        else if (message === 'release') outer.unstashAll();
-        else handled.push(message);
-        return Behaviors.same;
-      })).onFailure(new OneForOneStrategy(() => Directive.Restart, { maxRetries: 5, withinTimeRangeMs: 1_000 })),
+      Behaviors.supervise(
+        Behaviors.receive<string>((_context, message) => {
+          if (message === 'park') outer.stash('kept');
+          else if (message === 'boom') throw new Error('inner failure');
+          else if (message === 'measure') outerSize = outer.size;
+          else if (message === 'release') outer.unstashAll();
+          else handled.push(message);
+          return Behaviors.same;
+        }),
+      ).onFailure(new OneForOneStrategy(() => Directive.Restart, { maxRetries: 5, withinTimeRangeMs: 1_000 })),
     );
     const ref = sys.spawnTypedAnonymous(behavior);
 
@@ -825,9 +873,7 @@ describe('Behaviors.withStash — messages that never get unstashed', () => {
 describe('Behaviors.supervise', () => {
   test('restart strategy re-resolves the inner behavior on error', async () => {
     const sys = newSys();
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-supervise', kitOptions);
     const probe = kit.createTestProbe();
     let initCount = 0;
@@ -861,9 +907,7 @@ describe('Behaviors.supervise', () => {
 
   test('resume directive swallows the error without reinitializing', async () => {
     const sys = newSys();
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-resume', kitOptions);
     const probe = kit.createTestProbe();
     let initCount = 0;
@@ -877,9 +921,7 @@ describe('Behaviors.supervise', () => {
       });
     });
 
-    const behavior = Behaviors.supervise(inner).onFailure(
-      new OneForOneStrategy(() => Directive.Resume),
-    );
+    const behavior = Behaviors.supervise(inner).onFailure(new OneForOneStrategy(() => Directive.Resume));
     const ref = kit.system.spawnTypedAnonymous(behavior);
     ref.tell('a');
     expect(await probe.expectMessage('a', 500)).toBe('a');
@@ -911,14 +953,19 @@ describe('Behaviors.supervise — the strategy restart budget (#638)', () => {
   /** Records each failure the typed level gave up on, and stops the actor. */
   const escalationsInto = (escalated: string[]): ActorOptions<string> =>
     ActorOptions.create<string>().withSupervisorStrategy(
-      new OneForOneStrategy((error) => { escalated.push(error.message); return Directive.Stop; }),
+      new OneForOneStrategy((error) => {
+        escalated.push(error.message);
+        return Directive.Stop;
+      }),
     );
 
   /** Blows up on every message; one `init#n` entry per fresh resolve. */
   const alwaysThrows = (initializations: string[]): Behavior<string> =>
     Behaviors.setup<string>(() => {
       initializations.push(`init#${initializations.length + 1}`);
-      return Behaviors.receiveMessage<string>(() => { throw new Error('always'); });
+      return Behaviors.receiveMessage<string>(() => {
+        throw new Error('always');
+      });
     });
 
   test('stops restarting in place once maxRetries is spent, and escalates instead', async () => {
@@ -931,7 +978,9 @@ describe('Behaviors.supervise — the strategy restart budget (#638)', () => {
     );
     const ref = sys.spawn(typedActor(behavior), 'budgeted', escalationsInto(escalated));
 
-    ref.tell('a'); ref.tell('b'); ref.tell('c');
+    ref.tell('a');
+    ref.tell('b');
+    ref.tell('c');
     await awaitCondition(() => escalated.length === 1, {
       timeoutMs: 4_000,
       label: 'the failure past the budget reached the cell',
@@ -1014,9 +1063,7 @@ describe('Behaviors.supervise — the strategy restart budget (#638)', () => {
     const initializations: string[] = [];
     const escalated: string[] = [];
 
-    const behavior = Behaviors.supervise(alwaysThrows(initializations)).onFailure(
-      new OneForOneStrategy(() => Directive.Restart),
-    );
+    const behavior = Behaviors.supervise(alwaysThrows(initializations)).onFailure(new OneForOneStrategy(() => Directive.Restart));
     const ref = sys.spawn(typedActor(behavior), 'unbounded', escalationsInto(escalated));
 
     // Well past `defaultStrategy`'s 10, so a bound leaking in from anywhere
@@ -1053,14 +1100,19 @@ describe('Behaviors.supervise — nested scopes (#638, #928)', () => {
    */
   const cellRecordsAndStops = (escalated: string[]): ActorOptions<string> =>
     ActorOptions.create<string>().withSupervisorStrategy(
-      new OneForOneStrategy((error) => { escalated.push(error.message); return Directive.Stop; }),
+      new OneForOneStrategy((error) => {
+        escalated.push(error.message);
+        return Directive.Stop;
+      }),
     );
 
   /** Blows up on every message; one `init#n` entry per fresh resolve. */
   const alwaysThrows = (initializations: string[]): Behavior<string> =>
     Behaviors.setup<string>(() => {
       initializations.push(`init#${initializations.length + 1}`);
-      return Behaviors.receiveMessage<string>(() => { throw new Error('always'); });
+      return Behaviors.receiveMessage<string>(() => {
+        throw new Error('always');
+      });
     });
 
   /** Throws on `'boom'`, records everything else — "is the actor still alive". */
@@ -1073,7 +1125,10 @@ describe('Behaviors.supervise — nested scopes (#638, #928)', () => {
 
   /** A strategy that names itself in `consulted` when its decider runs. */
   const records = (consulted: string[], name: string, directive: Directive): OneForOneStrategy =>
-    new OneForOneStrategy(() => { consulted.push(name); return directive; });
+    new OneForOneStrategy(() => {
+      consulted.push(name);
+      return directive;
+    });
 
   test('an inner Escalate hands the failure to the enclosing supervise, not to the cell', async () => {
     const sys = newSys('typed-supervise-nested-escalate');
@@ -1082,9 +1137,7 @@ describe('Behaviors.supervise — nested scopes (#638, #928)', () => {
     const escalated: string[] = [];
 
     const behavior = Behaviors.supervise(
-      Behaviors.supervise(crashesOnBoom(handled, 'nested')).onFailure(
-        records(consulted, 'inner', Directive.Escalate),
-      ),
+      Behaviors.supervise(crashesOnBoom(handled, 'nested')).onFailure(records(consulted, 'inner', Directive.Escalate)),
     ).onFailure(records(consulted, 'outer', Directive.Resume));
     const ref = sys.spawn(typedActor(behavior), 'nested-escalate', cellRecordsAndStops(escalated));
 
@@ -1111,9 +1164,7 @@ describe('Behaviors.supervise — nested scopes (#638, #928)', () => {
     const escalated: string[] = [];
 
     const behavior = Behaviors.supervise(
-      Behaviors.supervise(crashesOnBoom(handled, 'nested')).onFailure(
-        records(consulted, 'inner', Directive.Resume),
-      ),
+      Behaviors.supervise(crashesOnBoom(handled, 'nested')).onFailure(records(consulted, 'inner', Directive.Resume)),
     ).onFailure(records(consulted, 'outer', Directive.Stop));
     const ref = sys.spawn(typedActor(behavior), 'nested-innermost', cellRecordsAndStops(escalated));
 
@@ -1141,7 +1192,10 @@ describe('Behaviors.supervise — nested scopes (#638, #928)', () => {
       new OneForOneStrategy(() => Directive.Restart, { maxRetries: 1, withinTimeRangeMs: 60_000 }),
     );
     const behavior = Behaviors.supervise(inner).onFailure(
-      new OneForOneStrategy((error) => { outerDecisions.push(error.message); return Directive.Stop; }),
+      new OneForOneStrategy((error) => {
+        outerDecisions.push(error.message);
+        return Directive.Stop;
+      }),
     );
     const ref = sys.spawn(typedActor(behavior), 'nested-budget', cellRecordsAndStops(escalated));
 
@@ -1166,9 +1220,7 @@ describe('Behaviors.supervise — nested scopes (#638, #928)', () => {
     const escalated: string[] = [];
 
     const behavior = Behaviors.supervise(
-      Behaviors.supervise(crashesOnBoom(handled, 'nested')).onFailure(
-        records(consulted, 'inner', Directive.Escalate),
-      ),
+      Behaviors.supervise(crashesOnBoom(handled, 'nested')).onFailure(records(consulted, 'inner', Directive.Escalate)),
     ).onFailure(records(consulted, 'outer', Directive.Escalate));
     const ref = sys.spawn(typedActor(behavior), 'nested-off-the-end', cellRecordsAndStops(escalated));
 
@@ -1259,7 +1311,8 @@ describe('Behaviors.supervise — nested scopes (#638, #928)', () => {
 
     const behavior = Behaviors.supervise(
       Behaviors.receiveMessage<string>((message) =>
-        (message === 'leave' ? crashesOnBoom(handled, 'after-leaving') : Behaviors.same)),
+        message === 'leave' ? crashesOnBoom(handled, 'after-leaving') : Behaviors.same,
+      ),
     ).onFailure(records(consulted, 'outer', Directive.Resume));
     const ref = sys.spawn(typedActor(behavior), 'outside-subtree', cellRecordsAndStops(escalated));
 
@@ -1281,7 +1334,8 @@ describe('Behaviors.empty / Behaviors.ignore', () => {
   test('ignore silently drops all messages', async () => {
     const sys = newSys();
     const ref = sys.spawnTypedAnonymous(Behaviors.ignore);
-    ref.tell('a' as never); ref.tell('b' as never);
+    ref.tell('a' as never);
+    ref.tell('b' as never);
     // An absence: `Behaviors.ignore` must drop both messages without failing the
     // actor, so the window is what would give a crash time to surface.
     await sleep(20);
@@ -1294,13 +1348,14 @@ describe('Behaviors.empty / Behaviors.ignore', () => {
 describe('typedActor — interop with OO Actor API', () => {
   test('typedActor works through system.spawn', async () => {
     const sys = newSys();
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-actor', kitOptions);
     const probe = kit.createTestProbe();
 
-    const behavior = Behaviors.receiveMessage<number>((m) => { probe.tell(m * 2); return Behaviors.same; });
+    const behavior = Behaviors.receiveMessage<number>((m) => {
+      probe.tell(m * 2);
+      return Behaviors.same;
+    });
     const ref = kit.system.spawnAnonymous(typedActor(behavior));
     ref.tell(21);
     expect(await probe.expectMessage(42, 500)).toBe(42);
@@ -1312,19 +1367,17 @@ describe('typedActor — interop with OO Actor API', () => {
 
 describe('Behaviors.unhandled', () => {
   test('unhandled messages route to dead letters', async () => {
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-unhandled', kitOptions);
     const probe = kit.createTestProbe();
     const { DeadLetter } = await import('../../../src/SystemMessages.js');
     kit.system.eventStream.subscribe(probe, DeadLetter);
 
-    const behavior = Behaviors.receiveMessage<string>((m) => m === 'yes' ? Behaviors.same : Behaviors.unhandled);
+    const behavior = Behaviors.receiveMessage<string>((m) => (m === 'yes' ? Behaviors.same : Behaviors.unhandled));
     const ref = kit.system.spawnTypedAnonymous(behavior);
     ref.tell('yes');
     ref.tell('no');
-    const dl = await probe.receiveOne(500) as { message: unknown };
+    const dl = (await probe.receiveOne(500)) as { message: unknown };
     expect(dl.message).toBe('no');
     await kit.system.terminate();
   });
@@ -1336,16 +1389,16 @@ describe('Behaviors.unhandled', () => {
     // path shared `recordUnhandled` with `Actor.unhandled`, a behavior
     // answering `unhandled` was invisible to metrics on every system nobody
     // had configured, which is most of them.
-    const kitOptions = TestKitOptions.create()
-      .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+    const kitOptions = TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
     const kit = TestKit.create('typed-unhandled-count', kitOptions);
     const registry = kit.system.extension(MetricsExtensionId).enable();
-    const unhandledCount = (): number => registry.collect()
-      .filter((s) => s.name === 'actor_unhandled_total' && s.labels['class'] === 'TypedActor')
-      .reduce((total, s) => total + s.value, 0);
+    const unhandledCount = (): number =>
+      registry
+        .collect()
+        .filter((s) => s.name === 'actor_unhandled_total' && s.labels['class'] === 'TypedActor')
+        .reduce((total, s) => total + s.value, 0);
 
-    const behavior = Behaviors.receiveMessage<string>((m) => m === 'yes' ? Behaviors.same : Behaviors.unhandled);
+    const behavior = Behaviors.receiveMessage<string>((m) => (m === 'yes' ? Behaviors.same : Behaviors.unhandled));
     const ref = kit.system.spawnTypedAnonymous(behavior);
     ref.tell('yes');
     ref.tell('no');
@@ -1392,14 +1445,14 @@ describe('system.spawnTyped + ctx.spawnTyped', () => {
     // exercising both shapes of `ctx.spawnTyped*`.
     class UntypedParent extends Actor<{ kind: 'fwd'; m: string }> {
       private named!: import('../../../src/ActorRef.js').ActorRef<string>;
-      private anon!:  import('../../../src/ActorRef.js').ActorRef<string>;
+      private anon!: import('../../../src/ActorRef.js').ActorRef<string>;
       override preStart(): void {
         const childBehavior = Behaviors.receiveMessage<string>((m) => {
           seen.push(m);
           return Behaviors.same;
         });
         this.named = this.context.spawnTyped(childBehavior, 'typed-child');
-        this.anon  = this.context.spawnTypedAnonymous(childBehavior);
+        this.anon = this.context.spawnTypedAnonymous(childBehavior);
         // Path checks (the test surface is the parent's own assertions
         // about what `ctx.spawnTyped*` returned — visible via the child
         // names the framework recorded).
@@ -1438,10 +1491,17 @@ describe('system.spawnTyped + ctx.spawnTyped', () => {
 function spawnUnderRecordingSupervisor<T>(system: ActorSystem, behavior: Behavior<T>, failures: Error[]): void {
   class RecordingSupervisor extends Actor<never> {
     override supervisorStrategy(): OneForOneStrategy {
-      return new OneForOneStrategy((error) => { failures.push(error); return Directive.Stop; });
+      return new OneForOneStrategy((error) => {
+        failures.push(error);
+        return Directive.Stop;
+      });
     }
-    override preStart(): void { this.context.spawn(typedActor(behavior), 'parent'); }
-    override onReceive(): void { /* nothing is sent to it */ }
+    override preStart(): void {
+      this.context.spawn(typedActor(behavior), 'parent');
+    }
+    override onReceive(): void {
+      /* nothing is sent to it */
+    }
   }
   system.spawn(RecordingSupervisor, 'supervisor');
 }
@@ -1456,10 +1516,16 @@ describe('Behaviors.receiveWithSignal — terminated signal (#448)', () => {
     let child: ActorRef<string> | null = null;
 
     const parent: Behavior<string> = Behaviors.setup<string>((context) => {
-      child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
+      child = context.spawn(
+        Behaviors.receiveMessage<string>(() => Behaviors.same),
+        'kid',
+      );
       context.watch(child);
       return Behaviors.receiveWithSignal<string>(
-        (_context, message) => { seen.push(`message:${message}`); return Behaviors.same; },
+        (_context, message) => {
+          seen.push(`message:${message}`);
+          return Behaviors.same;
+        },
         (_context, signal) => {
           seen.push(signal.kind === 'terminated' ? `terminated:${signal.ref.path.name}` : signal.kind);
           return Behaviors.same;
@@ -1491,8 +1557,14 @@ describe('Behaviors.receiveWithSignal — terminated signal (#448)', () => {
     let second: ActorRef<string> | null = null;
 
     const parent: Behavior<string> = Behaviors.setup<string>((context) => {
-      first = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'first');
-      second = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'second');
+      first = context.spawn(
+        Behaviors.receiveMessage<string>(() => Behaviors.same),
+        'first',
+      );
+      second = context.spawn(
+        Behaviors.receiveMessage<string>(() => Behaviors.same),
+        'second',
+      );
       context.watch(first);
       context.watch(second);
       return Behaviors.receiveWithSignal<string>(
@@ -1535,20 +1607,27 @@ describe('Behaviors.receiveWithSignal — terminated signal (#448)', () => {
     let child: ActorRef<string> | null = null;
 
     const parent: Behavior<string> = Behaviors.setup<string>((context) => {
-      child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
+      child = context.spawn(
+        Behaviors.receiveMessage<string>(() => Behaviors.same),
+        'kid',
+      );
       context.watch(child);
       return Behaviors.receiveWithSignal<string>(
-        (_context, message) => { seen.push(message); return Behaviors.same; },
-        (_context, signal) => match(signal)
-          .with({ kind: 'terminated' }, () => {
-            seen.push('watched-child-died');
-            return Behaviors.stopped as Behavior<string>;
-          })
-          .with({ kind: 'post-stop' }, () => {
-            seen.push('post-stop');
-            return Behaviors.same as Behavior<string>;
-          })
-          .otherwise(() => Behaviors.same as Behavior<string>),
+        (_context, message) => {
+          seen.push(message);
+          return Behaviors.same;
+        },
+        (_context, signal) =>
+          match(signal)
+            .with({ kind: 'terminated' }, () => {
+              seen.push('watched-child-died');
+              return Behaviors.stopped as Behavior<string>;
+            })
+            .with({ kind: 'post-stop' }, () => {
+              seen.push('post-stop');
+              return Behaviors.same as Behavior<string>;
+            })
+            .otherwise(() => Behaviors.same as Behavior<string>),
       );
     });
 
@@ -1589,7 +1668,10 @@ describe('Behaviors.receiveWithSignal — terminated signal (#448)', () => {
     let child: ActorRef<string> | null = null;
 
     const parent: Behavior<unknown> = Behaviors.setup<unknown>((context) => {
-      child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
+      child = context.spawn(
+        Behaviors.receiveMessage<string>(() => Behaviors.same),
+        'kid',
+      );
       context.watch(child);
       return Behaviors.receiveMessage<unknown>((message) => {
         seen.push(String(message));
@@ -1637,7 +1719,10 @@ describe('Behaviors.receiveWithSignal — the handler follows the behavior that 
 
     const parent: Behavior<unknown> = Behaviors.setup<unknown>((context) => {
       self = context.self;
-      child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
+      child = context.spawn(
+        Behaviors.receiveMessage<string>(() => Behaviors.same),
+        'kid',
+      );
       context.watch(child);
       const signalFree = Behaviors.receiveMessage<unknown>(() => {
         seen.push('plain');
@@ -1645,7 +1730,10 @@ describe('Behaviors.receiveWithSignal — the handler follows the behavior that 
       });
       return Behaviors.receiveWithSignal<unknown>(
         (_context, message) => (message === 'drop-signals' ? signalFree : Behaviors.same),
-        (_context, signal) => { seen.push(`signal:${signal.kind}`); return Behaviors.same; },
+        (_context, signal) => {
+          seen.push(`signal:${signal.kind}`);
+          return Behaviors.same;
+        },
       );
     });
 
@@ -1691,15 +1779,24 @@ describe('Behaviors.receiveWithSignal — the handler follows the behavior that 
     let child: ActorRef<string> | null = null;
 
     const parent: Behavior<string> = Behaviors.setup<string>((context) => {
-      child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
+      child = context.spawn(
+        Behaviors.receiveMessage<string>(() => Behaviors.same),
+        'kid',
+      );
       context.watch(child);
       const second = Behaviors.receiveWithSignal<string>(
         () => Behaviors.same,
-        (_context, signal) => { seen.push(`second:${signal.kind}`); return Behaviors.same; },
+        (_context, signal) => {
+          seen.push(`second:${signal.kind}`);
+          return Behaviors.same;
+        },
       );
       return Behaviors.receiveWithSignal<string>(
         (_context, message) => (message === 'advance' ? second : Behaviors.same),
-        (_context, signal) => { seen.push(`first:${signal.kind}`); return Behaviors.same; },
+        (_context, signal) => {
+          seen.push(`first:${signal.kind}`);
+          return Behaviors.same;
+        },
       );
     });
 
@@ -1730,7 +1827,10 @@ describe('Behaviors.receiveWithSignal — the handler follows the behavior that 
 
     const behavior = Behaviors.receiveWithSignal<string>(
       (_context, message) => (message === 'die' ? Behaviors.stopped : Behaviors.same),
-      (_context, signal) => { seen.push(signal.kind); return Behaviors.same; },
+      (_context, signal) => {
+        seen.push(signal.kind);
+        return Behaviors.same;
+      },
     );
     const ref = sys.spawn(typedActor(behavior), 'stopper');
 
@@ -1758,11 +1858,20 @@ describe('TypedActorContext.watchWith — custom termination message (#159)', ()
     let child: ActorRef<string> | null = null;
 
     const parent: Behavior<string> = Behaviors.setup<string>((context) => {
-      child = context.spawn(Behaviors.receiveMessage<string>(() => Behaviors.same), 'kid');
+      child = context.spawn(
+        Behaviors.receiveMessage<string>(() => Behaviors.same),
+        'kid',
+      );
       context.watchWith(child, 'kid-died');
       return Behaviors.receiveWithSignal<string>(
-        (_context, message) => { seen.push(`message:${message}`); return Behaviors.same; },
-        (_context, signal) => { seen.push(`signal:${signal.kind}`); return Behaviors.same; },
+        (_context, message) => {
+          seen.push(`message:${message}`);
+          return Behaviors.same;
+        },
+        (_context, signal) => {
+          seen.push(`signal:${signal.kind}`);
+          return Behaviors.same;
+        },
       );
     });
 
@@ -1786,14 +1895,25 @@ describe('TypedActorContext.setDisplayName (#891)', () => {
   /** JsonLogger keeps `displayName` a named field instead of rendered text. */
   function recordingSystem(name: string): { system: ActorSystem; names: () => Array<string | undefined> } {
     const lines: string[] = [];
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new JsonLogger(LogLevel.Debug, '', {}, { write: (line) => { lines.push(line); } }));
+    const sysOptions = ActorSystemOptions.create().withLogger(
+      new JsonLogger(
+        LogLevel.Debug,
+        '',
+        {},
+        {
+          write: (line) => {
+            lines.push(line);
+          },
+        },
+      ),
+    );
     return {
       system: ActorSystem.create(name, sysOptions),
-      names: () => lines
-        .map((line) => JSON.parse(line) as { msg: string; displayName?: string })
-        .filter((record) => record.msg === 'handled')
-        .map((record) => record.displayName),
+      names: () =>
+        lines
+          .map((line) => JSON.parse(line) as { msg: string; displayName?: string })
+          .filter((record) => record.msg === 'handled')
+          .map((record) => record.displayName),
     };
   }
 
@@ -1872,7 +1992,9 @@ describe('Behaviors.intercept (#152)', () => {
     });
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(2); ref.tell(3);
+    ref.tell(1);
+    ref.tell(2);
+    ref.tell(3);
     await awaitCondition(() => totals.length === 3, {
       timeoutMs: 4_000,
       label: 'all three messages ran through the inner behavior',
@@ -1886,13 +2008,12 @@ describe('Behaviors.intercept (#152)', () => {
   test('an interceptor transforms the message the inner behavior sees', async () => {
     const sys = newSys('typed-intercept-transform');
     const seen: number[] = [];
-    const behavior = Behaviors.intercept<number>(
-      recordingInto(seen),
-      (context, message, next) => next(context, message * 2),
-    );
+    const behavior = Behaviors.intercept<number>(recordingInto(seen), (context, message, next) => next(context, message * 2));
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(2); ref.tell(3);
+    ref.tell(1);
+    ref.tell(2);
+    ref.tell(3);
     await awaitCondition(() => seen.length === 3, {
       timeoutMs: 4_000,
       label: 'all three transformed messages arrived',
@@ -1906,10 +2027,14 @@ describe('Behaviors.intercept (#152)', () => {
     const sys = newSys('typed-intercept-veto');
     const seen: number[] = [];
     const behavior = Behaviors.intercept<number>(recordingInto(seen), (context, message, next) =>
-      message % 2 === 0 ? next(context, message) : Behaviors.same);
+      message % 2 === 0 ? next(context, message) : Behaviors.same,
+    );
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(2); ref.tell(3); ref.tell(4);
+    ref.tell(1);
+    ref.tell(2);
+    ref.tell(3);
+    ref.tell(4);
     await awaitCondition(() => seen.length === 2, {
       timeoutMs: 4_000,
       label: 'both even messages arrived',
@@ -1933,7 +2058,10 @@ describe('Behaviors.intercept (#152)', () => {
     // Transitions on every message, so the second round proves both wrappers
     // were re-installed rather than merely surviving the first delivery.
     const leaf = (): Behavior<number> =>
-      Behaviors.receiveMessage<number>(() => { order.push('leaf'); return leaf(); });
+      Behaviors.receiveMessage<number>(() => {
+        order.push('leaf');
+        return leaf();
+      });
 
     const nearest = Behaviors.intercept<number>(leaf(), (context, message, next) => {
       order.push('nearest');
@@ -1945,7 +2073,8 @@ describe('Behaviors.intercept (#152)', () => {
     });
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(2);
+    ref.tell(1);
+    ref.tell(2);
     await awaitCondition(() => order.filter((entry) => entry === 'leaf').length === 2, {
       timeoutMs: 4_000,
       label: 'both messages reached the leaf behavior',
@@ -1963,8 +2092,7 @@ describe('Behaviors.intercept (#152)', () => {
     let child: ActorRef<string> | null = null;
 
     const parent: Behavior<string> = Behaviors.setup<string>((context) => {
-      const inner = Behaviors.receiveMessage<string>((message) =>
-        message === 'stop' ? Behaviors.stopped : Behaviors.same);
+      const inner = Behaviors.receiveMessage<string>((message) => (message === 'stop' ? Behaviors.stopped : Behaviors.same));
       child = context.spawn(
         Behaviors.intercept<string>(inner, (innerContext, message, next) => {
           events.push(`saw:${message}`);
@@ -2014,7 +2142,9 @@ describe('Behaviors.intercept (#152)', () => {
     ).onFailure(strategy);
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(13); ref.tell(2);
+    ref.tell(1);
+    ref.tell(13);
+    ref.tell(2);
     await awaitCondition(() => seen.length === 2, {
       timeoutMs: 4_000,
       label: 'both survivable messages were handled',
@@ -2057,7 +2187,10 @@ describe('Behaviors.intercept under a restarting supervise (#152)', () => {
     ).onFailure(strategy);
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(13); ref.tell(2); ref.tell(3);
+    ref.tell(1);
+    ref.tell(13);
+    ref.tell(2);
+    ref.tell(3);
     await awaitCondition(() => handled.length === 3, {
       timeoutMs: 4_000,
       label: 'every survivable message reached the inner behavior',
@@ -2087,7 +2220,9 @@ describe('Behaviors.intercept under a restarting supervise (#152)', () => {
     ).onFailure(strategy);
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(13); ref.tell(13); ref.tell(7);
+    ref.tell(13);
+    ref.tell(13);
+    ref.tell(7);
     await awaitCondition(() => handled.length === 1, {
       timeoutMs: 4_000,
       label: 'the message after the second restart was handled',
@@ -2115,7 +2250,9 @@ describe('Behaviors.intercept under a restarting supervise (#152)', () => {
     });
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(13); ref.tell(2);
+    ref.tell(1);
+    ref.tell(13);
+    ref.tell(2);
     await awaitCondition(() => handled.length === 2, {
       timeoutMs: 4_000,
       label: 'both survivable messages reached the inner behavior',
@@ -2146,7 +2283,8 @@ describe('Behaviors.intercept under a restarting supervise (#152)', () => {
     });
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(13); ref.tell(4);
+    ref.tell(13);
+    ref.tell(4);
     await awaitCondition(() => handled.length === 1, {
       timeoutMs: 4_000,
       label: 'the message after the restart was handled',
@@ -2159,18 +2297,14 @@ describe('Behaviors.intercept under a restarting supervise (#152)', () => {
 });
 
 describe('Behaviors.monitor (#152)', () => {
-  const kitOptions = (): TestKitOptions => TestKitOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+  const kitOptions = (): TestKitOptions => TestKitOptions.create().withLogger(new NoopLogger()).withLogLevel(LogLevel.Off);
 
   test('forwards every message to the observer and still delivers to the inner behavior', async () => {
     const kit = TestKit.create('typed-monitor', kitOptions());
     const probe = kit.createTestProbe();
     const seen: number[] = [];
 
-    const ref = kit.system.spawnTypedAnonymous(
-      Behaviors.monitor<number>(probe as ActorRef<number>, recordingInto(seen)),
-    );
+    const ref = kit.system.spawnTypedAnonymous(Behaviors.monitor<number>(probe as ActorRef<number>, recordingInto(seen)));
     for (let i = 1; i <= 5; i++) ref.tell(i);
 
     expect(await probe.receiveN(5, 1_000)).toEqual([1, 2, 3, 4, 5]);
@@ -2189,19 +2323,21 @@ describe('Behaviors.monitor (#152)', () => {
     const seen: number[] = [];
     const failures: string[] = [];
     const brokenObserver = {
-      tell(): void { throw new Error('the monitor is down'); },
+      tell(): void {
+        throw new Error('the monitor is down');
+      },
     } as unknown as ActorRef<number>;
 
     const strategy = new OneForOneStrategy((error) => {
       failures.push(error.message);
       return Directive.Resume;
     });
-    const behavior = Behaviors.supervise(
-      Behaviors.monitor<number>(brokenObserver, recordingInto(seen)),
-    ).onFailure(strategy);
+    const behavior = Behaviors.supervise(Behaviors.monitor<number>(brokenObserver, recordingInto(seen))).onFailure(strategy);
 
     const ref = sys.spawnTypedAnonymous(behavior);
-    ref.tell(1); ref.tell(2); ref.tell(3);
+    ref.tell(1);
+    ref.tell(2);
+    ref.tell(3);
     await awaitCondition(() => seen.length === 3, {
       timeoutMs: 4_000,
       label: 'every message reached the inner behavior',
@@ -2217,18 +2353,32 @@ describe('Behaviors.logMessages (#152)', () => {
   type LogRecord = { readonly level: string; readonly msg: string };
 
   /** A system whose logger keeps every record, so the lines can be asserted. */
-  function loggingSystem(name: string, level = LogLevel.Debug): {
+  function loggingSystem(
+    name: string,
+    level = LogLevel.Debug,
+  ): {
     system: ActorSystem;
     records: () => LogRecord[];
   } {
     const lines: string[] = [];
-    const sysOptions = ActorSystemOptions.create()
-      .withLogger(new JsonLogger(level, '', {}, { write: (line) => { lines.push(line); } }));
+    const sysOptions = ActorSystemOptions.create().withLogger(
+      new JsonLogger(
+        level,
+        '',
+        {},
+        {
+          write: (line) => {
+            lines.push(line);
+          },
+        },
+      ),
+    );
     return {
       system: ActorSystem.create(name, sysOptions),
-      records: () => lines
-        .map((line) => JSON.parse(line) as LogRecord)
-        .filter((record) => record.msg.startsWith('received') || record.msg.startsWith('audit')),
+      records: () =>
+        lines
+          .map((line) => JSON.parse(line) as LogRecord)
+          .filter((record) => record.msg.startsWith('received') || record.msg.startsWith('audit')),
     };
   }
 
@@ -2251,9 +2401,7 @@ describe('Behaviors.logMessages (#152)', () => {
       label: 'all three messages were handled',
     });
 
-    expect(records().map((record) => record.msg)).toEqual([
-      'received tick', 'received tick', 'received reset',
-    ]);
+    expect(records().map((record) => record.msg)).toEqual(['received tick', 'received tick', 'received reset']);
     expect(records().map((record) => record.level)).toEqual(['debug', 'debug', 'debug']);
     await system.terminate();
   });
@@ -2278,7 +2426,11 @@ describe('Behaviors.logMessages (#152)', () => {
   test('a throwing formatter falls back to the built-in line', async () => {
     const { system, records } = loggingSystem('typed-log-messages-bad-formatter');
     const handled: string[] = [];
-    const options = { formatter: (): string => { throw new Error('bad formatter'); } };
+    const options = {
+      formatter: (): string => {
+        throw new Error('bad formatter');
+      },
+    };
 
     const ref = system.spawnTyped(Behaviors.logMessages(handlingInto(handled), options), 'logged');
     ref.tell({ kind: 'tick' });

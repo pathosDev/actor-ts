@@ -40,18 +40,26 @@ const QUIET_PERIOD_MS = 100;
 export async function run() {
   // The TCP backend is runtime plumbing, not public API — reach it the way the
   // peer-certificate case does.
-  const fromBuild = globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1'
-    || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
+  const fromBuild =
+    globalThis.process?.env?.ACTOR_TS_SMOKE_USE_DIST === '1' || globalThis.Deno?.env?.get?.('ACTOR_TS_SMOKE_USE_DIST') === '1';
   const tcpPath = fromBuild ? '../../../dist/runtime/tcp/index.js' : '../../../src/runtime/tcp/index.ts';
   const { getTcpBackend } = await import(new URL(tcpPath, import.meta.url).href);
   const backend = await getTcpBackend();
 
   const calls = [];
   const handlers = {
-    onOpen: () => { calls.push('open'); },
-    onData: () => { calls.push('data'); },
-    onClose: () => { calls.push('close'); },
-    onError: () => { calls.push('error'); },
+    onOpen: () => {
+      calls.push('open');
+    },
+    onData: () => {
+      calls.push('data');
+    },
+    onClose: () => {
+      calls.push('close');
+    },
+    onError: () => {
+      calls.push('error');
+    },
   };
   const timers = [];
   const handedBack = [];
@@ -60,29 +68,52 @@ export async function run() {
     // A signal aborted before the dial: nothing may be dialled at all.
     const early = new AbortController();
     early.abort();
-    const refused = await within(settle(backend.connect({
-      host: UNROUTABLE, port: PORT, handlers, signal: early.signal,
-    }), handedBack), SETTLE_AFTER_ABORT_MS, timers);
+    const refused = await within(
+      settle(
+        backend.connect({
+          host: UNROUTABLE,
+          port: PORT,
+          handlers,
+          signal: early.signal,
+        }),
+        handedBack,
+      ),
+      SETTLE_AFTER_ABORT_MS,
+      timers,
+    );
     if (refused === null) {
       throw new Error(`a dial whose signal was already aborted had not settled after ${SETTLE_AFTER_ABORT_MS} ms`);
     }
     if (!refused.rejected || refused.reason !== early.signal.reason) {
-      throw new Error(`a dial whose signal was already aborted ${describe(refused)} instead of rejecting with the signal's reason`);
+      throw new Error(
+        `a dial whose signal was already aborted ${describe(refused)} instead of rejecting with the signal's reason`,
+      );
     }
 
     // A signal aborted while the dial is still connecting.
     const controller = new AbortController();
-    const pending = settle(backend.connect({
-      host: UNROUTABLE, port: PORT, handlers, signal: controller.signal,
-    }), handedBack);
+    const pending = settle(
+      backend.connect({
+        host: UNROUTABLE,
+        port: PORT,
+        handlers,
+        signal: controller.signal,
+      }),
+      handedBack,
+    );
     let abortedAt = -1;
-    timers.push(setTimeout(() => { abortedAt = Date.now(); controller.abort(); }, ABORT_AFTER_MS));
+    timers.push(
+      setTimeout(() => {
+        abortedAt = Date.now();
+        controller.abort();
+      }, ABORT_AFTER_MS),
+    );
 
     const outcome = await within(pending, ABORT_AFTER_MS + SETTLE_AFTER_ABORT_MS, timers);
     if (outcome === null) {
       throw new Error(
         `the dial was aborted after ${ABORT_AFTER_MS} ms and had still not settled `
-        + `${SETTLE_AFTER_ABORT_MS} ms later — the abort did not stop it`,
+          + `${SETTLE_AFTER_ABORT_MS} ms later — the abort did not stop it`,
       );
     }
     if (abortedAt < 0) {
@@ -91,7 +122,7 @@ export async function run() {
       // pend, so say so instead of claiming the abort path was exercised.
       console.warn(
         `  ! ${name}: ${UNROUTABLE} ${describe(outcome)} before it could be aborted; `
-        + 'this network does not leave a dial pending, so the abort path went unexercised',
+          + 'this network does not leave a dial pending, so the abort path went unexercised',
       );
       return;
     }
@@ -101,7 +132,9 @@ export async function run() {
 
     // Anything the runtime still delivers for the given-up socket must reach
     // no handler.  A wait, not a poll: the assertion is that nothing happens.
-    await new Promise((resolve) => { timers.push(setTimeout(resolve, QUIET_PERIOD_MS)); });
+    await new Promise((resolve) => {
+      timers.push(setTimeout(resolve, QUIET_PERIOD_MS));
+    });
     if (calls.length > 0) {
       throw new Error(`a handler fired for a dial that was given up: ${calls.join(', ')}`);
     }
@@ -113,7 +146,9 @@ export async function run() {
       try {
         if (socket.destroy) socket.destroy();
         else socket.end();
-      } catch { /* already gone */ }
+      } catch {
+        /* already gone */
+      }
     }
   }
 }
@@ -124,7 +159,10 @@ export async function run() {
  */
 function settle(dial, handedBack) {
   return dial.then(
-    (socket) => { handedBack.push(socket); return { rejected: false, socket }; },
+    (socket) => {
+      handedBack.push(socket);
+      return { rejected: false, socket };
+    },
     (reason) => ({ rejected: true, reason }),
   );
 }
@@ -133,7 +171,9 @@ function settle(dial, handedBack) {
 function within(outcome, ms, timers) {
   return Promise.race([
     outcome,
-    new Promise((resolve) => { timers.push(setTimeout(() => resolve(null), ms)); }),
+    new Promise((resolve) => {
+      timers.push(setTimeout(() => resolve(null), ms));
+    }),
   ]);
 }
 

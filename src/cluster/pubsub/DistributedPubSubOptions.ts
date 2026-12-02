@@ -159,12 +159,10 @@ export class DistributedPubSubOptionsValidator extends OptionsValidator<Distribu
  * `cluster` has no leaf here on purpose: it is wiring, not a tunable, and it
  * is an object HOCON cannot express.
  */
-export function readDistributedPubSubOptionsFromConfig(
-  config: Config,
-): Partial<DistributedPubSubOptionsType> {
+export function readDistributedPubSubOptionsFromConfig(config: Config): Partial<DistributedPubSubOptionsType> {
   const keys = ConfigKeys.cluster.pubSub;
   const out: {
-    -readonly [K in keyof DistributedPubSubOptionsType]?: DistributedPubSubOptionsType[K]
+    -readonly [K in keyof DistributedPubSubOptionsType]?: DistributedPubSubOptionsType[K];
   } = {};
   if (config.hasPath(keys.gossipInterval)) out.gossipIntervalMs = config.getDuration(keys.gossipInterval);
   if (config.hasPath(keys.maxSubscribersPerTopic)) {

@@ -31,10 +31,7 @@ export const scenario: BrokerScenario<MqttContext> = {
       const { ref: inboxRef, inbox } = spawnInbox(context);
       try {
         subscriber.tell({ kind: 'subscribe', topic: tag, target: inboxRef, qos: 1 });
-        await waitFor(`retained message delivered on ${tag}`,
-          () => inbox.received.some((m) => m.topic === tag),
-          5_000,
-        );
+        await waitFor(`retained message delivered on ${tag}`, () => inbox.received.some((m) => m.topic === tag), 5_000);
         const message = inbox.received.find((m) => m.topic === tag)!;
         if (message.payload.text() !== 'retained-value') {
           throw new Error(`retained payload mismatch: got ${message.payload.text()}`);

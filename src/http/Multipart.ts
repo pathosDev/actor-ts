@@ -108,9 +108,10 @@ export function decodeMultipartForm(request: HttpRequest, options: MultipartOpti
       if (current === null) throw new Error('multipart: a part ended that never started');
       const bytes = concatenate(current.chunks, current.size);
       const { descriptor } = current;
-      const value: MultipartValue = descriptor.filename === undefined
-        ? decodeText(bytes)
-        : new UploadedFile(descriptor.filename, descriptor.contentType ?? 'application/octet-stream', bytes);
+      const value: MultipartValue =
+        descriptor.filename === undefined
+          ? decodeText(bytes)
+          : new UploadedFile(descriptor.filename, descriptor.contentType ?? 'application/octet-stream', bytes);
       addField(form, descriptor.name, value);
       current = null;
     }
@@ -217,14 +218,19 @@ class MultipartParser {
   private parts = 0;
   private readonly delimiter: Uint8Array;
 
-  constructor(boundary: string, private readonly limits: MultipartLimits) {
+  constructor(
+    boundary: string,
+    private readonly limits: MultipartLimits,
+  ) {
     this.delimiter = new TextEncoder().encode(`\r\n--${boundary}`);
   }
 
   feed(chunk: Uint8Array): ParserEvent[] {
     this.pending = this.pending.byteLength === 0 ? chunk : concatenate([this.pending, chunk]);
     const events: ParserEvent[] = [];
-    while (this.step(events)) { /* each step consumes input or waits for more */ }
+    while (this.step(events)) {
+      /* each step consumes input or waits for more */
+    }
     return events;
   }
 
@@ -239,12 +245,21 @@ class MultipartParser {
   /** One transition; false when it needs more input. */
   private step(events: ParserEvent[]): boolean {
     switch (this.state) {
-      case 'preamble': return this.onPreamble();
-      case 'after-delimiter': return this.onAfterDelimiter(events);
-      case 'headers': return this.onHeaders(events);
-      case 'body': return this.onBody(events);
-      case 'epilogue': this.pending = new Uint8Array(0); return false;
-      default: { const never: never = this.state; return never; }
+      case 'preamble':
+        return this.onPreamble();
+      case 'after-delimiter':
+        return this.onAfterDelimiter(events);
+      case 'headers':
+        return this.onHeaders(events);
+      case 'body':
+        return this.onBody(events);
+      case 'epilogue':
+        this.pending = new Uint8Array(0);
+        return false;
+      default: {
+        const never: never = this.state;
+        return never;
+      }
     }
   }
 
@@ -297,9 +312,13 @@ class MultipartParser {
     const at = empty ? -2 : indexOf(this.pending, HEADER_END);
     const blockBytes = empty ? 0 : at < 0 ? this.pending.byteLength : at;
     if (blockBytes > this.limits.maxPartHeaderBytes) {
-      throw new HttpError(Status.PayloadTooLarge, `a multipart part has more than ${this.limits.maxPartHeaderBytes} header bytes`, {
-        maxPartHeaderBytes: this.limits.maxPartHeaderBytes,
-      });
+      throw new HttpError(
+        Status.PayloadTooLarge,
+        `a multipart part has more than ${this.limits.maxPartHeaderBytes} header bytes`,
+        {
+          maxPartHeaderBytes: this.limits.maxPartHeaderBytes,
+        },
+      );
     }
     if (at < 0 && !empty) return false;
     const block = empty ? '' : decodeText(this.pending.subarray(0, at));
@@ -346,7 +365,10 @@ class EventSource {
   private openFileController: ReadableStreamDefaultController<Uint8Array> | null = null;
   private failure: unknown = undefined;
 
-  constructor(private readonly parser: MultipartParser, body: Uint8Array | ReadableStream<Uint8Array> | null) {
+  constructor(
+    private readonly parser: MultipartParser,
+    body: Uint8Array | ReadableStream<Uint8Array> | null,
+  ) {
     if (body === null) throw new HttpError(Status.BadRequest, 'Missing request body');
     this.reader = body instanceof Uint8Array ? null : body.getReader();
     this.bytes = body instanceof Uint8Array ? body : null;
@@ -375,37 +397,44 @@ class EventSource {
   openFile(descriptor: PartDescriptor, limits: MultipartLimits): ReadableStream<Uint8Array> {
     this.partOpen = true;
     let size = 0;
-    return new ReadableStream<Uint8Array>({
-      start: (controller) => { this.openFileController = controller; },
-      pull: async (controller) => {
-        if (!this.partOpen || this.openFileController !== controller) {
-          controller.error(new Error('multipart: this file was read after the next part was requested'));
-          return;
-        }
-        try {
-          const event = await this.next();
-          if (event.kind === 'part-end') {
-            this.partOpen = false;
-            this.openFileController = null;
-            controller.close();
+    return new ReadableStream<Uint8Array>(
+      {
+        start: (controller) => {
+          this.openFileController = controller;
+        },
+        pull: async (controller) => {
+          if (!this.partOpen || this.openFileController !== controller) {
+            controller.error(new Error('multipart: this file was read after the next part was requested'));
             return;
           }
-          if (event.kind !== 'part-data') throw new Error(`multipart: ${event.kind} inside a part`);
-          size += event.bytes.byteLength;
-          enforcePartSize(descriptor, size, limits);
-          controller.enqueue(event.bytes);
-        } catch (error) {
-          // The handler sees it on its read; the iteration sees it when the
-          // handler asks for the next part, so a caught read does not let the
-          // upload carry on past the breach.
-          this.failure = error;
+          try {
+            const event = await this.next();
+            if (event.kind === 'part-end') {
+              this.partOpen = false;
+              this.openFileController = null;
+              controller.close();
+              return;
+            }
+            if (event.kind !== 'part-data') throw new Error(`multipart: ${event.kind} inside a part`);
+            size += event.bytes.byteLength;
+            enforcePartSize(descriptor, size, limits);
+            controller.enqueue(event.bytes);
+          } catch (error) {
+            // The handler sees it on its read; the iteration sees it when the
+            // handler asks for the next part, so a caught read does not let the
+            // upload carry on past the breach.
+            this.failure = error;
+            this.openFileController = null;
+            controller.error(error);
+          }
+        },
+        cancel: () => {
           this.openFileController = null;
-          controller.error(error);
-        }
+        },
+        // One chunk at a time: the request is read as fast as the file is.
       },
-      cancel: () => { this.openFileController = null; },
-      // One chunk at a time: the request is read as fast as the file is.
-    }, { highWaterMark: 0 });
+      { highWaterMark: 0 },
+    );
   }
 
   /** Skip what remains of the current part, failing any stream still reading it. */
@@ -416,7 +445,9 @@ class EventSource {
     if (controller !== null) {
       try {
         controller.error(new Error('multipart: this file was read after the next part was requested'));
-      } catch { /* already closed or errored */ }
+      } catch {
+        /* already closed or errored */
+      }
     }
     while (this.partOpen) {
       const event = await this.next();
@@ -486,7 +517,11 @@ function enforcePartSize(descriptor: PartDescriptor, size: number, limits: Multi
   const cap = isFile ? limits.maxFileBytes : limits.maxFieldBytes;
   if (size <= cap) return;
   const what = isFile ? `file "${descriptor.name}"` : `field "${descriptor.name}"`;
-  throw new HttpError(Status.PayloadTooLarge, `multipart ${what} exceeds ${cap} bytes`, isFile ? { maxFileBytes: cap } : { maxFieldBytes: cap });
+  throw new HttpError(
+    Status.PayloadTooLarge,
+    `multipart ${what} exceeds ${cap} bytes`,
+    isFile ? { maxFileBytes: cap } : { maxFieldBytes: cap },
+  );
 }
 
 function mediaTypeOf(contentType: string | undefined): string {
@@ -531,7 +566,7 @@ function describePart(headers: ReadonlyMap<string, string>): PartDescriptor {
   }
   const extended = parameterOf(disposition, 'filename*');
   const plain = parameterOf(disposition, 'filename');
-  const declared = extended === undefined ? plain : decodeExtendedValue(extended) ?? plain;
+  const declared = extended === undefined ? plain : (decodeExtendedValue(extended) ?? plain);
   const contentType = headers.get('content-type');
   return {
     name,

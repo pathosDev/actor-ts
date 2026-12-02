@@ -103,8 +103,7 @@ function assertTurnBudget(budget: number, dispatcher: string, argument: string, 
   // their own.
   if (!Number.isInteger(budget) || budget < 1) {
     throw new OptionsError(
-      `${dispatcher}: ${argument} must be an integer >= 1 (got ${OptionsError.renderValue(budget)})`
-      + ` — ${consequence}`,
+      `${dispatcher}: ${argument} must be an integer >= 1 (got ${OptionsError.renderValue(budget)})` + ` — ${consequence}`,
       dispatcher,
       argument,
       budget,

@@ -92,7 +92,7 @@ describe('BunHonoRunner — an explicit idleTimeoutMs reaches Bun.serve in whole
     expect(bags, 'Bun.serve was called with an idle timeout it would refuse').toEqual([]);
   });
 
-  test('the runner declares the ceiling, so the backend can refuse before serve() with the key\'s name', () => {
+  test("the runner declares the ceiling, so the backend can refuse before serve() with the key's name", () => {
     expect(new BunHonoRunner(capturingBun().bun).idleTimeoutCeilingMs).toBe(255_000);
   });
 
@@ -125,12 +125,15 @@ describe('BunHonoRunner — an explicit idleTimeoutMs reaches Bun.serve in whole
     [1, 30_000, 0],
     [255_000, 300_000, 252_000],
     [32_000, 27_000, 28_000],
-  ])('idleTimeoutMs %d under a %d ms deadline can cut from %d ms on, and says so', async (idleTimeoutMs, requestDeadlineMs, earliestCutMs) => {
-    const { handle } = await serveWith({ idleTimeoutMs, requestDeadlineMs });
+  ])(
+    'idleTimeoutMs %d under a %d ms deadline can cut from %d ms on, and says so',
+    async (idleTimeoutMs, requestDeadlineMs, earliestCutMs) => {
+      const { handle } = await serveWith({ idleTimeoutMs, requestDeadlineMs });
 
-    expect(handle.appliedServeOptions?.idleTimeoutEarliestCutMs).toBe(earliestCutMs);
-    expect(handle.appliedServeOptions).not.toHaveProperty('idleTimeoutHeldAtCeilingMs');
-  });
+      expect(handle.appliedServeOptions?.idleTimeoutEarliestCutMs).toBe(earliestCutMs);
+      expect(handle.appliedServeOptions).not.toHaveProperty('idleTimeoutHeldAtCeilingMs');
+    },
+  );
 
   test.each([
     [33_000, 30_000],
@@ -177,7 +180,10 @@ describe('BunHonoRunner — unset, the idle timeout is derived from the request 
       expect(earliestCutSeconds(seconds), `deadline ${deadlineMs} ms -> ${seconds} s`).toBeGreaterThanOrEqual(needed);
       if (seconds < 255) {
         expect(seconds % SWEEP_SECONDS, `deadline ${deadlineMs} ms -> ${seconds} s`).toBe(0);
-        expect(earliestCutSeconds(seconds - SWEEP_SECONDS), `deadline ${deadlineMs} ms -> ${seconds} s is not the smallest`).toBeLessThan(needed);
+        expect(
+          earliestCutSeconds(seconds - SWEEP_SECONDS),
+          `deadline ${deadlineMs} ms -> ${seconds} s is not the smallest`,
+        ).toBeLessThan(needed);
       }
     }
   });
@@ -226,7 +232,7 @@ describe('BunHonoRunner — the typed members decide the idle timeout, never the
     }
   });
 
-  test('the bag\'s other keys still arrive', async () => {
+  test("the bag's other keys still arrive", async () => {
     const websocket = { maxPayloadLength: 1024 };
     const { bag } = await serveWith({ idleTimeoutMs: 2_000, serveOptions: { websocket } });
 
@@ -239,14 +245,12 @@ describe('bunIdleTimeoutOf — a deadline of 0 is no deadline', () => {
   // `0` turns a bound off throughout the project, so a server with no request
   // deadline neither derives an idle timeout from one nor reports an explicit
   // idle timeout as short of it.
-  test.each([
-    [Number.POSITIVE_INFINITY],
-    [Number.NaN],
-    [-1],
-    [0],
-  ])('an explicit idleTimeoutMs under a %p ms deadline is held as given, with no earliest cut', (requestDeadlineMs) => {
-    expect(bunIdleTimeoutOf({ idleTimeoutMs: 1_000, requestDeadlineMs })).toEqual({ seconds: 1 });
-  });
+  test.each([[Number.POSITIVE_INFINITY], [Number.NaN], [-1], [0]])(
+    'an explicit idleTimeoutMs under a %p ms deadline is held as given, with no earliest cut',
+    (requestDeadlineMs) => {
+      expect(bunIdleTimeoutOf({ idleTimeoutMs: 1_000, requestDeadlineMs })).toEqual({ seconds: 1 });
+    },
+  );
 
   test('a positive deadline the explicit value falls short of is still reported', () => {
     expect(bunIdleTimeoutOf({ idleTimeoutMs: 1_000, requestDeadlineMs: 1 })).toHaveProperty('earliestCutMs');

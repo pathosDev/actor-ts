@@ -25,10 +25,7 @@ describe('CircuitBreaker measures its reset window on its scheduler', () => {
   test('a ten-second reset window is crossed in no real time', async () => {
     const scheduler = new ManualScheduler();
     const breaker = new CircuitBreaker(
-      CircuitBreakerOptions.create()
-        .withMaxFailures(1)
-        .withResetTimeoutMs(10_000)
-        .withScheduler(scheduler),
+      CircuitBreakerOptions.create().withMaxFailures(1).withResetTimeoutMs(10_000).withScheduler(scheduler),
     );
     const realStart = Date.now();
 
@@ -49,10 +46,7 @@ describe('CircuitBreaker measures its reset window on its scheduler', () => {
   test('nextProbeAt is stamped in virtual time', () => {
     const scheduler = new ManualScheduler();
     const breaker = new CircuitBreaker(
-      CircuitBreakerOptions.create()
-        .withMaxFailures(1)
-        .withResetTimeoutMs(5_000)
-        .withScheduler(scheduler),
+      CircuitBreakerOptions.create().withMaxFailures(1).withResetTimeoutMs(5_000).withScheduler(scheduler),
     );
     scheduler.advance(1_000);
     breaker.setState('open');
@@ -68,16 +62,19 @@ describe('CircuitBreaker measures its reset window on its scheduler', () => {
         .withCallTimeoutMs(3_000)
         .withScheduler(scheduler),
     );
-    const pending = breaker.call(() => new Promise<never>(() => { /* never settles */ }));
+    const pending = breaker.call(
+      () =>
+        new Promise<never>(() => {
+          /* never settles */
+        }),
+    );
     scheduler.advance(3_000);
     await expect(pending).rejects.toThrow(CircuitBreakerTimeoutError);
   });
 
   test('without a scheduler the window is still the wall clock', async () => {
     // Nothing outside a test changes.
-    const breaker = new CircuitBreaker(
-      CircuitBreakerOptions.create().withMaxFailures(1).withResetTimeoutMs(60_000),
-    );
+    const breaker = new CircuitBreaker(CircuitBreakerOptions.create().withMaxFailures(1).withResetTimeoutMs(60_000));
     await expect(breaker.call(failing)).rejects.toThrow('upstream');
     expect(breaker.state).toBe('open');
     // A minute has emphatically not passed, so the breaker is still open.
@@ -89,7 +86,14 @@ describe('after arms its delay on the scheduler it is given', () => {
   test('a minute-long delay resolves the moment virtual time reaches it', async () => {
     const scheduler = new ManualScheduler();
     let ran = false;
-    const pending = after(60_000, async () => { ran = true; return 'done'; }, scheduler);
+    const pending = after(
+      60_000,
+      async () => {
+        ran = true;
+        return 'done';
+      },
+      scheduler,
+    );
 
     scheduler.advance(59_999);
     expect(ran).toBe(false);
@@ -122,11 +126,14 @@ describe('retry puts its whole backoff schedule on the scheduler', () => {
     let attempts = 0;
     const realStart = Date.now();
 
-    const pending = retry(async () => {
-      attempts++;
-      if (attempts < 5) throw new Error('not yet');
-      return 'ok';
-    }, { attempts: 5, delayMs: 1_000, factor: 2, scheduler });
+    const pending = retry(
+      async () => {
+        attempts++;
+        if (attempts < 5) throw new Error('not yet');
+        return 'ok';
+      },
+      { attempts: 5, delayMs: 1_000, factor: 2, scheduler },
+    );
 
     // 1s + 2s + 4s + 8s of backoff, which is fifteen real seconds otherwise.
     //
@@ -152,16 +159,21 @@ describe('retry puts its whole backoff schedule on the scheduler', () => {
     const slept: number[] = [];
     let attempts = 0;
 
-    await retry(async () => {
-      attempts++;
-      if (attempts < 2) throw new Error('once');
-      return 'ok';
-    }, {
-      attempts: 2,
-      delayMs: 5_000,
-      scheduler,
-      sleep: async (ms) => { slept.push(ms); },
-    });
+    await retry(
+      async () => {
+        attempts++;
+        if (attempts < 2) throw new Error('once');
+        return 'ok';
+      },
+      {
+        attempts: 2,
+        delayMs: 5_000,
+        scheduler,
+        sleep: async (ms) => {
+          slept.push(ms);
+        },
+      },
+    );
 
     expect(slept).toEqual([5_000]);
     // Nothing was ever handed to the scheduler.
@@ -190,10 +202,14 @@ describe('gracefulStop budgets on the system scheduler', () => {
       for (const waiter of Stubborn.waiters) waiter();
       Stubborn.waiters = [];
     }
-    override onReceive(): void { /* nothing */ }
+    override onReceive(): void {
+      /* nothing */
+    }
     override async postStop(): Promise<void> {
       if (Stubborn.released) return;
-      await new Promise<void>((resolve) => { Stubborn.waiters.push(resolve); });
+      await new Promise<void>((resolve) => {
+        Stubborn.waiters.push(resolve);
+      });
     }
   }
 

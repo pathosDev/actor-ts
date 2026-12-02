@@ -7,14 +7,9 @@
  * scenario via the four commands defined below.
  */
 import { DistributedPubSubId, DistributedPubSubOptions } from '../../../src/cluster/pubsub/index.js';
-import {
-  Publish, Subscribe,
-} from '../../../src/cluster/pubsub/Messages.js';
+import { Publish, Subscribe } from '../../../src/cluster/pubsub/Messages.js';
 import type { ActorRef } from '../../../src/ActorRef.js';
-import type {
-  ScenarioContext,
-  ScenarioModule,
-} from '../../../src/testkit/internal/ParallelMultiNodeBootstrap.js';
+import type { ScenarioContext, ScenarioModule } from '../../../src/testkit/internal/ParallelMultiNodeBootstrap.js';
 import { TestProbe } from '../../../src/testkit/TestProbe.js';
 import { TestProbeOptions } from '../../../src/testkit/TestProbeOptions.js';
 
@@ -33,8 +28,7 @@ function getState(context: ScenarioContext): ScenarioState {
 
 export const setup: ScenarioModule['setup'] = async (context) => {
   const pubsub = context.system.extension(DistributedPubSubId);
-  const pubsubOptions = DistributedPubSubOptions.create()
-    .withGossipIntervalMs(100);
+  const pubsubOptions = DistributedPubSubOptions.create().withGossipIntervalMs(100);
   const mediator = pubsub.start(context.cluster, pubsubOptions);
   context.state.scenario = {
     mediator,
@@ -48,8 +42,7 @@ export const commands: ScenarioModule['commands'] = {
   subscribe(args, context): void {
     const { topic } = args as SubscribeArguments;
     const state = getState(context);
-    const probeOptions = TestProbeOptions.create()
-      .withName(`probe-${topic}`);
+    const probeOptions = TestProbeOptions.create().withName(`probe-${topic}`);
     const probe = new TestProbe(context.system, probeOptions);
     state.probesByTopic.set(topic, probe);
     state.mediator.tell(new Subscribe(topic, probe) as never);

@@ -57,7 +57,9 @@ export class CborSerializer implements Serializer<unknown> {
     this.tagOptions = tagOptions;
   }
 
-  manifest(_obj: unknown): string { return ''; }
+  manifest(_obj: unknown): string {
+    return '';
+  }
 
   toBinary(obj: unknown): Uint8Array {
     return new CborEncoder().encode(obj);
@@ -68,9 +70,7 @@ export class CborSerializer implements Serializer<unknown> {
     // would already have paid for the allocations it exists to refuse.
     const ceiling = this.constraints.maxDocumentBytes;
     if (ceiling > 0 && bytes.byteLength > ceiling) {
-      throw new SerializationError(
-        `CborSerializer: document of ${bytes.byteLength} bytes exceeds maxDocumentBytes ${ceiling}`,
-      );
+      throw new SerializationError(`CborSerializer: document of ${bytes.byteLength} bytes exceeds maxDocumentBytes ${ceiling}`);
     }
     return new CborDecoder(this.constraints, this.tagOptions).decode(bytes);
   }
