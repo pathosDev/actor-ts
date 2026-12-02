@@ -191,6 +191,13 @@ export type {
   HttpRedirectMode,
 } from './HttpClientOptions.js';
 
+export { NativeHttpBackend } from './backend/NativeHttpBackend.js';
+export {
+  NativeHttpBackendOptions,
+  NativeHttpBackendOptionsBuilder,
+  NativeHttpBackendOptionsValidator,
+} from './backend/NativeHttpBackendOptions.js';
+export type { NativeHttpBackendOptionsType, NativeHttpListener } from './backend/NativeHttpBackendOptions.js';
 export { FastifyBackend, fastifyFactoryOptions } from './backend/FastifyBackend.js';
 export { ExpressBackend } from './backend/ExpressBackend.js';
 export { ExpressBackendOptions, ExpressBackendOptionsBuilder, ExpressBackendOptionsValidator } from './backend/ExpressBackendOptions.js';

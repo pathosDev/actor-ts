@@ -1,31 +1,41 @@
 ---
 title: Fastify backend
-description: The default HTTP backend — wraps Fastify, the most-battle-tested Node HTTP framework. Right for production. Supports TLS, raw Fastify-instance access for plugins, and the full DSL.
+description: The opt-in Fastify backend — wraps Fastify, the most-battle-tested Node HTTP framework, for its plugin ecosystem. An optional peer to install. Supports TLS, raw Fastify-instance access for plugins, and the full DSL.
 ---
 
-`FastifyBackend` is the **default** HTTP backend for actor-ts.
-Wraps Fastify — fast, well-maintained, with a huge ecosystem of
-plugins (JWT auth, validation, swagger, etc.).
+`FastifyBackend` wraps Fastify — fast, well-maintained, with a huge
+ecosystem of plugins (JWT auth, validation, swagger, etc.).  It was the
+default backend until #413; the default is now the
+[native backend](/http/backends/native/), and `fastify` is an
+**optional peer dependency**, installed only by an application that picks
+this backend:
+
+```sh
+bun add fastify
+```
+
+Pick it per server in code:
 
 ```ts
 import { ActorSystem } from 'actor-ts';
-import { HttpExtensionId } from 'actor-ts/http';
+import { FastifyBackend, HttpExtensionId } from 'actor-ts/http';
 
 const http = system.extension(HttpExtensionId);
-
-await http.newServerAt('0.0.0.0', 8080).bind(routes);
-//  ↑ Fastify by default
-```
-
-To make the backend explicit:
-
-```ts
-import { FastifyBackend } from 'actor-ts/http';
 
 await http.newServerAt('0.0.0.0', 8080)
   .useBackend(new FastifyBackend())
   .bind(routes);
 ```
+
+or for every server the framework builds:
+
+```hocon
+actor-ts.http.backend = "fastify"
+```
+
+Without `fastify` installed, the first `listen()` — or `withPlugin()` /
+`ready()` — fails with an error that says to install it; importing
+`actor-ts/http` never loads it.
 
 ## Configuration
 
@@ -218,9 +228,8 @@ Bun, where the certificate verifies against the `ca` you configure.  On
 **Deno** it is refused at `bind()`: Fastify serves through Deno's
 `node:https`, which accepts `requestCert` and enforces nothing — measured on
 deno 2.6.8, the framework-built backend answered a client that presented no
-certificate.  Fastify is the default backend, so this is where a demand lands
-when nothing else is configured; terminate TLS in front of the process, or
-run on Node or Bun.  The rule every backend follows is under
+certificate.  Terminate TLS in front of the process, or run on Node or
+Bun.  The rule every backend follows is under
 [Client certificates](/operations/security/tls-everywhere/#client-certificates).
 
 For most production setups TLS still **terminates at the load balancer**
@@ -231,15 +240,21 @@ single-process and development cases.
 
 ```ts
 const backend = new FastifyBackend();
+
+// Register a native plugin via the escape hatch...
+await backend.withPlugin(fastifyJwt, { secret: '...' });
+// ...or reach the raw Fastify instance for lower-level hooks.  `fastify` is
+// imported on first use, so the instance exists once `ready()` resolves:
+const fastify = await backend.ready();
+fastify.addHook('onRequest', authHook);
+
 await http.newServerAt('0.0.0.0', 8080)
   .useBackend(backend)
   .bind(routes);
-
-// After bind, register a native plugin via the escape hatch...
-await backend.withPlugin(fastifyJwt, { secret: '...' });
-// ...or reach the raw Fastify instance for lower-level hooks:
-backend.fastify.addHook('onRequest', authHook);
 ```
+
+`backend.fastify` reads the same instance synchronously, and throws when
+nothing has built it yet.
 
 Use for **plugins not exposed via the framework's DSL**:
 

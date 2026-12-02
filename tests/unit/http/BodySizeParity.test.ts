@@ -8,6 +8,8 @@ import { ExpressBackend } from '../../../src/http/backend/ExpressBackend.js';
 import { ExpressBackendOptions } from '../../../src/http/backend/ExpressBackendOptions.js';
 import { HonoBackend } from '../../../src/http/backend/HonoBackend.js';
 import { HonoBackendOptions } from '../../../src/http/backend/HonoBackendOptions.js';
+import { NativeHttpBackend } from '../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import {
   bodyCapOf,
   contentLengthExceeds,
@@ -194,7 +196,7 @@ async function expectRefusedBeforeTheHandler(url: string, seen: { called: boolea
   expect(seen.called).toBe(false);
 }
 
-describe.each(['fastify', 'express', 'hono'])('max-content-length — the framework-built %s backend', (name) => {
+describe.each(['native', 'fastify', 'express', 'hono'])('max-content-length — the framework-built %s backend', (name) => {
   test('a 1 KiB body under max-content-length = 16 from HOCON is refused before the handler runs', async () => {
     const seen = { called: false };
     const url = await startWith({ hocon: onBackend(name, KEY_CAP_BYTES) }, echoLength(seen));
@@ -234,6 +236,8 @@ describe.each(['fastify', 'express', 'hono'])('max-content-length — the framew
 describe.each([
   ['express', () => new ExpressBackend()],
   ['hono', () => new HonoBackend()],
+  ['native', () => new NativeHttpBackend()],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
 ] as const)('max-content-length — a %s backend built by hand with no cap of its own', (_name, make) => {
   test('adopts the key: a 1 KiB body under max-content-length = 16 is refused before the handler runs', async () => {
     const seen = { called: false };
@@ -286,6 +290,7 @@ describe('max-content-length — a backend built with a different cap of its own
   test.each([
     ['ExpressBackend', () => new ExpressBackend(ExpressBackendOptions.create().withMaxBodyBytes(4096))],
     ['HonoBackend', () => new HonoBackend(HonoBackendOptions.create().withMaxBodyBytes(4096))],
+    ['NativeHttpBackend', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(4096))],
   ] as const)('%s built withMaxBodyBytes(4096) under max-content-length = 16 is refused naming both', async (name, make) => {
     const refusal = await bindRefusal({ hocon: `${MAX_CONTENT_LENGTH} = ${KEY_CAP_BYTES}`, backend: make() });
 
@@ -299,6 +304,7 @@ describe('max-content-length — a backend built with a different cap of its own
     ['fastify', () => new FastifyBackend({ bodyLimit: KEY_CAP_BYTES })],
     ['express', () => new ExpressBackend(ExpressBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES))],
     ['hono', () => new HonoBackend(HonoBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES))],
+    ['native', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES))],
   ] as const)('a %s backend built with the same cap binds — two numbers that agree are one cap', async (_name, make) => {
     const seen = { called: false };
     const url = await startWith({ hocon: `${MAX_CONTENT_LENGTH} = ${KEY_CAP_BYTES}`, backend: make() }, echoLength(seen));
@@ -318,6 +324,7 @@ describe('max-content-length — a backend built with a different cap of its own
     ['ExpressBackend', () => new ExpressBackend(ExpressBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)), `withMaxBodyBytes(${KEY_CAP_BYTES})`],
     ['HonoBackend', () => new HonoBackend(HonoBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)), `withMaxBodyBytes(${KEY_CAP_BYTES})`],
     ['FastifyBackend', () => new FastifyBackend({ bodyLimit: KEY_CAP_BYTES }), `bodyLimit ${KEY_CAP_BYTES}`],
+    ['NativeHttpBackend', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(KEY_CAP_BYTES)), `withMaxBodyBytes(${KEY_CAP_BYTES})`],
   ] as const)('%s built tighter than a looser key is refused, never widened to it', async (name, make, ownCap) => {
     const refusal = await bindRefusal({ hocon: `${MAX_CONTENT_LENGTH} = ${OVER_KEY_CAP_BYTES * 4}`, backend: make() });
 

@@ -247,6 +247,7 @@ const auditGateComment: string = (() => {
 type RootManifest = {
   scripts?: Record<string, string | undefined>;
   dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
   /** npm spelling of a transitive-version pin. */
   overrides?: Record<string, unknown>;
@@ -1001,7 +1002,9 @@ describe('security policy', () => {
       + 'removed, so the assertions below are reading an empty string.',
     ).toBeGreaterThan(500);
 
-    const declaredFastifyRange = rootManifest.dependencies?.['fastify'] ?? '';
+    // A devDependency since #413 made it an optional peer; the graph records
+    // that range the same way it recorded the runtime one.
+    const declaredFastifyRange = rootManifest.devDependencies?.['fastify'] ?? '';
     expect(
       declaredFastifyRange,
       'package.json no longer declares `fastify` as a caret range. The comment '

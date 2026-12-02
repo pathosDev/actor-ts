@@ -305,8 +305,9 @@ Prüfung abzuschalten.  Ein leeres Ziel lehnt `redirect('')` mit `400` ab.
   periodischen Sweep durchgesetzt — `connectionsCheckingInterval` von
   `http.createServer`, 30 s per Default und von actor-ts nicht gesetzt —; eine
   Verbindung wird also spätestens einen Sweep nach dem gesetzten Wert
-  geschlossen. Ein blanker `node:http`-Server beantwortet das mit `408`, das
-  Default-Backend Fastify schließt unter Bun ganz ohne Statuszeile. Ein
+  geschlossen. Ein blanker `node:http`-Server — auch der des nativen
+  Default-Backends — beantwortet das mit `408`, das Fastify-Backend schließt
+  unter Bun ganz ohne Statuszeile. Ein
   HTTP/2-Stream trägt stattdessen eine eigene Deadline, die den Wert genau
   einhält — siehe unten. Die Header gehören zum Request; ein `request-timeout`, der
   kürzer ist als `header-timeout`, ist deshalb zugleich die Header-Deadline:

@@ -23,8 +23,10 @@ import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { DEFAULT_WEBSOCKET_MAX_FRAME_BYTES } from '../../../../src/http/Constants.js';
 import { HonoBackend } from '../../../../src/http/backend/HonoBackend.js';
+import { NativeHttpBackend } from '../../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../../src/http/backend/NativeHttpBackendOptions.js';
 import { HttpExtensionId } from '../../../../src/http/HttpExtension.js';
-import type { ServerBinding } from '../../../../src/http/backend/HttpServerBackend.js';
+import type { HttpServerBackend, ServerBinding } from '../../../../src/http/backend/HttpServerBackend.js';
 import { websocket } from '../../../../src/http/websocket/WebsocketRoute.js';
 import { WebsocketRouteOptions } from '../../../../src/http/websocket/WebsocketRouteOptions.js';
 import { WebsocketServerActor } from '../../../../src/http/websocket/WebsocketServerActor.js';
@@ -60,7 +62,13 @@ afterEach(async () => {
   await Promise.all(systems.splice(0).map((s) => s.terminate().catch(() => {})));
 });
 
-async function bindEchoServer(accepted: number[], maxFrameBytes: number): Promise<string> {
+/** The backends whose runtime transport takes the route's cap under Bun: Hono and the native backend, both on `Bun.serve`. */
+const BACKENDS: ReadonlyArray<readonly [string, () => HttpServerBackend]> = [
+  ['Hono', () => new HonoBackend()],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
+];
+
+async function bindEchoServer(makeBackend: () => HttpServerBackend, accepted: number[], maxFrameBytes: number): Promise<string> {
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off);
@@ -71,14 +79,14 @@ async function bindEchoServer(accepted: number[], maxFrameBytes: number): Promis
   const binding = await system
     .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
-    .useBackend(new HonoBackend())
+    .useBackend(makeBackend())
     .bind(websocket('/ws', server, routeOptions));
   bindings.push(binding);
   return `ws://127.0.0.1:${binding.port}/ws`;
 }
 
 /** Same, but the cap comes only from HOCON — no route option at all. */
-async function bindEchoServerConfiguredOnly(accepted: number[], maxFrameBytes: number): Promise<string> {
+async function bindEchoServerConfiguredOnly(makeBackend: () => HttpServerBackend, accepted: number[], maxFrameBytes: number): Promise<string> {
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off)
@@ -91,7 +99,7 @@ async function bindEchoServerConfiguredOnly(accepted: number[], maxFrameBytes: n
   const binding = await system
     .extension(HttpExtensionId)
     .newServerAt('127.0.0.1', 0)
-    .useBackend(new HonoBackend())
+    .useBackend(makeBackend())
     .bind(websocket('/ws', server));
   bindings.push(binding);
   return `ws://127.0.0.1:${binding.port}/ws`;
@@ -127,10 +135,10 @@ function probeFrame(bytes: number): string {
   return frame;
 }
 
-describe('Hono backend — transport-level WebSocket frame cap (#586, #373)', () => {
+describe.each(BACKENDS)('%s backend — transport-level WebSocket frame cap (#586, #373)', (_name, makeBackend) => {
   test('a frame above the route\'s own cap is cut off by the transport', async () => {
     const accepted: number[] = [];
-    const url = await bindEchoServer(accepted, NARROW_ROUTE_FRAME_CAP_BYTES);
+    const url = await bindEchoServer(makeBackend, accepted, NARROW_ROUTE_FRAME_CAP_BYTES);
     const socket = await wsOpen(url);
 
     // Over the route's 64 KiB *and* over the framework's 1 MiB default, so a
@@ -160,7 +168,7 @@ describe('Hono backend — transport-level WebSocket frame cap (#586, #373)', ()
     // over the default and comfortably under the route's cap — was cut off,
     // and a test in this very file asserted that as correct behaviour.
     const accepted: number[] = [];
-    const url = await bindEchoServer(accepted, WIDE_ROUTE_FRAME_CAP_BYTES);
+    const url = await bindEchoServer(makeBackend, accepted, WIDE_ROUTE_FRAME_CAP_BYTES);
     const socket = await wsOpen(url);
 
     const oversize = probeFrame(PROBE_FRAME_BYTES);
@@ -180,7 +188,7 @@ describe('Hono backend — transport-level WebSocket frame cap (#586, #373)', ()
     // buffering window regardless, which is the allocation amplification the
     // cap exists to prevent.
     const accepted: number[] = [];
-    const url = await bindEchoServerConfiguredOnly(accepted, NARROW_ROUTE_FRAME_CAP_BYTES);
+    const url = await bindEchoServerConfiguredOnly(makeBackend, accepted, NARROW_ROUTE_FRAME_CAP_BYTES);
     const socket = await wsOpen(url);
 
     // Under the framework default, over the configured cap — only a transport
@@ -200,7 +208,7 @@ describe('Hono backend — transport-level WebSocket frame cap (#586, #373)', ()
     // Guards the obvious over-correction — a cap that closed everything would
     // pass the refusal tests above.
     const accepted: number[] = [];
-    const url = await bindEchoServer(accepted, NARROW_ROUTE_FRAME_CAP_BYTES);
+    const url = await bindEchoServer(makeBackend, accepted, NARROW_ROUTE_FRAME_CAP_BYTES);
     const socket = await wsOpen(url);
 
     const outcome = replyOrClose(socket);

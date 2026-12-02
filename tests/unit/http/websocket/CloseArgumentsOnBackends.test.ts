@@ -58,6 +58,8 @@ import { HttpExtensionId } from '../../../../src/http/HttpExtension.js';
 import { ExpressBackend } from '../../../../src/http/backend/ExpressBackend.js';
 import { FastifyBackend } from '../../../../src/http/backend/FastifyBackend.js';
 import { HonoBackend } from '../../../../src/http/backend/HonoBackend.js';
+import { NativeHttpBackend } from '../../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../../src/http/backend/NativeHttpBackendOptions.js';
 import type { HttpServerBackend, ServerBinding } from '../../../../src/http/backend/HttpServerBackend.js';
 import { websocket } from '../../../../src/http/websocket/WebsocketRoute.js';
 import { WebsocketRouteOptions } from '../../../../src/http/websocket/WebsocketRouteOptions.js';
@@ -208,6 +210,8 @@ const backends: readonly BackendCase[] = [
   { name: 'Fastify', backend: () => new FastifyBackend(), terminates: true },
   { name: 'Express', backend: () => new ExpressBackend(), terminates: true },
   { name: 'Hono on Bun', backend: () => new HonoBackend(), terminates: true },
+  { name: 'native on node:http', backend: () => new NativeHttpBackend(), terminates: true },
+  { name: 'native on Bun.serve', backend: () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')), terminates: true },
   {
     name: 'Hono on Node',
     backend: () => new HonoBackend(),

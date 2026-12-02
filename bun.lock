@@ -5,7 +5,6 @@
     "": {
       "name": "akka-ts",
       "dependencies": {
-        "fastify": "^5.12.8",
         "ts-pattern": "^5.9.2",
       },
       "devDependencies": {
@@ -24,6 +23,7 @@
         "better-sqlite3": "^13.0.3",
         "express": "^5.3.0",
         "fast-check": "^4.10.2",
+        "fastify": "^5.12.8",
         "fzstd": "^0.1.1",
         "hono": "^4.13.16",
         "knip": "^6.44.1",
@@ -53,6 +53,7 @@
         "better-sqlite3": "^12.9.0 || ^13.0.0",
         "cassandra-driver": "^4.0.0",
         "express": "^4.0.0 || ^5.0.0",
+        "fastify": "^5.12.8",
         "fzstd": "^0.1.0",
         "hono": "^4.0.0",
         "imapflow": "^1.7.1 || ^2.0.1",
@@ -86,6 +87,7 @@
         "better-sqlite3",
         "cassandra-driver",
         "express",
+        "fastify",
         "fzstd",
         "hono",
         "imapflow",
@@ -103,6 +105,7 @@
       ],
     },
   },
+  "trustedDependencies": [],
   "packages": {
     "@andrewbranch/untar.js": ["@andrewbranch/untar.js@1.0.3", "", {}, "sha512-Jh15/qVmrLGhkKJBdXlK1+9tY4lZruYjsgkDFj08ZmDiWVBLJcqkok7Z0/R0In+i1rScBpJlSvrTS2Lm41Pbnw=="],
 

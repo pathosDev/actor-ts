@@ -2,7 +2,7 @@
  * Smoke case: the shutdown pipeline drains an HTTP request in flight on the
  * shipped default, and readiness says "draining" while it does (#997).
  *
- * Cross-runtime because the drain is the runtime's: the default Fastify
+ * Cross-runtime because the drain is the runtime's: the default native
  * backend stops accepting through `node:http`'s `close()`, which each runtime
  * implements itself, and what a server does with a request whose handler is
  * still working when it is told to close is exactly the kind of thing the

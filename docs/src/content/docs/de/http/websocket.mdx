@@ -807,18 +807,19 @@ Dekodier-Fehler werfen `WebsocketDecodeError` und folgen der
 
 ## Backends und Runtimes
 
-`websocket()` funktioniert auf allen drei HTTP-Backends:
+`websocket()` funktioniert auf allen vier HTTP-Backends:
 
 | Backend | Peer-Dependency | Runtime-Hinweise |
 | --- | --- | --- |
-| Fastify (Default) | `@fastify/websocket` | Läuft auf Bun und Node; auf Deno bevorzuge Hono. |
-| Express | `ws` | — |
+| Nativ (Default) | Listener `node`: `ws`.  Listener `runtime`: keine. | Bun, Node und Deno — siehe das [native Backend](/de/http/backends/native/#websocket-routen). |
+| Fastify | `fastify` + `@fastify/websocket` | Läuft auf Bun und Node; auf Deno bevorzuge Hono. |
+| Express | `express` + `ws` | — |
 | Hono | Bun & Deno: in `hono` eingebaut.  Hono-auf-Node: `@hono/node-ws`. | Helfer pro Runtime. |
 
 ```bash
-npm install @fastify/websocket   # Fastify (default)
-npm install ws                   # Express
-npm install @hono/node-ws        # Hono on Node only, 1.2.0 or newer
+npm install ws                            # native (default listener), Express
+npm install fastify @fastify/websocket    # Fastify
+npm install @hono/node-ws                 # Hono on Node only, 1.2.0 or newer
 ```
 
 ## HOCON-Config

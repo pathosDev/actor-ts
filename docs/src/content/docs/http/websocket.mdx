@@ -756,18 +756,19 @@ Decode failures throw `WebsocketDecodeError` and follow the route's
 
 ## Backends and runtimes
 
-`websocket()` works on all three HTTP backends:
+`websocket()` works on all four HTTP backends:
 
 | Backend | Peer dependency | Runtime notes |
 | --- | --- | --- |
-| Fastify (default) | `@fastify/websocket` | Runs on Bun and Node; on Deno prefer Hono. |
-| Express | `ws` | — |
+| Native (default) | `node` listener: `ws`.  `runtime` listener: none. | Bun, Node and Deno — see the [native backend](/http/backends/native/#websocket-routes). |
+| Fastify | `fastify` + `@fastify/websocket` | Runs on Bun and Node; on Deno prefer Hono. |
+| Express | `express` + `ws` | — |
 | Hono | Bun & Deno: built into `hono`.  Hono-on-Node: `@hono/node-ws`. | Per-runtime helpers. |
 
 ```bash
-npm install @fastify/websocket   # Fastify (default)
-npm install ws                   # Express
-npm install @hono/node-ws        # Hono on Node only, 1.2.0 or newer
+npm install ws                            # native (default listener), Express
+npm install fastify @fastify/websocket    # Fastify
+npm install @hono/node-ws                 # Hono on Node only, 1.2.0 or newer
 ```
 
 ## HOCON config

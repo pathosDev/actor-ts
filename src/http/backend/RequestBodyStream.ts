@@ -533,3 +533,53 @@ export function sendDeferredContinue(request: object): void {
     /* the response is already under way or gone — nothing left to tell the client */
   }
 }
+
+/* ----------------------------- Deno 2.9 settlement ----------------------------- */
+
+/**
+ * Whether this Deno answers `Expect: 100-continue` by itself as it dispatches
+ * a request — 2.9 onwards, before any handler runs (measured on 2.9.8; 2.6.8
+ * and 2.8.0 never do).
+ */
+export function denoSendsItsOwnContinue(): boolean {
+  const version = (globalThis as { Deno?: { version?: { deno?: unknown } } }).Deno?.version?.deno;
+  if (typeof version !== 'string') return false;
+  const [major = 0, minor = 0] = version.split('.').map(Number);
+  return major > 2 || (major === 2 && minor >= 9);
+}
+
+/**
+ * `response` with `release` run one macrotask after the runtime has pulled its
+ * body to the end — or after it was handed over, for a response without one.
+ * The body is re-streamed chunk for chunk; status and headers are kept.
+ */
+export function releasedAfterBody(response: Response, release: () => void): Response {
+  const later = (): void => { setTimeout(release, 0); };
+  const original = response.body;
+  if (original === null) {
+    later();
+    return response;
+  }
+  const reader = original.getReader();
+  const body = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          later();
+          return;
+        }
+        controller.enqueue(value);
+      } catch (err) {
+        controller.error(err);
+        later();
+      }
+    },
+    cancel(reason) {
+      reader.cancel(reason).catch(() => undefined);
+      later();
+    },
+  }, { highWaterMark: 0 });
+  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+}

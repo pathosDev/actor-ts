@@ -92,8 +92,8 @@ operativen Stücke rund um den Actor.
 - **Verteilte Daten** — neun CRDTs (Counters, Registers, Sets, Maps)
   mit durablem Storage und Gossip-Replikation, für State, der über
   den Cluster konvergieren soll, ohne Leader-Koordination.
-- **Integrationen** — HTTP-Server mit einer Route-DSL (Fastify
-  Default, Express- + Hono-Backends), Broker für Kafka / MQTT /
+- **Integrationen** — HTTP-Server mit einer Route-DSL (eingebautes
+  Default-Backend, Fastify + Express + Hono als Opt-in), Broker für Kafka / MQTT /
   NATS / AMQP / Redis Streams / gRPC / WebSocket, Object Storage
   für S3 / MinIO / R2 / Filesystem mit Kompression + Verschlüsselung.
 - **Observability** — Prometheus-Metriken, OpenTelemetry-Tracing,

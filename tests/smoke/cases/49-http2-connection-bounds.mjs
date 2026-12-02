@@ -1,7 +1,7 @@
 /**
  * Smoke case: the connection bounds of the default backend's HTTP/2
- * listener — Fastify over `withTls` + `withHttp2` — on the runtime the user
- * actually runs (#870).
+ * listener — the native backend's node listener and Fastify, over `withTls` +
+ * `withHttp2` — on the runtime the user actually runs (#870, #413).
  *
  * `tests/unit/http/Http2StreamRequestTimeout.test.ts` proves the mechanism
  * under `bun test`, which is always Bun's HTTP/2 server.  This case binds the
@@ -200,7 +200,7 @@ async function loadSessionIdleSeam() {
  * session and pinger released, on every path.
  */
 async function defaultIdleLeg({ actorTs, HttpExtensionId, HttpServerOptions, routes, cert, key, ca }, runtime) {
-  const backends = runtime === 'node' ? ['fastify', 'hono'] : ['fastify'];
+  const backends = runtime === 'node' ? ['fastify', 'native', 'hono'] : ['fastify', 'native'];
   const setHttp2SessionIdleDefaultOverride = await loadSessionIdleSeam();
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
   for (const backend of backends) {
@@ -393,18 +393,22 @@ export async function run({ actorTs, runtime, loadEntry }) {
       return completeText(200, 'slow');
     })),
   );
-  const systemOptions = ActorSystemOptions.create()
-    .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off)
-    .withConfig({ 'actor-ts': { http: { backend: 'fastify' } } });
-  const system = ActorSystem.create('smoke-http2-connection-bounds', systemOptions);
-  try {
-    const context = { system, HttpExtensionId, HttpServerOptions, routes, cert, key, ca };
-    await requestTimeoutLeg(context, runtime);
-    await idleTimeoutLeg(context, runtime);
-    await http1IdleLeg(context, runtime);
-  } finally {
-    await system.terminate();
+  // Fastify, and the native backend's node listener — an
+  // `http2.createSecureServer` of its own (#413) — held to the same legs.
+  for (const backend of ['fastify', 'native']) {
+    const systemOptions = ActorSystemOptions.create()
+      .withLogger(new NoopLogger())
+      .withLogLevel(LogLevel.Off)
+      .withConfig({ 'actor-ts': { http: { backend } } });
+    const system = ActorSystem.create(`smoke-http2-connection-bounds-${backend}`, systemOptions);
+    try {
+      const context = { system, HttpExtensionId, HttpServerOptions, routes, cert, key, ca };
+      await requestTimeoutLeg(context, runtime);
+      await idleTimeoutLeg(context, runtime);
+      await http1IdleLeg(context, runtime);
+    } finally {
+      await system.terminate();
+    }
   }
   await defaultIdleLeg({ actorTs, HttpExtensionId, HttpServerOptions, routes, cert, key, ca }, runtime);
   await reportLeg({ actorTs, HttpExtensionId, HttpServerOptions, routes, cert, key, ca }, runtime);

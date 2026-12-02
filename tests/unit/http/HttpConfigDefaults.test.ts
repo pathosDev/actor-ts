@@ -19,6 +19,7 @@ import {
 import {
   HttpExtensionId,
   readHttpBackendFromConfig,
+  readNativeHttpBackendOptionsFromConfig,
   readHttpClientOptionsFromConfig,
   readHttpServerOptionsFromConfig,
   readHttpShutdownGracePeriodFromConfig,
@@ -118,7 +119,7 @@ describe('actor-ts.http.backend', () => {
     await system.terminate();
   });
 
-  test.each(['fastify', 'express', 'hono'] as const)('a configured %s is the backend bind() builds', async (name) => {
+  test.each(['native', 'fastify', 'express', 'hono'] as const)('a configured %s is the backend bind() builds', async (name) => {
     // The reader only names a backend; this is the half that builds one, and
     // nothing above would notice an arm that built the wrong one — every
     // backend answers the request.  The bind line names the backend that is
@@ -1249,7 +1250,7 @@ describe('actor-ts.http.shutdown-grace-period', () => {
  * would ever look up.
  */
 describe('readHttpBackendFromConfig', () => {
-  test.each(['fastify', 'express', 'hono'] as const)('reads %s as that name', (name) => {
+  test.each(['native', 'fastify', 'express', 'hono'] as const)('reads %s as that name', (name) => {
     expectExactOptions(readHttpBackendFromConfig(Config.parseString(`actor-ts.http.backend = "${name}"`)), name);
   });
 
@@ -1257,8 +1258,8 @@ describe('readHttpBackendFromConfig', () => {
     expectExactOptions(readHttpBackendFromConfig(Config.parseString('actor-ts.system.name = x')), undefined);
   });
 
-  test('the shipped reference.conf names fastify', () => {
-    expectExactOptions(readHttpBackendFromConfig(Config.parseString(REFERENCE_CONF)), 'fastify');
+  test('the shipped reference.conf names native', () => {
+    expectExactOptions(readHttpBackendFromConfig(Config.parseString(REFERENCE_CONF)), 'native');
   });
 
   test('an unknown name is refused by the read itself, naming the key', () => {
@@ -1267,6 +1268,26 @@ describe('readHttpBackendFromConfig', () => {
     const config = Config.parseString('actor-ts.http.backend = "bun"');
     expect(() => readHttpBackendFromConfig(config)).toThrow(ConfigError);
     expect(() => readHttpBackendFromConfig(config)).toThrow('actor-ts.http.backend = "bun"');
+  });
+});
+
+describe('readNativeHttpBackendOptionsFromConfig', () => {
+  test.each(['node', 'runtime'] as const)('reads listener = %s as that listener', (listener) => {
+    expectExactOptions(readNativeHttpBackendOptionsFromConfig(Config.parseString(`actor-ts.http.native.listener = "${listener}"`)), { listener });
+  });
+
+  test('an unset block reads as nothing, which leaves the backend its own default', () => {
+    expectExactOptions(readNativeHttpBackendOptionsFromConfig(Config.parseString('actor-ts.system.name = x')), {});
+  });
+
+  test('the shipped reference.conf names the node listener', () => {
+    expectExactOptions(readNativeHttpBackendOptionsFromConfig(Config.parseString(REFERENCE_CONF)), { listener: 'node' });
+  });
+
+  test('an unknown listener is refused by the read itself, naming the key', () => {
+    const config = Config.parseString('actor-ts.http.native.listener = "bun"');
+    expect(() => readNativeHttpBackendOptionsFromConfig(config)).toThrow(ConfigError);
+    expect(() => readNativeHttpBackendOptionsFromConfig(config)).toThrow('actor-ts.http.native.listener = "bun"');
   });
 });
 

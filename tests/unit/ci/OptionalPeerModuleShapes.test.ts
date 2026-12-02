@@ -172,3 +172,37 @@ describe('fzstd — pure-JS zstd read fallback', () => {
     expect(new TextDecoder().decode(decompress(canaryFrame))).toBe('ATS1zstd');
   });
 });
+
+describe('fastify — the opt-in Fastify backend', () => {
+  /**
+   * `fastify` became an optional peer when the native backend took over as the
+   * default (#413), and with that `FastifyBackend` stopped importing its
+   * types: an `import type` from an optional peer would be emitted into the
+   * published `.d.ts`.  It reaches the module through `FastifyFactory` and
+   * `FastifyInstanceLike` instead, and those stubs are checked here against the
+   * real module, member by member.  The instance is built and closed, never
+   * listened on — no socket is opened.
+   */
+  test('the default export builds an instance with the members FastifyBackend drives', async () => {
+    const fastifyModule = await import('fastify');
+    expect(
+      typeof fastifyModule.default,
+      'FastifyBackend calls the default export as its instance factory, and refuses a module without one.',
+    ).toBe('function');
+    const app = fastifyModule.default({ logger: false, bodyLimit: 4096 });
+    try {
+      for (const member of [
+        'route', 'register', 'setNotFoundHandler', 'setErrorHandler', 'addHook',
+        'addContentTypeParser', 'removeContentTypeParser', 'removeAllContentTypeParsers', 'listen', 'close',
+      ] as const) {
+        expect(typeof app[member], `FastifyInstanceLike.${member}`).toBe('function');
+      }
+      // Read, not called: `listen()` compares the server's header cap and the
+      // configured body limit against the server options before it binds.
+      expect(app.initialConfig.bodyLimit).toBe(4096);
+      expect(app.server).toBeDefined();
+    } finally {
+      await app.close();
+    }
+  });
+});

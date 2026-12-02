@@ -133,11 +133,12 @@ async function bareHttp2Server(idleTimeoutMs: number, handlerDelayMs = 0): Promi
   return (server.address() as { port: number }).port;
 }
 
-/** The framework-built Fastify backend over TLS + HTTP/2 under `idle-timeout`. */
-async function fastifyHttp2(name: string): Promise<number> {
+/** The framework-built `backend` — Fastify unless named — over TLS + HTTP/2 under `idle-timeout`. */
+async function fastifyHttp2(name: string, backend = 'fastify'): Promise<number> {
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+    .withLogLevel(LogLevel.Off)
+    .withConfig({ 'actor-ts': { http: { backend } } });
   const system = ActorSystem.create(name, systemOptions);
   cleanups.push(() => system.terminate());
   const serverOptions = HttpServerOptions.create()
@@ -166,6 +167,16 @@ describe('idle-timeout bounds an idle HTTP/2 session', () => {
 
     // Over h2, or the case proves nothing about sessions: HTTP/1.1 on the same
     // port was already bounded by keepAliveTimeout.
+    expect(session.alpnProtocol).toBe('h2');
+    expect(answered.status).toBe(200);
+    expectClosedInsideTheWindow(closedAfterMs);
+  }, LIVE_TEST_TIMEOUT_MS);
+
+  test('on the framework-built native backend — its node listener — bound with withTls + withHttp2 (#413)', async () => {
+    const session = http2Client(await fastifyHttp2('http2-session-idle-native', 'native'));
+    const answered = await requestOnce(session);
+    const closedAfterMs = await closedAfter(session, answered.endedAt, WATCH_MS);
+
     expect(session.alpnProtocol).toBe('h2');
     expect(answered.status).toBe(200);
     expectClosedInsideTheWindow(closedAfterMs);
@@ -422,10 +433,11 @@ describe('the idle timer counts open streams', () => {
 });
 
 describe('unset idle-timeout on a live HTTP/2 listener (#1757)', () => {
-  test('the framework-built Fastify backend reports the session default in effect', async () => {
+  test.each(['fastify', 'native'])('the framework-built %s backend reports the session default in effect', async (backend) => {
     const systemOptions = ActorSystemOptions.create()
       .withLogger(new NoopLogger())
-      .withLogLevel(LogLevel.Off);
+      .withLogLevel(LogLevel.Off)
+      .withConfig({ 'actor-ts': { http: { backend } } });
     const system = ActorSystem.create('http2-session-idle-default', systemOptions);
     cleanups.push(() => system.terminate());
     const serverOptions = HttpServerOptions.create()

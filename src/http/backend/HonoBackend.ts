@@ -1,15 +1,12 @@
 import { match } from 'ts-pattern';
-import { ConfigKeys } from '../../config/ConfigKeys.js';
 import {
   getHonoRunner,
   type FetchHandler,
   type HonoServerHandle,
-  type HonoServerRunner,
   type HonoWebsocketBridge,
   type WSContextLike,
   type WSEventsLike,
 } from '../../runtime/http/index.js';
-import { OptionsError } from '../../util/OptionsValidator.js';
 import { requestIdHeadersOfError } from '../middleware/RequestId.js';
 import { HttpError, type HttpMethod, type HttpRequest, type HttpResponse } from '../Types.js';
 import { DEFAULT_HTTP_MAX_BODY_BYTES, STREAMED_BODY_DRAIN_LIMIT_BYTES, STREAMED_BODY_LINGER_MS } from '../Constants.js';
@@ -21,6 +18,9 @@ import {
   drainWindowOf,
   NOT_FOUND_RESPONSE,
   PAYLOAD_TOO_LARGE_RESPONSE,
+  refuseIdleTimeoutOff,
+  refuseIdleTimeoutPastCeiling,
+  responseStatusOrServerError,
   serverOptionsReportOf,
   transportFrameCapOf,
 } from './HttpServerBackend.js';
@@ -39,6 +39,8 @@ import {
   type WebRequestBodySource,
   type ContinueServer,
   deferContinueUntilBodyRead,
+  denoSendsItsOwnContinue,
+  releasedAfterBody,
   sendDeferredContinue,
 } from './RequestBodyStream.js';
 import { withStreamedBody } from '../StreamedRequestBody.js';
@@ -119,54 +121,6 @@ function requestBodyStream(raw: unknown): ReadableStream<Uint8Array> | null {
   if (typeof (body as { getReader?: unknown }).getReader !== 'function') return null;
   if ((body as { locked?: unknown }).locked === true) return null;
   return body as ReadableStream<Uint8Array>;
-}
-
-/**
- * Whether this Deno answers `Expect: 100-continue` by itself as it dispatches
- * a request — 2.9 onwards, before any handler runs (measured on 2.9.8; 2.6.8
- * and 2.8.0 never do).
- */
-function denoSendsItsOwnContinue(): boolean {
-  const version = (globalThis as { Deno?: { version?: { deno?: unknown } } }).Deno?.version?.deno;
-  if (typeof version !== 'string') return false;
-  const [major = 0, minor = 0] = version.split('.').map(Number);
-  return major > 2 || (major === 2 && minor >= 9);
-}
-
-/**
- * `response` with `release` run one macrotask after the runtime has pulled its
- * body to the end — or after it was handed over, for a response without one.
- * The body is re-streamed chunk for chunk; status and headers are kept.
- */
-function releasedAfterBody(response: Response, release: () => void): Response {
-  const later = (): void => { setTimeout(release, 0); };
-  const original = response.body;
-  if (original === null) {
-    later();
-    return response;
-  }
-  const reader = original.getReader();
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      try {
-        const { done, value } = await reader.read();
-        if (done) {
-          controller.close();
-          later();
-          return;
-        }
-        controller.enqueue(value);
-      } catch (err) {
-        controller.error(err);
-        later();
-      }
-    },
-    cancel(reason) {
-      reader.cancel(reason).catch(() => undefined);
-      later();
-    },
-  }, { highWaterMark: 0 });
-  return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
 }
 
 /** Join the chunks a capped stream read collected into one contiguous body. */
@@ -337,64 +291,6 @@ export function honoFetchHandler(app: HonoAppLike): FetchHandler {
 }
 
 /**
- * Refuse an `idle-timeout` this runtime's server cannot hold, before anything
- * binds (#1487).
- *
- * The runner knows the ceiling — `Bun.serve` takes whole seconds up to 255 and
- * throws past that — and this backend knows the key that set the value, which
- * `src/runtime/` does not import.  So the runner declares it and the refusal is
- * raised here, naming both the HOCON leaf and the builder method, since either
- * could have set it.  A value is refused rather than clamped: an operator who
- * asked for ten minutes and got four would find out from a cut connection.
- *
- * The remedy it names is the ceiling and nothing else — not `0`, which turns
- * the idle timeout off.  Under Bun that timeout is the one bound this backend
- * has on a request whose body stops arriving and on a connection left idle,
- * since `header-timeout`, `request-timeout` and `max-connections` cannot be
- * installed there, so `0` is no answer to a value that is too long.
- */
-function refuseIdleTimeoutPastCeiling(runner: HonoServerRunner, idleTimeoutMs: number | undefined): void {
-  const ceilingMs = runner.idleTimeoutCeilingMs;
-  if (ceilingMs === undefined || idleTimeoutMs === undefined || idleTimeoutMs <= ceilingMs) return;
-  throw new OptionsError(
-    `HttpServerOptions: ${ConfigKeys.http.server.idleTimeout} (withIdleTimeoutMs in code) is ${idleTimeoutMs} ms, `
-      + `longer than the Hono backend can hold on this runtime — at most ${ceilingMs} ms, in whole seconds — `
-      + `and the server would refuse it rather than bind. Set it to ${ceilingMs / 1_000}s or less.`,
-    'HttpServerOptions',
-    'idleTimeoutMs',
-    idleTimeoutMs,
-  );
-}
-
-/**
- * Refuse `idle-timeout = 0` on a runner whose idle timeout is the only bound it
- * can install — `Bun.serve`, today (#1767).
- *
- * There `header-timeout`, `request-timeout` and `max-connections` are
- * unavailable, and `0` is written as `Bun.serve`'s own `idleTimeout: 0`, which
- * never closes a connection: a request whose body stops arriving, or a
- * keep-alive connection left idle, would stay open until the client closes it
- * (measured on bun 1.4.2: still open after 40 s).  That takes away more than a
- * value past the ceiling would, which is already refused, so `0` is refused
- * the same way rather than warned about — a warning names the exposure and
- * leaves the bound gone.  Every other backend and runtime keeps accepting
- * `0`: each has bounds of its own beside it.
- */
-function refuseIdleTimeoutOff(runner: HonoServerRunner, idleTimeoutMs: number | undefined): void {
-  if (runner.idleTimeoutIsOnlyBound !== true || idleTimeoutMs !== 0) return;
-  throw new OptionsError(
-    `HttpServerOptions: ${ConfigKeys.http.server.idleTimeout} (withIdleTimeoutMs in code) is 0, which turns the idle `
-      + 'timeout off, and on the Hono backend on this runtime it is the only bound on a request whose body stops '
-      + 'arriving and on a connection left idle — header-timeout, request-timeout and max-connections cannot be '
-      + 'installed here — so such a connection would stay open until the client closes it. Set a positive value, '
-      + 'or leave it unset to derive one from the request deadline.',
-    'HttpServerOptions',
-    'idleTimeoutMs',
-    idleTimeoutMs,
-  );
-}
-
-/**
  * Hono-backed HTTP backend — a thin adapter that compiles the actor-ts
  * routing DSL onto a Hono app and serves it with `Bun.serve`.  Hono is a
  * lightweight router that runs well on Bun and covers the middleware cases
@@ -499,8 +395,8 @@ export class HonoBackend implements HttpServerBackend {
     // First, so a refusal leaves the app as the caller handed it over.
     this.bodyCapBytes = bodyCapOf('HonoBackend', this.maxBodyBytes, serverOptions?.maxContentLength);
     const runner = await getHonoRunner();
-    refuseIdleTimeoutPastCeiling(runner, serverOptions?.idleTimeoutMs);
-    refuseIdleTimeoutOff(runner, serverOptions?.idleTimeoutMs);
+    refuseIdleTimeoutPastCeiling(runner, serverOptions?.idleTimeoutMs, 'the Hono backend');
+    refuseIdleTimeoutOff(runner, serverOptions?.idleTimeoutMs, 'the Hono backend');
     if (!this.app) this.app = await this.createHonoApp();
     const app = this.app;
 
@@ -1143,35 +1039,6 @@ export class HonoBackend implements HttpServerBackend {
       );
     }
   }
-}
-
-/**
- * `status` if the `Response` constructor will take it, `500` otherwise.
- *
- * `Response` throws a `RangeError` for anything outside `101` and
- * `[200, 599]`, and every status reaching {@link HonoBackend.writeResponse}
- * comes from code this backend does not control — a route handler, the
- * `notFound` fallback, a WebSocket `authorize` guard, or a `HttpError` a user
- * threw (whose `status` is not validated at construction either).  Passing it
- * through unchecked turns a wrong number into a throw *inside the request
- * path*: a guard that meant to refuse an upgrade with `403` and computed the
- * code wrong takes the response down instead of sending one, and on the
- * `onError` path there is no handler left to catch it.
- *
- * A final response status is an integer in `[200, 599]`, so anything else is
- * a bug in the caller and `500` is the honest rendering of one — the request
- * gets answered, which is the property that was missing.  `101` is deliberately
- * not admitted even though `Response` allows it: the upgrade handshake is this
- * backend's own business and never travels through `HttpResponse`, so a `101`
- * arriving here is a caller error like any other.
- *
- * Fastify and Express reject their own, *different* ranges (Node's writer
- * takes `[100, 999]`, Fastify `[100, 600)`), so this is not lifted to a shared
- * helper: there is no single range all three transports accept, and pretending
- * otherwise would move the surprise rather than remove it.  #1362.
- */
-function responseStatusOrServerError(status: number): number {
-  return Number.isInteger(status) && status >= 200 && status <= 599 ? status : 500;
 }
 
 /** The path remainder a `/prefix/*` route matched (still URL-encoded — the caller decodes). */

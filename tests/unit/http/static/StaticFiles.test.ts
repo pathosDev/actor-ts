@@ -7,6 +7,8 @@ import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import { FastifyBackend } from '../../../../src/http/backend/FastifyBackend.js';
 import { ExpressBackend } from '../../../../src/http/backend/ExpressBackend.js';
 import { HonoBackend } from '../../../../src/http/backend/HonoBackend.js';
+import { NativeHttpBackend } from '../../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../../src/http/backend/NativeHttpBackendOptions.js';
 import { HttpExtensionId } from '../../../../src/http/HttpExtension.js';
 import { compile, concat, type CompiledRoute, type Route } from '../../../../src/http/Route.js';
 import { getFromBrowseableDirectory, getFromDirectory, getFromFile } from '../../../../src/http/static/StaticFiles.js';
@@ -49,6 +51,8 @@ const backends: Array<[string, () => HttpServerBackend]> = [
   ['fastify', () => new FastifyBackend({ logger: false })],
   ['express', () => new ExpressBackend()],
   ['hono', () => new HonoBackend()],
+  ['native', () => new NativeHttpBackend()],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
 ];
 
 const live: Array<{ binding: ServerBinding; system: ActorSystem }> = [];
@@ -90,9 +94,10 @@ async function start(mk: () => HttpServerBackend, routes: Route): Promise<string
  * the runtime provides, and `Bun.serve` drops the header and re-frames the body
  * as chunked; `node:http` and `Deno.serve` keep it, so the same mount IS
  * length-stated on the other two runtimes (the smoke case covers that side —
- * `bun test` only ever runs here).
+ * `bun test` only ever runs here).  The native backend is Hono's case on its
+ * runtime listener and Express's on its default `node` listener (#413).
  */
-const backendsStatingStreamLength = new Set(['fastify', 'express']);
+const backendsStatingStreamLength = new Set(['fastify', 'express', 'native']);
 
 describe.each(backends)('static files — %s backend', (backendName, mk) => {
   const routes = (): Route => {

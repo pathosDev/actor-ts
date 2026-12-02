@@ -713,6 +713,7 @@ export default defineConfig({
                   translations: { de: 'Backends', es: 'Backends', fr: 'Backends', ja: 'バックエンド', ko: '백엔드', 'pt-BR': 'Backends', ru: 'Бэкенды', 'zh-CN': '后端' },
                   collapsed: true,
                   items: [
+                    { label: 'Native',  slug: 'http/backends/native',  translations: { de: 'Nativ', es: 'Nativo', fr: 'Natif', ja: 'ネイティブ', ko: '네이티브', 'pt-BR': 'Nativo', ru: 'Нативный', 'zh-CN': '原生' } },
                     { label: 'Fastify', slug: 'http/backends/fastify', translations: { de: 'Fastify', es: 'Fastify', fr: 'Fastify', ja: 'Fastify', ko: 'Fastify', 'pt-BR': 'Fastify', ru: 'Fastify', 'zh-CN': 'Fastify' } },
                     { label: 'Express', slug: 'http/backends/express', translations: { de: 'Express', es: 'Express', fr: 'Express', ja: 'Express', ko: 'Express', 'pt-BR': 'Express', ru: 'Express', 'zh-CN': 'Express' } },
                     { label: 'Hono',    slug: 'http/backends/hono',    translations: { de: 'Hono', es: 'Hono', fr: 'Hono', ja: 'Hono', ko: 'Hono', 'pt-BR': 'Hono', ru: 'Hono', 'zh-CN': 'Hono' } },

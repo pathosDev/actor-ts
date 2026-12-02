@@ -7,7 +7,7 @@
     "The DevTools UI's own package (#483, under #482).  Deliberately NOT a bun",
     "workspace: workspaces hoist, and a hoisted @angular/core in the root",
     "node_modules would pollute the root bun.lock and Dependabot's view of a",
-    "manifest that ships with two runtime dependencies.  A separate install also",
+    "manifest that ships with one runtime dependency.  A separate install also",
     "lets this package pin the TypeScript Angular supports (>=6.0 <6.1) while the",
     "library stays on ^7.0.2 — the same split examples/*/frontend-angular already",
     "lives with.",

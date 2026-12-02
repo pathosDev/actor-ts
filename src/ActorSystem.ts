@@ -808,11 +808,12 @@ export class ActorSystem {
 
   /**
    * Shortcut — bind an HTTP server on `port` (and optionally `host`)
-   * with the framework's default Fastify backend.  Equivalent to:
+   * with the framework's default backend — the built-in native one, or
+   * whichever `actor-ts.http.backend` names.  Equivalent to:
    *
    *     system.extension(HttpExtensionId)
    *           .newServerAt(host ?? '127.0.0.1', port)
-   *           .useBackend(backend ?? new FastifyBackend())
+   *           .useBackend(backend)   // only when one is passed
    *
    * **The default host is loopback, and that is a change** (#1408).  It used
    * to be the IPv4 wildcard, which made the shortest and most-copied form of
@@ -826,13 +827,14 @@ export class ActorSystem {
    * flags one baked into a snippet for exactly that reason (#756).
    *
    * For non-default backends, pass `backend:` — typically
-   * `new ExpressBackend(opts)` or `new HonoBackend(opts)`.  Returns
+   * `new FastifyBackend(opts)`, `new ExpressBackend(opts)` or
+   * `new HonoBackend(opts)`, each an optional peer to install.  Returns
    * the `ServerBuilder` so you can chain `.bind(routes)`:
    *
    *     const binding = await system.http(8080).bind(routes);
    *
-   * Note — `FastifyBackend` is a hard dependency of the framework
-   * (not a peer-dep), so the default path needs no extra installs.
+   * Note — the default backend serves on the runtime's own `node:http`
+   * and needs no package at all (#413).
    */
   http(
     port: number,

@@ -46,6 +46,7 @@ import { readReceptionistOptionsFromConfig } from '../../src/discovery/Reception
 import {
   readHttpBackendFromConfig,
   readHttpClientOptionsFromConfig,
+  readNativeHttpBackendOptionsFromConfig,
   readHttpServerOptionsFromConfig,
   readHttpShutdownGracePeriodFromConfig,
 } from '../../src/http/HttpExtension.js';
@@ -688,6 +689,7 @@ const TLS_FIXTURES = `${import.meta.dir}/../fixtures/tls`;
 
 const httpReaders: readonly ReaderEntry[] = [
   { name: 'readHttpBackendFromConfig', read: readHttpBackendFromConfig, suite: HTTP_SUITE },
+  { name: 'readNativeHttpBackendOptionsFromConfig', read: readNativeHttpBackendOptionsFromConfig, suite: HTTP_SUITE },
   { name: 'readHttpShutdownGracePeriodFromConfig', read: readHttpShutdownGracePeriodFromConfig, suite: HTTP_SUITE },
   {
     name: 'readHttpServerOptionsFromConfig',

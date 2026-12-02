@@ -4,8 +4,8 @@
  *
  * `devtools-ui/` has its own `package.json` and its own install, deliberately
  * not a workspace, so a plain `bun install` at the root does NOT produce a tree
- * that can run `ng build`.  That is a feature — the root install stays two
- * runtime dependencies and Angular never enters `bun audit`'s surface — but it
+ * that can run `ng build`.  That is a feature — the root install stays one
+ * runtime dependency and Angular never enters `bun audit`'s surface — but it
  * means every entry point that reaches the UI has to answer the same question
  * first, and answer it differently depending on what it is:
  *

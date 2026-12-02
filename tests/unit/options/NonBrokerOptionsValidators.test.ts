@@ -19,6 +19,7 @@ import {
 import { WebsocketClientOptionsValidator, type WebsocketClientOptionsType } from '../../../src/http/websocket/WebsocketClientOptions.js';
 import { ExpressBackendOptionsValidator, type ExpressBackendOptionsType } from '../../../src/http/backend/ExpressBackendOptions.js';
 import { HonoBackendOptionsValidator, type HonoBackendOptionsType } from '../../../src/http/backend/HonoBackendOptions.js';
+import { NativeHttpBackendOptionsValidator, type NativeHttpBackendOptionsType } from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import { HttpServerOptionsValidator, type HttpServerOptionsType } from '../../../src/http/HttpServerOptions.js';
 import { LeaseOptionsValidator, type LeaseOptionsType } from '../../../src/coordination/LeaseOptions.js';
 import {
@@ -341,6 +342,15 @@ describe('HTTP backend option validators', () => {
     const check = (s: Partial<HonoBackendOptionsType>): void =>
       new HonoBackendOptionsValidator().validate(s);
     expect(() => check({ maxBodyBytes: -5 })).toThrow(OptionsError);
+  });
+
+  test('native rejects a non-positive maxBodyBytes and a listener it does not have', () => {
+    const check = (s: Partial<NativeHttpBackendOptionsType>): void =>
+      new NativeHttpBackendOptionsValidator().validate(s);
+    expect(() => check({ maxBodyBytes: 0 })).toThrow(OptionsError);
+    expect(() => check({ listener: 'fastify' as never })).toThrow(/listener/);
+    expect(() => check({ maxBodyBytes: 1 << 20, listener: 'node' })).not.toThrow();
+    expect(() => check({ listener: 'runtime' })).not.toThrow();
   });
 });
 

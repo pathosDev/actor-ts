@@ -126,6 +126,7 @@ export const PERTURBATION_OVERRIDES: ReadonlyMap<string, PerturbationOverride> =
   ['actor-ts.cluster.split-brain-resolver.active-strategy', { value: 'keep-majority', reason: ANOTHER_MEMBER }],
   ['actor-ts.cluster.bootstrap.discovery.method', { value: 'dns', reason: ANOTHER_MEMBER }],
   ['actor-ts.http.backend', { value: 'hono', reason: ANOTHER_MEMBER }],
+  ['actor-ts.http.native.listener', { value: 'runtime', reason: ANOTHER_MEMBER }],
   // Shipped empty, so a second member as well: `filesystem` alone would pass
   // a reader that keeps only whether a backend is chosen.
   ['actor-ts.persistence.snapshot-store.object-storage.backend', {

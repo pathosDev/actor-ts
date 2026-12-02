@@ -17,6 +17,8 @@ import {
   FastifyBackend,
   HonoBackend,
   HttpExtensionId,
+  NativeHttpBackend,
+  NativeHttpBackendOptions,
   Status,
   complete,
   completeJson,
@@ -137,10 +139,13 @@ async function runBackend(
 
 async function main(): Promise<void> {
   console.log(
-    '\n  REST backend comparison — same routes, same DSL, three HTTP stacks\n'
+    '\n  REST backend comparison — same routes, same DSL, five HTTP stacks\n'
     + '  (iterations per row: ' + ITERATIONS.toLocaleString('en-US') + ', POST runs at half count)\n',
   );
 
+  // The default backend on node:http, and the same backend on the runtime's own server.
+  await runBackend('Native (node)', () => new NativeHttpBackend());
+  await runBackend('Native (runtime)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')));
   await runBackend('Fastify', () => new FastifyBackend({ logger: false }));
   await runBackend('Express', () => new ExpressBackend());
   await runBackend('Hono',    () => new HonoBackend());

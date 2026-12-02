@@ -18,6 +18,8 @@ import { CoordinatedShutdownId, Phases } from '../../../src/CoordinatedShutdown.
 import { ExpressBackend } from '../../../src/http/backend/ExpressBackend.js';
 import { FastifyBackend } from '../../../src/http/backend/FastifyBackend.js';
 import { HonoBackend } from '../../../src/http/backend/HonoBackend.js';
+import { NativeHttpBackend } from '../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import type { HttpServerBackend } from '../../../src/http/backend/HttpServerBackend.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
 import { complete, get, path } from '../../../src/http/Route.js';
@@ -44,6 +46,8 @@ const BACKENDS: ReadonlyArray<readonly [string, () => HttpServerBackend]> = [
   ['fastify', () => new FastifyBackend()],
   ['express', () => new ExpressBackend()],
   ['hono', () => new HonoBackend()],
+  ['native', () => new NativeHttpBackend()],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
 ];
 
 describe('terminate() unbinds the HTTP servers the system bound (#1897)', () => {

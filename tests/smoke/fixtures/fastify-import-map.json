@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "fastify": "./fastify-stand-in.mjs"
+  }
+}

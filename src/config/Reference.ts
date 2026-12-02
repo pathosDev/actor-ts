@@ -1669,7 +1669,16 @@ actor-ts {
   }
 
   http {
-    backend = "fastify"   # fastify | express | hono
+    backend = "native"    # native | fastify | express | hono
+    # The native backend's server.  node -- node:http, node:https or node:http2
+    # on every runtime -- is the one every bound of the server block below
+    # reaches.  runtime is Bun.serve on Bun and Deno.serve on Deno (node:http on
+    # Node): neither holds header-timeout, request-timeout or max-connections,
+    # so bind() warns about each one set.  A backend built in code takes
+    # NativeHttpBackendOptions.withListener instead.
+    native {
+      listener = "node"   # node | runtime
+    }
     # How long unbind() lets requests in flight finish before it forces their
     # connections closed -- the same on every backend; 0 forces at once.  On
     # shutdown the server stops accepting in service-unbind, /ready has gone

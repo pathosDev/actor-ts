@@ -1,6 +1,5 @@
 import type { ActorSystem } from '../ActorSystem.js';
-import { Buffer } from 'node:buffer';
-import type { FastifyBackend, InProcessListener } from '../http/backend/FastifyBackend.js';
+import type { InProcessListener, NativeHttpBackend } from '../http/backend/NativeHttpBackend.js';
 import type {
   HttpServerBackend,
   RouteRegistration,
@@ -57,10 +56,11 @@ let nextPseudoPort = 1;
  *
  * The tree goes through the real `HttpExtension.bind()` — compile, route
  * conflict checks, the request log, the redirect guard, `withErrorHandler`,
- * `withSecurityHeaders`, `fallback()` — onto the Fastify backend every server
- * gets by default, whose `listen()` is replaced by an in-process one.  So a
+ * `withSecurityHeaders`, `fallback()` — onto the native backend every server
+ * gets by default, whose `listen()` is replaced by an in-process one: the same
+ * request pipeline a bound server runs, minus the socket (#413).  So a
  * response here is the response a client of a bound server would get, status
- * line and headers included, rather than the `HttpResponse` a compiled handler
+ * and headers included, rather than the `HttpResponse` a compiled handler
  * returned before the backend wrote it.
  *
  * ```ts
@@ -83,16 +83,13 @@ export class RouteTestKit {
    * kit's own whatever it says.
    */
   static async of(routes: Route, system: ActorSystem, configure?: RouteTestKitConfigure): Promise<RouteTestKit> {
-    // Lazily, so that importing the testkit does not load Fastify.
-    const { FastifyBackend, fastifyFactoryOptions } = await import('../http/backend/FastifyBackend.js');
-    // The caps Fastify takes at construction come from the same config a
-    // framework-built backend reads, so a body over the configured limit is
-    // refused 413 here as it is there.  TLS is a socket's business, not ours.
+    // Lazily, so that importing the testkit loads no HTTP backend at all.
+    const { NativeHttpBackend } = await import('../http/backend/NativeHttpBackend.js');
+    // The body cap comes from the same config a framework-built backend
+    // reads, so a body over the configured limit is refused 413 here as it is
+    // there.  TLS and the header cap are a socket's business, not ours.
     const configured = readHttpServerOptionsFromConfig(system.config);
-    const backend = new InProcessBackend(new FastifyBackend(fastifyFactoryOptions({
-      ...(configured.maxContentLength === undefined ? {} : { maxContentLength: configured.maxContentLength }),
-      ...(configured.maxHeaderBytes === undefined ? {} : { maxHeaderBytes: configured.maxHeaderBytes }),
-    })));
+    const backend = new InProcessBackend(new NativeHttpBackend(), configured.maxContentLength);
     const server = system.extension(HttpExtensionId).newServerAt(ROUTE_TESTKIT_HOST, nextPseudoPort++);
     const binding = await (configure === undefined ? server : configure(server)).useBackend(backend).bind(routes);
     return new RouteTestKit(backend.listening(), binding);
@@ -101,12 +98,12 @@ export class RouteTestKit {
   /** Send one request through the route tree. */
   async request(method: HttpMethod, path: string, request: RouteTestRequest = {}): Promise<RouteTestResponse> {
     const headers: Record<string, string> = { ...request.headers };
-    let payload: string | Buffer | undefined;
+    let payload: Uint8Array | undefined;
     if (request.body !== undefined) {
       const raw = request.body;
       const isText = typeof raw === 'string';
       const isBytes = raw instanceof Uint8Array;
-      payload = isText ? raw : isBytes ? Buffer.from(raw) : JSON.stringify(raw);
+      payload = isBytes ? raw : new TextEncoder().encode(isText ? raw : JSON.stringify(raw));
       if (!hasHeader(headers, 'content-type')) {
         const contentType = request.contentType
           ?? (isText ? 'text/plain; charset=utf-8' : isBytes ? 'application/octet-stream' : 'application/json');
@@ -115,15 +112,14 @@ export class RouteTestKit {
     } else if (request.contentType !== undefined && !hasHeader(headers, 'content-type')) {
       headers['content-type'] = request.contentType;
     }
-    const answer = await this.listener.inject({
+    const answer = await this.listener.dispatch({
       method,
-      url: path,
+      target: targetOf(path, request.query),
       headers,
-      ...(request.query === undefined ? {} : { query: request.query as Record<string, string | string[]> }),
-      ...(payload === undefined ? {} : { payload }),
+      ...(payload === undefined ? {} : { body: payload }),
       ...(request.remoteAddress === undefined ? {} : { remoteAddress: request.remoteAddress }),
     });
-    return responseOf(answer.statusCode, answer.headers, answer.rawPayload);
+    return responseOf(answer.status, answer.headers, answer.body);
   }
 
   get(path: string, request?: RouteTestRequest): Promise<RouteTestResponse> {
@@ -181,7 +177,7 @@ export class RouteTestKit {
 }
 
 /**
- * The backend `bind()` is handed: the Fastify backend with `listen()` swapped
+ * The backend `bind()` is handed: the native backend with `listen()` swapped
  * for its in-process twin.  Every other hook is passed through untouched, so
  * nothing `bind()` installs differs from what a bound server gets.
  */
@@ -190,7 +186,7 @@ class InProcessBackend implements HttpServerBackend {
   readonly streamsRequestBodies = true;
   private listener: InProcessListener | null = null;
 
-  constructor(private readonly inner: FastifyBackend) {
+  constructor(private readonly inner: NativeHttpBackend, private readonly maxContentLength: number | undefined) {
     this.name = inner.name;
   }
 
@@ -219,7 +215,7 @@ class InProcessBackend implements HttpServerBackend {
   }
 
   async listen(host: string, port: number): Promise<ServerBinding> {
-    this.listener = await this.inner.listenInProcess(host, port);
+    this.listener = await this.inner.listenInProcess(host, port, this.maxContentLength === undefined ? {} : { maxContentLength: this.maxContentLength });
     return this.listener;
   }
 
@@ -233,16 +229,25 @@ function hasHeader(headers: Record<string, string>, name: string): boolean {
   return Object.keys(headers).some((key) => key.toLowerCase() === name);
 }
 
-function responseOf(
-  status: number,
-  raw: Readonly<Record<string, string | string[] | number | undefined>>,
-  payload: Uint8Array,
-): RouteTestResponse {
-  const headers: Record<string, string> = {};
-  for (const [name, value] of Object.entries(raw)) {
-    if (value === undefined) continue;
-    headers[name.toLowerCase()] = Array.isArray(value) ? value.join(', ') : String(value);
+/**
+ * The request target for `path` and `query`: the query appended as a client
+ * would encode it, a repeated parameter once per value.
+ */
+function targetOf(path: string, query: RouteTestRequest['query']): string {
+  if (query === undefined) return path;
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    for (const one of typeof value === 'string' ? [value] : value) search.append(name, one);
   }
+  const encoded = search.toString();
+  if (encoded === '') return path;
+  return `${path}${path.includes('?') ? '&' : '?'}${encoded}`;
+}
+
+function responseOf(status: number, raw: Headers, payload: Uint8Array): RouteTestResponse {
+  const headers: Record<string, string> = {};
+  // `Headers` already lower-cases names and joins a repeated header with `, `.
+  raw.forEach((value, name) => { headers[name] = value; });
   const body = new Uint8Array(payload);
   return {
     status,

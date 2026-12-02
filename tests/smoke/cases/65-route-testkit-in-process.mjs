@@ -2,11 +2,11 @@
  * Smoke case: `RouteTestKit` drives a route tree in-process on every runtime
  * (#668).
  *
- * Runtime-sensitive because the kit rests on Fastify's `inject`, which builds
- * a request and a response out of `node:http`'s classes without a socket — the
- * compatibility layer Bun and Deno each implement on their own.  A runtime
- * that cannot construct those objects would leave the kit working on Bun,
- * where the unit suite runs, and on nothing else; and a kit that needs a
+ * Runtime-sensitive because the kit rests on the native backend's request
+ * pipeline run without a listener (#413) — Web `Headers`, `URLSearchParams`
+ * and `ReadableStream` bodies, which each runtime implements on its own.  A
+ * runtime that disagreed about any of them would leave the kit working on
+ * Bun, where the unit suite runs, and on nothing else; and a kit that needs a
  * socket somewhere would defeat its purpose.
  */
 export const name = 'route testkit in-process';

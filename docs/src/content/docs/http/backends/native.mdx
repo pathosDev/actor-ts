@@ -1,0 +1,125 @@
+---
+title: Native backend
+description: The default HTTP backend — the routing DSL served on the runtime's own HTTP server, with no npm package. node:http on every runtime by default, Bun.serve or Deno.serve on request.
+---
+
+`NativeHttpBackend` is the backend every server gets unless you pick
+another one.  It serves the routing DSL on the HTTP server the runtime
+already ships — no Fastify, no Express, no Hono, **no npm package at
+all** — so `import 'actor-ts'` and `actor-ts/http` load nothing you did not
+ask for.
+
+```ts
+import { ActorSystem } from 'actor-ts';
+
+const system = ActorSystem.create('api');
+// No backend named: this is the native backend.
+const binding = await system.http(8080).bind(routes);
+```
+
+Built by hand, it takes an options builder like every other backend:
+
+```ts
+import { HttpExtensionId, NativeHttpBackend, NativeHttpBackendOptions } from 'actor-ts/http';
+
+const nativeOptions = NativeHttpBackendOptions.create().withListener('runtime');
+await system.extension(HttpExtensionId)
+  .newServerAt('127.0.0.1', 8080)
+  .useBackend(new NativeHttpBackend(nativeOptions))
+  .bind(routes);
+```
+
+(A plain `{ listener: 'runtime' }` works too.)
+
+## Two listeners
+
+The request pipeline — routing, the body cap, streamed request bodies,
+`100 Continue`, the default response headers, the error mapping, stream
+response bodies — is the same on both.  What differs is the server
+underneath, and with it which connection bounds can be installed.
+
+| Listener | Server | When |
+| --- | --- | --- |
+| **`node`** *(default)* | `node:http`; `node:https` under `tls`; `http2.createSecureServer` with HTTP/1.1 kept beside h2 under `tls` + `http2` — on Bun, Node **and** Deno. | Always, unless you measured a reason not to.  Every bound of `actor-ts.http.server` reaches it. |
+| **`runtime`** | `Bun.serve` on Bun, `Deno.serve` on Deno, `node:http` on Node. | Throughput on Bun or Deno, when the bounds below that it cannot hold are held in front of the process. |
+
+The default is `node` on purpose.  `Bun.serve` and `Deno.serve` have no
+header deadline, no request timeout and no connection cap to install, so
+a `runtime` listener on Bun or Deno holds none of them — the defaults
+included: `header-timeout` is 60 s and `request-timeout` 300 s whether or
+not you set them.  The `node` listener is the server the previous default
+(Fastify) listened on, so making the native backend the default took no
+bound away.
+
+Pick the listener in code with `withListener(...)`, or for a server the
+framework builds:
+
+```hocon
+actor-ts.http.native.listener = "runtime"   # node (default) | runtime
+```
+
+## What each listener holds
+
+| `actor-ts.http.server` | `node` listener | `runtime` on Bun (`Bun.serve`) | `runtime` on Deno (`Deno.serve`) |
+| --- | --- | --- | --- |
+| `max-content-length` | held | held | held |
+| `max-header-bytes` | held (HTTP/1.1 only on an HTTP/2 listener under Node; not on Deno's shim) | not held — Bun's cap is the process-wide `--max-http-header-size` | not held |
+| `header-timeout` | held (not on Deno) | not held | not held |
+| `request-timeout` | held (Deno from 2.7.13) | not held | not held |
+| `idle-timeout` | held (Deno from 2.7.13) | held as `Bun.serve`'s whole-connection `idleTimeout`, whole seconds, at most 255 s; `0` refused | not held |
+| `max-connections` | held (not on Deno) | not held | not held |
+| HTTP/2 session idle / stream deadline | held (Bun and Node; Deno 2.6 builds no HTTP/2 server) | not held | not held |
+| `tls` | held | held | held |
+| `tls.requestClientCert` | held on Bun and Node; **refused** on Deno | held | **refused** |
+
+Nothing is approximated: a bound the server cannot hold is reported on the
+binding as not in effect, and `bind()` names each one you set in a
+warning.  On the `runtime` listener under Bun the idle timeout is derived
+from the request deadline when unset, so that `requestTimeout()`'s `503`
+is written before Bun cuts a silent connection — the same rule, refusals
+and warnings as the [Hono backend](/http/backends/hono/) on Bun, which
+serves on the same runner.
+
+The body cap is this backend's own reader on every listener: a declared
+`Content-Length` over it is answered `413` before a byte is read, a chunked
+body is abandoned the moment it crosses it, and the connection is closed
+rather than left to read the rest.
+
+## WebSocket routes
+
+| Listener | Upgrade | Transport frame cap |
+| --- | --- | --- |
+| `node` | `node:http`'s `'upgrade'` → the `ws` package (an optional peer: `bun add ws`) | the widest `maxFrameBytes` of the routes, as `ws`'s `maxPayload` |
+| `runtime` on Bun | `server.upgrade()` | `maxPayloadLength` — Bun drops the connection while an oversize frame arrives |
+| `runtime` on Deno | `Deno.upgradeWebSocket` | none — Deno has no payload limit to set; the connection actor refuses the frame after it arrived |
+
+The route's `authorize` — the middleware folded over a `websocket()` route,
+the origin guard included — runs before anything upgrades; a refusal is
+written as an ordinary HTTP response.  An upgrade request at a path with no
+WebSocket route is answered as the plain request it also is.
+
+## Routing
+
+Patterns are the DSL's: literal segments, `:name` parameters and a trailing
+`/*`.  Per segment a literal wins over a parameter and a parameter over a
+wildcard, whatever the registration order; parameters are percent-decoded,
+the wildcard's rest is not.  A `GET` route answers `HEAD` unless a `HEAD`
+route exists.  Trailing slashes are strict: `/users/` is not `/users`.
+
+## Migrating from the Fastify default
+
+Before #413 a server without a backend was a Fastify server, and `fastify`
+was a runtime dependency.  It is an optional peer now.  If you relied on
+the implicit default — Fastify plugins through `withPlugin`, the Fastify
+instance through `backend.fastify` — install it and say so:
+
+```sh
+bun add fastify
+```
+
+```hocon
+actor-ts.http.backend = "fastify"
+```
+
+Everything else carries over unchanged: the DSL, the middleware, the
+server options and the binding report are the same on every backend.
