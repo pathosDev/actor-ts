@@ -177,7 +177,7 @@ export { CachedSnapshotStoreOptions, CachedSnapshotStoreOptionsBuilder, CachedSn
 export type { CachedSnapshotStoreOptionsType } from './snapshot-stores/CachedSnapshotStoreOptions.js';
 
 // Cassandra / ScyllaDB plug-in (same CQL protocol — one plug-in).
-export { CassandraJournal } from './journals/CassandraJournal.js';
+export { CassandraJournal, type CassandraStreamRepair } from './journals/CassandraJournal.js';
 export {
   CassandraJournalOptions,
   CassandraJournalOptionsBuilder,

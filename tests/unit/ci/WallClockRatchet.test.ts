@@ -138,7 +138,10 @@ const LEGACY_WALL_CLOCK_READS: Readonly<Record<string, number>> = {
   'src/persistence/durable-state-stores/InMemoryDurableStateStore.ts': 1,
   'src/persistence/durable-state-stores/MongoDurableStateStore.ts': 1,
   'src/persistence/durable-state-stores/ObjectStorageDurableStateStore.ts': 1,
-  'src/persistence/journals/CassandraJournal.ts': 2,
+  // 2 → 3 (#1168): `repairStream` stamps the metadata row's `updated_at`, a
+  // stored wall-clock column like the two `append` / compaction stamps beside
+  // it.  The journal is built without a system, so it has no `system.clock`.
+  'src/persistence/journals/CassandraJournal.ts': 3,
   'src/persistence/journals/DynamoDbJournal.ts': 1,
   'src/persistence/journals/DynamoDbStore.ts': 2,
   'src/persistence/journals/InMemoryJournal.ts': 1,

@@ -9,6 +9,7 @@ import {
   DEFAULT_CASSANDRA_TAG_INDEX_TABLE,
   createCassandraClient,
   keyspaceDdl,
+  type CassandraBatchQuery,
   type CassandraClientLike,
   type CassandraConnection,
 } from './CassandraClient.js';
@@ -35,6 +36,19 @@ type EventRow = {
   timestamp: string | number;
   payload: string;
   tags: string[] | null;
+};
+
+/** What {@link CassandraJournal.repairStream} found and changed. */
+export type CassandraStreamRepair = {
+  readonly persistenceId: string;
+  /** The head the metadata row held before the repair. */
+  readonly previousHead: number;
+  /** The head it holds now — the last event of the contiguous run. */
+  readonly head: number;
+  /** Events above the new head that were deleted, with their tag-index rows. */
+  readonly removedEvents: number;
+  /** Tag-index rows rewritten for the events kept (0 with the index off). */
+  readonly tagRowsWritten: number;
 };
 
 /**
@@ -267,24 +281,32 @@ export class CassandraJournal implements Journal {
       await this.claimSequenceRange(persistenceId, metadata !== null, expectedSeq, lastSeq, now);
     }
 
-    // 3) Batch INSERT events, one unlogged batch per partition.  Unlogged
-    //    (not atomic across rows) is fine here: the sequence range is already
-    //    claimed, so no concurrent writer races these inserts, and a partial
-    //    batch is recovered by re-running from the last committed max-seq.
-    //    Splitting per partition avoids Cassandra's multi-partition
-    //    logged-batch warning — and the claim can't join the batch anyway,
-    //    since a conditional batch must stay inside one partition.
-    let batchPartition: number | null = null;
-    let batchOps: Array<{ query: string; params: ReadonlyArray<unknown> }> = [];
-    const flush = async (): Promise<void> => {
-      if (batchOps.length === 0) return;
+    // 3) Write the rows in unlogged batches that each stay inside ONE
+    //    partition — of the events table, `(persistence_id, partition_nr)`,
+    //    or of the tag index, `(tag)` (#961).  An unlogged batch is atomic and
+    //    isolated only within a single partition, and Cassandra warns about the
+    //    other kind for that reason.  The tag rows used to ride in the events
+    //    batch, so an event with two tags made a three-partition batch that
+    //    could land in part.  The claim cannot join any of them: a conditional
+    //    batch must stay inside one partition too.
+    //
+    //    Every event batch goes before any tag batch.  A failure or crash in
+    //    between can then leave an event without its tag rows — a projection
+    //    that misses it until `repairStream` rewrites them — but never a tag
+    //    row for an event `read` does not have, which a projection would
+    //    deliver and a recovering actor would never see.
+    const eventBatches = new Map<number, CassandraBatchQuery[]>();
+    const tagBatches = new Map<string, CassandraBatchQuery[]>();
+    const enqueue = <K>(batches: Map<K, CassandraBatchQuery[]>, key: K, statement: CassandraBatchQuery): void => {
+      const batch = batches.get(key);
+      if (batch === undefined) batches.set(key, [statement]); else batch.push(statement);
+    };
+    const run = async (batch: CassandraBatchQuery[]): Promise<void> => {
       try {
-        await this.client.batch(batchOps, this.batchOptions());
+        await this.client.batch(batch, this.batchOptions());
       } catch (e) {
         throw new JournalError(`CassandraJournal.append: batch failed: ${(e as Error).message}`, e);
       }
-      batchOps = [];
-      batchPartition = null;
     };
 
     let seq = actualSeq;
@@ -292,11 +314,9 @@ export class CassandraJournal implements Journal {
       for (const entry of entries) {
         seq++;
         const partition = Math.floor((seq - 1) / partitionSize);
-        if (batchPartition !== null && partition !== batchPartition) await flush();
-        batchPartition = partition;
         const tagList = entry.tags ? Array.from(entry.tags) : null;
         const payload = encodePayload(entry.event, this.options.serializer);
-        batchOps.push({
+        enqueue(eventBatches, partition, {
           query:
             `INSERT INTO ${this.qualified(this.eventsTable)} (persistence_id, partition_nr, sequence_nr, timestamp, payload, tags) VALUES (?, ?, ?, ?, ?, ?)`,
           params: [persistenceId, partition, seq, now, payload, tagList],
@@ -306,13 +326,7 @@ export class CassandraJournal implements Journal {
         // also carries the full tag set, letting `CassandraQuery` JS-
         // refine multi-tag filters without a follow-up read.
         if (this.options.useTagIndex && tagList && tagList.length > 0) {
-          for (const tag of tagList) {
-            batchOps.push({
-              query:
-                `INSERT INTO ${this.qualified(this.tagIndexTable)} (tag, timestamp, persistence_id, sequence_nr, payload, tags) VALUES (?, ?, ?, ?, ?, ?)`,
-              params: [tag, now, persistenceId, seq, payload, tagList],
-            });
-          }
+          for (const tag of tagList) enqueue(tagBatches, tag, this.tagIndexInsert(tag, now, persistenceId, seq, payload, tagList));
         }
         written.push({
           persistenceId: persistenceId,
@@ -322,7 +336,8 @@ export class CassandraJournal implements Journal {
           tags: tagList ? [...tagList] : undefined,
         });
       }
-      await flush();
+      for (const batch of eventBatches.values()) await run(batch);
+      for (const batch of tagBatches.values()) await run(batch);
     } catch (e) {
       if (this.lightweightTransactions) {
         await this.releaseSequenceRange(persistenceId, actualSeq, lastSeq, now);
@@ -672,13 +687,144 @@ export class CassandraJournal implements Journal {
     throw new JournalConcurrencyError(persistenceId, expectedSeq, claim.currentSeq ?? expectedSeq);
   }
 
+  /** One tag-index row: the statement `append` batches per tag and `repairStream` rewrites. */
+  private tagIndexInsert(
+    tag: string, timestamp: number, persistenceId: string, sequenceNr: number, payload: unknown, tags: ReadonlyArray<string>,
+  ): CassandraBatchQuery {
+    return {
+      query:
+        `INSERT INTO ${this.qualified(this.tagIndexTable)} (tag, timestamp, persistence_id, sequence_nr, payload, tags) VALUES (?, ?, ?, ?, ?, ?)`,
+      params: [tag, timestamp, persistenceId, sequenceNr, payload, tags],
+    };
+  }
+
+  /**
+   * Repair a stream that an append left inconsistent — the operator's way out
+   * of the claim-before-write crash window (#1168) and of a tag index an
+   * append left behind its events (#961).
+   *
+   * `append` claims a sequence range on the metadata row before it writes the
+   * events, and a process that dies between the two leaves a head with no
+   * events behind it.  Recovery then refuses the stream on every attempt —
+   * correctly, since replaying over a hole would rewrite history — and before
+   * this nothing could move the head back.  This does three things, and
+   * reports what it did:
+   *
+   * 1. Rewinds the head to the last event of the contiguous run that starts at
+   *    the lowest event still stored, conditionally on the head it read, so a
+   *    writer that has moved on since is never rewound (a lost race throws
+   *    `JournalConcurrencyError`).  The stream loses the batch the crash cut
+   *    off — what every other backend already guarantees for a failed append.
+   * 2. Deletes the events above that point, and their tag-index rows: a later
+   *    append reuses those sequence numbers, and their rows would otherwise
+   *    reach a by-tag projection as events the stream does not have.
+   * 3. With the tag index on, rewrites the index rows of every event it kept.
+   *    The writes are idempotent — the row key is the event's own tag,
+   *    timestamp, id and sequence number — and they restore the rows an
+   *    append wrote events for but died before indexing.
+   *
+   * Offline tooling, not a recovery step: it reads every event of the stream
+   * up to the head, so run it on a stream recovery has refused, with no writer
+   * for that persistence id running.  A stream whose events have all been
+   * deleted has nothing to measure the head against and is left alone, and so
+   * is one whose head a compaction raised past its last event on purpose —
+   * this cannot tell that apart from a hole, which is why it is never run
+   * automatically.
+   */
+  async repairStream(persistenceId: string): Promise<CassandraStreamRepair> {
+    assertValidPersistenceId(persistenceId, 'CassandraJournal.repairStream');
+    await this.ensureStarted();
+    const metadata = await this.readMetadata(persistenceId);
+    const previousHead = metadata?.maxSequenceNr ?? 0;
+    const partitionSize = this.options.partitionSize ?? DEFAULT_CASSANDRA_PARTITION_SIZE;
+    const rows: EventRow[] = [];
+    if (previousHead > 0) {
+      const lastPartition = Math.floor((previousHead - 1) / partitionSize);
+      try {
+        for (let partition = 0; partition <= lastPartition; partition++) {
+          const response = await this.client.execute(
+            `SELECT persistence_id, partition_nr, sequence_nr, timestamp, payload, tags FROM ${this.qualified(this.eventsTable)} WHERE persistence_id = ? AND partition_nr = ? AND sequence_nr >= ? AND sequence_nr <= ?`,
+            [persistenceId, partition, 1, previousHead],
+            this.readOptions(),
+          );
+          rows.push(...(response.rows as unknown as EventRow[]));
+        }
+      } catch (e) {
+        throw new JournalError(`CassandraJournal.repairStream: read failed: ${(e as Error).message}`, e);
+      }
+    }
+    rows.sort((a, b) => Number(a.sequence_nr) - Number(b.sequence_nr));
+    if (rows.length === 0) {
+      return { persistenceId, previousHead, head: previousHead, removedEvents: 0, tagRowsWritten: 0 };
+    }
+
+    let head = Number(rows[0]!.sequence_nr);
+    for (const row of rows.slice(1)) {
+      if (Number(row.sequence_nr) !== head + 1) break;
+      head++;
+    }
+    const orphans = rows.filter((row) => Number(row.sequence_nr) > head);
+    const kept = rows.filter((row) => Number(row.sequence_nr) <= head);
+
+    if (head < previousHead) {
+      const now = Date.now();
+      if (this.lightweightTransactions) {
+        const rewound = await this.executeConditional(
+          `UPDATE ${this.qualified(this.metadataTable)} SET max_sequence_nr = ?, updated_at = ? WHERE persistence_id = ? IF max_sequence_nr = ?`,
+          [head, now, persistenceId, previousHead],
+        );
+        if (!rewound.applied) throw new JournalConcurrencyError(persistenceId, previousHead, rewound.currentSeq ?? previousHead);
+      } else {
+        await this.client.execute(
+          `INSERT INTO ${this.qualified(this.metadataTable)} (persistence_id, max_sequence_nr, updated_at) VALUES (?, ?, ?)`,
+          [persistenceId, head, now],
+          this.readOptions(),
+        );
+      }
+    }
+
+    try {
+      for (const row of orphans) {
+        if (this.useTagIndex) {
+          for (const tag of row.tags ?? []) {
+            await this.client.execute(
+              `DELETE FROM ${this.qualified(this.tagIndexTable)} WHERE tag = ? AND timestamp = ? AND persistence_id = ? AND sequence_nr = ?`,
+              [tag, Number(row.timestamp), persistenceId, Number(row.sequence_nr)],
+              this.readOptions(),
+            );
+          }
+        }
+        await this.client.execute(
+          `DELETE FROM ${this.qualified(this.eventsTable)} WHERE persistence_id = ? AND partition_nr = ? AND sequence_nr = ?`,
+          [persistenceId, Number(row.partition_nr), Number(row.sequence_nr)],
+          this.readOptions(),
+        );
+      }
+      let tagRowsWritten = 0;
+      if (this.useTagIndex) {
+        for (const row of kept) {
+          const tags = row.tags ?? [];
+          for (const tag of tags) {
+            const insert = this.tagIndexInsert(tag, Number(row.timestamp), persistenceId, Number(row.sequence_nr), row.payload, tags);
+            await this.client.execute(insert.query, insert.params ?? [], this.readOptions());
+            tagRowsWritten++;
+          }
+        }
+      }
+      return { persistenceId, previousHead, head, removedEvents: orphans.length, tagRowsWritten };
+    } catch (e) {
+      throw new JournalError(`CassandraJournal.repairStream: ${(e as Error).message}`, e);
+    }
+  }
+
   /**
    * Best-effort undo of a claim whose event batch then failed, so a retry
    * can re-claim the same range instead of leaving a permanent gap.
    * Conditional on the value WE claimed — a writer that has legitimately
    * moved the head on past us is never rewound.  Failures are swallowed:
-   * the append is already throwing, and the residual gap (claim committed,
-   * events missing, release lost too) is the documented crash window.
+   * the append is already throwing.  A crash, or a release that fails too,
+   * leaves the claim committed with events missing — the window
+   * `repairStream` closes (#1168).
    */
   private async releaseSequenceRange(
     persistenceId: string,

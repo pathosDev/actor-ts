@@ -321,8 +321,9 @@ Verlierer ab — die LWT schließt diese Lücke also für Cassandra.
 
 **Ein Paxos-Round-Trip pro `append`**, nicht pro Event.  Der
 Anspruch ist ein einzelnes konditionales Statement gegen eine
-kleine Partition; die Events selbst gehen weiterhin im selben
-unlogged Batch pro Partition raus wie zuvor.  Kalkuliere grob
+kleine Partition; die Events selbst gehen in unlogged Batches
+raus, jeder innerhalb einer Partition (siehe
+[unten](#batches-bleiben-innerhalb-einer-partition)).  Kalkuliere grob
 das **3–4-Fache** der Latenz eines Appends ohne LWT — Paxos ist
 eine Prepare/Propose/Commit-Sequenz über ein Quorum, gegenüber
 einem Round-Trip für einen normalen Write.  Der Durchsatz pro
@@ -349,9 +350,10 @@ statt es zu beseitigen:
   und ein Retry mit demselben `expectedSeq` gelingt.
 - Stirbt der Prozess *zwischen* dem committeten Anspruch und
   den Events, steht der Head vor den gespeicherten Events: eine
-  Lücke.  Ein Replay liest dann weniger Events, als
-  `highestSeq` meldet, und der nächste Append setzt hinter der
-  Lücke fort.
+  Lücke.  Recovery lehnt diesen Stream dann bei jedem Versuch mit
+  einem `JournalIntegrityError` ab — ein Replay über ein Loch
+  würde die Historie umschreiben —, bis der Stream repariert ist,
+  siehe unten.
 
 Die vorherige Reihenfolge hatte das spiegelbildliche Fenster
 (Events geschrieben, Head nicht vorgerückt, Waisen beim Retry
@@ -360,6 +362,56 @@ Kompromisse für die Nebenläufigkeitsgarantie, weil sie
 erkennbar ist — vergleiche `highestSeq` mit der höchsten
 tatsächlich vorhandenen `sequence_nr` — ein verlorener Write
 dagegen nicht.
+
+### Batches bleiben innerhalb einer Partition
+
+Ein unlogged Batch ist nur innerhalb einer Partition atomar und
+isoliert.  Deshalb schickt `append` einen Batch pro
+Events-Partition, `(persistence_id, partition_nr)`, und bei
+eingeschaltetem `useTagIndex` einen pro Tag, `(tag)`.  Früher
+liefen die Tag-Index-Zeilen eines Events in dessen Events-Batch
+mit, was einen Batch über mehrere Partitionen ergab, den Cassandra
+teilweise anwenden kann (#961).
+
+Alle Event-Batches gehen vor dem ersten Tag-Batch raus.  Ein Fehler
+oder Crash dazwischen kann also ein Event ohne seine
+Tag-Index-Zeilen hinterlassen, und eine Projektion nach Tag
+übersieht es, bis der Stream repariert ist.  Umgekehrt kann es
+nicht passieren: Keine Tag-Zeile nennt je ein Event, das `read`
+nicht liefert.
+
+### Einen Stream reparieren
+
+`repairStream` ist der Ausweg aus beiden Fenstern (#1168):
+
+```ts
+const repair = await journal.repairStream('order-42');
+// { persistenceId, previousHead, head, removedEvents, tagRowsWritten }
+```
+
+Es arbeitet in drei Schritten und meldet, was es getan hat:
+
+1. Es setzt den Head auf das letzte Event des zusammenhängenden
+   Laufs zurück.  Das Zurücksetzen ist konditional auf den gelesenen
+   Head, sodass ein Writer, der weitergezogen ist, nie zurückgedreht
+   wird; ein verlorenes Rennen wirft `JournalConcurrencyError`.  Der
+   Stream verliert den Batch, den der Crash abgeschnitten hat — die
+   Garantie, die jedes andere Backend einem fehlgeschlagenen Append
+   gibt.
+2. Es löscht jedes Event, das oberhalb dieses Punkts gestrandet ist,
+   samt seinen Tag-Index-Zeilen.
+3. Bei eingeschaltetem Tag-Index schreibt es die Index-Zeilen jedes
+   behaltenen Events neu.  Das ist idempotent, da der Zeilenschlüssel
+   Tag, Zeitstempel, Id und Sequenznummer des Events selbst sind.
+
+Es ist Offline-Werkzeug, kein Recovery-Schritt.  Es liest jedes
+Event des Streams bis zum Head, also lass es auf einem Stream
+laufen, den Recovery abgelehnt hat, und ohne laufenden Writer für
+diese Persistence-Id.  Ein Stream, dessen Events alle gelöscht
+sind, bleibt unangetastet.  Einen Head, den eine Compaction mit
+Absicht über das letzte Event hinaus angehoben hat, kann es nicht
+von einem Loch unterscheiden; deshalb lässt nichts es automatisch
+laufen.
 
 ### Abwählen
 
