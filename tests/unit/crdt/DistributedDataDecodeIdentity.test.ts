@@ -818,7 +818,7 @@ describe('DistributedData — a durable reload keeps the caller identity', () =>
     dataFirst.update<ORSet<Item>>('cart', cartFactory,
       (cart) => cart.add(dataFirst.selfReplicaId(), BOOK_10));
     await awaitCondition(
-      async () => (await durable.load(`ddata|${dataFirst.selfReplicaId()}`)).isSome(),
+      async () => (await durable.load(`ddata|${first.selfAddress.toString()}`)).isSome(),
       { label: 'the pre-restart cart reached the durable store', timeoutMs: 3_000 },
     );
     await first.leave();

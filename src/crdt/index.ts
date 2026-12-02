@@ -40,3 +40,4 @@ export type {
   ReadConsistency,
 } from './DistributedData.js';
 export { DurableDistributedDataStore } from './DurableDistributedDataStore.js';
+export { replicaIdOf } from './ReplicaIdentity.js';

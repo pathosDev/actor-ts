@@ -27,7 +27,8 @@ import { MemberRemoved, MemberUp } from '../cluster/ClusterEvents.js';
 import { NodeAddress } from '../cluster/NodeAddress.js';
 import type { WireMessage } from '../cluster/Protocol.js';
 import { RemoteActorRef } from '../cluster/RemoteActorRef.js';
-import type { Crdt, CrdtIdentityFunction } from './Crdt.js';
+import type { Crdt, CrdtIdentityFunction, ReplicaId } from './Crdt.js';
+import { replicaIdOf } from './ReplicaIdentity.js';
 import { DurableDistributedDataStore } from './DurableDistributedDataStore.js';
 import { GOSSIP_SKIP_WARN_INTERVAL_MS, MAX_CRDT_NESTING_DEPTH } from './Constants.js';
 import { encodeJsonTree } from '../serialization/JsonTree.js';
@@ -1139,9 +1140,21 @@ export class DistributedDataHandle {
     return Array.from(this.view.state.keys());
   }
 
-  /** ReplicaId used when seeding ops (delegated from `cluster.selfAddress`). */
-  selfReplicaId(): string {
-    return this.cluster.selfAddress.toString();
+  /**
+   * The replica id this process writes under: `system@host:port#<incarnation>`
+   * — see {@link replicaIdOf}.  Pass it to every CRDT operation that takes a
+   * replica.
+   *
+   * It is per *process*, not per address: a node restarted at the same
+   * address gets a new one, so what it writes before its first gossip adds to
+   * what the previous run wrote instead of being merged away by it (#955).
+   * The previous run's id is pruned once that run has left the cluster.  An
+   * id of any other shape — `cluster.selfAddress.toString()` written by hand,
+   * or an application's own string — still works, but loses writes across a
+   * restart the way every id did before, and is never pruned.
+   */
+  selfReplicaId(): ReplicaId {
+    return replicaIdOf(this.cluster.selfAddress);
   }
 }
 
