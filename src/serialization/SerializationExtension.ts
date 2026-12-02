@@ -5,6 +5,13 @@ import {
   readReadConstraintsOptionsFromConfig,
   type ReadConstraintsOptions,
 } from './ReadConstraintsOptions.js';
+import {
+  readSerializationBindingsOptionsFromConfig,
+  SerializationBindingsOptionsValidator,
+  type SerializationBindingsOptions,
+  type SerializationBindingsOptionsType,
+  type SerializerReference,
+} from './SerializationBindingsOptions.js';
 import { SerializationError, type SerializedValue, type Serializer } from './Serializer.js';
 
 type ClassConstructor = abstract new (...args: any[]) => unknown;
@@ -19,21 +26,27 @@ type ClassConstructor = abstract new (...args: any[]) => unknown;
  * below is what installs it, lazily and once per system, so nothing
  * constructs this class on an `ActorSystem`'s behalf.
  *
- * **A binding registered here reaches {@link SerializationExtension.encode}
- * and nothing else.**
- * Neither of the framework's own byte boundaries consults the registry: the
- * cluster wire frames a tagged JSON tree unconditionally (`cluster/Protocol.ts`),
- * and a persistence store takes a `Serializer` *instance* through its own
- * `withSerializer(...)` option (`persistence/storage/StoreSerializerOptions.ts`)
- * rather than looking one up by class.  So `bind(Order, 2)` changes what
- * `encode(order)` produces and changes nothing a peer or a journal row ever
- * sees.  Wiring bindings through to the wire is #450, and it waits on the
- * protocol negotiation of #823 — without one, adding a `serializerId` to the
- * frame is a second breaking wire change with no way to detect the mismatch.
+ * **Where a binding reaches.**  {@link SerializationExtension.encode}, and the
+ * cluster wire: a body whose class (or an ancestor) is bound crosses as that
+ * serializer's bytes, named by its id (#450).  An unbound body keeps crossing
+ * as the tagged JSON tree.
+ *
+ * **Bindings from configuration** (#450): `actor-ts.serialization.bindings`
+ * maps the name a class was registered under ({@link registerClass}) to a
+ * serializer id or name, and `default-serializer` picks the fallback.  The
+ * configuration only ever names things code registered — see
+ * `SerializationBindingsOptions` for why that is the safe direction.
  */
 export class SerializationExtension implements Extension {
   private readonly byId = new Map<number, Serializer>();
   private readonly byClass = new Map<ClassConstructor, Serializer>();
+  private readonly classesByName = new Map<string, ClassConstructor>();
+  private readonly namesByClass = new Map<ClassConstructor, string>();
+  /** Classes `bind` was called for — a binding from configuration never replaces one. */
+  private readonly boundInCode = new Set<ClassConstructor>();
+  private readonly configuredBindings: ReadonlyMap<string, SerializerReference>;
+  private readonly configuredDefault: SerializerReference | undefined;
+  private defaultSetInCode = false;
   private _default: Serializer;
 
   /**
@@ -43,7 +56,11 @@ export class SerializationExtension implements Extension {
    * with no `ActorSystem` handle — the extension is the one place that has
    * both the config and the construction (#880).
    */
-  constructor(readConstraints: ReadConstraintsOptions = {}) {
+  constructor(readConstraints: ReadConstraintsOptions = {}, bindings: SerializationBindingsOptions = {}) {
+    const settings = { ...(bindings as SerializationBindingsOptionsType) };
+    new SerializationBindingsOptionsValidator().validate(settings);
+    this.configuredBindings = new Map(Object.entries(settings.bindings ?? {}));
+    this.configuredDefault = settings.defaultSerializer;
     this._default = new JsonSerializer(readConstraints);
     this.register(this._default);
     this.register(new CborSerializer(readConstraints));
@@ -52,8 +69,10 @@ export class SerializationExtension implements Extension {
   /** The serializer used for values with no explicit class binding.  Defaults to JSON. */
   get defaultSerializer(): Serializer { return this._default; }
 
+  /** Set the fallback serializer.  Wins over `default-serializer` from configuration. */
   setDefault(serializer: Serializer): void {
     if (!this.byId.has(serializer.id)) this.register(serializer);
+    this.defaultSetInCode = true;
     this._default = serializer;
   }
 
@@ -65,13 +84,90 @@ export class SerializationExtension implements Extension {
       );
     }
     this.byId.set(serializer.id, serializer);
+    this.applyConfiguredBindings();
   }
 
-  /** Bind a message class to a specific serializer (by ID). */
+  /** Bind a message class to a specific serializer (by ID).  Wins over a binding from configuration. */
   bind(cls: ClassConstructor, serializerId: number): void {
     const ser = this.byId.get(serializerId);
     if (!ser) throw new SerializationError(`No serializer registered with id ${serializerId}`);
+    this.boundInCode.add(cls);
     this.byClass.set(cls, ser);
+  }
+
+  /**
+   * Make `cls` known under `name` — the name `actor-ts.serialization.bindings`
+   * refers to it by.
+   *
+   * Registering binds nothing by itself; a configured binding for `name`, if
+   * there is one, applies now (or once its serializer is registered).  An
+   * explicit name rather than `cls.name`, because a bundler renames classes
+   * and two modules may well both export an `Order`.  One name per class and
+   * one class per name: a second registration that would change either is
+   * refused rather than silently re-pointing a binding.
+   */
+  registerClass(name: string, cls: ClassConstructor): void {
+    if (name.length === 0) throw new SerializationError('registerClass: the name must not be empty');
+    const existing = this.classesByName.get(name);
+    if (existing !== undefined && existing !== cls) {
+      throw new SerializationError(`registerClass: "${name}" is already registered for another class`);
+    }
+    const existingName = this.namesByClass.get(cls);
+    if (existingName !== undefined && existingName !== name) {
+      throw new SerializationError(`registerClass: the class is already registered as "${existingName}"`);
+    }
+    this.classesByName.set(name, cls);
+    this.namesByClass.set(cls, name);
+    this.applyConfiguredBindings();
+  }
+
+  /**
+   * The configured bindings that have not taken effect, each with the reason —
+   * no class registered under that name, or a serializer reference that names
+   * no registered serializer (or a name more than one carries).  Empty once
+   * every entry applied.  For a startup check or a diagnostic: configuration
+   * read before the application registered its classes is not an error by
+   * itself, which is why nothing throws for it.
+   */
+  unresolvedConfiguredBindings(): string[] {
+    const unresolved: string[] = [];
+    for (const [className, reference] of this.configuredBindings) {
+      if (!this.classesByName.has(className)) {
+        unresolved.push(`${className}: no class is registered under this name (registerClass)`);
+      } else if (this.resolveReference(reference) === undefined) {
+        unresolved.push(`${className}: serializer ${JSON.stringify(reference)} is not registered, or its name is ambiguous`);
+      }
+    }
+    if (this.configuredDefault !== undefined && !this.defaultSetInCode && this.resolveReference(this.configuredDefault) === undefined) {
+      unresolved.push(`default-serializer: serializer ${JSON.stringify(this.configuredDefault)} is not registered, or its name is ambiguous`);
+    }
+    return unresolved;
+  }
+
+  /**
+   * Apply every configured binding whose class and serializer are both
+   * registered, and the configured default — skipping whatever code decided.
+   * Called after each registration, so the order the application registers
+   * things in does not matter.
+   */
+  private applyConfiguredBindings(): void {
+    for (const [className, reference] of this.configuredBindings) {
+      const cls = this.classesByName.get(className);
+      if (cls === undefined || this.boundInCode.has(cls)) continue;
+      const serializer = this.resolveReference(reference);
+      if (serializer !== undefined) this.byClass.set(cls, serializer);
+    }
+    if (this.configuredDefault !== undefined && !this.defaultSetInCode) {
+      const serializer = this.resolveReference(this.configuredDefault);
+      if (serializer !== undefined) this._default = serializer;
+    }
+  }
+
+  /** The one registered serializer `reference` names, by id or by name — `undefined` for none or several. */
+  private resolveReference(reference: SerializerReference): Serializer | undefined {
+    if (typeof reference === 'number') return this.byId.get(reference);
+    const named = [...this.byId.values()].filter((serializer) => serializer.name === reference);
+    return named.length === 1 ? named[0] : undefined;
   }
 
   /** Find a serializer by ID (used by decoders). */
@@ -146,5 +242,8 @@ export class SerializationExtension implements Extension {
 /** ExtensionId for the stock serialisation registry — install via `system.extension(...)`. */
 export const SerializationExtensionId: ExtensionId<SerializationExtension> = extensionId(
   'SerializationExtension',
-  (system) => new SerializationExtension(readReadConstraintsOptionsFromConfig(system.config)),
+  (system) => new SerializationExtension(
+    readReadConstraintsOptionsFromConfig(system.config),
+    readSerializationBindingsOptionsFromConfig(system.config),
+  ),
 );

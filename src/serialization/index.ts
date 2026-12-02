@@ -34,6 +34,13 @@ export type { WireDecodeOptionsType } from './WireDecodeOptions.js';
 export { CborSerializer } from './CborSerializer.js';
 export { CborDecoder, CborEncoder, CborDecodeError, CborEncodeError } from './CborCodec.js';
 export { SerializationExtension, SerializationExtensionId } from './SerializationExtension.js';
+export {
+  readSerializationBindingsOptionsFromConfig,
+  SerializationBindingsOptions,
+  SerializationBindingsOptionsBuilder,
+  SerializationBindingsOptionsValidator,
+} from './SerializationBindingsOptions.js';
+export type { SerializationBindingsOptionsType, SerializerReference } from './SerializationBindingsOptions.js';
 
 // #73 — schema-driven binary serializers.  The schema library stays the
 // user's (`avsc` / `protobufjs` / generated code); actor-ts takes the

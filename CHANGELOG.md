@@ -11,6 +11,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **Serialization bindings from HOCON** (#450).
+  `actor-ts.serialization.bindings` maps a class name to a serializer id or
+  name (`order-placed = cbor`, `"billing.Invoice" = 100`), and
+  `actor-ts.serialization.default-serializer` picks the fallback `encode`
+  uses. Both ends stay registered in code — the class with the new
+  `SerializationExtension.registerClass(name, Class)`, the serializer with
+  `register(serializer)` — so the block can re-point a known class at another
+  known serializer and loads nothing: no module path, no constructor. A
+  binding made in code (`bind`) wins over one from here, `setDefault` over
+  `default-serializer`; an entry whose class or serializer is registered later
+  applies when it is, and `unresolvedConfiguredBindings()` names the ones
+  still waiting. Options: `SerializationBindingsOptions` (type, builder,
+  validator), the extension's new second constructor argument.
 - **A misspelled `actor-ts.*` key is named at start** (#996). A typo loaded
   clean and left the default in force for the life of the node. Right after the
   startup record, every `actor-ts.*` key that the application file, the secrets

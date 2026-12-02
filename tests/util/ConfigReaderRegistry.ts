@@ -146,6 +146,7 @@ import { readProjectionOptionsFromConfig } from '../../src/persistence/projectio
 import { readInMemorySnapshotStoreOptionsFromConfig } from '../../src/persistence/snapshot-stores/InMemorySnapshotStoreOptions.js';
 import { readReadConstraintsOptionsFromConfig } from '../../src/serialization/ReadConstraintsOptions.js';
 import { readWireDecodeOptionsFromConfig } from '../../src/serialization/WireDecodeOptions.js';
+import { readSerializationBindingsOptionsFromConfig } from '../../src/serialization/SerializationBindingsOptions.js';
 import { readOtelAdapterOptionsFromConfig } from '../../src/tracing/OtelAdapterOptions.js';
 import { readOtelLogsAdapterOptionsFromConfig } from '../../src/tracing/OtelLogsAdapterOptions.js';
 import { readOffloadPoolOptionsFromConfig } from '../../src/worker/OffloadPoolOptions.js';
@@ -655,6 +656,23 @@ const serializationReaders: readonly ReaderEntry[] = [
     read: readWireDecodeOptionsFromConfig,
     suite: 'tests/unit/cluster/WireTagAllowList.test.ts',
   },
+  {
+    name: 'readSerializationBindingsOptionsFromConfig',
+    read: readSerializationBindingsOptionsFromConfig,
+    suite: 'tests/unit/serialization/SerializationBindingsConfig.test.ts',
+  },
+];
+
+const BINDINGS_UNSET = 'comment-only in reference.conf: unset leaves JSON the fallback and binds nothing — '
+  + 'the class names are the application\'s own';
+
+const serializationUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> = [
+  [ConfigKeys.serialization.defaultSerializer, { value: 'cbor', reason: BINDINGS_UNSET }],
+  [ConfigKeys.serialization.bindings, {
+    value: { 'order-placed': 'cbor' },
+    reason: BINDINGS_UNSET,
+    override: { value: { 'order-placed': 'json' }, reason: 'the second value is another serializer name for the same class' },
+  }],
 ];
 
 /* ------------------------------ actor-ts.http ------------------------------ */
@@ -1562,6 +1580,7 @@ export const UNPUBLISHED_LEAVES: ReadonlyMap<string, UnpublishedLeaf> = new Map(
   ...discoveryUnpublishedLeaves,
   ...coordinationUnpublishedLeaves,
   ...httpUnpublishedLeaves,
+  ...serializationUnpublishedLeaves,
   ...circuitBreakerUnpublishedLeaves,
   ...cacheUnpublishedLeaves,
   ...tracingUnpublishedLeaves,

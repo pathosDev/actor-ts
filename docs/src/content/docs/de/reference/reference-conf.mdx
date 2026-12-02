@@ -1638,6 +1638,24 @@ actor-ts {
     wire {
       admitted-tags = [date, bytes, typed-array, map, set, bigint, bidirectional-map, bidirectional-multi-map, number]
     }
+
+    # Which registered serializer a registered class is written with -- on the
+    # cluster wire and by SerializationExtension.encode -- and what encode
+    # falls back to (#450).  Both ends must be registered in CODE: the class
+    # with ext.registerClass("<name>", Class), the serializer with
+    # ext.register(serializer).  This block only names them, by class name and
+    # by serializer id or name, so it can re-point a known class at another
+    # known serializer and load nothing.  A binding made in code (ext.bind)
+    # wins over one from here, setDefault over default-serializer, and an
+    # entry whose class or serializer is not registered yet applies once both
+    # are; ext.unresolvedConfiguredBindings() lists the ones still waiting.
+    # Quote a class name that holds a dot.
+    #
+    #   default-serializer = json            # unset: JSON
+    #   bindings {
+    #     order-placed = cbor
+    #     "billing.Invoice" = 100            # a custom serializer's id
+    #   }
   }
 
   http {

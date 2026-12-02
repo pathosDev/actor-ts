@@ -2302,6 +2302,19 @@ export const ConfigKeys = {
     wire: {
       admittedTags: 'actor-ts.serialization.wire.admitted-tags',
     },
+    /**
+     * The serializer `SerializationExtension.encode` falls back to (#450), by
+     * id or name — read by `readSerializationBindingsOptionsFromConfig`.
+     * Comment-only in `reference.conf`: unset, the default stays JSON.
+     */
+    defaultSerializer: 'actor-ts.serialization.default-serializer',
+    /**
+     * Class name → serializer id or name (#450).  An open map: its keys are
+     * the names classes were registered under in code
+     * (`registerClass(name, Class)`), so the leaf is the block root and
+     * nothing below it is declared.  Comment-only in `reference.conf`.
+     */
+    bindings: 'actor-ts.serialization.bindings',
   },
 
   /**
