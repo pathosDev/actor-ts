@@ -96,7 +96,8 @@ function staticClosure(entry: string): { files: Set<string>; bareModules: Set<st
  * lose a race to the runner's clock and report itself as a timeout.
  */
 const coreClosure = staticClosure('src/ActorSystem.ts');
-const fastifyBackendClosure = staticClosure('src/http/backend/FastifyBackend.ts');
+const httpEntryClosure = staticClosure('src/http/index.ts');
+const expressBackendClosure = staticClosure('src/http/backend/ExpressBackend.ts');
 
 describe('core static import closure (#1005)', () => {
   test('ActorSystem never statically reaches fastify', () => {
@@ -105,9 +106,20 @@ describe('core static import closure (#1005)', () => {
     expect(coreClosure.bareModules.has('fastify')).toBe(false);
   });
 
-  test('the canary is a real one — FastifyBackend itself does import fastify', () => {
-    // Without this, the assertion above could pass because the walker went
-    // blind, and it would keep passing if the static edge came back.
-    expect(fastifyBackendClosure.bareModules.has('fastify')).toBe(true);
+  /**
+   * Since #413 `fastify` is an optional peer and no file imports it statically
+   * at all — `FastifyBackend` loads it on first use — so the HTTP entry, which
+   * exports every backend, must not reach it either.  `FastifyNotLoaded.test.ts`
+   * holds the same at runtime.
+   */
+  test('the http entry, FastifyBackend included, never statically reaches fastify', () => {
+    expect([...httpEntryClosure.files].some((f) => f.endsWith('FastifyBackend.ts'))).toBe(true);
+    expect(httpEntryClosure.bareModules.has('fastify')).toBe(false);
+  });
+
+  test('the canary is a real one — the walker sees a bare import where one exists', () => {
+    // Without this, the assertions above could pass because the walker went
+    // blind.  The Express backend imports node:http statically, and always will.
+    expect(expressBackendClosure.bareModules.has('node:http')).toBe(true);
   });
 });

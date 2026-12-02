@@ -1,8 +1,3 @@
-import Fastify, {
-  type FastifyInstance,
-  type FastifyReply,
-  type FastifyRequest,
-} from 'fastify';
 import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { requestIdHeadersOfError } from '../middleware/RequestId.js';
 import { withStreamedBody } from '../StreamedRequestBody.js';
@@ -69,9 +64,89 @@ const fastifyWebsocketLazy: Lazy<Promise<unknown>> = Lazy.of(async () => {
   }
 });
 
-// Fastify's generic type parameters have drifted between majors — treat the
-// instance as opaque here.  The DSL never leaks this type to users.
-type FastifyLike = ReturnType<typeof Fastify>;
+/*
+ * `fastify` is an optional peer dependency (#413), so — like every other
+ * optional peer — it is described here rather than imported, even type-only:
+ * an `import type` from it would be emitted into the published `.d.ts` of
+ * `actor-ts/http`, where a consumer who never installed fastify resolves
+ * nothing.  The slices below are what this backend touches;
+ * `tests/unit/ci/OptionalPeerModuleShapes.test.ts` checks them against the
+ * real module.  Fastify's own generics have drifted between majors, which was
+ * reason enough to keep the instance opaque before.
+ */
+
+/** The slice of a Fastify request this backend reads. */
+type FastifyRequestLike = {
+  /** The `node:http` / `node:http2` request underneath. */
+  readonly raw: object;
+  readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+  /** The raw request target, query string included. */
+  readonly url: string;
+  readonly method: string;
+  readonly query: unknown;
+  readonly params: unknown;
+  readonly body: unknown;
+  /** The peer — or, with `trustProxy`, what Fastify resolved. */
+  readonly ip?: string;
+  readonly routeOptions: { readonly config?: unknown };
+};
+
+/** The slice of a Fastify reply this backend writes. */
+interface FastifyReplyLike {
+  /** The `node:http` / `node:http2` response underneath. */
+  readonly raw: { readonly headersSent: boolean };
+  readonly sent: boolean;
+  status(code: number): FastifyReplyLike;
+  header(name: string, value: unknown): FastifyReplyLike;
+  send(payload?: unknown): FastifyReplyLike;
+}
+
+type FastifyRouteHandler = (req: FastifyRequestLike, reply: FastifyReplyLike) => unknown;
+type FastifyContentTypeParser = (req: unknown, body: unknown, done: (err: Error | null, value?: unknown) => void) => void;
+
+/** The slice of a Fastify instance this backend drives. */
+interface FastifyInstanceLike {
+  /** The `node:http` / `https` / `http2` server Fastify built. */
+  readonly server: unknown;
+  readonly initialConfig: { readonly bodyLimit?: number };
+  route(options: { method: string; url: string; config?: object; handler: FastifyRouteHandler }): unknown;
+  /** Thenable: resolves once the plugin has loaded. */
+  register(plugin: unknown, options?: object): PromiseLike<unknown>;
+  setNotFoundHandler(handler: FastifyRouteHandler): unknown;
+  setErrorHandler(handler: (err: unknown, req: FastifyRequestLike, reply: FastifyReplyLike) => unknown): unknown;
+  addHook(name: 'preParsing', hook: (req: FastifyRequestLike, reply: FastifyReplyLike, payload: unknown) => Promise<unknown>): unknown;
+  addContentTypeParser(contentType: string | string[], ...parser: [FastifyContentTypeParser] | [object, FastifyContentTypeParser]): unknown;
+  removeContentTypeParser(contentType: string | string[]): unknown;
+  removeAllContentTypeParsers(): unknown;
+  listen(options: { host: string; port: number }): Promise<string>;
+  close(): PromiseLike<unknown>;
+}
+
+/** `fastify`'s default export: the instance factory. */
+type FastifyFactory = (options?: object) => FastifyInstanceLike;
+
+type FastifyLike = FastifyInstanceLike;
+
+/**
+ * `fastify` is an optional peer dependency (#413): imported on first use —
+ * the first `listen()`, `withPlugin()` or `ready()` — never at module load,
+ * so `actor-ts/http` loads without it and only an application that picks this
+ * backend has to install it.  Cached, failure included, so the install hint
+ * is the same every time.
+ */
+const fastifyLazy: Lazy<Promise<FastifyFactory>> = Lazy.of(async () => {
+  try {
+    const name = 'fastify';
+    const module = (await import(name)) as { default?: FastifyFactory };
+    if (typeof module.default !== 'function') throw new Error('"fastify" has no default export');
+    return module.default;
+  } catch (e) {
+    throw new Error(
+      'FastifyBackend requires the "fastify" package.  Install it with: bun add fastify\nOriginal error: '
+        + (e instanceof Error ? e.message : String(e)),
+    );
+  }
+});
 
 /**
  * True for the error Fastify raises when a body outgrows `bodyLimit`.
@@ -203,7 +278,17 @@ export class FastifyBackend implements HttpServerBackend {
   readonly name = 'fastify';
   /** Honours `RouteRegistration.streamedBody` — see {@link registerStreamedRoute} (#1868). */
   readonly streamsRequestBodies = true;
-  private readonly app: FastifyLike;
+  /** The options `Fastify(...)` is built with, on first use — see {@link ready}. */
+  private readonly factoryOptions: object;
+  /** The Fastify instance, once {@link ready} built it. */
+  private built: FastifyLike | null = null;
+  private building: Promise<FastifyLike> | null = null;
+  /**
+   * What the DSL registered before the instance existed — routes, streamed
+   * scopes, the not-found handler — applied in order when {@link ready} builds
+   * it, and at once after.
+   */
+  private readonly deferred: Array<(app: FastifyLike) => void> = [];
   /**
    * Whether `Fastify({ https })` was passed at construction — the only
    * moment Fastify accepts it.  `listen` checks it against the `tls` it is
@@ -242,17 +327,53 @@ export class FastifyBackend implements HttpServerBackend {
     // the cap is the framework's decision and matches what the Express and
     // Hono backends enforce (#357).  Defaults go in first, so a caller-supplied
     // `bodyLimit` — or `logger` — still wins.
-    this.app = (Fastify as (o?: object) => FastifyLike)({
+    this.factoryOptions = {
       logger: false,
       bodyLimit: DEFAULT_HTTP_MAX_BODY_BYTES,
       ...options,
-    });
+    };
     this.terminatesTls = 'https' in options && (options as { https?: unknown }).https !== undefined;
     this.servesHttp2 = (options as { http2?: unknown }).http2 === true;
     const https = (options as { https?: NodeTlsServerFields }).https;
     this.constructedClientVerification = https === undefined
       ? undefined
       : { ca: https.ca, requestCert: https.requestCert, rejectUnauthorized: https.rejectUnauthorized };
+  }
+
+  /**
+   * The Fastify instance, built on first call: `fastify` is imported, the
+   * instance constructed with the options this backend was given, and what the
+   * DSL registered so far applied to it.  `listen()` and `withPlugin()` call it
+   * themselves; call it directly to reach the instance before binding — to add
+   * a hook, say.  Rejects with an install hint when `fastify` is not installed.
+   */
+  ready(): Promise<FastifyLike> {
+    this.building ??= fastifyLazy.get().then((factory) => {
+      const app = factory(this.factoryOptions);
+      this.configure(app);
+      this.built = app;
+      for (const apply of this.deferred.splice(0)) apply(app);
+      return app;
+    });
+    return this.building;
+  }
+
+  /** The built instance — every path that reads it runs after {@link ready}. */
+  private get app(): FastifyLike {
+    if (this.built === null) {
+      throw new Error('FastifyBackend: the Fastify instance is built on first use — await backend.ready() before reaching it.');
+    }
+    return this.built;
+  }
+
+  /** Apply `registration` to the instance now, or once {@link ready} builds it. */
+  private onInstance(registration: (app: FastifyLike) => void): void {
+    if (this.built !== null) registration(this.built);
+    else this.deferred.push(registration);
+  }
+
+  /** What every instance gets before anything is registered on it. */
+  private configure(app: FastifyLike): void {
     // Route EVERY content-type through a raw-buffer parser — we want the
     // bytes to reach the DSL unparsed so user code picks the decoder via
     // pickRequestSerializer.  Fastify's built-in JSON parser would steal
@@ -262,15 +383,15 @@ export class FastifyBackend implements HttpServerBackend {
     // global one for the content types it covers, which is every one of them,
     // and the cap would then depend on which parser matched.
     const rawParser = (_req: unknown, body: unknown, done: (err: Error | null, value: unknown) => void) => done(null, body);
-    this.app.removeContentTypeParser(['application/json', 'text/plain']);
-    this.app.addContentTypeParser('*', { parseAs: 'buffer' }, rawParser);
-    this.app.addContentTypeParser('application/json', { parseAs: 'buffer' }, rawParser);
-    this.app.addContentTypeParser('application/cbor', { parseAs: 'buffer' }, rawParser);
-    this.installErrorHandler();
+    app.removeContentTypeParser(['application/json', 'text/plain']);
+    app.addContentTypeParser('*', { parseAs: 'buffer' }, rawParser);
+    app.addContentTypeParser('application/json', { parseAs: 'buffer' }, rawParser);
+    app.addContentTypeParser('application/cbor', { parseAs: 'buffer' }, rawParser);
+    this.installErrorHandler(app);
     // A buffered route's body is parsed right after this hook, so a deferred
     // 100 Continue goes out here (#1868); a streamed route sends its own on
     // the first read.
-    this.app.addHook('preParsing', async (req: FastifyRequest, _reply: FastifyReply, payload: unknown) => {
+    app.addHook('preParsing', async (req: FastifyRequestLike, _reply: FastifyReplyLike, payload: unknown) => {
       const config = req.routeOptions.config as unknown as Record<string, unknown> | undefined;
       if (config?.[STREAMED_ROUTE_CONFIG_FLAG] !== true) sendDeferredContinue(req.raw);
       return payload as never;
@@ -279,7 +400,8 @@ export class FastifyBackend implements HttpServerBackend {
 
   /** Escape hatch: register a native Fastify plugin (e.g. @fastify/cors). */
   async withPlugin(plugin: unknown, options?: object): Promise<void> {
-    await (this.app as { register: (p: unknown, o?: object) => Promise<void> }).register(plugin, options);
+    const app = await this.ready();
+    await app.register(plugin, options);
   }
 
   /**
@@ -312,10 +434,10 @@ export class FastifyBackend implements HttpServerBackend {
       this.registerStreamedRoute(route, route.streamedBody.maxBytes);
       return;
     }
-    this.app.route({
+    this.onInstance((app) => app.route({
       method: route.method,
       url: route.pattern,
-      handler: async (req: FastifyRequest, reply: FastifyReply) => {
+      handler: async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
         const adapted = this.adaptRequest(req);
         try {
           const out = await route.handler(adapted);
@@ -325,7 +447,7 @@ export class FastifyBackend implements HttpServerBackend {
         }
         return reply;
       },
-    });
+    }));
   }
 
   /**
@@ -340,19 +462,19 @@ export class FastifyBackend implements HttpServerBackend {
    * like every plugin.
    */
   private registerStreamedRoute(route: RouteRegistration, maxBytes: number): void {
-    void this.app.register(async (scope: FastifyInstance) => {
+    this.onInstance((app) => void app.register(async (scope: FastifyInstanceLike) => {
       scope.removeAllContentTypeParsers();
       scope.addContentTypeParser('*', (_request: unknown, _payload: unknown, done: (err: Error | null, body?: unknown) => void) => done(null));
       scope.route({
         method: route.method,
         url: route.pattern,
         config: { [STREAMED_ROUTE_CONFIG_FLAG]: true },
-        handler: async (req: FastifyRequest, reply: FastifyReply) => {
+        handler: async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
           await this.serveStreamed(req, reply, route, maxBytes);
           return reply;
         },
       });
-    });
+    }));
   }
 
   /**
@@ -361,7 +483,7 @@ export class FastifyBackend implements HttpServerBackend {
    * unread, and after it answered — or threw — the connection is closed
    * rather than the remainder read where `remainderForcesClose` says so.
    */
-  private async serveStreamed(req: FastifyRequest, reply: FastifyReply, route: RouteRegistration, maxBytes: number): Promise<void> {
+  private async serveStreamed(req: FastifyRequestLike, reply: FastifyReplyLike, route: RouteRegistration, maxBytes: number): Promise<void> {
     const raw = req.raw as unknown as NodeExchangeRequest;
     const rawReply = reply.raw as unknown as NodeExchangeResponse;
     const headers = req.headers as Record<string, string | undefined>;
@@ -406,12 +528,12 @@ export class FastifyBackend implements HttpServerBackend {
    *  not-found handler serving an SPA fallback is a streaming body too. */
   setNotFound(handler: (request: HttpRequest) => Promise<HttpResponse> | HttpResponse): void {
     this.notFoundSet = true;
-    this.app.setNotFoundHandler(async (req: FastifyRequest, reply: FastifyReply) => {
+    this.onInstance((app) => app.setNotFoundHandler(async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
       const adapted = this.adaptRequest(req);
       const response = await handler(adapted);
       this.writeResponse(reply, response, adapted);
       return reply;
-    });
+    }));
   }
 
   setDefaultResponseHeaders(headers: Readonly<Record<string, string>>): void {
@@ -474,6 +596,8 @@ export class FastifyBackend implements HttpServerBackend {
         + 'build the backend (leave useBackend unset), which does exactly that.',
       );
     }
+    // Everything below reads the instance, so it is built here at the latest.
+    await this.ready();
     // The body cap is a factory option too, and a set key this instance was
     // not built with would leave two caps on one server with nothing to say
     // which holds — refused, as `tls` is.  A hand-built `new FastifyBackend()`
@@ -519,7 +643,7 @@ export class FastifyBackend implements HttpServerBackend {
       // application configured — per route or in HOCON — is the one the
       // transport enforces (#373); the plugin is registered once for the whole
       // instance, so every route shares that single limit.
-      await (this.app as { register: (p: unknown, o?: object) => Promise<unknown> })
+      await this.app
         .register(plugin, { options: { maxPayload: transportFrameCapOf(this.wsRegistered) } });
       for (const reg of this.wsRegistered) this.attachWebsocketRoute(reg);
     }
@@ -615,7 +739,11 @@ export class FastifyBackend implements HttpServerBackend {
     };
   }
 
-  /** @internal — used by tests that inspect Fastify state. */
+  /**
+   * The Fastify instance — built by {@link ready}, or by `listen()`; reached
+   * before either, it throws rather than build one synchronously, since
+   * `fastify` is imported on demand.
+   */
   get fastify(): FastifyLike { return this.app; }
 
   private attachWebsocketRoute(reg: WebsocketRouteRegistration): void {
@@ -624,18 +752,18 @@ export class FastifyBackend implements HttpServerBackend {
     // route-object `wsHandler` variant is not picked up on Bun).  The
     // handler receives the ws socket + request; preValidation replying
     // cancels the upgrade (auth-at-upgrade).
-    (this.app as {
-      get: (url: string, opts: unknown, handler: (socket: WebsocketPackageSocket, req: FastifyRequest) => void) => unknown;
+    (this.app as unknown as {
+      get: (url: string, opts: unknown, handler: (socket: WebsocketPackageSocket, req: FastifyRequestLike) => void) => unknown;
     }).get(
       reg.pattern,
       {
         websocket: true,
-        preValidation: async (req: FastifyRequest, reply: FastifyReply) => {
+        preValidation: async (req: FastifyRequestLike, reply: FastifyReplyLike) => {
           const response = await reg.authorize(this.adaptRequest(req));
           if (response) this.writeResponse(reply, response);
         },
       },
-      (socket: WebsocketPackageSocket, req: FastifyRequest) => {
+      (socket: WebsocketPackageSocket, req: FastifyRequestLike) => {
         const adapted = this.adaptRequest(req);
         reg.onConnection(adapted, websocketPackageAdapter(socket, {
           remoteAddress: adapted.remoteAddress,
@@ -663,8 +791,8 @@ export class FastifyBackend implements HttpServerBackend {
    * that never asked for an error handler already got, since before this the
    * hook was only installed when one was set.
    */
-  private installErrorHandler(): void {
-    this.app.setErrorHandler(async (err: unknown, req: FastifyRequest, reply: FastifyReply) => {
+  private installErrorHandler(app: FastifyLike): void {
+    app.setErrorHandler(async (err: unknown, req: FastifyRequestLike, reply: FastifyReplyLike) => {
       if (isBodyTooLargeError(err)) {
         this.writeResponse(reply, PAYLOAD_TOO_LARGE_RESPONSE);
         return reply;
@@ -680,7 +808,7 @@ export class FastifyBackend implements HttpServerBackend {
     });
   }
 
-  private adaptRequest(req: FastifyRequest): HttpRequest {
+  private adaptRequest(req: FastifyRequestLike): HttpRequest {
     const headers: Record<string, string> = {};
     for (const [key, value] of Object.entries(req.headers)) {
       if (typeof value === 'string') headers[key] = value;
@@ -691,7 +819,7 @@ export class FastifyBackend implements HttpServerBackend {
     // canonical accessor that also respects the `trustProxy` config
     // when operators have wired it up.  Fall back to the raw socket
     // peer if `req.ip` isn't populated (e.g. inside a unit-test mock).
-    // The cast is necessary because `FastifyRequest.ip` is typed as
+    // The cast is necessary because `FastifyRequestLike.ip` is typed as
     // `string` but can be missing in non-standard test doubles.
     const remoteAddress = (req as unknown as { ip?: string; socket?: { remoteAddress?: string } }).ip
       ?? (req as unknown as { socket?: { remoteAddress?: string } }).socket?.remoteAddress;
@@ -732,11 +860,11 @@ export class FastifyBackend implements HttpServerBackend {
    * anything the response carries itself overwrites them.  Fastify lower-cases
    * header names, so the precedence holds regardless of the caller's spelling.
    */
-  private applyDefaultResponseHeaders(reply: FastifyReply): void {
+  private applyDefaultResponseHeaders(reply: FastifyReplyLike): void {
     for (const [key, value] of Object.entries(this.defaultResponseHeaders)) reply.header(key, value);
   }
 
-  private writeResponse(reply: FastifyReply, response: HttpResponse, request?: HttpRequest): void {
+  private writeResponse(reply: FastifyReplyLike, response: HttpResponse, request?: HttpRequest): void {
     reply.status(response.status);
     this.applyDefaultResponseHeaders(reply);
     if (response.headers) for (const [key, value] of Object.entries(response.headers)) reply.header(key, value);
@@ -778,7 +906,7 @@ export class FastifyBackend implements HttpServerBackend {
    * stream-failure handler, never both.
    */
   private reportingCommittedFailure(
-    reply: FastifyReply,
+    reply: FastifyReplyLike,
     body: ReadableStream<Uint8Array>,
     request: HttpRequest | undefined,
   ): ReadableStream<Uint8Array> {
@@ -794,7 +922,7 @@ export class FastifyBackend implements HttpServerBackend {
    * Fastify's framework-level hook so both honour `withErrorHandler` —
    * matching how the Express and Hono backends already behave.
    */
-  private async emitError(reply: FastifyReply, request: HttpRequest, err: unknown): Promise<void> {
+  private async emitError(reply: FastifyReplyLike, request: HttpRequest, err: unknown): Promise<void> {
     if (this.userErrorHandler) {
       try {
         this.writeResponse(reply, await this.userErrorHandler(err, request), request);
@@ -807,7 +935,7 @@ export class FastifyBackend implements HttpServerBackend {
     this.writeError(reply, err);
   }
 
-  private writeError(reply: FastifyReply, err: unknown): void {
+  private writeError(reply: FastifyReplyLike, err: unknown): void {
     this.applyDefaultResponseHeaders(reply);
     if (err instanceof HttpError) {
       reply.status(err.status);

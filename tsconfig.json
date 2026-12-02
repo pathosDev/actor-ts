@@ -11,7 +11,11 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": [],
+    // Node's types, named rather than left to arrive: they used to reach
+    // the compile only through the type import of `fastify`, which an
+    // optional peer may no longer have in `src/` (#413).  Nothing else
+    // ambient is loaded.
+    "types": ["node"],
     "outDir": "dist",
     "rootDir": "src",
     "declaration": true,

@@ -8,10 +8,11 @@ already follows; keep them consistent.
 
 `actor-ts` is a **pre-1.0** actor-model framework for TypeScript that
 runs on **Bun, Node.js (≥ 24), and Deno**. ESM throughout; **Bun** is
-the primary toolchain (`bun test`, `bunx tsc`). Runtime dependencies are
-deliberately tiny — `fastify` + `ts-pattern` — and everything else
-(Express, Hono, `ws`, brokers, SQL/Cassandra drivers, S3, …) is an
-**optional peer dependency**, lazy-loaded on demand.
+the primary toolchain (`bun test`, `bunx tsc`). The one runtime dependency
+is `ts-pattern` — the default HTTP backend serves on the runtime's own
+`node:http` (#413) — and everything else (Fastify, Express, Hono, `ws`,
+brokers, SQL/Cassandra drivers, S3, …) is an **optional peer dependency**,
+lazy-loaded on demand.
 
 ## Commit strategy
 
@@ -506,8 +507,8 @@ run-local files (`manifest.json`, `cost.json`, `.graphify_*`) are ignored.
 - **DevTools UI:** the UI has its own Angular toolchain in a nested
   `devtools-ui/` package, installed once with **`bun run ui:install`** and
   deliberately not a bun workspace — hoisting would put `@angular/core` in the
-  root `node_modules` and in Dependabot's view of a manifest that ships two
-  runtime dependencies, and Angular pins a TypeScript the library does not use
+  root `node_modules` and in Dependabot's view of a manifest that ships one
+  runtime dependency, and Angular pins a TypeScript the library does not use
   (#483). `bun run build:ui` fails hard without it; `bun run typecheck` skips
   the UI half with a warning locally and fails hard under CI, which is what
   keeps `typecheck`, `bun test` and `bun run smoke` working from a fresh clone.
@@ -620,7 +621,7 @@ run-local files (`manifest.json`, `cost.json`, `.graphify_*`) are ignored.
     the root `node_modules` **by design** — the rationale is in
     `tsconfig.dev.json`'s exclude entry and
     `tests/integration/brokers/README.md` — and that is what keeps the root
-    install tiny (two runtime dependencies) and keeps heavyweight driver
+    install tiny (one runtime dependency) and keeps heavyweight driver
     closures out of `bun audit`'s surface.
 
   A peer in **neither** context is the defect (#676): nothing installs it, so
