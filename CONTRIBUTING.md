@@ -83,6 +83,23 @@ git config blame.ignoreRevsFile .git-blame-ignore-revs
 
 GitHub's blame view reads the file on its own.
 
+**Lint rules.** The linter runs Biome's `recommended` preset. The rules
+that are `"off"` in `biome.json` are the ones the tree did not satisfy when
+Biome arrived, not decisions that they are wrong here; #1904 works through
+them one at a time, each re-enabled together with its fixes.
+`noFloatingPromises` is on for `src/` only (#262): in the tests it misreads
+fast-check's overloaded `fc.assert` as returning a promise. A rule that is
+wrong for this repository is turned off with its reason written here,
+never silenced line by line to get a commit through.
+
+Biome does not host every rule this repository enforces. The ban on
+unexplained fixed delays in tests lives in `tests/unit/ci/SleepRatchet.test.ts`
+(#418), because what it needs — a per-file ledger that may only shrink, a
+reason comment beside each wait, and room for the waits that must stay
+because they assert an absence — is not something a lint rule can express.
+A Biome `noRestrictedGlobals` ban on `setTimeout` in `tests/**` would
+forbid exactly those.
+
 ## Pull requests
 
 The project is pre-1.0 and has a single maintainer, so a pull request
