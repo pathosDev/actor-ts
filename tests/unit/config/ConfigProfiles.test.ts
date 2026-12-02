@@ -550,6 +550,33 @@ describe('Config.load — copying one profile into another', () => {
 
     expect(() => load(filesOf(directory))).toThrow('profiles.staging');
   });
+
+  // Found while #1546: the copy was followed to any block of the file, so a
+  // profile could be a root block or a sub-block of another profile, and its
+  // own keys then landed at the root as if they were root keys.
+  test('a copy of a root block is refused, not laid over the root', () => {
+    const directory = directoryWith({
+      'application.conf': [
+        'my-app { x = 1, nested { y = 2 } }',
+        'profiles.a = ${my-app}',
+      ].join('\n'),
+    });
+
+    expect(() => load({ ...filesOf(directory), profile: 'a' }))
+      .toThrow('profiles.a in ' + join(directory, 'application.conf') + ' copies ${my-app}, which is not a block of settings in that file');
+  });
+
+  test('so is a copy of a sub-block of another profile', () => {
+    const directory = directoryWith({
+      'application.conf': [
+        'profiles.p { my-app { z = 3 } }',
+        'profiles.b = ${profiles.p.my-app}',
+      ].join('\n'),
+    });
+
+    expect(() => load({ ...filesOf(directory), profile: 'p' }))
+      .toThrow('copies ${profiles.p.my-app}, which is not a block of settings in that file');
+  });
 });
 
 /** How long a load may take once the child has started it — see {@link loadInChild}. */
