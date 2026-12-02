@@ -11,6 +11,20 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **`CassandraJournal` can repair a stranded head on recovery** (#1168).
+  `append` claims its sequence range before it writes the events, so a crash
+  between the two leaves a head with no event behind it, and every later
+  incarnation's first `persist` failed against it with a
+  `JournalConcurrencyError`. New opt-in `repairOnRecovery`
+  (`withRepairOnRecovery()`, HOCON
+  `actor-ts.persistence.journal.cassandra.repair-on-recovery`, default `off`):
+  the recovering actor has the journal check the head's own event row and, if
+  it is missing, run `repairStream` before the replay. The actor logs a
+  warning naming both heads, and the cut-off batch is lost. It is off by
+  default because a head `raiseCompactionMark` raised on purpose looks the
+  same. The hook is the new optional `Journal.prepareRecovery`, which
+  `PersistentActor` calls before it reads, and which `FaultInjectingJournal`
+  forwards. It is never called from `read`, because projections read too.
 - **A misspelled `actor-ts.*` key is named at start** (#996). A typo loaded
   clean and left the default in force for the life of the node. Right after the
   startup record, every `actor-ts.*` key that the application file, the secrets

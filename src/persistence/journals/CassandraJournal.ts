@@ -19,6 +19,7 @@ import {
   DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS,
   DEFAULT_CASSANDRA_METADATA_TABLE,
   DEFAULT_CASSANDRA_PARTITION_SIZE,
+  DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY,
 } from './CassandraJournalOptions.js';
 import type { Serializer } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
@@ -814,6 +815,50 @@ export class CassandraJournal implements Journal {
       return { persistenceId, previousHead, head, removedEvents: orphans.length, tagRowsWritten };
     } catch (e) {
       throw new JournalError(`CassandraJournal.repairStream: ${(e as Error).message}`, e);
+    }
+  }
+
+  /**
+   * The opt-in self-repair (#1168): with `repairOnRecovery` on, a stream whose
+   * head has no event behind it is put through {@link repairStream} before
+   * the actor recovering it reads a single event.
+   *
+   * A missing head row is exactly what the claim-before-write crash leaves:
+   * `append` writes its event batches in ascending partition order, so a
+   * crash keeps a prefix of them and the event *at* the head is the last one
+   * to land.  One read of that row is therefore the whole check, and the
+   * full-stream read the repair makes is paid only by a stream that needs it.
+   * Called from recovery and nowhere else — see `Journal.prepareRecovery` for
+   * why it cannot run on `read`.
+   *
+   * A stream with no events left (fully compacted) has nothing to measure
+   * the head against; the repair leaves it alone and so does this.
+   */
+  async prepareRecovery(persistenceId: string): Promise<string | undefined> {
+    if (!(this.options.repairOnRecovery ?? DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY)) return undefined;
+    assertValidPersistenceId(persistenceId, 'CassandraJournal.prepareRecovery');
+    await this.ensureStarted();
+    const head = await this.readHighestSeq(persistenceId);
+    if (head === 0 || await this.hasEvent(persistenceId, head)) return undefined;
+    const repair = await this.repairStream(persistenceId);
+    if (repair.head === repair.previousHead) return undefined;
+    return `journal head ${repair.previousHead} had no event behind it — rewound to ${repair.head}, `
+      + `the last contiguous event, by repairOnRecovery, which deleted ${repair.removedEvents} event(s) `
+      + `stranded above it; the append that claimed ${repair.head + 1}..${repair.previousHead} is lost`;
+  }
+
+  /** Whether the event row at `sequenceNr` exists — one point read. */
+  private async hasEvent(persistenceId: string, sequenceNr: number): Promise<boolean> {
+    const partitionSize = this.options.partitionSize ?? DEFAULT_CASSANDRA_PARTITION_SIZE;
+    try {
+      const response = await this.client.execute(
+        `SELECT sequence_nr FROM ${this.qualified(this.eventsTable)} WHERE persistence_id = ? AND partition_nr = ? AND sequence_nr = ?`,
+        [persistenceId, Math.floor((sequenceNr - 1) / partitionSize), sequenceNr],
+        this.readOptions(),
+      );
+      return response.rows.length > 0;
+    } catch (e) {
+      throw new JournalError(`CassandraJournal.prepareRecovery: read failed: ${(e as Error).message}`, e);
     }
   }
 

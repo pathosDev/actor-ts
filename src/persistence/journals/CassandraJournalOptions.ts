@@ -39,6 +39,14 @@ export const DEFAULT_CASSANDRA_PARTITION_SIZE = 500_000;
  */
 export const DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS = true;
 
+/**
+ * Whether recovery repairs a stream whose head has no event behind it (#1168).
+ * Off, because the repair cannot tell the claim-before-write crash it exists
+ * for apart from a head that `raiseCompactionMark` raised past the last event
+ * on purpose, and would rewind that one too.
+ */
+export const DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY = false;
+
 export interface CassandraJournalOptionsType extends CassandraConnection, StoreSerializerOptionsBase {
   /** Table name for events.  Default: `events`. */
   readonly eventsTable?: string;
@@ -115,6 +123,26 @@ export interface CassandraJournalOptionsType extends CassandraConnection, StoreS
    * one DC — the usual sharding layout).
    */
   readonly serialConsistency?: number;
+  /**
+   * Repair a stream on recovery when its head has no event behind it — the
+   * state `append`'s claim-before-write order leaves when the process dies
+   * after the claim and before the events (#1168).  Default: `false`.
+   *
+   * Every later incarnation of that entity otherwise fails its next `persist`
+   * against the stranded head, forever.  With this on, the recovering actor
+   * has the journal run {@link CassandraJournal.repairStream} first: the head
+   * is rewound to the last contiguous event, events stranded above it are
+   * deleted, and the actor logs a warning naming both heads.  The batch the
+   * crash cut off is lost — what every other backend guarantees for a failed
+   * append.
+   *
+   * Checked with one read of the head's own event row, so a healthy stream
+   * costs one query per recovery.  Off by default because a head that
+   * `raiseCompactionMark` raised past the last event on purpose looks exactly
+   * like the crash, and would be rewound too: leave it off on a keyspace that
+   * receives migrated, compacted streams.
+   */
+  readonly repairOnRecovery?: boolean;
   /**
    * Inject a pre-built client instead of letting the journal instantiate
    * `cassandra-driver` itself — useful for tests and when the host already
@@ -237,6 +265,11 @@ export class CassandraJournalOptionsBuilder extends StoreSerializerOptionsBuilde
   /** Serial consistency for the LWT claim — `localSerial` (9) keeps Paxos inside the local DC. */
   withSerialConsistency(serialConsistency: number): this {
     return this.set('serialConsistency', serialConsistency);
+  }
+
+  /** Repair a stream on recovery when its head has no event behind it (#1168).  Default: `false`. */
+  withRepairOnRecovery(repairOnRecovery = true): this {
+    return this.set('repairOnRecovery', repairOnRecovery);
   }
 
   /** Inject a pre-built client instead of letting the journal instantiate `cassandra-driver` itself. */

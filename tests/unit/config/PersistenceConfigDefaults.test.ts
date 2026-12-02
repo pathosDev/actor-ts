@@ -82,6 +82,7 @@ import {
 import {
   DEFAULT_CASSANDRA_ALL_IDS_TABLE,
   DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS,
+  DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY,
   DEFAULT_CASSANDRA_METADATA_TABLE,
   DEFAULT_CASSANDRA_PARTITION_SIZE,
 } from '../../../src/persistence/journals/CassandraJournalOptions.js';
@@ -919,6 +920,7 @@ const nonRelationalReaders: RelationalReaderCase[] = [
       autoCreateTables: DEFAULT_AUTO_CREATE_TABLES,
       useTagIndex: false,
       lightweightTransactions: DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS,
+      repairOnRecovery: DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY,
     },
   },
   {

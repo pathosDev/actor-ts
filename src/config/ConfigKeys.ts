@@ -973,6 +973,7 @@ export const ConfigKeys = {
         autoCreateTables: 'actor-ts.persistence.journal.cassandra.auto-create-tables',
         useTagIndex: 'actor-ts.persistence.journal.cassandra.use-tag-index',
         lightweightTransactions: 'actor-ts.persistence.journal.cassandra.lightweight-transactions',
+        repairOnRecovery: 'actor-ts.persistence.journal.cassandra.repair-on-recovery',
         /** Comment-only in `reference.conf` - ignored unless the LWT above is on. */
         serialConsistency: 'actor-ts.persistence.journal.cassandra.serial-consistency',
       },

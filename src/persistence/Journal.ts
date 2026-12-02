@@ -119,6 +119,25 @@ export interface Journal {
   raiseCompactionMark?(persistenceId: string, throughSeq: number): Promise<void>;
 
   /**
+   * Called by a `PersistentActor` immediately before it recovers
+   * `persistenceId` — the one moment a caller is about to become the stream's
+   * single writer — so a journal may repair a stream its own write path can
+   * leave inconsistent (#1168).  Resolves to a warning that says what it
+   * changed, which the actor logs, or `undefined` when it changed nothing.
+   *
+   * A hook of its own rather than a step inside `read`: `read` is also what
+   * projections, DevTools and sharding's coordinator call, and a repair that
+   * rewinds a head must not run beside a live writer's half-finished append.
+   * Runs inside the actor's journal phase, so a failure here fails the
+   * recovery like any other journal error.
+   *
+   * Optional; a journal whose writes cannot leave a stream inconsistent omits
+   * it.  `CassandraJournal` implements it, and does nothing unless its
+   * `repairOnRecovery` option is on.
+   */
+  prepareRecovery?(persistenceId: string): Promise<string | undefined>;
+
+  /**
    * Persistence IDs currently known to the journal (useful for projections).
    * Distinct — one entry per id, not one per event.
    *

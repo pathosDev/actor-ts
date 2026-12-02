@@ -55,6 +55,7 @@ export class FaultInjectingJournal implements Journal {
   private readonly script: FaultScript<JournalOperation>;
 
   readonly raiseCompactionMark?: (persistenceId: string, throughSeq: number) => Promise<void>;
+  readonly prepareRecovery?: (persistenceId: string) => Promise<string | undefined>;
   readonly persistenceIdsPaginated?: (afterPersistenceId: string | undefined, limit: number) => Promise<string[]>;
   readonly storageIdentity?: () => Promise<string>;
   readonly start?: () => Promise<void>;
@@ -74,6 +75,9 @@ export class FaultInjectingJournal implements Journal {
     this.script = new FaultScript<JournalOperation>(settings);
     if (inner.raiseCompactionMark !== undefined) {
       this.raiseCompactionMark = (persistenceId, throughSeq) => inner.raiseCompactionMark!(persistenceId, throughSeq);
+    }
+    if (inner.prepareRecovery !== undefined) {
+      this.prepareRecovery = (persistenceId) => inner.prepareRecovery!(persistenceId);
     }
     if (inner.persistenceIdsPaginated !== undefined) {
       this.persistenceIdsPaginated = (after, limit) => inner.persistenceIdsPaginated!(after, limit);
