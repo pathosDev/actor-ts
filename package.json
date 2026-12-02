@@ -164,6 +164,7 @@
     "lint:audit": "bun audit --audit-level=high",
     "bench": "bun run benchmarks/run-all.ts",
     "bench:smoke": "ACTOR_TS_BENCH_SMOKE=1 bun run benchmarks/run-all.ts",
+    "bench:baseline": "bun run benchmarks/baseline.ts",
     "bench:compare": "bun run benchmarks/comparison/run-comparison.ts",
     "bench:compare:smoke": "ACTOR_TS_BENCH_SMOKE=1 bun run benchmarks/comparison/run-comparison.ts",
     "bench:compare:report": "bun run benchmarks/comparison/report.ts",

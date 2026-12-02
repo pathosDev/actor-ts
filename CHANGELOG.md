@@ -11,6 +11,21 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **A benchmark regression gate: committed baselines, a nightly comparison and
+  three new suites** (#528). `run-all.ts --results=<file>` makes the harness
+  append one JSON line per measured case (warmup included, never in smoke
+  mode); `bun run bench:baseline` runs the whole suite in interleaved rounds
+  and writes per-case medians — throughput, per-op cost, p50, p99 — with the
+  machine, runtime, commit and a calibration figure to
+  `benchmarks/baselines/bun/`, one file per suite. The new
+  `benchmarks-nightly.yml` measures three rounds on a hosted runner and
+  compares them, each figure read against its own machine's calibration: a
+  case regresses when it is more than 25 % slower in the median of at least
+  three rounds, and a regression opens or updates one `nightly-benchmark`
+  issue instead of failing anything. Refreshing the baselines is a step of the
+  release checklist; until the first refresh the nightly reports "no
+  baseline". New suites: `serialization/round-trip.ts` (JSON vs CBOR),
+  `delivery/reliable-throughput.ts` and `crdt/merge-gossip.ts`.
 - **`CassandraJournal` can repair a stranded head on recovery** (#1168).
   `append` claims its sequence range before it writes the events, so a crash
   between the two leaves a head with no event behind it, and every later

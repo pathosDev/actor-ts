@@ -11,6 +11,8 @@
  *   --group=<name>            — only run suites under benchmarks/<name>/
  *   --exclude=<name>[,<name>] — skip these groups (applied after --group)
  *   --list                    — list all discovered suites and exit
+ *   --results=<file>          — append one JSON line per measured case to
+ *                               <file> (what `baseline.ts` aggregates, #528)
  *
  * Exits non-zero if any suite failed, so `bun run bench` / `bench:smoke`
  * can gate CI.  Every suite still runs — one broken benchmark must not
@@ -57,6 +59,7 @@ function run(): void {
   const groupFlag = args.find((a) => a.startsWith('--group='))?.slice('--group='.length);
   const excludeFlag = args.find((a) => a.startsWith('--exclude='))?.slice('--exclude='.length);
   const listOnly = args.includes('--list');
+  const resultsFlag = args.find((a) => a.startsWith('--results='))?.slice('--results='.length);
 
   const excluded = new Set(
     (excludeFlag ?? '').split(',').map((g) => g.trim()).filter((g) => g.length > 0),
@@ -95,7 +98,12 @@ function run(): void {
   for (const s of filtered) {
     const rel = s.file.slice(root.length + 1).replace(/\\/g, '/');
     console.log('\n' + ansi.cyan('▸ ') + ansi.bold(s.group) + ansi.gray(' / ') + rel);
-    const result = spawnSync('bun', ['run', s.file], { stdio: 'inherit' });
+    // Each suite learns its own name and the results file through the
+    // environment: the harness, not the suite, writes the lines.
+    const environment = resultsFlag
+      ? { ...process.env, ACTOR_TS_BENCH_RESULTS: resolve(resultsFlag), ACTOR_TS_BENCH_SUITE: rel }
+      : process.env;
+    const result = spawnSync('bun', ['run', s.file], { stdio: 'inherit', env: environment });
     if (result.status !== 0) {
       console.error(ansi.red(`  [exit=${result.status}] ${s.file}`));
       failed.push(rel);
