@@ -300,6 +300,11 @@ const CONFIG_AWARE_MIDDLEWARE_BLOCKS: readonly ConfigAwareMiddlewareBlock[] = [
     note: `It bounds a handler's answer; ${ConfigKeys.http.server.requestTimeout}, which bounds receiving the request, is a different key. `
       + `The Hono backend under Bun still derives its idle timeout from it while ${ConfigKeys.http.server.idleTimeout} is unset.`,
   },
+  {
+    block: ConfigKeys.http.jwt.root,
+    middleware: 'JwtAuth()',
+    note: 'No other middleware reads it: BearerTokenAuth and BasicAuth take their credentials in code.',
+  },
 ];
 
 /** A route tree compiled for one server, and the configuration nothing in it read. */

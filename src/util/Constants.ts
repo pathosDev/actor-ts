@@ -259,6 +259,9 @@ export const CONFIG_NEVER_REDACTED_PATHS: ReadonlySet<string> = new Set([
   // The id or ARN of the KMS key the object-storage snapshot store asks to
   // encrypt with — the key's name; the key material never leaves KMS.
   'actor-ts.persistence.snapshot-store.object-storage.encryption.kms-key-id',
+  // The largest bearer token JwtAuth() reads, a size; the tokens themselves
+  // never appear in the configuration (#810).
+  'actor-ts.http.jwt.max-token-bytes',
 ]);
 
 /**

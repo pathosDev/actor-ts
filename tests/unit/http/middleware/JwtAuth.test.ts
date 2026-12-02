@@ -160,6 +160,9 @@ const through = async (middleware: Middleware, request: HttpRequest): Promise<Ou
 
 const bearer = (token: string): HttpRequest => requestWith(`Bearer ${token}`);
 
+/** Compile `middleware` into a one-route tree with no configuration — where its options are merged and judged. */
+const compiled = (middleware: Middleware): unknown => compile(withMiddleware(middleware, get(() => completeText(Status.OK, 'ok'))));
+
 const errorOf = (outcome: Outcome): string => (outcome.response.body as { error: string }).error;
 
 const expectAccepted = (outcome: Outcome): void => {
@@ -244,7 +247,7 @@ describe('JwtAuth — the classic pitfalls', () => {
       expectRefused(await through(middleware, bearer(`${unsigned}.`)), 'malformed token');
       expectRefused(await through(middleware, bearer(`${unsigned}.c2lnbmF0dXJl`)), 'token algorithm not accepted');
     }
-    expect(() => JwtAuth({ algorithms: ['none' as never], secrets: [{ secret: SECRET }] })).toThrow(OptionsError);
+    expect(() => compiled(JwtAuth({ algorithms: ['none' as never], secrets: [{ secret: SECRET }] }))).toThrow(OptionsError);
   });
 
   test('the algorithm is matched exactly — a correctly signed "rs256" is not RS256', async () => {
@@ -516,11 +519,21 @@ describe('JwtAuth — nothing in a token is judged before its signature verifies
 });
 
 describe('JwtAuth — construction', () => {
-  test('algorithms is required, and options that cannot work are refused when the middleware is built', () => {
-    expect(() => JwtAuth({} as JwtAuthOptionsType)).toThrow(/algorithms is required/);
-    expect(() => JwtAuth(JwtAuthOptions.create())).toThrow(/algorithms is required/);
-    expect(() => JwtAuth({ algorithms: ['HS256'] })).toThrow(OptionsError);
-    expect(() => JwtAuth({ algorithms: ['RS256'], jwksUrl: 'http://issuer.example/jwks' })).toThrow(/https/);
+  test('algorithms is required, and options that cannot work are refused when the route tree is compiled', () => {
+    // Not at the JwtAuth(...) call: the block under actor-ts.http.jwt can
+    // complete what code leaves out (#810), so the merged settings are only
+    // known — and judged — once compile() has the configuration.
+    expect(() => compiled(JwtAuth({} as JwtAuthOptionsType))).toThrow(/algorithms is required/);
+    expect(() => compiled(JwtAuth(JwtAuthOptions.create()))).toThrow(/algorithms is required/);
+    expect(() => compiled(JwtAuth({ algorithms: ['HS256'] }))).toThrow(OptionsError);
+    expect(() => compiled(JwtAuth({ algorithms: ['RS256'], jwksUrl: 'http://issuer.example/jwks' }))).toThrow(/https/);
+  });
+
+  test('called outside a compiled tree, invalid options fail the first request rather than passing it', () => {
+    const middleware = JwtAuth({ algorithms: ['HS256'] });
+    let reached = false;
+    expect(() => middleware(requestWith(), async () => { reached = true; return completeText(Status.OK, 'ok'); })).toThrow(OptionsError);
+    expect(reached).toBe(false);
   });
 
   test('a configured key that cannot be imported fails every request as a server error — never a pass, never a 401', async () => {
@@ -542,7 +555,7 @@ describe('JwtAuth — construction', () => {
       const key = { kty: 'RSA', n: exponentOneJwk.n, ...(e === undefined ? {} : { e }) } as JwtPublicJwk;
       let refusal: unknown;
       try {
-        JwtAuth({ algorithms: ['RS256'], publicKeys: [{ keyId: 'k', algorithm: 'RS256', key }], clock: fixedClock });
+        compiled(JwtAuth({ algorithms: ['RS256'], publicKeys: [{ keyId: 'k', algorithm: 'RS256', key }], clock: fixedClock }));
       } catch (error) {
         refusal = error;
       }

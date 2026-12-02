@@ -51,6 +51,7 @@ import {
 } from '../../src/http/HttpExtension.js';
 import { readCorsOptionsFromConfig } from '../../src/http/middleware/Cors.js';
 import { readHstsOptionsFromConfig } from '../../src/http/middleware/Hsts.js';
+import { readJwtAuthOptionsFromConfig } from '../../src/http/middleware/JwtAuth.js';
 import { readRequestTimeoutOptionsFromConfig } from '../../src/http/middleware/Timeout.js';
 import { readStreamedBodyOptionsFromConfig } from '../../src/http/StreamedBody.js';
 import { readWebsocketClientOptionsFromConfig } from '../../src/http/websocket/WebsocketClientActor.js';
@@ -688,6 +689,7 @@ const httpReaders: readonly ReaderEntry[] = [
   { name: 'readCorsOptionsFromConfig', read: readCorsOptionsFromConfig, suite: HTTP_SUITE },
   { name: 'readHstsOptionsFromConfig', read: readHstsOptionsFromConfig, suite: HTTP_SUITE },
   { name: 'readRequestTimeoutOptionsFromConfig', read: readRequestTimeoutOptionsFromConfig, suite: HTTP_SUITE },
+  { name: 'readJwtAuthOptionsFromConfig', read: readJwtAuthOptionsFromConfig, suite: 'tests/unit/http/middleware/JwtAuthConfig.test.ts' },
   { name: 'readStreamedBodyOptionsFromConfig', read: readStreamedBodyOptionsFromConfig, suite: 'tests/unit/http/StreamedBody.test.ts' },
   {
     name: 'readWebsocketPolicyOptionsFromConfig',
@@ -698,6 +700,10 @@ const httpReaders: readonly ReaderEntry[] = [
 
 const PLAIN_HTTP = 'comment-only in reference.conf: a block naming no certificate serves plain HTTP';
 const CORS_OFF = 'comment-only in reference.conf: unset leaves the CORS policy to code';
+const JWT_UNSET = 'comment-only in reference.conf: no default exists — algorithms and key material are the '
+  + "application's to name, and the key material belongs in the secrets file";
+const JWT_ENTRIES = 'every entry of the list must be an object with the fields an entry takes, and the inferred '
+  + 'second value appends a bare word the reader refuses, so the second value is another entry';
 
 /** A `*-file` leaf changes to another real PEM file, since a path to nothing is refused rather than read. */
 function anotherPemFile(name: string): PerturbationOverride {
@@ -734,6 +740,23 @@ const httpUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]> =
   [ConfigKeys.http.cors.methods, { value: ['GET', 'POST'], reason: CORS_OFF }],
   [ConfigKeys.http.cors.allowedHeaders, { value: ['x-trace-id'], reason: CORS_OFF }],
   [ConfigKeys.http.cors.maxAge, { value: 600, reason: CORS_OFF }],
+  [ConfigKeys.http.jwt.algorithms, { value: ['RS256'], reason: JWT_UNSET }],
+  [ConfigKeys.http.jwt.issuer, { value: 'https://auth.example/', reason: JWT_UNSET }],
+  [ConfigKeys.http.jwt.audience, { value: 'orders-api', reason: JWT_UNSET }],
+  [ConfigKeys.http.jwt.jwksUrl, { value: 'https://auth.example/jwks', reason: JWT_UNSET }],
+  [ConfigKeys.http.jwt.secrets, {
+    value: [{ 'key-id': 'main', secret: 's'.repeat(32) }],
+    reason: JWT_UNSET,
+    override: { value: [{ 'key-id': 'next', secret: 't'.repeat(32) }], reason: JWT_ENTRIES },
+  }],
+  [ConfigKeys.http.jwt.publicKeys, {
+    value: [{ 'key-id': 'rsa-1', algorithm: 'RS256', key: '-----BEGIN PUBLIC KEY-----AAAA-----END PUBLIC KEY-----' }],
+    reason: JWT_UNSET,
+    override: {
+      value: [{ 'key-id': 'rsa-2', algorithm: 'RS256', key: '-----BEGIN PUBLIC KEY-----BBBB-----END PUBLIC KEY-----' }],
+      reason: JWT_ENTRIES,
+    },
+  }],
   [ConfigKeys.http.websocket.maxConnections, { value: 10, reason: COMMENT_ONLY }],
   [ConfigKeys.http.websocket.connectionMailboxCapacity, { value: 3, reason: COMMENT_ONLY }],
   [ConfigKeys.http.websocket.connectionMailboxOverflow, { value: 'drop-new', reason: COMMENT_ONLY }],

@@ -1824,6 +1824,42 @@ actor-ts {
       deadline = 30s
     }
 
+    # What JwtAuth() verifies bearer tokens against (#810).  Leaf names are
+    # the kebab-case of the JwtAuthOptionsType fields with any time-unit
+    # suffix dropped; the route's own options win per field -- a list named
+    # in code replaces the list here whole -- and the merged settings are
+    # validated when the route tree is compiled, inside bind(), OptionsError
+    # on anything that cannot work.  JwtAuth() with no options takes all of
+    # it from here.  clock and logger are objects and stay code-only.
+    #
+    # Key material is read as values.  Put secrets and public-keys in the
+    # secrets file (secrets.conf), whose every value the configuration dump
+    # withholds, and rotate a key by editing that file:
+    #
+    #   actor-ts.http.jwt {
+    #     algorithms = [RS256, HS256]     # required; "none" is never accepted
+    #     issuer     = "https://auth.example.com/"   # or a list
+    #     audience   = orders-api                    # or a list
+    #     jwks-url   = "https://auth.example.com/.well-known/jwks.json"
+    #     public-keys = [
+    #       { key-id = rsa-1, algorithm = RS256, key = "-----BEGIN PUBLIC KEY-----MIIB...-----END PUBLIC KEY-----" }
+    #       { key-id = ec-1, algorithm = ES256, key { kty = EC, crv = P-256, x = "...", y = "..." } }
+    #     ]
+    #     secrets = [ { key-id = main, secret = \${?JWT_HS256_SECRET} } ]   # >= 32 bytes
+    #   }
+    #
+    # There is no switch that accepts unsigned tokens, in development or
+    # anywhere else.
+    jwt {
+      clock-skew                = 30s     # tolerance on exp and nbf; at most 5m
+      max-token-bytes           = 8KiB    # checked before anything is decoded
+      realm                     = "actor-ts"
+      jwks-timeout              = 5s      # deadline for one key-set fetch; at most 60s
+      jwks-max-response-bytes   = 64KiB
+      jwks-cache-ttl            = 10m     # how long a withdrawn key keeps verifying
+      jwks-min-refresh-interval = 30s     # floor between two key-set fetches
+    }
+
     # Defaults for streamedBody() routes, whose handler runs before any body
     # byte is read and gets the body as a stream (#1868).  max-bytes is the
     # most a streamed body may carry: a declared Content-Length over it is

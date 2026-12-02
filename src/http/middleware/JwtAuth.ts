@@ -39,9 +39,12 @@
  * claims do not reach the socket.
  */
 import { systemClock } from '../../Clock.js';
+import { ConfigError, type Config } from '../../config/Config.js';
+import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { ConsoleLogger, LogLevel, type Logger } from '../../Logger.js';
+import { mergeOptions } from '../../util/OptionsMerge.js';
 import { RequestAttributeKey, attribute, withAttribute } from '../RequestAttributes.js';
-import type { Middleware } from '../Route.js';
+import { configAwareMiddleware, type Middleware } from '../Route.js';
 import { HttpError, Status, type HttpRequest } from '../Types.js';
 import {
   JwksKeySet,
@@ -63,7 +66,7 @@ import {
   DEFAULT_JWT_REALM,
   JwtAuthOptionsValidator,
 } from './JwtAuthOptions.js';
-import type { JwtAlgorithm, JwtAuthOptions, JwtAuthOptionsType } from './JwtAuthOptions.js';
+import type { JwtAlgorithm, JwtAuthOptions, JwtAuthOptionsType, JwtPublicKey, JwtSecret } from './JwtAuthOptions.js';
 
 /**
  * The claims of a verified token.  The registered claims are typed as the
@@ -172,7 +175,8 @@ function listOf(value: string | readonly string[] | undefined): readonly string[
 }
 
 /**
- * Every configured key, imported once.  Started at construction so the first
+ * Every configured key, imported once.  Started when the settings resolve — at
+ * compile, inside `bind()` — so the first
  * request does not pay for it; a key that cannot be imported fails every
  * request as a server error — loud in the log, and never a pass.
  */
@@ -192,29 +196,159 @@ function importConfiguredKeys(settings: JwtAuthSettings): Promise<readonly Verif
 }
 
 /**
- * Build the JWT middleware.  `algorithms` is required, and at least one key
- * source for each of them — `JwtAuthOptionsValidator` says which is missing.
+ * Merge JWT options over `actor-ts.http.jwt` and the built-in defaults —
+ * options > HOCON > built-in, per field — and validate the merged settings
+ * once.  `config` is absent for a tree compiled without a system, which gets
+ * the options over the built-in defaults.
+ *
+ * Per field means a list is replaced, never concatenated: `secrets` named in
+ * code replace the block's `secrets` whole, so code cannot accidentally keep
+ * trusting a secret the operator meant to rotate out, nor the other way round.
  */
-export function JwtAuth(options: JwtAuthOptions): Middleware {
-  const given = options as Partial<JwtAuthOptionsType>;
-  if (given.algorithms === undefined) {
-    throw new Error("JwtAuth: algorithms is required — name the algorithms your issuer signs with, e.g. ['RS256']");
+function resolveJwtAuth(options: Partial<JwtAuthOptionsType>, config: Config | undefined): JwtAuthSettings {
+  const merged = mergeOptions<Partial<JwtAuthSettings>>(
+    {
+      clockSkewMs: DEFAULT_JWT_CLOCK_SKEW_MS,
+      jwksTimeoutMs: DEFAULT_JWKS_TIMEOUT_MS,
+      jwksMaxResponseBytes: DEFAULT_JWKS_MAX_RESPONSE_BYTES,
+      jwksCacheTtlMs: DEFAULT_JWKS_CACHE_TTL_MS,
+      jwksMinRefreshIntervalMs: DEFAULT_JWKS_MIN_REFRESH_INTERVAL_MS,
+      maxTokenBytes: DEFAULT_JWT_MAX_TOKEN_BYTES,
+      realm: DEFAULT_JWT_REALM,
+    },
+    config === undefined ? {} : readJwtAuthOptionsFromConfig(config),
+    options,
+  );
+  if (merged.algorithms === undefined) {
+    throw new Error(
+      "JwtAuth: algorithms is required — name the algorithms your issuer signs with, e.g. ['RS256'], "
+      + `in code (withAlgorithms(...)) or as ${ConfigKeys.http.jwt.algorithms}`,
+    );
   }
-  const settings: JwtAuthSettings = {
-    ...given,
-    algorithms: given.algorithms,
-    clockSkewMs: given.clockSkewMs ?? DEFAULT_JWT_CLOCK_SKEW_MS,
-    jwksTimeoutMs: given.jwksTimeoutMs ?? DEFAULT_JWKS_TIMEOUT_MS,
-    jwksMaxResponseBytes: given.jwksMaxResponseBytes ?? DEFAULT_JWKS_MAX_RESPONSE_BYTES,
-    jwksCacheTtlMs: given.jwksCacheTtlMs ?? DEFAULT_JWKS_CACHE_TTL_MS,
-    jwksMinRefreshIntervalMs: given.jwksMinRefreshIntervalMs ?? DEFAULT_JWKS_MIN_REFRESH_INTERVAL_MS,
-    maxTokenBytes: given.maxTokenBytes ?? DEFAULT_JWT_MAX_TOKEN_BYTES,
-    realm: given.realm ?? DEFAULT_JWT_REALM,
+  const settings = {
+    ...merged,
+    algorithms: merged.algorithms,
     // At warn by default: what this middleware has to report is an operator's
     // problem, and the console is the one place it is sure to be seen.
-    logger: given.logger ?? new ConsoleLogger(LogLevel.Warn),
-  };
+    logger: merged.logger ?? new ConsoleLogger(LogLevel.Warn),
+  } as JwtAuthSettings;
   new JwtAuthOptionsValidator().validate(settings);
+  return settings;
+}
+
+/** The `[from, to]` pairs of one key entry of the block — HOCON leaf to option field. */
+type EntryFields = readonly (readonly [string, string])[];
+
+const SECRET_ENTRY_FIELDS: EntryFields = [['key-id', 'keyId'], ['secret', 'secret']];
+const PUBLIC_KEY_ENTRY_FIELDS: EntryFields = [['key-id', 'keyId'], ['algorithm', 'algorithm'], ['key', 'key']];
+
+/**
+ * The `actor-ts.http.jwt` layer, as a partial — an unset leaf is left out of
+ * the result, so the layer below it is reached rather than shadowed.
+ *
+ * Values are read raw and left to {@link JwtAuthOptionsValidator} on the
+ * merged settings, exactly as values from code are: `algorithms = [none]`
+ * reaches the validator as written and is refused there.  What the reader
+ * does refuse, with a `ConfigError` naming the key, is a shape it cannot map
+ * — a key entry that is not an object, or that carries a field no entry
+ * has.  A misspelt `secert` would otherwise be dropped, and the entry refused
+ * later as a secret too short to use, nowhere near the typo.
+ *
+ * Key material is read as values (#810, decided 2026-12-02): `secrets` and
+ * `public-keys` belong in the secrets file (#1546), whose every value the
+ * configuration dump withholds whatever its key is called.  There are no
+ * `*-path` leaves.  `clock` and `logger` are objects and stay code-only.
+ */
+export function readJwtAuthOptionsFromConfig(config: Config): Partial<JwtAuthOptionsType> {
+  const keys = ConfigKeys.http.jwt;
+  if (!config.hasPath(keys.root)) return {};
+  const out: { -readonly [K in keyof JwtAuthOptionsType]?: JwtAuthOptionsType[K] } = {};
+  if (config.hasPath(keys.algorithms)) out.algorithms = config.getStringList(keys.algorithms) as JwtAlgorithm[];
+  if (config.hasPath(keys.issuer)) out.issuer = stringOrStringList(config, keys.issuer);
+  if (config.hasPath(keys.audience)) out.audience = stringOrStringList(config, keys.audience);
+  if (config.hasPath(keys.clockSkew)) out.clockSkewMs = config.getDuration(keys.clockSkew);
+  if (config.hasPath(keys.secrets)) {
+    out.secrets = keyEntries(config, keys.secrets, SECRET_ENTRY_FIELDS) as unknown as JwtSecret[];
+  }
+  if (config.hasPath(keys.publicKeys)) {
+    out.publicKeys = keyEntries(config, keys.publicKeys, PUBLIC_KEY_ENTRY_FIELDS) as unknown as JwtPublicKey[];
+  }
+  if (config.hasPath(keys.jwksUrl)) out.jwksUrl = config.getString(keys.jwksUrl);
+  if (config.hasPath(keys.jwksTimeout)) out.jwksTimeoutMs = config.getDuration(keys.jwksTimeout);
+  if (config.hasPath(keys.jwksMaxResponseBytes)) out.jwksMaxResponseBytes = config.getBytes(keys.jwksMaxResponseBytes);
+  if (config.hasPath(keys.jwksCacheTtl)) out.jwksCacheTtlMs = config.getDuration(keys.jwksCacheTtl);
+  if (config.hasPath(keys.jwksMinRefreshInterval)) {
+    out.jwksMinRefreshIntervalMs = config.getDuration(keys.jwksMinRefreshInterval);
+  }
+  if (config.hasPath(keys.maxTokenBytes)) out.maxTokenBytes = config.getBytes(keys.maxTokenBytes);
+  if (config.hasPath(keys.realm)) out.realm = config.getString(keys.realm);
+  return out;
+}
+
+/** `issuer` / `audience`: one string, or a list of them — the two forms the option takes. */
+function stringOrStringList(config: Config, path: string): string | string[] {
+  const parent = path.slice(0, path.lastIndexOf('.'));
+  const raw = config.getObject(parent)[path.slice(path.lastIndexOf('.') + 1)];
+  return Array.isArray(raw) ? config.getStringList(path) : config.getString(path);
+}
+
+/** A list of key entries, each an object whose kebab-case fields map onto the option's. */
+function keyEntries(config: Config, path: string, fields: EntryFields): Record<string, unknown>[] {
+  const known = new Map(fields);
+  return config.getList(path).map((entry, index) => {
+    if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+      throw new ConfigError(`Config at "${path}[${index}]" must be an object with ${[...known.keys()].join(', ')}`);
+    }
+    const mapped: Record<string, unknown> = {};
+    for (const [field, value] of Object.entries(entry)) {
+      const target = known.get(field);
+      if (target === undefined) {
+        throw new ConfigError(
+          `Config at "${path}[${index}]" has an unknown field "${field}" — an entry takes ${[...known.keys()].join(', ')}`,
+        );
+      }
+      mapped[target] = value;
+    }
+    return mapped;
+  });
+}
+
+/**
+ * Build the JWT middleware.  `algorithms` is required, and at least one key
+ * source for each of them — `JwtAuthOptionsValidator` says which is missing.
+ *
+ * Each field is the options' over `actor-ts.http.jwt` over the built-in
+ * default (#810), so `JwtAuth()` with no options at all takes everything from
+ * the block — the key material from the secrets file.  The options are taken
+ * now; the configuration and the validation of the merged settings wait for
+ * the route tree to be compiled — inside `bind()`, which is where invalid
+ * settings fail.  Called outside a compiled tree, the middleware resolves on
+ * its first request, with no configuration, and fails that request instead.
+ */
+export function JwtAuth(options: JwtAuthOptions | Partial<JwtAuthOptionsType> = {}): Middleware {
+  // A snapshot: a builder is its settings and stays mutable, and a later
+  // `withX` on it must not reach a middleware it was already handed to.
+  const routeOptions: Partial<JwtAuthOptionsType> = { ...(options as Partial<JwtAuthOptionsType>) };
+  // One middleware per configuration, not per compile: the resolved
+  // middleware holds the JWK-set cache, its refresh floor and its
+  // once-per-outage report, and a value placed in several route trees of one
+  // system — or compiled again — must keep sharing them, or every compile
+  // would be one more fetch against the issuer.
+  const byConfig = new WeakMap<Config, Middleware>();
+  let unconfigured: Middleware | undefined;
+  return configAwareMiddleware(ConfigKeys.http.jwt.root, (config) => {
+    if (config === undefined) return unconfigured ??= verifyingMiddleware(resolveJwtAuth(routeOptions, undefined));
+    let resolved = byConfig.get(config);
+    if (resolved === undefined) {
+      resolved = verifyingMiddleware(resolveJwtAuth(routeOptions, config));
+      byConfig.set(config, resolved);
+    }
+    return resolved;
+  });
+}
+
+/** The middleware itself, for one set of resolved settings. */
+function verifyingMiddleware(settings: JwtAuthSettings): Middleware {
   subtleCrypto();
 
   const allowed: ReadonlySet<JwtAlgorithm> = new Set(settings.algorithms);

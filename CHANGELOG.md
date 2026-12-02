@@ -25,6 +25,21 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   same. The hook is the new optional `Journal.prepareRecovery`, which
   `PersistentActor` calls before it reads, and which `FaultInjectingJournal`
   forwards. It is never called from `read`, because projections read too.
+- **`JwtAuth()` reads `actor-ts.http.jwt`** (#810). Every option but `clock`
+  and `logger` can now come from HOCON — `algorithms`, `issuer`, `audience`,
+  `clock-skew`, `secrets` (a list of `{ key-id, secret }`), `public-keys` (a
+  list of `{ key-id, algorithm, key }`, the key a one-line PEM string or a JWK
+  object), `jwks-url`, `jwks-timeout`, `jwks-max-response-bytes`,
+  `jwks-cache-ttl`, `jwks-min-refresh-interval`, `max-token-bytes` and
+  `realm` — merged per field under what the route names in code (a list from
+  code replaces the block's whole), through the same config-aware middleware
+  hook as `hsts()`. `JwtAuth()` with no options takes everything from the
+  block. Key material is read as values, meant for the secrets file, whose
+  every value the configuration dump withholds; there are no `*-path` leaves
+  and, deliberately, no switch accepting unsigned tokens. A key entry with a
+  field it does not take is refused with a `ConfigError` naming it, and
+  `bind()` warns when the block is configured and no `JwtAuth()` in the tree
+  read it. The tuning leaves ship their built-in defaults in `reference.conf`.
 - **A misspelled `actor-ts.*` key is named at start** (#996). A typo loaded
   clean and left the default in force for the life of the node. Right after the
   startup record, every `actor-ts.*` key that the application file, the secrets
@@ -223,6 +238,16 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **BREAKING — `JwtAuth(...)` judges its settings when the route tree is
+  compiled, not when it is called** (#810). With `actor-ts.http.jwt` able to
+  supply what code leaves out, the merged settings are only known once the
+  configuration is, so a missing `algorithms` or a configuration that could
+  never verify a token now fails `bind()` (or `compile()`) with the same
+  `OptionsError` / message as before — and, outside a compiled tree, the
+  middleware's first request — instead of the `JwtAuth(...)` call. The
+  function also accepts a partial options object, and no argument at all.
+  *Migration:* a test that expected `JwtAuth(bad)` to throw should compile the
+  middleware into a route, or call it once.
 - **BREAKING — a `SerializationExtension` class binding now decides what a
   cross-node `tell` puts on the wire, and the cluster wire moves to version 4**
   (#450). A binding used to reach `ext.encode` and nothing else: every envelope
