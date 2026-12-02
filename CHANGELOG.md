@@ -24,6 +24,22 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   applies when it is, and `unresolvedConfiguredBindings()` names the ones
   still waiting. Options: `SerializationBindingsOptions` (type, builder,
   validator), the extension's new second constructor argument.
+- **Nodes compare their serialization bindings** (#450). Every node
+  publishes two configuration facts: `actor-ts.serialization.bindings-digest`,
+  a SHA-256 over its registered serializers and the classes bound to them
+  (`SerializationExtension.bindingsDigest()`), and
+  `actor-ts.serialization.decodable-ids`, the ids it can decode. Both are now
+  in the default `cluster.configuration-compatibility-check.checked-paths`.
+  The digest is compared for equality. The ids are compared by containment:
+  a peer agrees when it decodes every id this node encodes a bound class with
+  (`encodingSerializerIds()`), so node types that register different
+  serializers on purpose still agree. A divergence is a
+  `MemberConfigurationMismatch` and a warning, as for every checked fact. With
+  `enforce = on`, a message bound to an id the peer cannot decode is also
+  refused at the sender and logged once per peer and id, instead of being
+  dropped on arrival. The facts are restated whenever the registry changes
+  (`onBindingsChanged`). A deliberately heterogeneous deployment drops the
+  digest from `checked-paths` and keeps the ids.
 - **A misspelled `actor-ts.*` key is named at start** (#996). A typo loaded
   clean and left the default in force for the life of the node. Right after the
   startup record, every `actor-ts.*` key that the application file, the secrets

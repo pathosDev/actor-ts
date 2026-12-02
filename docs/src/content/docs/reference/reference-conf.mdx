@@ -720,7 +720,19 @@ actor-ts {
       # either legitimate or self-healing:
       #   actor-ts.cluster.failure-detector.heartbeat-interval
       #   actor-ts.cluster.tombstone.time-to-live
-      checked-paths = ["actor-ts.remote.max-frame-bytes"]
+      #
+      # The two serialization facts (#450) come from the code's registry, not
+      # from a key: bindings-digest (which serializers, which classes bound to
+      # them) is compared for equality; decodable-ids by containment -- a peer
+      # agrees when it decodes every serializer id this node encodes a bound
+      # class with.  Node types that bind different classes on purpose drop
+      # the digest and keep decodable-ids.  With enforce = on, a message bound
+      # to an id a peer cannot decode is refused at the sender.
+      checked-paths = [
+        "actor-ts.remote.max-frame-bytes"
+        "actor-ts.serialization.bindings-digest"
+        "actor-ts.serialization.decodable-ids"
+      ]
     }
 
     tombstone {

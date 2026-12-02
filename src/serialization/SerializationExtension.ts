@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { type Extension, type ExtensionId, extensionId } from '../Extension.js';
 import { CborSerializer } from './CborSerializer.js';
 import { JsonSerializer } from './JsonSerializer.js';
@@ -47,6 +48,7 @@ export class SerializationExtension implements Extension {
   private readonly configuredBindings: ReadonlyMap<string, SerializerReference>;
   private readonly configuredDefault: SerializerReference | undefined;
   private defaultSetInCode = false;
+  private readonly changeListeners = new Set<() => void>();
   private _default: Serializer;
 
   /**
@@ -74,6 +76,7 @@ export class SerializationExtension implements Extension {
     if (!this.byId.has(serializer.id)) this.register(serializer);
     this.defaultSetInCode = true;
     this._default = serializer;
+    this.notifyChanged();
   }
 
   register(serializer: Serializer): void {
@@ -93,6 +96,7 @@ export class SerializationExtension implements Extension {
     if (!ser) throw new SerializationError(`No serializer registered with id ${serializerId}`);
     this.boundInCode.add(cls);
     this.byClass.set(cls, ser);
+    this.notifyChanged();
   }
 
   /**
@@ -161,6 +165,7 @@ export class SerializationExtension implements Extension {
       const serializer = this.resolveReference(this.configuredDefault);
       if (serializer !== undefined) this._default = serializer;
     }
+    this.notifyChanged();
   }
 
   /** The one registered serializer `reference` names, by id or by name — `undefined` for none or several. */
@@ -236,6 +241,65 @@ export class SerializationExtension implements Extension {
   /** Snapshot registered serializer IDs — useful for diagnostics. */
   registeredIds(): number[] {
     return Array.from(this.byId.keys()).sort((a, b) => a - b);
+  }
+
+  /**
+   * The ids of the serializers a binding points at — what this node may put
+   * on the cluster wire as a body's bytes (#450).  Sorted, without repeats.
+   * The default serializer is not among them unless something is bound to it:
+   * an unbound body crosses as the tagged tree, not through the registry.
+   */
+  encodingSerializerIds(): number[] {
+    return [...new Set([...this.byClass.values()].map((serializer) => serializer.id))].sort((a, b) => a - b);
+  }
+
+  /**
+   * A SHA-256 over every registered serializer — its id, name and whether it
+   * writes a manifest — and the names of the classes bound to it, in a
+   * canonical order, as 64 hex characters (#450).
+   *
+   * Two nodes with the same digest encode every bound class the same way and
+   * can decode each other's bound bodies; that is what the cluster gossips it
+   * for, as the configuration fact `actor-ts.serialization.bindings-digest`.
+   * Order-independent — registration order does not change it — and
+   * sensitive to a class's name, so renaming a class (or registering it under
+   * another name) changes it.  A class is listed under the name
+   * {@link registerClass} gave it, else under its constructor's `name`.
+   *
+   * Manifests are not in it, though the 2026-09-14 proposal on #450 listed
+   * them: a manifest is what a serializer writes for one *value*, so there is
+   * no static set of them to hash.  Whether a serializer writes one at all is
+   * in it instead.
+   */
+  bindingsDigest(): string {
+    const classesById = new Map<number, string[]>();
+    for (const [cls, serializer] of this.byClass) {
+      const names = classesById.get(serializer.id) ?? [];
+      names.push(this.namesByClass.get(cls) ?? cls.name);
+      classesById.set(serializer.id, names);
+    }
+    const canonical = this.registeredIds().map((id) => {
+      const serializer = this.byId.get(id)!;
+      return [id, serializer.name, serializer.includesManifest, (classesById.get(id) ?? []).sort()];
+    });
+    return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+  }
+
+  /**
+   * Call `listener` after every change to what this registry encodes or
+   * decodes — a serializer registered, a class bound or registered, the
+   * default replaced.  Returns the function that unsubscribes it.  The
+   * cluster re-publishes its serialization facts through this, because an
+   * application registers its serializers whenever it likes — usually after
+   * the cluster has started.
+   */
+  onBindingsChanged(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => { this.changeListeners.delete(listener); };
+  }
+
+  private notifyChanged(): void {
+    for (const listener of this.changeListeners) listener();
   }
 }
 

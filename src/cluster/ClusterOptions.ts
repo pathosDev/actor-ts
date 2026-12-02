@@ -14,6 +14,7 @@ import {
   MAX_APP_VERSION_LENGTH,
   MAX_CONFIGURATION_FACT_NAME_LENGTH,
 } from './Protocol.js';
+import { SERIALIZATION_BINDINGS_DIGEST_FACT, SERIALIZATION_DECODABLE_IDS_FACT } from './Constants.js';
 import { findConnectDeadlineOrderingViolation, findStallDeadlineOrderingViolation } from './TcpTransportOptions.js';
 import type { Transport } from './Transport.js';
 import type { TlsTransportOptionsType } from '../runtime/tcp/TcpBackend.js';
@@ -295,6 +296,13 @@ export const DEFAULT_CONFIGURATION_COMPATIBILITY_ENFORCE = false;
  */
 export const DEFAULT_CONFIGURATION_COMPATIBILITY_CHECKED_PATHS: readonly string[] = [
   ConfigKeys.remote.maxFrameBytes,
+  // #450: since class bindings reach the wire, a node that lacks the
+  // serializer a peer encodes with drops that peer's messages on receipt.
+  // The digest says "the two registries differ"; the decodable ids say
+  // whether the difference matters, by containment — see the two constants.
+  // A deliberately heterogeneous deployment drops the digest and keeps the ids.
+  SERIALIZATION_BINDINGS_DIGEST_FACT,
+  SERIALIZATION_DECODABLE_IDS_FACT,
 ];
 
 /**
