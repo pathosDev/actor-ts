@@ -1,4 +1,5 @@
 import { ConfigKeys } from '../../config/ConfigKeys.js';
+import { OptionsError } from '../../util/OptionsValidator.js';
 import { detectRuntime, runtimeVersion, type RuntimeKind, versionAtLeast } from '../../runtime/Detect.js';
 import { armChainedTimeout, type Cancellable, type HostTimers, unreferencedHostTimers } from '../../Scheduler.js';
 import { DEFAULT_HTTP2_SESSION_IDLE_TIMEOUT_MS, DEFAULT_HTTP_MAX_BODY_BYTES, DEFAULT_WEBSOCKET_MAX_FRAME_BYTES, DENO_NODE_HTTP_TIMEOUTS_SINCE } from '../Constants.js';
@@ -1621,6 +1622,103 @@ export function enforceMaxConnections(
     socket.once?.('close', () => { held--; });
   });
   return report;
+}
+
+/**
+ * `status` if the `Response` constructor will take it, `500` otherwise.
+ *
+ * `Response` throws a `RangeError` for anything outside `101` and
+ * `[200, 599]`, and every status reaching a Fetch-shaped backend's writer — `HonoBackend`'s, `NativeHttpBackend`'s —
+ * comes from code this backend does not control — a route handler, the
+ * `notFound` fallback, a WebSocket `authorize` guard, or a `HttpError` a user
+ * threw (whose `status` is not validated at construction either).  Passing it
+ * through unchecked turns a wrong number into a throw *inside the request
+ * path*: a guard that meant to refuse an upgrade with `403` and computed the
+ * code wrong takes the response down instead of sending one, and on the
+ * `onError` path there is no handler left to catch it.
+ *
+ * A final response status is an integer in `[200, 599]`, so anything else is
+ * a bug in the caller and `500` is the honest rendering of one — the request
+ * gets answered, which is the property that was missing.  `101` is deliberately
+ * not admitted even though `Response` allows it: the upgrade handshake is this
+ * backend's own business and never travels through `HttpResponse`, so a `101`
+ * arriving here is a caller error like any other.
+ *
+ * Fastify and Express reject their own, *different* ranges (Node's writer
+ * takes `[100, 999]`, Fastify `[100, 600)`), so the two `node:http`-native
+ * backends do not share it: there is no single range every transport accepts, and pretending
+ * otherwise would move the surprise rather than remove it.  #1362.
+ */
+export function responseStatusOrServerError(status: number): number {
+  return Number.isInteger(status) && status >= 200 && status <= 599 ? status : 500;
+}
+
+/**
+ * The idle-timeout facts a runtime server declares about itself — the members
+ * of `HonoServerRunner` the two refusals below read, structurally, so this
+ * module needs nothing from `src/runtime/http/`.
+ */
+export type IdleTimeoutBounds = {
+  readonly idleTimeoutCeilingMs?: number;
+  readonly idleTimeoutIsOnlyBound?: boolean;
+};
+
+/**
+ * Refuse an `idle-timeout` this runtime's server cannot hold, before anything
+ * binds (#1487).
+ *
+ * The runner knows the ceiling — `Bun.serve` takes whole seconds up to 255 and
+ * throws past that — and this backend knows the key that set the value, which
+ * `src/runtime/` does not import.  So the runner declares it and the refusal is
+ * raised here, naming both the HOCON leaf and the builder method, since either
+ * could have set it.  A value is refused rather than clamped: an operator who
+ * asked for ten minutes and got four would find out from a cut connection.
+ *
+ * The remedy it names is the ceiling and nothing else — not `0`, which turns
+ * the idle timeout off.  Under Bun that timeout is the one bound this backend
+ * has on a request whose body stops arriving and on a connection left idle,
+ * since `header-timeout`, `request-timeout` and `max-connections` cannot be
+ * installed there, so `0` is no answer to a value that is too long.
+ */
+export function refuseIdleTimeoutPastCeiling(runner: IdleTimeoutBounds, idleTimeoutMs: number | undefined, backendLabel: string): void {
+  const ceilingMs = runner.idleTimeoutCeilingMs;
+  if (ceilingMs === undefined || idleTimeoutMs === undefined || idleTimeoutMs <= ceilingMs) return;
+  throw new OptionsError(
+    `HttpServerOptions: ${ConfigKeys.http.server.idleTimeout} (withIdleTimeoutMs in code) is ${idleTimeoutMs} ms, `
+      + `longer than ${backendLabel} can hold on this runtime — at most ${ceilingMs} ms, in whole seconds — `
+      + `and the server would refuse it rather than bind. Set it to ${ceilingMs / 1_000}s or less.`,
+    'HttpServerOptions',
+    'idleTimeoutMs',
+    idleTimeoutMs,
+  );
+}
+
+/**
+ * Refuse `idle-timeout = 0` on a runner whose idle timeout is the only bound it
+ * can install — `Bun.serve`, today (#1767).
+ *
+ * There `header-timeout`, `request-timeout` and `max-connections` are
+ * unavailable, and `0` is written as `Bun.serve`'s own `idleTimeout: 0`, which
+ * never closes a connection: a request whose body stops arriving, or a
+ * keep-alive connection left idle, would stay open until the client closes it
+ * (measured on bun 1.4.2: still open after 40 s).  That takes away more than a
+ * value past the ceiling would, which is already refused, so `0` is refused
+ * the same way rather than warned about — a warning names the exposure and
+ * leaves the bound gone.  Every other backend and runtime keeps accepting
+ * `0`: each has bounds of its own beside it.
+ */
+export function refuseIdleTimeoutOff(runner: IdleTimeoutBounds, idleTimeoutMs: number | undefined, backendLabel: string): void {
+  if (runner.idleTimeoutIsOnlyBound !== true || idleTimeoutMs !== 0) return;
+  throw new OptionsError(
+    `HttpServerOptions: ${ConfigKeys.http.server.idleTimeout} (withIdleTimeoutMs in code) is 0, which turns the idle `
+      + `timeout off, and on ${backendLabel} on this runtime it is the only bound on a request whose body stops `
+      + 'arriving and on a connection left idle — header-timeout, request-timeout and max-connections cannot be '
+      + 'installed here — so such a connection would stay open until the client closes it. Set a positive value, '
+      + 'or leave it unset to derive one from the request deadline.',
+    'HttpServerOptions',
+    'idleTimeoutMs',
+    idleTimeoutMs,
+  );
 }
 
 /**
