@@ -596,7 +596,8 @@ add a tag only where your own messages carry it, and on every node
 that receives them.  `[]` decodes frames as plain JSON.
 
 A v0.18 node never gets as far as a refused frame: the allow-list is
-why v0.19.0 speaks cluster wire version 3, and a version-2 `hello`
+why v0.19.0 moved the cluster wire to version 3 (it is version 4
+since the next release, #450), and a version-2 `hello`
 is refused at the handshake with both versions named.
 
 ## What a well-formed frame still cannot grow
@@ -1225,7 +1226,8 @@ expects more:
   gossip refused until a minute of such frames makes the receiver
   forget its reading. A node from before v0.19, which numbers its
   frames with a counter rather than its clock, never gets this far:
-  v0.19.0 speaks cluster wire version 3 only and refuses such a node
+  from v0.19.0 on a node speaks only cluster wire version 3 or later
+  (version 4 since the next release) and refuses such a node
   at the handshake, so every sender whose gossip reaches this bound
   stamps it from its clock.
 

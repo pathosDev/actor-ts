@@ -227,9 +227,11 @@ der Wire; er wurde bei der Zustellung nur verworfen.
 Der Cluster rahmt das Envelope als **getaggten JSON-Tree** —
 dasselbe Format, das die Persistenz-Stores schreiben, sodass die
 Typen, die einfaches JSON beschädigt, unversehrt hinüberkommen
-(#450). Der einklinkbare
-[`Serializer`](/de/serialization/overview/) wird auf der Leitung
-weiterhin nicht konsultiert, CBOR ist dafür also nicht wählbar.
+(#450). Die einzige Ausnahme ist ein Body, dessen Klasse eine Bindung
+in der `SerializationExtension` hat: Ihn schreibt der gebundene
+[`Serializer`](/de/serialization/overview/#gebundene-klassen-auf-dem-wire),
+und das Envelope trägt dessen ID und Manifest neben den Bytes.  Einen
+Schalter, der den ganzen Wire auf CBOR stellt, gibt es nicht.
 
 ```ts
 {
@@ -250,14 +252,22 @@ zurückkäme. Was weiterhin nicht überlebt:
   einer `error`-Logzeile samt Peer verworfen, sodass ein Callback in
   einer Nachricht kein unsichtbarer Datenverlust mehr ist.
 - **Symbols** — werden genauso abgelehnt.
-- **Klassenidentität** — Methoden gehen verloren und der Wert kommt
-  als Plain Object an, und von seiner Klasse reist nichts mit: das
-  Envelope trägt keinen Typnamen.  Unterscheide Nachrichten an ihrem
-  `kind`.
+- **Klassenidentität** — bei einer ungebundenen Klasse gehen Methoden
+  verloren und der Wert kommt als Plain Object an, und von seiner
+  Klasse reist nichts mit: das Envelope trägt keinen Typnamen.
+  Unterscheide Nachrichten an ihrem `kind`.
 
-Einen eigenen Serializer zu registrieren ändert nichts davon — der
-Cluster-Wire konsultiert die Registry nie
-([#450](https://github.com/pathosDev/actor-ts/issues/450)).
+Die Klasse zu binden ändert das: `ext.register(serializer)` plus
+`ext.bind(MyClass, serializer.id)` lässt jedes Cross-Node-`tell` von
+`MyClass` über diesen Serializer laufen, und der Empfänger gibt dem
+Actor, was dessen `fromBinary` zurückgibt — eine Instanz der Klasse
+([#450](https://github.com/pathosDev/actor-ts/issues/450)).  Jeder
+Node muss den Serializer unter derselben ID registrieren; ein
+Empfänger ohne ihn verwirft die Nachricht mit einem WARN und behält
+die Verbindung.  Refs in einem gebundenen Body werden nicht in
+routbare Marker umgeschrieben — der gebundene Serializer verantwortet
+den ganzen Body —, ein `replyTo` gehört also in eine ungebundene
+Nachricht.
 
 Siehe [Nachrichten](/de/fundamentals/messages/) für die Unveränderlichkeits-
 und Wire-Format-Konventionen.

@@ -254,8 +254,9 @@ import { Aside } from '@astrojs/starlight/components';
   **Cluster-Wire** rahmt denselben getaggten Tree, ein
   Cross-Node-`tell` bekommt diesen Round-Trip also *doch* — aber
   nicht über diesen Serializer: `encodeFrame` ruft die Tree-Walker
-  direkt auf und konsultiert den pluggable `Serializer` nie — siehe
-  die [Übersicht](/de/serialization/overview/).
+  direkt auf.  Der pluggable `Serializer` erreicht den Wire nur für
+  einen Body, dessen Klasse mit `ext.bind` gebunden ist — siehe die
+  [Übersicht](/de/serialization/overview/).
 </Aside>
 
 <Aside type="caution" title="`undefined`, Funktionen und Symbole werfen">

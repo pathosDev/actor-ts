@@ -1,6 +1,6 @@
 ---
 title: Serialization im Überblick
-description: Wie actor-ts In-Memory-Werte zu Bytes konvertiert für Cluster-Wire + Persistenz. Standardmäßig JSON; CBOR für kompaktes Binärformat; eigene Serializer für Protokolle (Protobuf, Avro). Wire und Stores schreiben beide einen getaggten JSON-Tree — eine Klassenbindung der `SerializationExtension` erreicht nur `ext.encode`.
+description: Wie actor-ts In-Memory-Werte zu Bytes konvertiert für Cluster-Wire + Persistenz. Standardmäßig JSON; CBOR für kompaktes Binärformat; eigene Serializer für Protokolle (Protobuf, Avro). Wire und Stores schreiben standardmäßig beide einen getaggten JSON-Tree — eine Klassenbindung der `SerializationExtension` entscheidet auch, wie diese Klasse den Cluster-Wire überquert, während die Stores ein explizites `withSerializer` nehmen.
 ---
 
 Zwei Szenarien erfordern es, JS-Werte in Bytes zu verwandeln:
@@ -35,9 +35,10 @@ Plus ein Extension-Point: implementiere `Serializer<T>` für
 Für ein Cross-Node-`tell` verpackt der Cluster die Nachricht in
 ein Envelope und sendet sie als Frame mit Längenpräfix im
 **getaggten JSON-Tree**-Format — demselben Tree-Format, das
-`JsonSerializer` und die Persistenz-Stores schreiben.  Der
-einklinkbare `Serializer` wird auf der Leitung weiterhin nicht
-konsultiert:
+`JsonSerializer` und die Persistenz-Stores schreiben.  Die einzige
+Ausnahme ist ein Body, dessen Klasse eine explizite Bindung in der
+`SerializationExtension` hat: Diesen Body schreibt stattdessen der
+gebundene Serializer (siehe [unten](#gebundene-klassen-auf-dem-wire)):
 
 ```
 Sender-Seite:
@@ -58,11 +59,39 @@ Der `body` darf also alles enthalten, was unter
 [Was sich serialisieren lässt](#was-sich-serialisieren-lässt) steht
 — `Date`, `Map`, `Set`, `bigint`, `Uint8Array` und der Rest
 überstehen ein Cross-Node-`tell` genau so, wie sie einen
-Journal-Round-Trip überstehen (#450).  Die Klassen**identität**
-geht weiterhin verloren, und nichts auf der Leitung benennt den
-Typ: das Envelope trägt keinen Konstruktor-Namen und kein
-`serializerId` / `manifest`-Framing — eine Nachricht, die der
-Empfänger unterscheiden muss, sagt in ihrem `kind`, was sie ist.
+Journal-Round-Trip überstehen (#450).  Bei einem ungebundenen Body
+geht die Klassen**identität** weiterhin verloren, und nichts auf der
+Leitung benennt den Typ: das Envelope trägt keinen
+Konstruktor-Namen — eine Nachricht, die der Empfänger unterscheiden
+muss, sagt in ihrem `kind`, was sie ist.
+
+### Gebundene Klassen auf dem Wire
+
+Ist der Body eine Instanz einer mit `ext.bind` gebundenen Klasse —
+der Klasse selbst oder eines gebundenen Vorfahren in ihrer
+Prototype-Kette —, schreibt der Sender ihn mit `toBinary` dieses
+Serializers, und das Envelope trägt `serializerId` und `manifest`
+des Serializers neben den Bytes.  Der Empfänger liest sie über den
+Serializer zurück, den **er** unter derselben ID registriert hat;
+die Nachricht kommt also als das an, was `fromBinary` zurückgibt —
+eine Instanz ihrer Klasse, kein Plain-Objekt.  `setDefault(...)`
+ändert den Wire nicht: das tut nur ein explizites `bind`.
+
+- **Jeder Node registriert denselben Serializer unter derselben
+  ID** (und bindet normalerweise dieselbe Klasse).  Ein Empfänger
+  ohne Serializer unter dieser ID, oder dessen `fromBinary` wirft,
+  verwirft die Nachricht mit einem WARN, der die ID nennt; die
+  Verbindung bleibt bestehen, und spätere Nachrichten kommen
+  weiterhin an.
+- **Ein Sender, dessen Serializer wirft**, verwirft die Nachricht
+  und loggt auf seiner Seite einen ERROR.  `tell` ist
+  Fire-and-Forget, in den sendenden Actor wird also nichts geworfen.
+- **ActorRefs in einem gebundenen Body werden nicht** in
+  Wire-Marker umgeschrieben: Der gebundene Serializer verantwortet
+  den ganzen Body.
+
+Das braucht Cluster-Wire **Version 4**, die ein v0.19-Node nicht
+spricht — siehe den Upgrade-Hinweis weiter unten.
 
 ## Das Serializer-Interface
 
@@ -81,7 +110,8 @@ Kleine Oberfläche — encoden, decoden, identifizieren.  Die
 `SerializationExtension` des Frameworks ist eine **Registry**, die
 Klassen auf Serializer mappt (über `bind`); wenn du einen Wert über
 die Extension encodest (`ext.encode`), schlägt sie den an die Klasse
-des Werts gebundenen Serializer nach.
+des Werts gebundenen Serializer nach.  Der Cluster-Wire macht
+dasselbe Lookup für jeden Body einer Cross-Node-Nachricht.
 
 ## Default-Verhalten
 
@@ -135,7 +165,8 @@ ext.bind(MyEvent, serializer.id);  // MyEvent darüber routen
 
 `bind` nimmt eine **numerische Serializer-ID**, der Serializer muss
 also zuerst `register`t werden.  Jetzt löst die Extension jeden
-`MyEvent`-Wert zu Protobuf auf; andere Typen fallen auf JSON zurück.
+`MyEvent`-Wert zu Protobuf auf — bei `ext.encode` und auf dem
+Cluster-Wire gleichermaßen; andere Typen fallen auf JSON zurück.
 
 Für jedes andere Format — MessagePack, FlatBuffers, etwas
 Maßgeschneidertes — implementierst du `Serializer<T>` selbst.  Die
@@ -170,7 +201,7 @@ Er unterscheidet sich an einer Stelle: `undefined` wird nativ
 getragen statt abgelehnt, womit er der großzügigere der beiden ist.
 
 Der **Cluster-Wire trägt dieselbe Liste**: Cross-Node-Nachrichten
-laufen durch denselben getaggten Tree (nicht durch `JsonSerializer`
+ohne Klassenbindung laufen durch denselben getaggten Tree (nicht durch `JsonSerializer`
 selbst — der Wire rahmt das ganze Envelope, nicht nur den Body),
 sodass ein `Date` als `Date` und eine `Map` als `Map` ankommt
 (#450).  Was der Tree ablehnt, lehnt er auch auf der Leitung ab,
@@ -216,25 +247,27 @@ gewöhnliche optionale Felder jede Allow-List.
 ## Wo Serialisierung passiert
 
 ```
-1. Cluster-Wire — jedes Cross-Node-tell (getaggter JSON-Tree).
+1. Cluster-Wire — jedes Cross-Node-tell (getaggter JSON-Tree oder der gebundene Serializer).
 2. PersistentActor.persist(event) — Events ins Journal.
 3. DurableStateActor.persist(state) — State in den Store.
 4. Snapshot-Writes — Snapshots in den Snapshot-Store.
 5. DistributedData — replizierter State über den Cluster.
 ```
 
-**Alle fünf schreiben das getaggte JSON-Tree-Format** — denselben
-Tree, den `JsonSerializer` nutzt — sodass `Date` / `Map` / `Set` /
-`bigint` / `Uint8Array` ohne Konfiguration durch jeden Journal,
-Snapshot-Store, Durable-State-Store *und* den Cluster-Wire
-round-trippen.  Persistenz-Stores akzeptieren zusätzlich eine
-explizite `withSerializer(...)`-Option, die einen eigenen
-`Serializer` in ihre Rows routet (siehe
+**Alle fünf schreiben standardmäßig das getaggte JSON-Tree-Format**
+— denselben Tree, den `JsonSerializer` nutzt — sodass `Date` /
+`Map` / `Set` / `bigint` / `Uint8Array` ohne Konfiguration durch
+jeden Journal, Snapshot-Store, Durable-State-Store *und* den
+Cluster-Wire round-trippen.  Persistenz-Stores akzeptieren
+zusätzlich eine explizite `withSerializer(...)`-Option, die einen
+eigenen `Serializer` in ihre Rows routet (siehe
 [eigene Serializer](/de/serialization/custom/#einen-eigenen-serializer-für-die-persistenz-nutzen));
-für den Wire gibt es das noch nicht, und die **Registry-Bindings**
-der `SerializationExtension` werden weiterhin **nirgends**
-konsultiert — dieses Wiring trackt
-[#450](https://github.com/pathosDev/actor-ts/issues/450).
+die Bindings der `SerializationExtension` konsultieren sie nicht.
+Der Cluster-Wire schon: Ein Body, dessen Klasse gebunden ist,
+überquert ihn über ihren Serializer
+([#450](https://github.com/pathosDev/actor-ts/issues/450)).
+Bindings entstehen im Code; eine HOCON-Binding-Tabelle gibt es
+nicht.
 
 In-Process-Tells **serialisieren nicht** — der Empfänger bekommt
 die exakte In-Memory-Referenz.  Serialisierung passiert nur an
@@ -265,6 +298,16 @@ import { Aside } from '@astrojs/starlight/components';
   einander beim Handshake ab, anhand der Version, statt diese Frames
   einzeln zu verlieren (#1303).  Aktualisiere alle Nodes in einem
   Fenster.
+</Aside>
+
+<Aside type="caution" title="Ein Upgrade von v0.19 ist Stopp und Start">
+  Ein Version-3-Node kennt die Envelope-Felder `serializerId` /
+  `manifest` nicht und würde die Bytes eines gebundenen Bodys als
+  Nachricht an den Actor geben.  Deshalb hebt das nächste Release das
+  Cluster-Wire auf Version 4, und ein v0.19-Node und ein Node des
+  nächsten Releases weisen einander beim Handshake mit einem
+  `hello-refused` ab, das `v3..v3` und `v4..v4` nennt (#450).
+  Aktualisiere alle Nodes in einem Fenster.
 </Aside>
 
 <Aside type="caution" title="Einen laufenden Cluster aktualisieren">

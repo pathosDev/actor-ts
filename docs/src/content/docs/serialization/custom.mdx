@@ -40,8 +40,9 @@ ext.register(orderSerializer);        // add it to the id lookup table
 ext.bind(Order, orderSerializer.id);  // route Order through it (id 100)
 ```
 
-Now the extension resolves every `Order` value to Protobuf; every
-other value falls back to the default serializer (JSON).
+Now the extension resolves every `Order` value to Protobuf — through
+`ext.encode` and on every cross-node `tell` alike; every other value
+falls back to the default serializer (JSON).
 
 ## The Serializer interface
 
@@ -89,6 +90,36 @@ This means:
 - **Class instances** match their class binding.
 - **Subclasses** match the parent's binding (since `instanceof`
   is transitive).
+
+### What a binding does on the cluster wire
+
+A binding is not only for `ext.encode`: it **decides the wire format
+for every cross-node `tell` of that class** (cluster wire version
+4, #450).  The sender writes the body with the bound serializer's
+`toBinary` and puts its `serializerId` and `manifest` on the
+envelope; the receiver decodes the bytes with the serializer it has
+registered under that id, so an `Order` arrives as whatever
+`fromBinary` returns rather than as a plain object.  A body with no
+binding — a plain object, an unbound class — still crosses as the
+tagged JSON tree, and `setDefault(...)` does not change that: only
+an explicit `bind` does.
+
+That makes the id a contract **between nodes**, not just inside one:
+
+- **Register the serializer under the same id on every node**, and
+  normally bind the same class.  The receiver looks the serializer up
+  by the id on the envelope, not by its own bindings.
+- **A node that lacks it drops the message** — no serializer under
+  that id, or a `fromBinary` that throws, is a WARN naming the id and
+  the message never reaches the actor.  The connection stays up and
+  later messages still arrive.  So register the serializer everywhere
+  before any node starts sending the bound class.
+- **A `toBinary` that throws on the sender** drops the message with
+  an ERROR there; `tell` is fire-and-forget, so nothing is thrown
+  into the sending actor.
+- **ActorRefs inside a bound body are not rewritten** to wire
+  markers — the bound serializer owns the whole body, so carry a ref
+  in an unbound message instead.
 
 ## When to use a custom serializer
 
@@ -202,10 +233,11 @@ import { Order } from './generated/order.js';          // generated static code
 ```
 
 <Aside type="note" title="Cluster wire">
-  These serializers cover **persistence**.  The cluster wire frames
-  remote messages as the tagged JSON tree and does not consult the
-  `SerializationExtension` — see the
-  [serialization overview](/serialization/overview/).
+  These serializers reach the cluster wire through a **class
+  binding**: `register` one and `bind` a class to its id, and every
+  cross-node `tell` of that class crosses as its bytes — see
+  [binding by class](#what-a-binding-does-on-the-cluster-wire).
+  Unbound messages are framed as the tagged JSON tree.
 </Aside>
 
 ## Hand-rolled Protobuf, when you need more control
@@ -332,10 +364,12 @@ ext.register(s); ext.bind(Class, s.id)  → route only that class through s
 ext.setDefault(s)                        → the default the extension uses for unbound values
 ```
 
-Both only affect `ext.encode(value)` — nothing in the framework
-calls it yet, so neither reaches the wire or a store; see the
-cluster-wire note above and
-[#450](https://github.com/pathosDev/actor-ts/issues/450).
+Both affect `ext.encode(value)`.  Only a **binding** reaches the
+cluster wire — a bound class crosses through its serializer, while
+`setDefault` leaves unbound messages on the tagged JSON tree.
+Neither reaches a store, which takes its own `withSerializer(...)`
+(see [above](#using-a-custom-serializer-for-persistence) and
+[#450](https://github.com/pathosDev/actor-ts/issues/450)).
 
 Per-class is **safer** — keeps the default fallback for things
 you didn't think to bind.  System-wide is **uniform** — every
@@ -406,9 +440,10 @@ unregistered id throws.
   `SerializationError` rather than guessing when the reader has no
   serializer, or one with a different id.  Configure every process
   that replays a stream before the first writer starts producing
-  those rows.  Note where the hazard is *not*: a class binding never
-  reaches the cluster wire, so a pod that lacks one cannot fail to
-  decode a peer's message
+  those rows.  A class binding carries the same hazard on the
+  cluster wire: a pod that has not registered the serializer drops a
+  peer's message of that class with a WARN naming the id, so register
+  it on every node before any of them sends the class
   ([#450](https://github.com/pathosDev/actor-ts/issues/450)).
 </Aside>
 

@@ -110,6 +110,13 @@ function isAnnouncedWireVersion(value: unknown): boolean {
   return value === undefined || (typeof value === 'number' && Number.isSafeInteger(value) && value >= 1);
 }
 
+/**
+ * How long an envelope's `manifest` may be (#450).  A manifest names a type —
+ * a class name, a schema id — and is logged when its serializer refuses it, so
+ * it gets the same kind of bound as a refusal's reason.
+ */
+const MAX_ENVELOPE_MANIFEST_LENGTH = 512;
+
 /** How long a refusal's `reason` may be — a bound on what a peer can make this node log. */
 const MAX_HELLO_REFUSAL_REASON_LENGTH = 512;
 
@@ -179,9 +186,22 @@ export function wireFrameProblem(frame: { kind: string }): string | null {
     }
 
     case 'envelope': {
-      const { to, from } = frame as { to?: unknown; from?: unknown };
+      const { to, from, body, serializerId, manifest } = frame as {
+        to?: unknown; from?: unknown; body?: unknown; serializerId?: unknown; manifest?: unknown;
+      };
       if (typeof to !== 'string' || to.length === 0) return '`to` is not a non-empty path string';
-      return from === null || typeof from === 'string' ? null : '`from` is neither a path string nor null';
+      if (from !== null && typeof from !== 'string') return '`from` is neither a path string nor null';
+      if (serializerId === undefined) {
+        return manifest === undefined ? null : '`manifest` is set without a `serializerId`';
+      }
+      if (typeof serializerId !== 'number' || !Number.isSafeInteger(serializerId) || serializerId < 0) {
+        return '`serializerId` is not a non-negative integer';
+      }
+      if (manifest !== undefined
+        && (typeof manifest !== 'string' || manifest.length > MAX_ENVELOPE_MANIFEST_LENGTH)) {
+        return '`manifest` is not a bounded string';
+      }
+      return body instanceof Uint8Array ? null : '`body` beside a `serializerId` is not bytes';
     }
 
     case 'leave':

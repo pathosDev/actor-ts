@@ -1,6 +1,6 @@
 ---
 title: Serialization overview
-description: How actor-ts converts in-memory values to bytes for cluster wire + persistence. JSON by default; CBOR for compact binary; custom serializers for protocols (Protobuf, Avro). The wire and the stores both write one tagged JSON tree — a `SerializationExtension` class binding reaches only `ext.encode`.
+description: How actor-ts converts in-memory values to bytes for cluster wire + persistence. JSON by default; CBOR for compact binary; custom serializers for protocols (Protobuf, Avro). The wire and the stores both write one tagged JSON tree by default — a `SerializationExtension` class binding also decides how that class crosses the cluster wire, while the stores take an explicit `withSerializer`.
 ---
 
 Two scenarios require turning JS values into bytes:
@@ -35,8 +35,9 @@ Plus an extension point: implement `Serializer<T>` for
 For a cross-node `tell`, the cluster wraps the message in an
 envelope and sends it as a length-prefixed **tagged JSON tree**
 frame — the same tree format `JsonSerializer` and the persistence
-stores write.  The pluggable `Serializer` is still not consulted
-on the wire:
+stores write.  The one exception is a body whose class has an
+explicit `SerializationExtension` binding: that body is written by
+the bound serializer instead (see [below](#bound-classes-on-the-wire)):
 
 ```
 Sender side:
@@ -57,10 +58,36 @@ So the `body` may hold anything in
 [what can be serialized](#what-can-be-serialized) below — `Date`,
 `Map`, `Set`, `bigint`, `Uint8Array` and the rest survive a
 cross-node `tell` exactly as they survive a journal round-trip
-(#450).  Class **identity** is still lost, and nothing on the wire
-names the type: the envelope carries no constructor name and no
-`serializerId` / `manifest` framing, so a message the receiver has
-to tell apart says what it is in its `kind`.
+(#450).  For an unbound body, class **identity** is still lost and
+nothing on the wire names the type: the envelope carries no
+constructor name, so a message the receiver has to tell apart says
+what it is in its `kind`.
+
+### Bound classes on the wire
+
+When the body is an instance of a class bound with `ext.bind` — the
+class itself or a bound ancestor on its prototype chain — the sender
+writes it with that serializer's `toBinary`, and the envelope
+carries the serializer's `serializerId` and `manifest` beside the
+bytes.  The receiver reads them back through the serializer **it**
+has registered under the same id, so the message arrives as whatever
+`fromBinary` returns — an instance of its class, not a plain object.
+`setDefault(...)` does not change the wire: only an explicit `bind`
+does.
+
+- **Every node registers the same serializer under the same id**
+  (and normally binds the same class).  A receiver with no
+  serializer under that id, or whose `fromBinary` throws, drops the
+  message with a WARN naming the id; the connection stays up and
+  later messages still arrive.
+- **A sender whose serializer throws** drops the message and logs an
+  ERROR on its own side.  `tell` is fire-and-forget, so nothing is
+  thrown into the sending actor.
+- **ActorRefs inside a bound body are not rewritten** to wire
+  markers: the bound serializer owns the whole body.
+
+This needs cluster wire **version 4**, which a v0.19 node does not
+speak — see the upgrade note further down.
 
 ## The Serializer interface
 
@@ -79,7 +106,8 @@ Small surface — encode, decode, identify.  The framework's
 `SerializationExtension` is a **registry** that maps classes to
 serializers (via `bind`); when you encode a value through the
 extension (`ext.encode`), it looks up the serializer bound to the
-value's class.
+value's class.  The cluster wire makes the same lookup for every
+cross-node message body.
 
 ## Default behavior
 
@@ -132,7 +160,8 @@ ext.bind(MyEvent, serializer.id);  // route MyEvent through it
 
 `bind` takes a **numeric serializer id**, so the serializer must
 be `register`ed first.  Now the extension resolves every `MyEvent`
-value to Protobuf; other types fall back to JSON.
+value to Protobuf — on `ext.encode` and on the cluster wire alike;
+other types fall back to JSON.
 
 For any other format — MessagePack, FlatBuffers, something
 bespoke — implement `Serializer<T>` yourself.  Ids **1–99 are
@@ -165,7 +194,8 @@ instead of tagged JSON text.  It differs in one place: `undefined`
 is carried natively rather than rejected, which makes it the more
 permissive of the two.
 
-The **cluster wire carries the same list**: cross-node messages go
+The **cluster wire carries the same list**: cross-node messages
+with no class binding go
 through the same tagged tree (not through `JsonSerializer` itself —
 the wire frames the whole envelope, not just the body), so a `Date`
 arrives as a `Date` and a `Map` as a `Map` (#450).  What the tree
@@ -209,25 +239,26 @@ every allow-list.
 ## Where serialization fires
 
 ```
-1. cluster wire — every cross-node tell (tagged JSON tree).
+1. cluster wire — every cross-node tell (tagged JSON tree, or the bound serializer).
 2. PersistentActor.persist(event) — events to the journal.
 3. DurableStateActor.persist(state) — state to the store.
 4. Snapshot writes — snapshots to the snapshot store.
 5. DistributedData — replicated state across the cluster.
 ```
 
-**All five write the tagged JSON tree format** — the same tree
-`JsonSerializer` uses — so `Date` / `Map` / `Set` / `bigint` /
-`Uint8Array` round-trip through every journal, snapshot store,
-durable-state store *and* the cluster wire without configuration.
-Persistence stores additionally accept an explicit
+**All five write the tagged JSON tree format** by default — the
+same tree `JsonSerializer` uses — so `Date` / `Map` / `Set` /
+`bigint` / `Uint8Array` round-trip through every journal, snapshot
+store, durable-state store *and* the cluster wire without
+configuration.  Persistence stores additionally accept an explicit
 `withSerializer(...)` option that routes a custom `Serializer` into
 their rows (see
 [custom serializers](/serialization/custom/#using-a-custom-serializer-for-persistence));
-the wire has no equivalent yet, and the `SerializationExtension`
-**registry bindings are still not consulted** anywhere — that
-wiring is tracked in
-[#450](https://github.com/pathosDev/actor-ts/issues/450).
+they do not consult the `SerializationExtension` bindings.  The
+cluster wire does: a body whose class is bound crosses through its
+serializer
+([#450](https://github.com/pathosDev/actor-ts/issues/450)).
+Bindings are made in code; there is no HOCON binding table.
 
 In-process tells **don't** serialize — the receiver gets the exact
 in-memory reference.  Serialization happens only at **process /
@@ -256,6 +287,15 @@ import { Aside } from '@astrojs/starlight/components';
   the two refuse each other at the handshake, by version, instead of
   losing those frames one at a time (#1303).  Upgrade every node in
   one window.
+</Aside>
+
+<Aside type="caution" title="Upgrading from v0.19 is stop-and-start">
+  A version-3 node does not know the `serializerId` / `manifest`
+  envelope fields and would hand a bound body's bytes to the actor as
+  the message.  So the next release moves the cluster wire to version
+  4, and a v0.19 node and a node of the next release refuse each other
+  at the handshake with a `hello-refused` naming `v3..v3` and `v4..v4`
+  (#450).  Upgrade every node in one window.
 </Aside>
 
 <Aside type="caution" title="Upgrading a running cluster">

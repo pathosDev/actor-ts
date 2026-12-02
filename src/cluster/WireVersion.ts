@@ -15,24 +15,29 @@ import type { NodeAddressData } from './NodeAddress.js';
  * every frame carrying one.  The frames themselves did not change shape, which
  * is exactly why the version had to: without it the two would form a cluster
  * and lose those messages one at a time, with nothing at the handshake to say
- * why.  Version 3 keeps version 2's incarnation requirement.
+ * why.  Version 3 keeps version 2's incarnation requirement.  Version 4 is the
+ * one whose envelope may carry a `serializerId` and `manifest` beside a body of
+ * bytes, written by a `SerializationExtension` class binding (#450): a
+ * version-3 node would deliver those bytes to the actor as the message.
  *
  * A protocol declaration, so it stays beside the negotiation that reads it
  * rather than in a `Constants.ts`.
  */
-export const CLUSTER_WIRE_VERSION = 3;
+export const CLUSTER_WIRE_VERSION = 4;
 
 /**
  * The oldest cluster wire version this build talks to.  Equal to
- * {@link CLUSTER_WIRE_VERSION}: both moves so far are hard cuts.  Version 2,
+ * {@link CLUSTER_WIRE_VERSION}: every move so far is a hard cut.  Version 2,
  * because a version-2 node relaying records it learned from a version-1 peer
  * would carry addresses with no incarnation into frames every other version-2
  * node refuses whole; version 3, because a version-2 peer's frames carrying the
- * four tags outside the default allow-list would be refused one by one (#1303).
+ * four tags outside the default allow-list would be refused one by one (#1303);
+ * version 4, because a version-3 peer hands a bound body's bytes to the actor
+ * as if they were the message (#450).
  * Nodes on either side of a cut refuse each other at the handshake, with a line
  * on both sides that says so, instead of half-working.
  */
-export const MIN_CLUSTER_WIRE_VERSION = 3;
+export const MIN_CLUSTER_WIRE_VERSION = 4;
 
 /** What a peer announced about its wire version — absent fields are a version-1 peer. */
 export type AnnouncedWireVersion = {

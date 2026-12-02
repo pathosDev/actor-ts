@@ -39,6 +39,7 @@ import { ConfigKeys } from '../config/ConfigKeys.js';
 import { OptionsError } from '../util/OptionsValidator.js';
 import { readReadConstraintsOptionsFromConfig } from '../serialization/ReadConstraintsOptions.js';
 import { readWireDecodeOptionsFromConfig } from '../serialization/WireDecodeOptions.js';
+import { type SerializationExtension, SerializationExtensionId } from '../serialization/SerializationExtension.js';
 import {
   ADVERTISED_HOST_ENV_VARS,
   ClusterOptionsValidator,
@@ -308,6 +309,8 @@ export class Cluster {
   readonly system: ActorSystem;
   readonly transport: Transport;
   private readonly log: Logger;
+  /** The system's serialization registry, looked up on the first envelope (#450). */
+  private serializationRegistry: SerializationExtension | undefined;
 
   /**
    * @internal Which peer-supplied paths this node resolves by name (#877).
@@ -1842,9 +1845,62 @@ export class Cluster {
    */
   _sendEnvelope(to: NodeAddress, env: EnvelopeMessage): boolean {
     if (!this.mayAddress(to, env.kind)) return false;
+    // A body whose class has a `SerializationExtension` binding crosses as the
+    // bytes that serializer writes, named by its id (#450).  Asked of the body
+    // as the caller sent it, before `encodeRefs` copies it into a plain object
+    // that no longer has the class a binding is keyed on.
+    const bound = this.serialization().boundSerializerFor(env.body);
+    if (bound !== undefined) {
+      let bytes: Uint8Array;
+      let manifest: string;
+      try {
+        manifest = bound.manifest(env.body);
+        bytes = bound.toBinary(env.body);
+      } catch (e) {
+        // `tell` is fire-and-forget, so the refusal is logged rather than thrown
+        // into the sending actor — the same answer the transport gives a body
+        // its own codec refuses.
+        this.log.error(`dropping an envelope to ${env.to}: serializer '${bound.name}' (id ${bound.id}) refused its body`, e);
+        return false;
+      }
+      this.transport.send(to, { ...env, body: bytes, serializerId: bound.id, manifest });
+      return true;
+    }
     const encoded: EnvelopeMessage = { ...env, body: encodeRefs(env.body, this) };
     this.transport.send(to, encoded);
     return true;
+  }
+
+  private serialization(): SerializationExtension {
+    this.serializationRegistry ??= this.system.extension(SerializationExtensionId);
+    return this.serializationRegistry;
+  }
+
+  /**
+   * The body of an envelope as the sender's binding wrote it, read back through
+   * the serializer registered here under the same id (#450) — or `undefined`
+   * when there is none, or it refused the bytes, which is logged: the frame was
+   * well-formed, so the connection stays and only this message is lost.
+   */
+  private deserializedBody(from: NodeAddress, message: EnvelopeMessage & { serializerId: number }): { value: unknown } | undefined {
+    const serializer = this.serialization().findById(message.serializerId);
+    if (serializer === undefined) {
+      this.log.warn(
+        `dropping an envelope from ${from} to ${message.to}: it names serializer id ${message.serializerId}, `
+        + 'which is not registered on this node',
+      );
+      return undefined;
+    }
+    try {
+      return { value: serializer.fromBinary(message.body as Uint8Array, message.manifest ?? '') };
+    } catch (e) {
+      this.log.warn(
+        `dropping an envelope from ${from} to ${message.to}: serializer '${serializer.name}' (id ${serializer.id}) `
+        + 'could not read its body',
+        e,
+      );
+      return undefined;
+    }
   }
 
   /** Register a handler for a specific wire-message discriminator. */
@@ -4026,7 +4082,16 @@ export class Cluster {
     // Rehydrate any ActorRef markers embedded in the user payload before
     // handing it off — downstream handlers (sharding, pubsub, …) just
     // forward `env.body` and shouldn't each duplicate the decode step.
-    const decoded: EnvelopeMessage = { ...message, body: decodeRefs(message.body, this, from) };
+    let decoded: EnvelopeMessage;
+    if (message.serializerId === undefined) {
+      decoded = { ...message, body: decodeRefs(message.body, this, from) };
+    } else {
+      const body = this.deserializedBody(from, message as EnvelopeMessage & { serializerId: number });
+      if (body === undefined) return;
+      decoded = { kind: 'envelope', to: message.to, from: message.from, body: body.value };
+      if (message.context !== undefined) decoded.context = message.context;
+      if (message.trace !== undefined) decoded.trace = message.trace;
+    }
 
     // 1. Explicit per-path handler (pub-sub mediator, singleton manager,
     //    sharding coordinator, …).

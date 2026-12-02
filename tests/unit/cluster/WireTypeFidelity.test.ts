@@ -405,46 +405,6 @@ describe('a legacy body shaped like a reserved tag', () => {
   });
 });
 
-/**
- * What the documentation now asserts about the registry, made falsifiable.
- *
- * The wire half of #450 is fixed and the *titular* half is not: a
- * `SerializationExtension` class binding still reaches `ext.encode` and nothing
- * else.  That was mis-documented in both directions at once — the frontmatter of
- * `serialization/overview.mdx` and `serialization/custom.mdx` claimed the
- * extension chose the wire format, `http/marshalling.mdx` called it "the right
- * hook" for it, and `serialization/cbor.mdx` described rolling CBOR out
- * cluster-wide — so the corrected prose needs something behind it.  Prose is not
- * gated by anything; this is.
- *
- * Like the legacy-frame cases above, it pins today's behaviour on purpose.  When
- * bindings do reach the wire, this test goes red, and that is the reminder to
- * move those pages with the code.
- */
-describe('a SerializationExtension binding does not reach the wire', () => {
-  test('a class bound to CBOR still crosses as the tagged JSON tree', async () => {
-    class Order {
-      constructor(readonly id: string, readonly placedAt: Date) {}
-    }
-    const cbor = new CborSerializer();
-    const registry = new SerializationExtension();
-    registry.bind(Order, cbor.id);
-    // The binding is live in the registry it was made in — so what follows is
-    // about reach, not about a binding that failed to register.
-    expect(registry.findFor(new Order('order-1', new Date(0))).id).toBe(cbor.id);
-
-    await withLink((link) => {
-      const placedAt = new Date('2026-08-16T09:00:00.000Z');
-      const arrived = sendBody(link, new Order('order-1', placedAt));
-      // Not CBOR bytes — the frame is the same tagged tree every other case
-      // here goes through, so the `Date` survives and the class does not.
-      expect(arrived).not.toBeInstanceOf(Uint8Array);
-      expect(arrived).not.toBeInstanceOf(Order);
-      expect(arrived).toEqual({ id: 'order-1', placedAt });
-    });
-  });
-});
-
 describe('an unserialisable payload does not escape into the sender', () => {
   test('exploit: a body the codec refuses is dropped and logged, not thrown at tell()', async () => {
     await withLink((link) => {

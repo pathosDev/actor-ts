@@ -148,6 +148,20 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **BREAKING — a `SerializationExtension` class binding now decides what a
+  cross-node `tell` puts on the wire, and the cluster wire moves to version 4**
+  (#450). A binding used to reach `ext.encode` and nothing else: every envelope
+  body crossed as the tagged JSON tree, so a class bound to Protobuf, Avro or a
+  custom serializer arrived as a plain object. A body whose class (or an
+  ancestor) is bound now travels as the bytes that serializer writes, with its
+  id and manifest on the envelope, and the receiver reads it back through the
+  serializer it registered under the same id, so it arrives as an instance.
+  Unbound bodies are unchanged. A receiver without that serializer drops the
+  message with a WARN naming the id and keeps the connection. The frame shape
+  changed, so this is a hard cut like the two before it: a v0.19 node and a
+  node of this release refuse each other at the handshake (`v3..v3` against
+  `v4..v4`). **Migration:** upgrade every node in one step, and register every
+  serializer you bind on every node, under the same id.
 - **`actor_message_handler_seconds` has a `class` label and microsecond
   buckets** (#998, #999). The histogram used the default buckets, which start
   at 5 ms, so every handler observation landed in the first one and the p99

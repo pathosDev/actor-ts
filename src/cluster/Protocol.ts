@@ -371,8 +371,21 @@ export type EnvelopeMessage = {
   to: string;
   /** Full actor path string of the sender, or null. */
   from: string | null;
-  /** User payload — carried as a tagged JSON tree, see {@link encodeFrame}. */
+  /**
+   * User payload — carried as a tagged JSON tree, see {@link encodeFrame}, or,
+   * when `serializerId` is set, as the bytes that serializer wrote.
+   */
   body: unknown;
+  /**
+   * The id of the serializer a `SerializationExtension` class binding chose for
+   * the body on the sending node (#450, cluster wire v4).  Absent for every body
+   * no binding covers, which is most of them: those cross as the tagged tree.
+   * When set, `body` is a `Uint8Array` and the receiver hands it to the
+   * serializer it has registered under the same id.
+   */
+  serializerId?: number;
+  /** The serializer's manifest for the body — present only beside `serializerId`. */
+  manifest?: string;
   /**
    * Optional MDC snapshot captured at tell-time on the originating
    * node.  Re-installed by `Cluster.handleEnvelope` so the receiving

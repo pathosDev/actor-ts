@@ -474,7 +474,9 @@ remote.tell({ kind: 'whatever' });
 Der Cluster-Transport rahmt die Nachricht als **getaggten
 JSON-Tree** — dasselbe Format, das die Persistenz-Stores schreiben,
 sodass ein `Date`, eine `Map`, ein `Set`, ein `bigint` oder ein
-`Uint8Array` im Body als es selbst ankommt (#450) —, nimmt den
+`Uint8Array` im Body als es selbst ankommt (#450), oder, bei einer in
+der `SerializationExtension` gebundenen Klasse, als Bytes dieses
+Serializers —, nimmt den
 Routing-Pfad mit, und der Transport des Empfängers stellt sie zu.
 `replyTo`-Refs serialisieren sauber — der empfangende Node hängt
 einen remote-routbaren Handle an, sodass Antworten über denselben
