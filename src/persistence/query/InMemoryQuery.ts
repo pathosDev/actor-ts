@@ -1,4 +1,5 @@
 import { DEFAULT_LIVE_QUERY_POLL_INTERVAL_MS, DEFAULT_TAG_LOOKBACK_WINDOW_MS } from '../Constants.js';
+import { MAX_TIMER_DELAY_MS } from '../../util/Constants.js';
 import { persistenceIdPage } from '../Journal.js';
 import type { Journal } from '../Journal.js';
 import type { JournalEventBus } from '../JournalEventBus.js';
@@ -486,7 +487,10 @@ function pollStreamOfPersistenceIds(
 
       function wait(ms: number): Promise<void> {
         return new Promise<void>((resolve) => {
-          const timer = setTimeout(() => { pendingTimer = null; resolve(); }, ms);
+          // Clamped: a poll interval past the host-timer ceiling would fire after
+          // 1 ms and turn the poll into a busy loop (#1764).  Polling at the
+          // ceiling instead is harmless.
+          const timer = setTimeout(() => { pendingTimer = null; resolve(); }, Math.min(ms, MAX_TIMER_DELAY_MS));
           pendingTimer = { resolve, timer };
         });
       }
@@ -565,7 +569,10 @@ function liveStream<T>(
 
       function wait(ms: number): Promise<void> {
         return new Promise<void>((resolve) => {
-          const timer = setTimeout(() => { pendingTimer = null; resolve(); }, ms);
+          // Clamped: a poll interval past the host-timer ceiling would fire after
+          // 1 ms and turn the poll into a busy loop (#1764).  Polling at the
+          // ceiling instead is harmless.
+          const timer = setTimeout(() => { pendingTimer = null; resolve(); }, Math.min(ms, MAX_TIMER_DELAY_MS));
           pendingTimer = { resolve, timer };
         });
       }
