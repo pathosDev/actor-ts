@@ -1,7 +1,7 @@
 import type { SqliteJournal } from '../journals/SqliteJournal.js';
 import type { PersistentEvent } from '../JournalTypes.js';
 import { JournalError } from '../JournalTypes.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload } from '../storage/PayloadCodec.js';
 import { InMemoryQuery } from './InMemoryQuery.js';
 import {
@@ -178,7 +178,7 @@ function refineAndSort<E>(
   rows: ReadonlyArray<TagRow>,
   spec: TagFilterSpec,
   fromOffset: Offset,
-  serializer?: Serializer,
+  serializer?: SerializerSource,
 ): TaggedEvent<E>[] {
   return refineTaggedRows<TagRow, E>(rows, fromOffset, (row) => {
     // SQLite stores the tag list as a CSV column alongside the event.

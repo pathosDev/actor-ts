@@ -2,7 +2,7 @@ import type { Config } from '../../config/Config.js';
 import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
 import { OptionsError, OptionsValidator } from '../../util/OptionsValidator.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import type {
   CompressionAlgo,
   CompressionConfig,
@@ -69,7 +69,7 @@ export type ObjectStoragePluginOptionsType = {
    */
   readonly rejectRevisionRollback?: boolean;
   /** Payload serializer applied to both stores this plugin registers. */
-  readonly serializer?: Serializer;
+  readonly serializer?: SerializerSource;
   /**
    * Cap on the decompressed size of a stored body in bytes — the
    * decompression-bomb guard on read (security audit #3), applied to both the
@@ -150,7 +150,7 @@ export class ObjectStoragePluginOptionsBuilder extends OptionsBuilder<ObjectStor
   }
 
   /** Payload serializer applied to both stores this plugin registers. */
-  withSerializer(serializer: Serializer): this {
+  withSerializer(serializer: SerializerSource): this {
     return this.set('serializer', serializer);
   }
 

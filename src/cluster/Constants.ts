@@ -692,6 +692,26 @@ export const MAX_REPORTED_UNCLAIMED_WIRE_KINDS = 8;
 export const MAX_REPORTED_CONFIGURATION_MISMATCHES = 32;
 
 /**
+ * The configuration fact carrying `SerializationExtension.bindingsDigest()` —
+ * which serializers a node has and which classes it binds to them (#450).
+ * Compared for equality like any other fact.  Named like a configuration path
+ * by the facts' convention, though no HOCON key holds it: what it states is
+ * what the code registered.
+ */
+export const SERIALIZATION_BINDINGS_DIGEST_FACT = 'actor-ts.serialization.bindings-digest';
+
+/**
+ * The configuration fact carrying the ids of every serializer a node can
+ * decode, sorted and comma-separated (#450).  Compared by **containment**,
+ * not equality: a peer agrees when it can decode every id this node encodes
+ * a bound body with, so node types that deliberately register different
+ * serializers can still agree.  A fact value is capped at 128 characters,
+ * which is about thirty ids; a longer list is not published, and then not
+ * checked.
+ */
+export const SERIALIZATION_DECODABLE_IDS_FACT = 'actor-ts.serialization.decodable-ids';
+
+/**
  * How many characters of a peer-supplied frame `kind` reach a log line, and
  * therefore how much of one this node remembers (#1178).
  *

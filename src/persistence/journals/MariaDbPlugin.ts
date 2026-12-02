@@ -65,7 +65,7 @@ export function registerMariaDbPlugins(
   ext.registerJournal(
     MARIADB_JOURNAL_PLUGIN_ID,
     (system: ActorSystem) => new MariaDbJournal(mergeOptions<MariaDbJournalOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMariaDbJournalOptionsFromConfig(system.config, MARIADB_JOURNAL_PLUGIN_ID),
       journal,
     )),
@@ -73,14 +73,14 @@ export function registerMariaDbPlugins(
   ext.registerSnapshotStore(
     MARIADB_SNAPSHOT_PLUGIN_ID,
     (system: ActorSystem) => new MariaDbSnapshotStore(mergeOptions<MariaDbSnapshotStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMariaDbSnapshotStoreOptionsFromConfig(system.config, MARIADB_SNAPSHOT_PLUGIN_ID),
       snapshotStore,
     )),
   );
   const durableStateStoreLazy = Lazy.of(() => new MariaDbDurableStateStore(
     mergeOptions<MariaDbDurableStateStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMariaDbDurableStateStoreOptionsFromConfig(ext.config, MARIADB_DURABLE_STATE_PLUGIN_ID),
       durableState,
     ),

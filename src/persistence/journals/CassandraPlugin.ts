@@ -59,7 +59,7 @@ export function registerCassandraPlugins(
   ext.registerJournal(
     CASSANDRA_JOURNAL_PLUGIN_ID,
     (system: ActorSystem) => new CassandraJournal(mergeOptions<CassandraJournalOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readCassandraJournalOptionsFromConfig(system.config, CASSANDRA_JOURNAL_PLUGIN_ID),
       journal,
     )),
@@ -67,7 +67,7 @@ export function registerCassandraPlugins(
   ext.registerSnapshotStore(
     CASSANDRA_SNAPSHOT_PLUGIN_ID,
     (system: ActorSystem) => new CassandraSnapshotStore(mergeOptions<CassandraSnapshotStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readCassandraSnapshotStoreOptionsFromConfig(system.config, CASSANDRA_SNAPSHOT_PLUGIN_ID),
       snapshotStore,
     )),

@@ -20,6 +20,8 @@ import {
   MAX_WALL_CLOCK_SKEW_MS,
   OUTBOUND_REFUSAL_REPORT_INTERVAL_MS,
   SEED_REDIAL_AFTER_UP_FACTOR,
+  SERIALIZATION_BINDINGS_DIGEST_FACT,
+  SERIALIZATION_DECODABLE_IDS_FACT,
 } from './Constants.js';
 import { countUnhandled } from '../internal/Unhandled.js';
 import { none, some, type Option } from '../util/Option.js';
@@ -311,8 +313,13 @@ export class Cluster {
   readonly system: ActorSystem;
   readonly transport: Transport;
   private readonly log: Logger;
-  /** The system's serialization registry, looked up on the first envelope (#450). */
+  /**
+   * The system's serialization registry, looked up on the first envelope —
+   * or at construction, when a serialization fact is checked (#450).
+   */
   private serializationRegistry: SerializationExtension | undefined;
+  /** One report per (serializer id, peer) refused under enforcement, bounded like the mismatch latch. */
+  private readonly undecodableRefusalsReported = new Set<string>();
 
   /**
    * @internal Which peer-supplied paths this node resolves by name (#877).
@@ -872,6 +879,32 @@ export class Cluster {
       ConfigKeys.cluster.tombstone.timeToLive,
       String(this.tombstoneTtlMs),
     );
+    // The serialization facts (#450) are restated on every registry change:
+    // an application registers its serializers and classes whenever it
+    // likes, usually after the cluster has started.  Only when one of them is
+    // checked — the registry is then built here rather than on first send.
+    if (this.configurationCheckedPaths.has(SERIALIZATION_BINDINGS_DIGEST_FACT)
+      || this.configurationCheckedPaths.has(SERIALIZATION_DECODABLE_IDS_FACT)) {
+      this.publishSerializationFacts();
+      this.serialization().onBindingsChanged(() => this.publishSerializationFacts());
+    }
+  }
+
+  /**
+   * Publish the two serialization facts from the registry as it stands, and
+   * compare them against every peer already known (#450).
+   *
+   * The comparison runs when a peer's record arrives with something to adopt,
+   * and a peer whose own facts never change sends nothing new — so without
+   * the pass here, a binding this node adds after the cluster formed would
+   * only ever be judged on the peers' side, and the containment check, which
+   * only this side can make, would never run.
+   */
+  private publishSerializationFacts(): void {
+    const registry = this.serialization();
+    this.publishConfigurationFact(SERIALIZATION_BINDINGS_DIGEST_FACT, registry.bindingsDigest());
+    this.publishConfigurationFact(SERIALIZATION_DECODABLE_IDS_FACT, registry.registeredIds().join(','));
+    for (const member of this.members.values()) this.checkConfigurationAgreement(member);
   }
 
   /**
@@ -1591,7 +1624,7 @@ export class Cluster {
     for (const [name, ours] of this.selfConfigurationFacts) {
       if (!Object.hasOwn(claims, name)) continue;
       const theirs = claims[name];
-      if (theirs === undefined || theirs === ours) continue;
+      if (theirs === undefined || this.factAgrees(name, ours, theirs)) continue;
       const latch = `${name}@${member.address}`;
       if (this.configurationMismatchReported.has(latch)) continue;
       if (this.configurationMismatchReported.size >= MAX_REPORTED_CONFIGURATION_MISMATCHES) continue;
@@ -1624,12 +1657,23 @@ export class Cluster {
         + 'values agree.'
       : `Nothing has changed as a result: set ${keys.enforce} = on to bar a diverging peer `
         + "from this node's placement candidates.";
-    const message = `configuration: ${fact} differs between this node (${ours}) and `
-      + `${member.address} (${theirs}) — ${keys.checkedPaths} asks for the two to agree (#844). `
-      + 'What is compared is the EFFECTIVE value, so check the code that builds the options as '
-      + `well as the config file. ${consequence}`;
+    const message = fact === SERIALIZATION_DECODABLE_IDS_FACT
+      ? `configuration: ${member.address} cannot decode serializer id(s) `
+        + `${this.serializerIdsMissingAt(theirs).join(', ')}, which this node encodes bound message classes with — `
+        + `it decodes ${theirs}, so a message of such a class sent to it is dropped on arrival (#450). `
+        + 'Register the same serializers on every node that receives those classes. '
+        + `${consequence}`
+      : `configuration: ${fact} differs between this node (${ours}) and `
+        + `${member.address} (${theirs}) — ${keys.checkedPaths} asks for the two to agree (#844). `
+        + 'What is compared is the EFFECTIVE value, so check the code that builds the options as '
+        + `well as the config file. ${consequence}`;
     if (enforcing) this.log.error(message); else this.log.warn(message);
-    this.emit(new MemberConfigurationMismatch(member, fact, ours, theirs, enforcing));
+    // For the decodable ids, what was compared on this side is the ids this
+    // node encodes with, so that is the value the event carries as ours.
+    const compared = fact === SERIALIZATION_DECODABLE_IDS_FACT
+      ? this.serialization().encodingSerializerIds().join(',')
+      : ours;
+    this.emit(new MemberConfigurationMismatch(member, fact, compared, theirs, enforcing));
   }
 
   /**
@@ -1657,9 +1701,36 @@ export class Cluster {
     for (const [name, ours] of this.selfConfigurationFacts) {
       if (!Object.hasOwn(claims, name)) continue;
       const theirs = claims[name];
-      if (theirs !== undefined && theirs !== ours) return true;
+      if (theirs !== undefined && !this.factAgrees(name, ours, theirs)) return true;
     }
     return false;
+  }
+
+  /**
+   * Whether a peer's value of one fact agrees with this node's — equality,
+   * except for {@link SERIALIZATION_DECODABLE_IDS_FACT}, which agrees when the
+   * peer can decode every serializer id this node encodes a bound body with
+   * (#450).  Containment rather than equality, so node types that register
+   * different serializers on purpose still agree as long as nothing one sends
+   * is lost on the other.  The comparison is from this node's side only: the
+   * peer judges the other direction against its own encoding ids.
+   */
+  private factAgrees(name: string, ours: string, theirs: string): boolean {
+    if (name !== SERIALIZATION_DECODABLE_IDS_FACT) return ours === theirs;
+    return this.serializerIdsMissingAt(theirs).length === 0;
+  }
+
+  /**
+   * The serializer ids this node encodes with that a peer's published
+   * decodable ids lack.  A value that is not a comma-separated list of ids
+   * lacks all of them: the peer claimed something, and it is not a list.
+   */
+  private serializerIdsMissingAt(decodableIds: string): number[] {
+    const encoding = this.serialization().encodingSerializerIds();
+    const listed = decodableIds.split(',');
+    if (!listed.every((entry) => /^\d+$/.test(entry))) return encoding;
+    const decodable = new Set(listed.map(Number));
+    return encoding.filter((id) => !decodable.has(id));
   }
 
   /**
@@ -1853,6 +1924,7 @@ export class Cluster {
     // that no longer has the class a binding is keyed on.
     const bound = this.serialization().boundSerializerFor(env.body);
     if (bound !== undefined) {
+      if (!this.peerMayDecode(to, bound.id)) return false;
       let bytes: Uint8Array;
       let manifest: string;
       try {
@@ -1876,6 +1948,40 @@ export class Cluster {
   private serialization(): SerializationExtension {
     this.serializationRegistry ??= this.system.extension(SerializationExtensionId);
     return this.serializationRegistry;
+  }
+
+  /**
+   * Whether a body bound to `serializerId` may be encoded for `to` (#450).
+   * Always, unless `configuration-compatibility-check.enforce` is on, the
+   * decodable ids are a checked fact, and the peer published a list that
+   * lacks the id — then the body is refused here, at the sender, rather than
+   * crossing the wire to be dropped on arrival.  A local send decision only,
+   * like every other effect of enforcement; a peer that published no list
+   * (an older node, or one not checking the fact) is never refused, for the
+   * reason the agreement check stays silent on absence.
+   *
+   * Logged once per peer and id, at error: an operator has to register the
+   * serializer there, and a line per message would bury that.
+   */
+  private peerMayDecode(to: NodeAddress, serializerId: number): boolean {
+    if (!this.configurationCompatibilityEnforce || !this.configurationCheckedPaths.has(SERIALIZATION_DECODABLE_IDS_FACT)) {
+      return true;
+    }
+    const claims = this.members.get(to.toString())?.configurationFacts;
+    if (claims === undefined || !Object.hasOwn(claims, SERIALIZATION_DECODABLE_IDS_FACT)) return true;
+    const decodable = claims[SERIALIZATION_DECODABLE_IDS_FACT];
+    if (decodable === undefined || decodable.split(',').includes(String(serializerId))) return true;
+    const latch = `${serializerId}@${to}`;
+    if (!this.undecodableRefusalsReported.has(latch)
+      && this.undecodableRefusalsReported.size < MAX_REPORTED_CONFIGURATION_MISMATCHES) {
+      this.undecodableRefusalsReported.add(latch);
+      this.log.error(
+        `refusing to send a message bound to serializer id ${serializerId} to ${to}: that node decodes only `
+        + `${decodable}, and ${ConfigKeys.cluster.configurationCompatibilityCheck.enforce} is on (#450). `
+        + 'Register the serializer on that node; this is logged once per node and id.',
+      );
+    }
+    return false;
   }
 
   /**

@@ -159,7 +159,7 @@ export async function registerObjectStoragePlugins(
   options?: ObjectStoragePluginOptions,
 ): Promise<ObjectStoragePluginHandles> {
   const resolvedOptions = mergeOptions<ObjectStoragePluginOptionsType>(
-    {},
+    ext.storeSerializerDefaults(),
     readObjectStoragePluginOptionsFromConfig(ext.config),
     (options ?? {}) as Partial<ObjectStoragePluginOptionsType>,
   );

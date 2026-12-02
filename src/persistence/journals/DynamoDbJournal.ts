@@ -6,7 +6,7 @@ import {
   type JournalEntry,
   type PersistentEvent,
 } from '../JournalTypes.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertValidPersistenceId } from '../storage/PersistenceIdValidator.js';
 import { assertValidEntryTags } from '../storage/TagValidator.js';
@@ -92,7 +92,7 @@ export class DynamoDbJournal extends DynamoDbStore implements Journal {
   readonly atomicBatchAppend: boolean = true;
   private readonly tableName: string;
 
-  private readonly serializer?: Serializer;
+  private readonly serializer?: SerializerSource;
 
   constructor(options: DynamoDbJournalOptions = {}) {
     const resolvedOptions = (options as DynamoDbJournalOptionsType);

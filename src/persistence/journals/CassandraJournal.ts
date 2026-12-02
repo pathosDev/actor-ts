@@ -21,7 +21,7 @@ import {
   DEFAULT_CASSANDRA_PARTITION_SIZE,
   DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY,
 } from './CassandraJournalOptions.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import { assertSafeIdentifier } from '../storage/SqlIdentifier.js';
 import { DEFAULT_AUTO_CREATE_TABLES, DEFAULT_EVENTS_TABLE, STORAGE_IDENTITY_TABLE } from '../Constants.js';
@@ -140,7 +140,7 @@ export class CassandraJournal implements Journal {
   }
 
   /** The configured payload serializer — read by `CassandraQuery` so tag reads decode like the journal. */
-  get serializer(): Serializer | undefined { return this.options.serializer; }
+  get serializer(): SerializerSource | undefined { return this.options.serializer; }
 
   /**
    * Explicitly connect + ensure schema.  Called lazily on first use.

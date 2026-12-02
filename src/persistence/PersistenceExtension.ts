@@ -15,6 +15,8 @@ import type { Counter, Histogram, MetricsRegistry } from '../metrics/Metrics.js'
 import { CircuitBreakerTimeoutError, type CircuitBreaker, type CircuitState } from '../pattern/CircuitBreaker.js';
 import { CircuitBreakerExtensionId } from '../pattern/CircuitBreakerExtension.js';
 import { mergeOptions } from '../util/OptionsMerge.js';
+import { SerializationExtensionId } from '../serialization/SerializationExtension.js';
+import type { SerializerSource } from '../serialization/Serializer.js';
 import {
   DEFAULT_ALLOW_FULLY_COMPACTED_RECOVERY,
   DEFAULT_ALLOW_NON_ATOMIC_BATCH_APPEND,
@@ -22,6 +24,7 @@ import {
   DEFAULT_MAX_CONCURRENT_RECOVERIES,
   DEFAULT_PERSISTENCE_AUTO_START,
   DEFAULT_RECOVERY_TIMEOUT_MS,
+  DEFAULT_SERIALIZER_FROM_REGISTRY,
   DEFAULT_SNAPSHOT_BREAKER_ID,
   DEFAULT_SNAPSHOT_IS_OPTIONAL,
   PersistenceBehaviorOptionsValidator,
@@ -521,6 +524,7 @@ export class PersistenceExtension implements Extension {
         journalBreaker: DEFAULT_JOURNAL_BREAKER_ID,
         snapshotBreaker: DEFAULT_SNAPSHOT_BREAKER_ID,
         autoStart: DEFAULT_PERSISTENCE_AUTO_START,
+        serializerFromRegistry: DEFAULT_SERIALIZER_FROM_REGISTRY,
       },
       readPersistenceBehaviorOptionsFromConfig(this.system.config),
       this.explicitBehavior,
@@ -528,6 +532,20 @@ export class PersistenceExtension implements Extension {
     new PersistenceBehaviorOptionsValidator().validate(settings);
     this._behavior = settings;
     return settings;
+  }
+
+  /**
+   * The lowest layer a `register*Plugins` helper merges a store's options
+   * over (#450): `{ serializer: <the system's SerializationExtension> }` while
+   * `actor-ts.persistence.serializer-from-registry` is on, `{}` otherwise.
+   *
+   * Lowest, so a `serializer` given to the helper — shared or per store —
+   * still wins over it, as explicit options win everywhere.  A store built by
+   * hand never passes through here, which is the point of documenting it as
+   * the config-built path only.
+   */
+  storeSerializerDefaults(): { readonly serializer?: SerializerSource } {
+    return this.behavior.serializerFromRegistry ? { serializer: this.system.extension(SerializationExtensionId) } : {};
   }
 
   /**

@@ -193,7 +193,7 @@ import { DEFAULT_BACKOFF_DRAIN_GRACE_MS, DEFAULT_BACKOFF_FORWARD, DEFAULT_BACKOF
 import { DEFAULT_PROJECTION_GROUP_AFTER_ENVELOPES, DEFAULT_PROJECTION_MAX_RETRIES, DEFAULT_PROJECTION_MAX_RETRY_BACKOFF_MS, DEFAULT_PROJECTION_RECOVERY_STRATEGY, DEFAULT_PROJECTION_RETRY_BACKOFF_MS } from '../../../src/persistence/projection/ProjectionOptions.js';
 import { DEFAULT_LIVE_QUERY_POLL_INTERVAL_MS, DEFAULT_TAG_LOOKBACK_WINDOW_MS } from '../../../src/persistence/Constants.js';
 import { DEFAULT_ALLOW_FULLY_COMPACTED_RECOVERY, DEFAULT_ALLOW_NON_ATOMIC_BATCH_APPEND, DEFAULT_JOURNAL_BREAKER_ID, DEFAULT_MAX_CONCURRENT_RECOVERIES, DEFAULT_RECOVERY_TIMEOUT_MS, DEFAULT_SNAPSHOT_BREAKER_ID, DEFAULT_SNAPSHOT_IS_OPTIONAL } from '../../../src/persistence/PersistenceBehaviorOptions.js';
-import { DEFAULT_PERSISTENCE_AUTO_START } from '../../../src/persistence/PersistenceBehaviorOptions.js';
+import { DEFAULT_PERSISTENCE_AUTO_START, DEFAULT_SERIALIZER_FROM_REGISTRY } from '../../../src/persistence/PersistenceBehaviorOptions.js';
 import { DEFAULT_STARTUP_PHASE_TIMEOUT_MS } from '../../../src/CoordinatedStartupOptions.js';
 import { DEFAULT_SINK_CLOSE_TIMEOUT_MS } from '../../../src/logging/MultiSinkLoggerOptions.js';
 import { DEVTOOLS_DEFAULTS } from '../../../src/devtools/DevToolsOptions.js';
@@ -934,6 +934,9 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // set, so the published `on` has a constant to disagree with, and the off
   // state is an explicit `false` at the read site rather than an absent field.
   { key: 'actor-ts.persistence.auto-start', kind: 'bool', constant: DEFAULT_PERSISTENCE_AUTO_START },
+  // Stores built from configuration read through the system's serialization
+  // registry only when asked to (#450).
+  { key: 'actor-ts.persistence.serializer-from-registry', kind: 'bool', constant: DEFAULT_SERIALIZER_FROM_REGISTRY },
   // The three SQLite blocks (#872).  `busy-timeout` is published under each of
   // them and pinned to one constant, because it is one pragma applied to every
   // handle the package opens — three copies of the number would be three ways

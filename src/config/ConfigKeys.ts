@@ -951,6 +951,11 @@ export const ConfigKeys = {
      * deployment that wants that failure at boot wants it for every store.
      */
     autoStart: 'actor-ts.persistence.auto-start',
+    /**
+     * Hand the stores built from configuration the system's serialization
+     * registry as their payload serializer, unless one was given (#450).
+     */
+    serializerFromRegistry: 'actor-ts.persistence.serializer-from-registry',
     journal: {
       plugin: 'actor-ts.persistence.journal.plugin',
       inMemory: 'actor-ts.persistence.journal.in-memory',
@@ -2334,6 +2339,19 @@ export const ConfigKeys = {
     wire: {
       admittedTags: 'actor-ts.serialization.wire.admitted-tags',
     },
+    /**
+     * The serializer `SerializationExtension.encode` falls back to (#450), by
+     * id or name — read by `readSerializationBindingsOptionsFromConfig`.
+     * Comment-only in `reference.conf`: unset, the default stays JSON.
+     */
+    defaultSerializer: 'actor-ts.serialization.default-serializer',
+    /**
+     * Class name → serializer id or name (#450).  An open map: its keys are
+     * the names classes were registered under in code
+     * (`registerClass(name, Class)`), so the leaf is the block root and
+     * nothing below it is declared.  Comment-only in `reference.conf`.
+     */
+    bindings: 'actor-ts.serialization.bindings',
   },
 
   /**

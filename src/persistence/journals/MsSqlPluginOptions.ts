@@ -1,7 +1,7 @@
 import type { Config } from '../../config/Config.js';
 import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import {
   readStoreBoolean,
   readStoreDuration,
@@ -45,7 +45,7 @@ export type RegisterMsSqlPluginsOptionsType = {
   /** CA file applied to every store that does not set its own — see `MsSqlConnection.caFile`. */
   readonly caFile?: string;
   /** Shared payload serializer applied to every store that does not set its own. */
-  readonly serializer?: Serializer;
+  readonly serializer?: SerializerSource;
   /** Journal-specific options (table names, autoCreate). */
   readonly journal?: MsSqlJournalOptions;
   /** Snapshot-store-specific options (table name, keepN). */
@@ -113,7 +113,7 @@ export class RegisterMsSqlPluginsOptionsBuilder extends OptionsBuilder<RegisterM
   }
 
   /** Shared payload serializer applied to every store that does not set its own. */
-  withSerializer(serializer: Serializer): this {
+  withSerializer(serializer: SerializerSource): this {
     return this.set('serializer', serializer);
   }
 

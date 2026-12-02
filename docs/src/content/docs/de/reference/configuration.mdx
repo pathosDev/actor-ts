@@ -487,7 +487,7 @@ man daraus erneut zustellt.
 | `cluster.split-brain-resolver.keep-referee.referee-address` | *(ungesetzt)* | Adresse des Referee-Nodes; die Seite mit ihm gewinnt.  Von `keep-referee` verlangt; nur als Kommentar. |
 | `cluster.split-brain-resolver.keep-referee.down-all-if-below-quorum` | *(ungesetzt)* | Alle downen, wenn die Referee-Seite kleiner als dieser Wert ist.  Optional; nur als Kommentar. |
 | `cluster.configuration-compatibility-check.enforce` | `off` | Was eine Abweichung bewirkt, über das Melden hinaus.  `on` schließt den abweichenden Peer zusätzlich aus den Platzierungskandidaten dieses Nodes aus — siehe unten. |
-| `cluster.configuration-compatibility-check.checked-paths` | `["actor-ts.remote.max-frame-bytes"]` | Einstellungen, deren **effektive** Werte dieser Node an seine Peers veröffentlicht und mit deren Werten vergleicht. |
+| `cluster.configuration-compatibility-check.checked-paths` | `["actor-ts.remote.max-frame-bytes", "actor-ts.serialization.bindings-digest", "actor-ts.serialization.decodable-ids"]` | Einstellungen, deren **effektive** Werte dieser Node an seine Peers veröffentlicht und mit deren Werten vergleicht.  Die beiden Serialisierungs-Fakten kommen aus der `SerializationExtension` des Codes, und `decodable-ids` wird auf Enthaltensein verglichen (#450) — siehe [Serialization](/de/serialization/overview/#bindings-über-nodes-hinweg). |
 
 Diese Keys liegen unter dem, was `Cluster.join(system, options)` übergibt —
 ein explizites `withGossipIntervalMs(…)` gewinnt also weiterhin.  Der
@@ -2170,6 +2170,8 @@ für jedes Fenster, das ein Aufrufer plausibel konfigurieren würde.
 | `serialization.read-constraints.max-document-bytes` | `0` | Obergrenze für ein Dokument vor dem Parsen — geprüft in `JsonSerializer` / `CborSerializer` und auf dem Cluster-Wire gegen das Längen-Präfix des Frames.  `0` = keine eigene Obergrenze. |
 | `serialization.read-constraints.max-string-length` | `20M` | Obergrenze für einen CBOR-Byte-String, Text-String oder Map-Key, geprüft am Längen-Präfix, bevor die Bytes alloziert werden.  `0` hebt sie auf. |
 | `serialization.wire.admitted-tags` | `[date, bytes, typed-array, map, set, bigint, bidirectional-map, bidirectional-multi-map, number]` | Die `JsonTree`-Tags, die ein Cluster-Frame eines Peers verwenden darf.  Ein Frame mit einem anderen Tag wird abgelehnt und geloggt; die Verbindung bleibt bestehen.  `regexp`, `undefined`, `error` und `url` sind standardmäßig ausgeschlossen.  `[]` dekodiert Frames als reines JSON (#1303). |
+| `serialization.default-serializer` | *(nicht gesetzt: JSON)* | Der Serializer, auf den `SerializationExtension.encode` zurückfällt, per ID oder Name.  `setDefault(...)` im Code gewinnt (#450). |
+| `serialization.bindings` | *(nicht gesetzt)* | Klassenname → Serializer-ID oder -Name, z. B. `{ order-placed = cbor }`.  Beide Enden müssen im Code registriert sein — die Klasse mit `registerClass(name, Class)`, der Serializer mit `register` —, der Block lädt also nichts.  Ein `bind(...)` im Code gewinnt; ein Eintrag wartet, bis beide Enden registriert sind.  Einen Klassennamen mit Punkt in Anführungszeichen setzen (#450) — siehe [Serialization](/de/serialization/overview/#bindings-aus-der-konfiguration). |
 
 Diese Grenzen binden, was dieser Knoten **liest**, nie was er schreibt.  Ein
 Peer, der den Handshake abschließt, oder jeder Client, dessen Body einen
@@ -2361,6 +2363,7 @@ Sink, ein System, das ihn setzt, baut also gar keinen OTLP-Sink.
 | `persistence.journal-breaker` | `"persistence-journal"` | **Id** des Circuit Breakers, durch den das Journal gerufen wird; `""` schaltet ihn ab.  Seine Zahlen stehen unter `actor-ts.circuit-breaker.persistence-journal`. |
 | `persistence.snapshot-breaker` | `"persistence-snapshot"` | Wie oben, für den Snapshot Store. |
 | `persistence.auto-start` | `on` | Journal, Snapshot Store und Durable-State-Store, die ausgewählt sind, in der Phase `persistence-start` des Starts öffnen, sodass ein Plug-in, das niemand registriert hat, oder ein Store, der nicht öffnet, den Start scheitern lässt statt der ersten persistierten Nachricht.  `off` öffnet sie bei ihrer ersten Operation.  `withPersistence({ behavior })` gewinnt darüber, und ein `WorkerMesh`-Worker läuft immer mit abgeschaltetem Wert — siehe [Stores beim Start öffnen](/de/persistence/overview/#stores-beim-start-öffnen). |
+| `persistence.serializer-from-registry` | `off` | Den aus diesem Block gebauten Stores die `SerializationExtension` des Systems als Payload-Serializer übergeben: Eine gebundene Klasse wird mit ihrem gebundenen Serializer geschrieben, alles andere bleibt getaggtes JSON.  Ein im Code übergebener Serializer gewinnt weiterhin; ein von Hand gebauter Store sieht den Schalter nie (#450) — siehe [eigene Serializer](/de/serialization/custom/#über-die-serialization-registry). |
 | `persistence.journal.plugin` | `"...in-memory"` | Voll qualifizierter Key zur Konfig des Journals. |
 | `persistence.snapshot-store.plugin` | `"...in-memory"` | Voll qualifizierter Key zur Konfig des Snapshot Stores. |
 | `persistence.durable-state.plugin` | `"...in-memory"` | Voll qualifizierter Key zur Konfig des Durable-State-Stores. |

@@ -40,6 +40,49 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   field it does not take is refused with a `ConfigError` naming it, and
   `bind()` warns when the block is configured and no `JwtAuth()` in the tree
   read it. The tuning leaves ship their built-in defaults in `reference.conf`.
+- **Serialization bindings from HOCON** (#450).
+  `actor-ts.serialization.bindings` maps a class name to a serializer id or
+  name (`order-placed = cbor`, `"billing.Invoice" = 100`), and
+  `actor-ts.serialization.default-serializer` picks the fallback `encode`
+  uses. Both ends stay registered in code — the class with the new
+  `SerializationExtension.registerClass(name, Class)`, the serializer with
+  `register(serializer)` — so the block can re-point a known class at another
+  known serializer and loads nothing: no module path, no constructor. A
+  binding made in code (`bind`) wins over one from here, `setDefault` over
+  `default-serializer`; an entry whose class or serializer is registered later
+  applies when it is, and `unresolvedConfiguredBindings()` names the ones
+  still waiting. Options: `SerializationBindingsOptions` (type, builder,
+  validator), the extension's new second constructor argument.
+- **Persistence stores can serialize through the registry** (#450). A store's
+  `serializer` option (`withSerializer(...)`, and the shared `serializer` of
+  every `register*Plugins` helper) now also takes a serializer registry — the
+  system's `SerializationExtension`. A value whose class is bound there is then
+  written with its bound serializer in the `__serialized__` framing, and read
+  back through whatever the registry holds under the id its row names. Every
+  other value stays tagged JSON. The new
+  `actor-ts.persistence.serializer-from-registry` switch (off by default;
+  `PersistenceBehaviorOptions.withSerializerFromRegistry`) hands the registry
+  to the stores the `PersistenceExtension` builds from configuration, as their
+  lowest layer: a serializer given in code still wins. A store built by hand
+  reads through the registry only when the registry is passed to it.
+  `SerializerRegistry` / `SerializerSource` / `isSerializerRegistry` are
+  exported from `actor-ts/serialization`.
+- **Nodes compare their serialization bindings** (#450). Every node
+  publishes two configuration facts: `actor-ts.serialization.bindings-digest`,
+  a SHA-256 over its registered serializers and the classes bound to them
+  (`SerializationExtension.bindingsDigest()`), and
+  `actor-ts.serialization.decodable-ids`, the ids it can decode. Both are now
+  in the default `cluster.configuration-compatibility-check.checked-paths`.
+  The digest is compared for equality. The ids are compared by containment:
+  a peer agrees when it decodes every id this node encodes a bound class with
+  (`encodingSerializerIds()`), so node types that register different
+  serializers on purpose still agree. A divergence is a
+  `MemberConfigurationMismatch` and a warning, as for every checked fact. With
+  `enforce = on`, a message bound to an id the peer cannot decode is also
+  refused at the sender and logged once per peer and id, instead of being
+  dropped on arrival. The facts are restated whenever the registry changes
+  (`onBindingsChanged`). A deliberately heterogeneous deployment drops the
+  digest from `checked-paths` and keeps the ids.
 - **A misspelled `actor-ts.*` key is named at start** (#996). A typo loaded
   clean and left the default in force for the life of the node. Right after the
   startup record, every `actor-ts.*` key that the application file, the secrets

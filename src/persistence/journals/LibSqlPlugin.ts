@@ -77,7 +77,7 @@ export function registerLibSqlPlugins(
   ext.registerJournal(
     LIBSQL_JOURNAL_PLUGIN_ID,
     (system: ActorSystem) => new LibSqlJournal(mergeOptions<LibSqlJournalOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readLibSqlJournalOptionsFromConfig(system.config, LIBSQL_JOURNAL_PLUGIN_ID),
       journal,
     )),
@@ -85,14 +85,14 @@ export function registerLibSqlPlugins(
   ext.registerSnapshotStore(
     LIBSQL_SNAPSHOT_PLUGIN_ID,
     (system: ActorSystem) => new LibSqlSnapshotStore(mergeOptions<LibSqlSnapshotStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readLibSqlSnapshotStoreOptionsFromConfig(system.config, LIBSQL_SNAPSHOT_PLUGIN_ID),
       snapshotStore,
     )),
   );
   const durableStateStoreLazy = Lazy.of(() => new LibSqlDurableStateStore(
     mergeOptions<LibSqlDurableStateStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readLibSqlDurableStateStoreOptionsFromConfig(ext.config, LIBSQL_DURABLE_STATE_PLUGIN_ID),
       durableState,
     ),

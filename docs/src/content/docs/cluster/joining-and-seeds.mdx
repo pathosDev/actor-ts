@@ -460,17 +460,24 @@ const clusterOptions = ClusterOptions.create()
 ```
 
 Only a setting something publishes can be compared, and the framework
-publishes three:
+publishes five:
 
 | Setting | Why a divergence matters | In `checked-paths` by default |
 | --- | --- | --- |
 | `actor-ts.remote.max-frame-bytes` | A frame over the peer's lower cap kills the whole association, and the sender is never told why.  There is no protocol negotiation to catch it. | yes |
 | `actor-ts.cluster.failure-detector.heartbeat-interval` | A peer that beats more slowly than this node's `down-after` tolerates is judged `down` for being configured differently, not for being dead — and removed by whatever acts on that verdict: a downing strategy, or the detector itself under `failure-detector.auto-down = on`.  With neither, it is parked at `unreachable`. | no |
 | `actor-ts.cluster.tombstone.time-to-live` | One side prunes a tombstone the other still enforces, so a removed address is re-admitted on one side only. | no |
+| `actor-ts.serialization.bindings-digest` | The two nodes register different serializers, or bind different classes to them, so a bound message may arrive as something else or not at all (#450).  Compared for equality. | yes |
+| `actor-ts.serialization.decodable-ids` | The peer cannot decode a serializer id this node encodes a bound class with, so it drops those messages on arrival.  Compared by **containment**, not equality: the peer agrees when it decodes every id this node encodes with. Under `enforce`, such a message is refused at the sender instead. | yes |
 
-The last two are off by default because staging a new value one node at a
-time is an ordinary operation, and both divergences heal.  The first has no
-detection anywhere else, which is the bar for being seeded.
+The heartbeat interval and the tombstone TTL are off by default because
+staging a new value one node at a time is an ordinary operation, and both
+divergences heal.  The wire cap and the two serialization facts have no
+detection anywhere else, which is the bar for being seeded.  The
+serialization facts come from the code's `SerializationExtension`, not
+from a key, and are restated whenever it changes.  A deployment whose
+node types bind different classes on purpose drops the digest and keeps
+the ids — see [Serialization](/serialization/overview/#bindings-across-nodes).
 
 Publish one of your own from anywhere that has the resolved value:
 

@@ -84,7 +84,7 @@ export function registerPostgresPlugins(
   ext.registerJournal(
     POSTGRES_JOURNAL_PLUGIN_ID,
     (system: ActorSystem) => new PostgresJournal(mergeOptions<PostgresJournalOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readPostgresJournalOptionsFromConfig(system.config, POSTGRES_JOURNAL_PLUGIN_ID),
       journal,
     )),
@@ -92,7 +92,7 @@ export function registerPostgresPlugins(
   ext.registerSnapshotStore(
     POSTGRES_SNAPSHOT_PLUGIN_ID,
     (system: ActorSystem) => new PostgresSnapshotStore(mergeOptions<PostgresSnapshotStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readPostgresSnapshotStoreOptionsFromConfig(system.config, POSTGRES_SNAPSHOT_PLUGIN_ID),
       snapshotStore,
     )),
@@ -102,7 +102,7 @@ export function registerPostgresPlugins(
   // configuration the factory's `system.config` is.
   const durableStateStoreLazy = Lazy.of(() => new PostgresDurableStateStore(
     mergeOptions<PostgresDurableStateStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readPostgresDurableStateStoreOptionsFromConfig(ext.config, POSTGRES_DURABLE_STATE_PLUGIN_ID),
       durableState,
     ),

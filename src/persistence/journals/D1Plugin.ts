@@ -76,7 +76,7 @@ export function registerD1Plugins(
   ext.registerJournal(
     D1_JOURNAL_PLUGIN_ID,
     (system: ActorSystem) => new D1Journal(mergeOptions<D1JournalOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readD1JournalOptionsFromConfig(system.config, D1_JOURNAL_PLUGIN_ID),
       journal,
     )),
@@ -84,14 +84,14 @@ export function registerD1Plugins(
   ext.registerSnapshotStore(
     D1_SNAPSHOT_PLUGIN_ID,
     (system: ActorSystem) => new D1SnapshotStore(mergeOptions<D1SnapshotStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readD1SnapshotStoreOptionsFromConfig(system.config, D1_SNAPSHOT_PLUGIN_ID),
       snapshotStore,
     )),
   );
   const durableStateStoreLazy = Lazy.of(() => new D1DurableStateStore(
     mergeOptions<D1DurableStateStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readD1DurableStateStoreOptionsFromConfig(ext.config, D1_DURABLE_STATE_PLUGIN_ID),
       durableState,
     ),

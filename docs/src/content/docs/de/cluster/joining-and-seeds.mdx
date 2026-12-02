@@ -479,18 +479,26 @@ const clusterOptions = ClusterOptions.create()
 ```
 
 Verglichen werden kann nur, was auch jemand veröffentlicht; das Framework
-veröffentlicht drei Einstellungen:
+veröffentlicht fünf Einstellungen:
 
 | Einstellung | Warum eine Abweichung zählt | Standardmäßig in `checked-paths` |
 | --- | --- | --- |
 | `actor-ts.remote.max-frame-bytes` | Ein Frame über der niedrigeren Grenze des Peers reißt die ganze Assoziation ab, und der Sender erfährt nie, warum.  Es gibt keine Protokollverhandlung, die das abfängt. | ja |
 | `actor-ts.cluster.failure-detector.heartbeat-interval` | Ein Peer, der langsamer schlägt, als das `down-after` dieses Nodes toleriert, wird als `down` beurteilt, weil er anders konfiguriert ist — nicht, weil er tot ist — und von dem entfernt, was nach diesem Urteil handelt: einer Downing-Strategie oder dem Detektor selbst unter `failure-detector.auto-down = on`.  Ohne beides wird er auf `unreachable` geparkt. | nein |
 | `actor-ts.cluster.tombstone.time-to-live` | Eine Seite räumt einen Tombstone weg, den die andere noch durchsetzt, also wird eine entfernte Adresse nur auf einer Seite wieder zugelassen. | nein |
+| `actor-ts.serialization.bindings-digest` | Die beiden Nodes registrieren verschiedene Serializer oder binden verschiedene Klassen an sie, sodass eine gebundene Nachricht als etwas anderes oder gar nicht ankommen kann (#450).  Verglichen auf Gleichheit. | ja |
+| `actor-ts.serialization.decodable-ids` | Der Peer kann eine Serializer-ID nicht dekodieren, mit der dieser Node eine gebundene Klasse kodiert, und verwirft solche Nachrichten beim Empfang.  Verglichen auf **Enthaltensein**, nicht auf Gleichheit: Der Peer stimmt zu, wenn er jede ID dekodiert, mit der dieser Node kodiert. Unter `enforce` wird eine solche Nachricht stattdessen schon beim Sender abgelehnt. | ja |
 
-Die letzten beiden sind standardmäßig aus, weil das schrittweise Ausrollen
-eines neuen Werts ein gewöhnlicher Vorgang ist und beide Abweichungen von
-selbst heilen.  Für die erste gibt es nirgendwo sonst eine Erkennung — das
-ist die Messlatte dafür, voreingestellt zu sein.
+Heartbeat-Intervall und Tombstone-TTL sind standardmäßig aus, weil das
+schrittweise Ausrollen eines neuen Werts ein gewöhnlicher Vorgang ist und
+beide Abweichungen von selbst heilen.  Für die Wire-Grenze und die beiden
+Serialisierungs-Fakten gibt es nirgendwo sonst eine Erkennung — das ist die
+Messlatte dafür, voreingestellt zu sein.  Die Serialisierungs-Fakten kommen
+aus der `SerializationExtension` des Codes, nicht aus einem Schlüssel, und
+werden bei jeder Änderung neu veröffentlicht.  Ein Deployment, dessen
+Node-Typen absichtlich verschiedene Klassen binden, nimmt den Digest heraus
+und behält die IDs — siehe
+[Serialization](/de/serialization/overview/#bindings-über-nodes-hinweg).
 
 Veröffentliche eine eigene von überall dort, wo der aufgelöste Wert vorliegt:
 

@@ -1,4 +1,4 @@
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { DEFAULT_AUTO_CREATE_TABLES, STORAGE_IDENTITY_TABLE } from '../Constants.js';
 import { JournalError } from '../JournalTypes.js';
 import { LazyStore, type LazyStoreConfig } from '../LazyStore.js';
@@ -72,7 +72,7 @@ export interface RelationalStoreConfig extends Omit<LazyStoreConfig<SqlPool>, 'o
   /** Create the store's tables when it opens.  Default `true`. */
   readonly autoCreateTables?: boolean;
   /** Custom payload serializer — see `storage/StoreSerializerOptions.ts`. */
-  readonly serializer?: Serializer;
+  readonly serializer?: SerializerSource;
   /**
    * Whether this store built the pool itself.  An injected pool — shared
    * across the journal, snapshot and durable-state stores by the register
@@ -91,7 +91,7 @@ export interface RelationalStoreConfig extends Omit<LazyStoreConfig<SqlPool>, 'o
  */
 export abstract class RelationalStore extends LazyStore<SqlPool> {
   protected readonly dialect: SqlDialect;
-  protected readonly serializer?: Serializer;
+  protected readonly serializer?: SerializerSource;
   /**
    * Every relational backend in the tree speaks to a database server any node
    * can reach — `'shared'` is the family default.  The one local-file member,

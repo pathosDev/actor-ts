@@ -18,7 +18,7 @@ import {
   type DynamoDbOperations,
 } from '../journals/DynamoDbClient.js';
 import { DynamoDbStore, type DynamoDbTableSchema } from '../journals/DynamoDbStore.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload, encodePayload } from '../storage/PayloadCodec.js';
 import {
   DEFAULT_DYNAMODB_DURABLE_STATE_TABLE,
@@ -60,7 +60,7 @@ export class DynamoDbDurableStateStore extends DynamoDbStore implements DurableS
 
   private readonly tableName: string;
 
-  private readonly serializer?: Serializer;
+  private readonly serializer?: SerializerSource;
 
   constructor(options: DynamoDbDurableStateStoreOptions = {}) {
     const resolvedOptions = (options as DynamoDbDurableStateStoreOptionsType);

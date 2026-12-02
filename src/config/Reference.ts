@@ -701,7 +701,19 @@ actor-ts {
       # either legitimate or self-healing:
       #   actor-ts.cluster.failure-detector.heartbeat-interval
       #   actor-ts.cluster.tombstone.time-to-live
-      checked-paths = ["actor-ts.remote.max-frame-bytes"]
+      #
+      # The two serialization facts (#450) come from the code's registry, not
+      # from a key: bindings-digest (which serializers, which classes bound to
+      # them) is compared for equality; decodable-ids by containment -- a peer
+      # agrees when it decodes every serializer id this node encodes a bound
+      # class with.  Node types that bind different classes on purpose drop
+      # the digest and keep decodable-ids.  With enforce = on, a message bound
+      # to an id a peer cannot decode is refused at the sender.
+      checked-paths = [
+        "actor-ts.remote.max-frame-bytes"
+        "actor-ts.serialization.bindings-digest"
+        "actor-ts.serialization.decodable-ids"
+      ]
     }
 
     tombstone {
@@ -1621,6 +1633,24 @@ actor-ts {
     wire {
       admitted-tags = [date, bytes, typed-array, map, set, bigint, bidirectional-map, bidirectional-multi-map, number]
     }
+
+    # Which registered serializer a registered class is written with -- on the
+    # cluster wire and by SerializationExtension.encode -- and what encode
+    # falls back to (#450).  Both ends must be registered in CODE: the class
+    # with ext.registerClass("<name>", Class), the serializer with
+    # ext.register(serializer).  This block only names them, by class name and
+    # by serializer id or name, so it can re-point a known class at another
+    # known serializer and load nothing.  A binding made in code (ext.bind)
+    # wins over one from here, setDefault over default-serializer, and an
+    # entry whose class or serializer is not registered yet applies once both
+    # are; ext.unresolvedConfiguredBindings() lists the ones still waiting.
+    # Quote a class name that holds a dot.
+    #
+    #   default-serializer = json            # unset: JSON
+    #   bindings {
+    #     order-placed = cbor
+    #     "billing.Invoice" = 100            # a custom serializer's id
+    #   }
   }
 
   http {
@@ -2283,6 +2313,18 @@ actor-ts {
     #   too.  off opens nothing until the first operation asks.  The workers
     #   of a WorkerMesh always run with it off, whatever this file says.
     auto-start = on
+
+    # Hand the stores built from this block -- the ones a register*Plugins
+    # helper registers and a plugin selector below picks -- the system's
+    # serialization registry as their payload serializer (#450).  A value
+    # whose class is bound in SerializationExtension is then written with its
+    # bound serializer and read back by the id its row names; every other
+    # value stays tagged JSON.  A serializer given in code (the helper's
+    # serializer, or one store's withSerializer) still wins.  A store built by
+    # hand never sees this switch: it reads through the registry only when the
+    # registry is passed as its serializer.  off, because on changes what a
+    # journal writes.
+    serializer-from-registry = off
 
     journal {
       plugin = "actor-ts.persistence.journal.in-memory"

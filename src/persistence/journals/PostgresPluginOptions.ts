@@ -1,7 +1,7 @@
 import type { Config } from '../../config/Config.js';
 import { ConfigKeys } from '../../config/ConfigKeys.js';
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
-import type { Serializer } from '../../serialization/Serializer.js';
+import type { SerializerSource } from '../../serialization/Serializer.js';
 import {
   readStoreBoolean,
   readStoreDuration,
@@ -31,7 +31,7 @@ export type RegisterPostgresPluginsOptionsType = {
    */
   readonly pool?: PgPoolLike;
   /** Shared payload serializer injected into all three stores (a leaf's own `serializer` wins). */
-  readonly serializer?: Serializer;
+  readonly serializer?: SerializerSource;
   /** Journal-specific options (table names, autoCreate, and connection if no shared `pool`). */
   readonly journal?: PostgresJournalOptions;
   /** Snapshot-store-specific options. */
@@ -65,7 +65,7 @@ export class RegisterPostgresPluginsOptionsBuilder extends OptionsBuilder<Regist
   }
 
   /** Shared payload serializer injected into all three stores (a leaf's own `serializer` wins). */
-  withSerializer(serializer: Serializer): this {
+  withSerializer(serializer: SerializerSource): this {
     return this.set('serializer', serializer);
   }
 

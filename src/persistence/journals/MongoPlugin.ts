@@ -101,7 +101,7 @@ export function registerMongoPlugins(
   ext.registerJournal(
     MONGO_JOURNAL_PLUGIN_ID,
     (system: ActorSystem) => new MongoJournal(mergeOptions<MongoJournalOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMongoJournalOptionsFromConfig(system.config, MONGO_JOURNAL_PLUGIN_ID),
       journal,
     )),
@@ -109,7 +109,7 @@ export function registerMongoPlugins(
   ext.registerSnapshotStore(
     MONGO_SNAPSHOT_PLUGIN_ID,
     (system: ActorSystem) => new MongoSnapshotStore(mergeOptions<MongoSnapshotStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMongoSnapshotStoreOptionsFromConfig(system.config, MONGO_SNAPSHOT_PLUGIN_ID),
       snapshotStore,
     )),
@@ -119,7 +119,7 @@ export function registerMongoPlugins(
   // configuration the factory's `system.config` is.
   const durableStateStoreLazy = Lazy.of(() => new MongoDurableStateStore(
     mergeOptions<MongoDurableStateStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMongoDurableStateStoreOptionsFromConfig(ext.config, MONGO_DURABLE_STATE_PLUGIN_ID),
       durableState,
     ),

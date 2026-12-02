@@ -352,6 +352,38 @@ zum Einplanen:
   Serializer sein kann — die sichere Richtung für einen
   Dev/Test-Default.
 
+### Über die Serialization-Registry
+
+Dieselbe Option nimmt auch die `SerializationExtension` des Systems
+(#450). Dann wird ein Wert, dessen Klasse dort gebunden ist, mit seinem
+gebundenen Serializer im Framing oben geschrieben, jeder andere Wert
+bleibt getaggtes JSON, und eine geframte Row wird über das gelesen, was
+die Registry unter der genannten ID hält. So lesen sich Rows
+verschiedener Serializer in einem Stream zurück:
+
+```ts
+const registry = system.extension(SerializationExtensionId);
+const journalOptions = SqliteJournalOptions.create()
+  .withPath('./journal.db')
+  .withSerializer(registry);
+const journal = new SqliteJournal(journalOptions);
+```
+
+Ein Store, den du von Hand baust, liest nur dann über die Registry,
+wenn du sie so übergibst. Die Stores, die die `PersistenceExtension` aus
+der Konfiguration baut, bekommen die Registry, wenn der Schalter an ist:
+
+```hocon
+actor-ts.persistence.serializer-from-registry = on
+```
+
+Das ist die unterste Schicht, ein im Code übergebener Serializer gewinnt
+also weiterhin: der geteilte `serializer` eines
+`register<X>Plugins`-Helpers oder der eines einzelnen Stores. Der
+Schalter ist standardmäßig aus, weil er ändert, was ein Journal
+schreibt. Eine für den Wire gebundene Klasse landet dann in Rows, die ein
+Node mit anderer Registry nicht lesen kann.
+
 ### Ein Format pro Store, oder eines pro Version
 
 `withSerializer` gilt **storeweit**: ein Format für jede Payload,
@@ -387,10 +419,11 @@ ext.setDefault(s)                        → der Default, den die Extension für
 Beides wirkt auf `ext.encode(value)`.  Nur eine **Bindung**
 erreicht den Cluster-Wire — eine gebundene Klasse überquert ihn über
 ihren Serializer, während `setDefault` ungebundene Nachrichten beim
-getaggten JSON-Tree belässt.  Keines davon erreicht einen Store, der
-sein eigenes `withSerializer(...)` nimmt (siehe
-[oben](#einen-eigenen-serializer-für-die-persistenz-nutzen) und
-[#450](https://github.com/pathosDev/actor-ts/issues/450)).
+getaggten JSON-Tree belässt.  Ein Store erreicht eine Bindung nur,
+wenn er [über die Registry](#über-die-serialization-registry) liest,
+und den Default nie, weil ein ungebundener Wert auch dort beim
+getaggten Tree bleibt
+([#450](https://github.com/pathosDev/actor-ts/issues/450)).
 
 Pro Klasse ist **sicherer** — behält den Default-Fallback für
 Dinge, die du nicht zu binden gedacht hast.  Systemweit ist

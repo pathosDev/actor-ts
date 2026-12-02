@@ -1,6 +1,6 @@
 ---
 title: Serialization overview
-description: How actor-ts converts in-memory values to bytes for cluster wire + persistence. JSON by default; CBOR for compact binary; custom serializers for protocols (Protobuf, Avro). The wire and the stores both write one tagged JSON tree by default — a `SerializationExtension` class binding also decides how that class crosses the cluster wire, while the stores take an explicit `withSerializer`.
+description: How actor-ts converts in-memory values to bytes for cluster wire + persistence. JSON by default; CBOR for compact binary; custom serializers for protocols (Protobuf, Avro). The wire and the stores both write one tagged JSON tree by default — a `SerializationExtension` class binding also decides how that class crosses the cluster wire, and a store reads through the same registry when it is handed one. Bindings can come from HOCON, and nodes compare them.
 ---
 
 Two scenarios require turning JS values into bytes:
@@ -170,6 +170,66 @@ reserved** for the built-ins; pick ≥ 100.
 See [Custom serializers](/serialization/custom/) for
 the full setup.
 
+## Bindings from configuration
+
+A binding can also come from HOCON (#450). The configuration names
+both ends, and code supplies both: the class is registered under a
+name with `registerClass`, the serializer with `register`, and the
+block maps the one to the other by name, or the serializer by id:
+
+```ts
+const ext = system.extension(SerializationExtensionId);
+ext.register(serializer);                // id 100, name 'shop-protobuf'
+ext.registerClass('my-event', MyEvent);  // the name the block uses
+```
+
+```hocon
+actor-ts.serialization {
+  bindings {
+    my-event = shop-protobuf     # or 100
+    "billing.Invoice" = cbor     # quote a name that holds a dot
+  }
+  default-serializer = json      # what ext.encode falls back to
+}
+```
+
+Nothing in the block loads a module or builds a serializer, so a
+configuration file can re-point a class your code registered at
+another serializer your code registered, and can do nothing else.
+That is deliberate. A table of module paths would turn every config
+file into an `import()` of whatever it names. A binding made in code
+with `bind` wins over one from the block, and `setDefault` wins over
+`default-serializer`. Registration order does not matter: an entry
+applies once both its class and its serializer are registered.
+`ext.unresolvedConfiguredBindings()` lists the entries still waiting,
+with the reason for each. `registerClass` takes an explicit name
+rather than `MyEvent.name`, because a bundler renames classes.
+
+## Bindings across nodes
+
+Since a binding decides what crosses the wire, a node without the
+serializer a peer encodes with drops that peer's messages on
+arrival. So every node publishes two
+[configuration facts](/cluster/joining-and-seeds/#settings-that-have-to-agree), which
+are checked by default (#450):
+
+- `actor-ts.serialization.bindings-digest`, `ext.bindingsDigest()`: a
+  SHA-256 over the registered serializers and the classes bound to
+  them. Compared for equality.
+- `actor-ts.serialization.decodable-ids`: the ids a node can decode.
+  Compared by containment. A peer agrees when it decodes every id
+  this node encodes a bound class with (`ext.encodingSerializerIds()`),
+  so node types that register different serializers on purpose still
+  agree.
+
+A divergence is a `MemberConfigurationMismatch` event and a warning,
+and the facts are restated whenever the registry changes. With
+`actor-ts.cluster.configuration-compatibility-check.enforce = on`, a
+message bound to an id the peer cannot decode is also refused at the
+sender, logged once per peer and id, instead of being dropped on
+arrival. A deployment with deliberately different node types removes
+the digest from `checked-paths` and keeps the ids.
+
 ## What can be serialized
 
 The `JsonSerializer` class handles:
@@ -253,12 +313,16 @@ store, durable-state store *and* the cluster wire without
 configuration.  Persistence stores additionally accept an explicit
 `withSerializer(...)` option that routes a custom `Serializer` into
 their rows (see
-[custom serializers](/serialization/custom/#using-a-custom-serializer-for-persistence));
-they do not consult the `SerializationExtension` bindings.  The
-cluster wire does: a body whose class is bound crosses through its
-serializer
+[custom serializers](/serialization/custom/#using-a-custom-serializer-for-persistence)).
+That option also takes the `SerializationExtension` itself. The
+store then writes a bound class through its bound serializer and
+leaves everything else on the tree, and
+`actor-ts.persistence.serializer-from-registry = on` hands the
+registry to the stores built from configuration. The cluster wire
+always consults the bindings: a body whose class is bound crosses
+through its serializer
 ([#450](https://github.com/pathosDev/actor-ts/issues/450)).
-Bindings are made in code; there is no HOCON binding table.
+Bindings are made in code or [in HOCON](#bindings-from-configuration).
 
 In-process tells **don't** serialize — the receiver gets the exact
 in-memory reference.  Serialization happens only at **process /

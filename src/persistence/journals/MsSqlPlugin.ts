@@ -85,7 +85,7 @@ export function registerMsSqlPlugins(
   ext.registerJournal(
     MSSQL_JOURNAL_PLUGIN_ID,
     (system: ActorSystem) => new MsSqlJournal(mergeOptions<MsSqlJournalOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMsSqlJournalOptionsFromConfig(system.config, MSSQL_JOURNAL_PLUGIN_ID),
       journal,
     )),
@@ -93,14 +93,14 @@ export function registerMsSqlPlugins(
   ext.registerSnapshotStore(
     MSSQL_SNAPSHOT_PLUGIN_ID,
     (system: ActorSystem) => new MsSqlSnapshotStore(mergeOptions<MsSqlSnapshotStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMsSqlSnapshotStoreOptionsFromConfig(system.config, MSSQL_SNAPSHOT_PLUGIN_ID),
       snapshotStore,
     )),
   );
   const durableStateStoreLazy = Lazy.of(() => new MsSqlDurableStateStore(
     mergeOptions<MsSqlDurableStateStoreOptionsType>(
-      {},
+      ext.storeSerializerDefaults(),
       readMsSqlDurableStateStoreOptionsFromConfig(ext.config, MSSQL_DURABLE_STATE_PLUGIN_ID),
       durableState,
     ),
