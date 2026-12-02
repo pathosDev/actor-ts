@@ -332,6 +332,37 @@ that fans out to all of the backend's stores (a leaf's own
   uses the default codec, which is stricter than a custom serializer
   can be — the safe direction for a dev/test default.
 
+### Through the serialization registry
+
+The same option also takes the system's `SerializationExtension`
+(#450). Then a value whose class is bound there is written with its
+bound serializer in the framing above, every other value stays tagged
+JSON, and a framed row is read back through whatever the registry
+holds under the id it names, so rows written by different serializers
+read back in one stream:
+
+```ts
+const registry = system.extension(SerializationExtensionId);
+const journalOptions = SqliteJournalOptions.create()
+  .withPath('./journal.db')
+  .withSerializer(registry);
+const journal = new SqliteJournal(journalOptions);
+```
+
+A store you build by hand reads through the registry only when you
+pass it like this. The stores the `PersistenceExtension` builds from
+configuration are handed the registry when the switch is on:
+
+```hocon
+actor-ts.persistence.serializer-from-registry = on
+```
+
+This is the lowest layer, so a serializer given in code still wins:
+the shared `serializer` of a `register<X>Plugins` helper, or one
+store's own. The switch is off by default because turning it on
+changes what a journal writes. A class bound for the wire starts
+landing in rows that a node with a different registry cannot read.
+
 ### One format per store, or one per version
 
 `withSerializer` is a **store-wide** setting: one format for every
@@ -367,9 +398,11 @@ ext.setDefault(s)                        → the default the extension uses for 
 Both affect `ext.encode(value)`.  Only a **binding** reaches the
 cluster wire — a bound class crosses through its serializer, while
 `setDefault` leaves unbound messages on the tagged JSON tree.
-Neither reaches a store, which takes its own `withSerializer(...)`
-(see [above](#using-a-custom-serializer-for-persistence) and
-[#450](https://github.com/pathosDev/actor-ts/issues/450)).
+A store reaches a binding only when it reads
+[through the registry](#through-the-serialization-registry), and
+never the default, since an unbound value stays on the tagged tree
+there as well
+([#450](https://github.com/pathosDev/actor-ts/issues/450)).
 
 Per-class is **safer** — keeps the default fallback for things
 you didn't think to bind.  System-wide is **uniform** — every
