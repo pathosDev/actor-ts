@@ -20,6 +20,13 @@
  *      and fold to the same state.
  *   4. **Empty stream** — an actor with nothing in its journal recovers its
  *      initial state.
+ *   5. **Restart idempotence** — the same persistence id recovered 2–5 times
+ *      gives the same state every time, and `onRecoveryComplete` runs exactly
+ *      once per incarnation.
+ *   6. **Rejected entry mid-stream** — an entry the event adapter refuses to
+ *      decode, at a random offset, fails recovery: `onRecoveryFailure` sees
+ *      the adapter's error, `onRecoveryComplete` never runs, the actor stops,
+ *      and exactly the events before the bad entry reached `onEvent`.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import * as fc from 'fast-check';
@@ -29,6 +36,7 @@ import { ActorSystemOptions } from '../../../../src/ActorSystemOptions.js';
 import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { gracefulStop } from '../../../../src/pattern/GracefulStop.js';
 import {
+  encodeEvent,
   everyNEvents,
   InMemoryJournal,
   InMemorySnapshotStore,
@@ -36,8 +44,10 @@ import {
   PersistentActor,
   type EventAdapter,
   type Journal,
+  type JournalEnvelope,
   type SnapshotPolicy,
 } from '../../../../src/persistence/index.js';
+import { awaitCondition } from '../../../util/AwaitCondition.js';
 
 /* ------------------------------ the model ------------------------------ */
 
@@ -134,6 +144,67 @@ class AdaptedCounter extends Counter {
   }
 }
 
+/** A stored entry no version of the adapter can decode. */
+const CORRUPT_ENTRY: JournalEnvelope<{ readonly corrupt: true }> = {
+  _v: 2, _t: 'Counter.Event', _e: { corrupt: true },
+};
+
+/** {@link SIGNED_DELTA_ADAPTER}, refusing {@link CORRUPT_ENTRY} the way a real decoder refuses a payload it cannot read. */
+const REJECTING_ADAPTER: EventAdapter<CounterEvent, StoredCounterEvent> = {
+  ...SIGNED_DELTA_ADAPTER,
+  fromJournal: (stored) => {
+    if ('corrupt' in (stored.payload as object)) throw new Error('adapter rejected a corrupt journal entry');
+    return SIGNED_DELTA_ADAPTER.fromJournal(stored);
+  },
+};
+
+/** What one incarnation's recovery did, seen from the hooks it ran. */
+type RecoveryRecord = {
+  /** Every event `onEvent` was handed, in order. */
+  readonly applied: CounterEvent[];
+  /** How often `onRecoveryComplete` ran. */
+  completions: number;
+  /** What `onRecoveryFailure` was handed. */
+  readonly failures: Error[];
+  /** Set once `postStop` has run. */
+  stopped: boolean;
+};
+
+const newRecord = (): RecoveryRecord => ({ applied: [], completions: 0, failures: [], stopped: false });
+
+/**
+ * A counter that records its recovery.  Its `onRecoveryFailure` takes the
+ * failure as handled, which is the documented way to observe one: the actor
+ * is then stopped rather than restarted.
+ */
+class RecordingCounter extends Counter {
+  constructor(
+    persistenceId: string,
+    private readonly record: RecoveryRecord,
+    private readonly adapter: EventAdapter<CounterEvent, StoredCounterEvent> = SIGNED_DELTA_ADAPTER,
+  ) {
+    super(persistenceId, () => false);
+  }
+
+  override eventAdapter(): EventAdapter<CounterEvent> {
+    return this.adapter as unknown as EventAdapter<CounterEvent>;
+  }
+
+  override onEvent(state: CounterState, event: CounterEvent): CounterState {
+    this.record.applied.push(event);
+    return super.onEvent(state, event);
+  }
+
+  override onRecoveryComplete(): void { this.record.completions++; }
+
+  override onRecoveryFailure(reason: Error): void { this.record.failures.push(reason); }
+
+  override async postStop(): Promise<void> {
+    await super.postStop();
+    this.record.stopped = true;
+  }
+}
+
 /* ------------------------------ harness ------------------------------ */
 
 const systems: ActorSystem[] = [];
@@ -212,6 +283,66 @@ describe('replay over a real PersistentActor (#1017)', () => {
         expect(JSON.stringify(stored)).toContain('delta');
       }
     }), { numRuns: 40 });
+  }, 120_000);
+
+  test('recovering one persistence id 2-5 times gives the same state, with one onRecoveryComplete each', async () => {
+    await fc.assert(fc.asyncProperty(
+      batches,
+      fc.integer({ min: 2, max: 5 }),
+      fc.integer({ min: 1, max: 10 }),
+      async (eventBatches, incarnations, snapshotEvery) => {
+        const journal = new InMemoryJournal();
+        const system = systemOn('replay-restart', journal);
+        const persistenceId = nextPersistenceId();
+        // Written through the adapter, with snapshots, so every incarnation
+        // takes the same snapshot-plus-suffix path a production restart does.
+        const writerPolicy = everyNEvents<CounterState, CounterEvent>(snapshotEvery);
+        await writeThrough(system, new AdaptedCounter(persistenceId, writerPolicy), eventBatches);
+        const expected = fold(eventBatches.flat());
+
+        const replayed: number[] = [];
+        for (let incarnation = 0; incarnation < incarnations; incarnation++) {
+          const record = newRecord();
+          expect(await recovered(system, new RecordingCounter(persistenceId, record))).toEqual(expected);
+          expect(record.completions).toBe(1);
+          expect(record.failures).toEqual([]);
+          replayed.push(record.applied.length);
+        }
+        // Recovery wrote nothing, so each incarnation replayed the same suffix.
+        expect(new Set(replayed).size).toBe(1);
+      },
+    ), { numRuns: 25 });
+  }, 120_000);
+
+  test('an entry the adapter rejects fails recovery after folding exactly the events before it', async () => {
+    await fc.assert(fc.asyncProperty(
+      fc.array(counterEvent, { maxLength: 20 }),
+      fc.array(counterEvent, { maxLength: 10 }),
+      async (before, after) => {
+        const journal = new InMemoryJournal();
+        const system = systemOn('replay-rejected', journal);
+        const persistenceId = nextPersistenceId();
+        if (before.length > 0) {
+          await writeThrough(system, new AdaptedCounter(persistenceId, () => false), [before]);
+        }
+        // The bad entry and everything after it, appended as a writer whose
+        // encoder was broken would have left them.
+        await journal.append<JournalEnvelope<unknown>>(persistenceId, [
+          { event: CORRUPT_ENTRY },
+          ...after.map((event) => ({ event: encodeEvent(event, SIGNED_DELTA_ADAPTER) })),
+        ], before.length);
+
+        const record = newRecord();
+        system.spawnAnonymous(() => new RecordingCounter(persistenceId, record, REJECTING_ADAPTER));
+        await awaitCondition(() => record.stopped, {
+          timeoutMs: 4_000, label: 'the actor whose recovery failed was stopped',
+        });
+
+        expect(record.failures.map((failure) => failure.message)).toEqual(['adapter rejected a corrupt journal entry']);
+        expect(record.completions).toBe(0);
+        expect(record.applied).toEqual(before);
+      },
+    ), { numRuns: 25 });
   }, 120_000);
 
   test('an actor with nothing in its journal recovers its initial state', async () => {
