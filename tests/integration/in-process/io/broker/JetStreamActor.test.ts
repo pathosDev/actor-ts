@@ -29,6 +29,7 @@ import {
 import { BrokerConnected, BrokerReconnectFailed } from '../../../../../src/io/broker/BrokerEvents.js';
 import { JetStreamOptions, JetStreamOptionsBuilder, JetStreamOptionsValidator, type JetStreamOptionsType } from '../../../../../src/io/broker/JetStreamOptions.js';
 import { OptionsError } from '../../../../../src/util/OptionsValidator.js';
+import { DeadLetter } from '../../../../../src/SystemMessages.js';
 import { ConfigError } from '../../../../../src/config/Config.js';
 import type { ConfigObject } from '../../../../../src/config/HoconParser.js';
 
@@ -194,7 +195,7 @@ class MockJsm implements JetStreamManagerLike {
   readonly consumersAdd: Array<{
     stream: string; durable: string; deliver_policy?: string; ack_wait?: number;
     max_ack_pending?: number; opt_start_seq?: number; opt_start_time?: string;
-    filter_subject?: string; deliver_subject?: string;
+    filter_subject?: string; deliver_subject?: string; max_deliver?: number;
   }> = [];
   readonly streams = {
     add: async (config: { name: string; subjects: string[]; retention?: string; storage?: string; max_msgs?: number; max_bytes?: number; max_age?: number }) => {
@@ -215,7 +216,7 @@ class MockJsm implements JetStreamManagerLike {
       durable_name: string; ack_policy?: string; ack_wait?: number;
       filter_subject?: string; max_ack_pending?: number;
       deliver_policy?: string; opt_start_seq?: number; opt_start_time?: string;
-      deliver_subject?: string;
+      deliver_subject?: string; max_deliver?: number;
     }) => {
       this.consumersAdd.push({
         stream,
@@ -227,6 +228,7 @@ class MockJsm implements JetStreamManagerLike {
         opt_start_time: config.opt_start_time,
         filter_subject: config.filter_subject,
         deliver_subject: config.deliver_subject,
+        max_deliver: config.max_deliver,
       });
     },
     update: async (_stream: string, _durable: string) => { /* no-op */ },
@@ -2132,6 +2134,139 @@ describe('JetStreamActor — delivery-scoped acknowledgment tokens (#710)', () =
         + `within ${ackTimeoutMs}ms — letting consumer redeliver`,
       );
       expect(logger.doublyPrefixedWarnings).toEqual([]);
+    } finally {
+      await sys.terminate();
+    }
+  });
+});
+
+/** Every `DeadLetter` whose message is a JetStream message. */
+function collectDeadLetteredMessages(sys: ActorSystem): JetStreamMessage[] {
+  const seen: JetStreamMessage[] = [];
+  sys.eventStream.subscribe(
+    sys.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
+      override onReceive(letter: DeadLetter): void {
+        const message = letter.message as Partial<JetStreamMessage> | null;
+        if (typeof message === 'object' && message !== null && typeof message.streamSequence === 'number') {
+          seen.push(message as JetStreamMessage);
+        }
+      }
+    })()),
+    DeadLetter,
+  );
+  return seen;
+}
+
+/** A quiet system, as most cases here build inline. */
+function poisonSystem(name: string): ActorSystem {
+  return ActorSystem.create(name, ActorSystemOptions.create()
+    .withLogger(new NoopLogger())
+    .withLogLevel(LogLevel.Off));
+}
+
+/**
+ * Deliver message `seq` as its deliveries `1..times` and nak each — the
+ * server's redelivery loop, with the server's own `deliveryCount`.
+ */
+async function nakEveryDelivery(
+  actor: ActorRef<JetStreamCommand>, mock: MockJetStreamActor, target: CapturingTarget, seq: number, times: number,
+): Promise<MockHandle[]> {
+  const handles: MockHandle[] = [];
+  for (let deliveryNumber = 1; deliveryNumber <= times; deliveryNumber++) {
+    const handle = deliveryNumber === 1 ? makeHandle(seq) : makeRedelivery(seq, deliveryNumber);
+    mock.mockConnection.js.subscription.push(handle);
+    await awaitForwarded(target, deliveryNumber);
+    actor.tell({ kind: 'negativeAcknowledgment', ackToken: target.received[deliveryNumber - 1]!.ackToken });
+    await awaitCondition(() => handle.naked || handle.termed, {
+      timeoutMs: 4_000, label: `delivery ${deliveryNumber} was settled`,
+    });
+    handles.push(handle);
+  }
+  return handles;
+}
+
+describe('JetStreamActor — the poison-message policy (#991)', () => {
+  test('without a deadLetter block every failed delivery is naked, and max_deliver stays unset', async () => {
+    const sys = poisonSystem('js-poison-off');
+    try {
+      const deadLettered = collectDeadLetteredMessages(sys);
+      const jetstreamOptions = JetStreamOptions.create()
+        .withServers(['nats://fake:4222'])
+        .withStream({ name: 'S', subjects: ['s.>'] })
+        .withConsumer({ durable: 'd' });
+      const { actor, mock, target } = await bootActor(sys, jetstreamOptions);
+      expect(mock.mockConnection.jsm.consumersAdd[0]!.max_deliver).toBeUndefined();
+      const handles = await nakEveryDelivery(actor, mock, target, 5, 5);
+      expect(handles.map((handle) => [handle.naked, handle.termed])).toEqual([
+        [true, false], [true, false], [true, false], [true, false], [true, false],
+      ]);
+      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      expect(deadLettered).toEqual([]);
+    } finally {
+      await sys.terminate();
+    }
+  });
+
+  test('max_deliver is set from maxAttempts, and the maxAttempts-th failure is terminated and dead-lettered', async () => {
+    const sys = poisonSystem('js-poison-dead-letter');
+    try {
+      const deadLettered = collectDeadLetteredMessages(sys);
+      const jetstreamOptions = JetStreamOptions.create()
+        .withServers(['nats://fake:4222'])
+        .withStream({ name: 'S', subjects: ['s.>'] })
+        .withConsumer({ durable: 'd' })
+        .withDeadLetter({ maxAttempts: 3 });
+      const { actor, mock, target } = await bootActor(sys, jetstreamOptions);
+      expect(mock.mockConnection.jsm.consumersAdd[0]!.max_deliver).toBe(3);
+      const handles = await nakEveryDelivery(actor, mock, target, 5, 3);
+      expect(handles.map((handle) => [handle.naked, handle.termed])).toEqual([
+        [true, false], [true, false], [false, true],
+      ]);
+      await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the message was dead-lettered' });
+      expect(deadLettered[0]!.streamSequence).toBe(5);
+      expect(deadLettered[0]!.deliveries).toBe(3);
+    } finally {
+      await sys.terminate();
+    }
+  });
+
+  test('action drop terminates and publishes no dead letter', async () => {
+    const sys = poisonSystem('js-poison-drop');
+    try {
+      const deadLettered = collectDeadLetteredMessages(sys);
+      const jetstreamOptions = JetStreamOptions.create()
+        .withServers(['nats://fake:4222'])
+        .withStream({ name: 'S', subjects: ['s.>'] })
+        .withConsumer({ durable: 'd' })
+        .withDeadLetter({ maxAttempts: 2, action: 'drop' });
+      const { actor, mock, target } = await bootActor(sys, jetstreamOptions);
+      const handles = await nakEveryDelivery(actor, mock, target, 5, 2);
+      expect(handles.map((handle) => [handle.naked, handle.termed])).toEqual([[true, false], [false, true]]);
+      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      expect(deadLettered).toEqual([]);
+    } finally {
+      await sys.terminate();
+    }
+  });
+
+  test('an acknowledgment timeout on the last allowed delivery terminates it too', async () => {
+    const sys = poisonSystem('js-poison-timeout');
+    try {
+      const deadLettered = collectDeadLetteredMessages(sys);
+      const jetstreamOptions = JetStreamOptions.create()
+        .withServers(['nats://fake:4222'])
+        .withStream({ name: 'S', subjects: ['s.>'] })
+        .withConsumer({ durable: 'd' })
+        .withAcknowledgmentTimeout(30)
+        .withDeadLetter({ maxAttempts: 2 });
+      const { mock } = await bootActor(sys, jetstreamOptions);
+      const handle = makeRedelivery(5, 2);
+      mock.mockConnection.js.subscription.push(handle);
+      await awaitCondition(() => handle.termed || handle.naked, {
+        timeoutMs: 4_000, label: 'the ack timeout settled the delivery',
+      });
+      expect([handle.naked, handle.termed]).toEqual([false, true]);
+      await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the message was dead-lettered' });
     } finally {
       await sys.terminate();
     }

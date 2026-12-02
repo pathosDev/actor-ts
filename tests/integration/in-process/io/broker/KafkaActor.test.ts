@@ -24,6 +24,7 @@ import {
 } from '../../../../../src/io/broker/KafkaActor.js';
 import { KafkaOptions, KafkaOptionsBuilder, type KafkaOptionsType } from '../../../../../src/io/broker/KafkaOptions.js';
 import { acknowledgeDelivery, negativelyAcknowledgeDelivery } from '../../../../../src/io/broker/BrokerAcknowledgment.js';
+import { DeadLetter } from '../../../../../src/SystemMessages.js';
 import { RecordingLogger } from '../../../../util/RecordingLogger.js';
 import { createTestActorSystem } from '../../../../util/TestActorSystem.js';
 
@@ -1058,6 +1059,144 @@ describe('KafkaActor — heartbeat (#78)', () => {
       actor.tell({ kind: 'negativeAcknowledgment', topic: 'orders', partition: 0, offset: '13' });
       await tracker.promise;
       expect(tracker.rejected).toBe(true);
+    } finally {
+      await sys.terminate();
+    }
+  });
+});
+
+/** Every `DeadLetter` whose message is a Kafka record. */
+function collectDeadLetteredRecords(sys: ActorSystem): KafkaRecord[] {
+  const seen: KafkaRecord[] = [];
+  sys.eventStream.subscribe(
+    sys.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
+      override onReceive(letter: DeadLetter): void {
+        const message = letter.message as Partial<KafkaRecord> | null;
+        if (typeof message === 'object' && message !== null && typeof message.offset === 'string') {
+          seen.push(message as KafkaRecord);
+        }
+      }
+    })()),
+    DeadLetter,
+  );
+  return seen;
+}
+
+/** Push one record `times` times — kafkajs re-reading an uncommitted offset — and settle each handler. */
+async function rereadAuto(
+  consumer: MockConsumer, offset: string, times: number,
+): Promise<Array<typeof consumer.inflight[number]>> {
+  const trackers: Array<typeof consumer.inflight[number]> = [];
+  for (let index = 0; index < times; index++) {
+    const tracker = consumer.push('orders', 0, offset);
+    await tracker.promise;
+    trackers.push(tracker);
+  }
+  return trackers;
+}
+
+describe('KafkaActor — the poison-message policy (#991)', () => {
+  test('without a deadLetter block a failing record is left uncommitted every time, without limit', async () => {
+    const sys = quietSystem('kafka-poison-off');
+    try {
+      const deadLettered = collectDeadLetteredRecords(sys);
+      const kafkaOptions = KafkaOptions.create()
+        .withBrokers(['fake:9092'])
+        .withConsumer({ groupId: 'g1' })
+        .withTopics(['orders']);
+      const { mock, target } = await bootActor(sys, kafkaOptions, 'negative');
+      const trackers = await rereadAuto(mock.consumer_, '42', 5);
+      expect(trackers.map((tracker) => tracker.rejected)).toEqual([true, true, true, true, true]);
+      expect(target.received.map((record) => record.deliveryAttempt)).toEqual([
+        undefined, undefined, undefined, undefined, undefined,
+      ]);
+      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      expect(deadLettered).toEqual([]);
+    } finally {
+      await sys.terminate();
+    }
+  });
+
+  test('auto-commit: the maxAttempts-th failure resolves the handler, so kafkajs commits past it, and dead-letters it', async () => {
+    const sys = quietSystem('kafka-poison-auto');
+    try {
+      const deadLettered = collectDeadLetteredRecords(sys);
+      const kafkaOptions = KafkaOptions.create()
+        .withBrokers(['fake:9092'])
+        .withConsumer({ groupId: 'g1' })
+        .withTopics(['orders'])
+        .withDeadLetter({ maxAttempts: 3 });
+      const { mock, target } = await bootActor(sys, kafkaOptions, 'negative');
+      const trackers = await rereadAuto(mock.consumer_, '42', 3);
+      expect(trackers.map((tracker) => tracker.rejected)).toEqual([true, true, false]);
+      expect(trackers[2]!.resolved).toBe(true);
+      expect(target.received.map((record) => record.deliveryAttempt)).toEqual([1, 2, 3]);
+      await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the record was dead-lettered' });
+      expect(deadLettered[0]!.offset).toBe('42');
+      expect(deadLettered[0]!.deliveryAttempt).toBe(3);
+    } finally {
+      await sys.terminate();
+    }
+  });
+
+  test('auto-commit: action drop moves on past the record and publishes no dead letter', async () => {
+    const sys = quietSystem('kafka-poison-drop');
+    try {
+      const deadLettered = collectDeadLetteredRecords(sys);
+      const kafkaOptions = KafkaOptions.create()
+        .withBrokers(['fake:9092'])
+        .withConsumer({ groupId: 'g1' })
+        .withTopics(['orders'])
+        .withDeadLetter({ maxAttempts: 2, action: 'drop' });
+      const { mock } = await bootActor(sys, kafkaOptions, 'negative');
+      const trackers = await rereadAuto(mock.consumer_, '42', 2);
+      expect(trackers.map((tracker) => tracker.rejected)).toEqual([true, false]);
+      await sleep(SETTLE_MS);  // the claim is "nothing dead-lettered"; see SETTLE_MS
+      expect(deadLettered).toEqual([]);
+    } finally {
+      await sys.terminate();
+    }
+  });
+
+  test('a different offset is a different record, with a count of its own', async () => {
+    const sys = quietSystem('kafka-poison-per-offset');
+    try {
+      const kafkaOptions = KafkaOptions.create()
+        .withBrokers(['fake:9092'])
+        .withConsumer({ groupId: 'g1' })
+        .withTopics(['orders'])
+        .withDeadLetter({ maxAttempts: 2 });
+      const { mock } = await bootActor(sys, kafkaOptions, 'negative');
+      const first = await rereadAuto(mock.consumer_, '42', 1);
+      const second = await rereadAuto(mock.consumer_, '43', 1);
+      expect([...first, ...second].map((tracker) => tracker.rejected)).toEqual([true, true]);
+    } finally {
+      await sys.terminate();
+    }
+  });
+
+  test('manual commit: the maxAttempts-th nack commits the offset itself and dead-letters the record', async () => {
+    const sys = quietSystem('kafka-poison-manual');
+    try {
+      const deadLettered = collectDeadLetteredRecords(sys);
+      const kafkaOptions = KafkaOptions.create()
+        .withBrokers(['fake:9092'])
+        .withConsumer({ groupId: 'g1', commitMode: 'manual' })
+        .withTopics(['orders'])
+        .withDeadLetter({ maxAttempts: 2 });
+      const { actor, mock, target } = await bootActor(sys, kafkaOptions);
+      const trackers: Array<typeof mock.consumer_.inflight[number]> = [];
+      for (let index = 0; index < 2; index++) {
+        const tracker = mock.consumer_.push('orders', 0, '42');
+        await awaitForwarded(target, index + 1);
+        actor.tell({ kind: 'negativeAcknowledgment', topic: 'orders', partition: 0, offset: '42' });
+        await tracker.promise;
+        trackers.push(tracker);
+      }
+      expect(trackers.map((tracker) => tracker.rejected)).toEqual([true, false]);
+      // One past the record, the offset kafkajs reads next.
+      expect(mock.consumer_.committed).toEqual([{ topic: 'orders', partition: 0, offset: '43' }]);
+      await awaitCondition(() => deadLettered.length === 1, { timeoutMs: 4_000, label: 'the record was dead-lettered' });
     } finally {
       await sys.terminate();
     }

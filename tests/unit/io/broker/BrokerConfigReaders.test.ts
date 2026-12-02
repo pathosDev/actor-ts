@@ -15,6 +15,7 @@ import {
   brokerCommonKeysUnder,
   readBrokerAcknowledgmentOptionsFromConfig,
   readBrokerCommonOptionsFromConfig,
+  readBrokerDeadLetterOptionsFromConfig,
   RETIRED_BROKER_CIRCUIT_BREAKER_LEAVES,
   RETIRED_BROKER_COMMON_LEAVES,
   type BrokerCommonOptionsType,
@@ -166,6 +167,35 @@ describe('readBrokerAcknowledgmentOptionsFromConfig', () => {
     const config = Config.parseString(`${keys.root}.acknowledgment = "on-commit"`);
     expectExactOptions(readBrokerAcknowledgmentOptionsFromConfig(config, keys), {
       acknowledgment: 'on-commit' as never,
+    });
+  });
+});
+
+describe('readBrokerDeadLetterOptionsFromConfig', () => {
+  const keys = ConfigKeys.io.broker.kafka.deadLetter;
+
+  test('both leaves read into the block, and into nothing else', () => {
+    const config = Config.parseString(`${keys.root} {\n  max-attempts = 3\n  action = "drop"\n}`);
+    expectExactOptions(readBrokerDeadLetterOptionsFromConfig(config, keys), {
+      deadLetter: { maxAttempts: 3, action: 'drop' },
+    });
+  });
+
+  test('an empty block reads as an empty policy, which switches the policy on', () => {
+    // Presence is the switch (#991): an empty block takes both defaults.
+    const config = Config.parseString(`${keys.root} {}`);
+    expectExactOptions(readBrokerDeadLetterOptionsFromConfig(config, keys), { deadLetter: {} });
+  });
+
+  test('an absent block reads as nothing, so the policy stays off', () => {
+    const config = Config.parseString(`${ConfigKeys.io.broker.kafka.root}.client-id = "x"`);
+    expectExactOptions(readBrokerDeadLetterOptionsFromConfig(config, keys), {});
+  });
+
+  test('a word that is no action is read as written and left to the validator', () => {
+    const config = Config.parseString(`${keys.action} = "park"`);
+    expectExactOptions(readBrokerDeadLetterOptionsFromConfig(config, keys), {
+      deadLetter: { action: 'park' as never },
     });
   });
 });
@@ -1271,6 +1301,7 @@ describe('readAmqpOptionsFromConfig', () => {
       auto-acknowledge = false
       acknowledgment   = "on-delivery"
       acknowledgment-timeout = 12s
+      dead-letter { max-attempts = 4, action = "drop" }
     }`);
     expectExactOptions(readAmqpOptionsFromConfig(config), {
       url: 'amqp://user@mq.local:5672/orders',
@@ -1278,6 +1309,7 @@ describe('readAmqpOptionsFromConfig', () => {
       autoAcknowledge: false,
       acknowledgment: 'on-delivery',
       acknowledgmentTimeoutMs: 12_000,
+      deadLetter: { maxAttempts: 4, action: 'drop' },
     });
   });
 
@@ -1553,6 +1585,7 @@ describe('readJetStreamOptionsFromConfig', () => {
         create                     = false
       }
       acknowledgment-timeout = 2m
+      dead-letter { max-attempts = 4, action = "drop" }
     }`);
     expectExactOptions(readJetStreamOptionsFromConfig(config), {
       servers: ['nats://a:4222'],
@@ -1581,6 +1614,7 @@ describe('readJetStreamOptionsFromConfig', () => {
         create: false,
       },
       acknowledgmentTimeout: 120_000,
+      deadLetter: { maxAttempts: 4, action: 'drop' },
     });
   });
 
@@ -1761,6 +1795,7 @@ describe('readKafkaOptionsFromConfig', () => {
       topics = ["orders", "payments"]
       acknowledgment = "on-delivery"
       acknowledgment-timeout = 12s
+      dead-letter { max-attempts = 4, action = "drop" }
     }`);
     expectExactOptions(readKafkaOptionsFromConfig(config), {
       brokers: ['kafka-1:9092', 'kafka-2:9092'],
@@ -1772,6 +1807,7 @@ describe('readKafkaOptionsFromConfig', () => {
       topics: ['orders', 'payments'],
       acknowledgment: 'on-delivery',
       acknowledgmentTimeoutMs: 12_000,
+      deadLetter: { maxAttempts: 4, action: 'drop' },
     });
   });
 

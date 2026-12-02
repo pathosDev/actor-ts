@@ -11,6 +11,22 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **Poison-message policy for the consuming broker actors** (#991).
+  `KafkaActor`, `AmqpActor` and `JetStreamActor` take an opt-in `deadLetter`
+  block (`withDeadLetter({ maxAttempts, action })`, HOCON
+  `dead-letter { max-attempts, action }` under each root): the delivery that
+  fails for the `maxAttempts`-th time (default 5) is settled so the broker
+  stops redelivering it — AMQP nacks with requeue off, so a queue's
+  dead-letter exchange receives it; JetStream `term()`s it and provisions the
+  consumer with `max_deliver`; Kafka commits past it — and is published to
+  `system.deadLetters` (`action: 'dead-letter'`, the default) or only logged
+  (`'drop'`). Counted in `broker_messages_dead_lettered_total{broker,action}`.
+  The attempt number rides on `AmqpDelivery.deliveryAttempt` and
+  `KafkaRecord.deliveryAttempt` (JetStream's `deliveries` already carried
+  it), and AMQP `queueOptions` gains `deadLetterExchange` /
+  `deadLetterRoutingKey`. Without the block nothing changes. Redis Streams
+  (which needs pending-entry reclaim first, #462) and MQTT (no per-message
+  settle) are not covered.
 - **Composable readiness checks** (#1541). `actor-ts/management` adds
   `actorAlive`, `askResponds`, `singletonResponds`, `allOf` and `anyOf` beside
   `shardRegionRegistered`. Each reports under a name of its own —

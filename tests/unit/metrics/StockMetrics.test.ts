@@ -488,6 +488,7 @@ const STOCK_LABELS: Readonly<Record<string, ReadonlyArray<string>>> = {
   router_scatter_gather_latency_seconds: [],
   http_rate_limit_backend_errors_total: ['prefix'],
   websocket_client_inbound_paused_seconds_total: [],
+  broker_messages_dead_lettered_total: ['broker', 'action'],
   worker_mesh_snapshot_age_seconds: ['worker'],
 };
 
@@ -500,6 +501,9 @@ const PROGRAM_BOUNDED_LABELS: ReadonlySet<string> = new Set([
   'class', 'reason', 'outcome', 'operation', 'frame', 'dispatcher',
   // `MEMBER_STATUSES`, seven values (#1855).
   'status',
+  // A literal per consuming broker actor — kafka, amqp, jetstream — and the
+  // `BrokerDeadLetterAction` union, two values (#991).
+  'broker', 'action',
 ]);
 
 /**

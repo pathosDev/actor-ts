@@ -684,6 +684,20 @@ Verbindung geht — ein Socket, der gerade pausiert, ist also noch nicht
 gezählt. Eine steigende Rate heißt, dass `onMessage` nicht mit dem
 mithält, was der Peer publiziert.
 
+## Broker-Metriken
+
+| Metrik | Typ | Labels | Bedeutung |
+| --- | --- | --- | --- |
+| `broker_messages_dead_lettered_total` | counter | `broker`, `action` | Zustellungen, die die Poison-Message-Policy eines Broker-Actors aufgegeben hat. |
+
+Bewegt sich nur bei einem `KafkaActor`, `AmqpActor` oder
+`JetStreamActor` mit `deadLetter`-Block; siehe
+[Poison-Messages](/de/io/broker-actor-base/#poison-messages).  `broker`
+ist `kafka`, `amqp` oder `jetstream`, `action` ist `dead-letter` oder
+`drop`. Jedes Inkrement ist eine Nachricht, die der Broker nicht mehr
+zustellt — jede Rate über null ist einen Blick darauf wert, was die
+Targets ablehnen.
+
 ## Worker-Mesh-Metriken
 
 Ein [Worker-Mesh](/de/cluster/worker-mesh/) relayt die Registry jedes

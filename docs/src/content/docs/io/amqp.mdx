@@ -48,6 +48,7 @@ interface AmqpOptionsType extends BrokerCommonOptionsType {
   autoAcknowledge?:      boolean;                         // the actor acks (default true) vs your explicit commands
   acknowledgment?:       'on-reply' | 'on-delivery';      // when the actor acks; default 'on-reply'
   acknowledgmentTimeoutMs?: number;                       // how long 'on-reply' waits; default 30_000
+  deadLetter?: { maxAttempts?: number; action?: 'dead-letter' | 'drop' }; // poison-message cap; off by default
   bindings?:  ReadonlyArray<AmqpQueueBinding>; // queue ↔ exchange ↔ routingKey ↔ target
   tls?:       TlsTransportOptionsType;         // cert material for an amqps:// dial; code-only
 }
@@ -199,6 +200,50 @@ handler responds — if the consumer crashes, the broker
 re-delivers on the next connection.  Use `requeue: false` to
 send to a dead-letter queue (if configured) — useful when retry
 won't help.
+
+## Poison messages
+
+Every nack above requeues, so a message no target can process comes back
+at once — with `prefetch: 1` and one consumer, a tight loop between the
+broker and the actor.  A [`deadLetter` block](/io/broker-actor-base/#poison-messages)
+caps it: the delivery that fails for the `maxAttempts`-th time is nacked with
+requeue **off** and published to `system.deadLetters`.
+
+```ts
+const amqpOptions = AmqpOptions.create()
+  .withUrl('amqp://localhost')
+  .withBindings([{
+    queue: 'orders',
+    target: orderProcessor,
+    queueOptions: { durable: true, deadLetterExchange: 'orders.dlx' },
+  }])
+  .withDeadLetter({ maxAttempts: 5 });
+```
+
+The same block from HOCON — present, even empty, it switches the policy on:
+
+```hocon
+actor-ts.io.broker.amqp.dead-letter {
+  max-attempts = 5             # the default
+  action       = "dead-letter" # the default; or "drop"
+}
+```
+
+With requeue off RabbitMQ routes the message to the queue's dead-letter
+exchange — `queueOptions.deadLetterExchange` (and `deadLetterRoutingKey`)
+set it when the queue is asserted — so the broker keeps a copy too; without
+one, RabbitMQ discards it.  The exchange is not declared for you: declare it,
+and a queue bound to it, as you would any other.  A queue already declared
+without those arguments refuses a re-assert with them (`PRECONDITION_FAILED`);
+set the dead-letter exchange by policy there instead.
+
+A quorum queue counts deliveries in the `x-delivery-count` header, and that
+is the count used.  On a classic queue the actor counts, keyed by the
+message's `messageId`, or by a digest of its bytes when the publisher set
+none — so two messages with the same bytes and no id share a count.  The
+count is `delivery.deliveryAttempt`, from 1.  An explicit
+`{ kind: 'negativeAcknowledgment', delivery, requeue: false }` is the target
+giving up itself and passes through unchanged.
 
 ## Prefetch
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { match } from 'ts-pattern';
 import type { Config } from '../../config/Config.js';
 import { ConfigKeys } from '../../config/ConfigKeys.js';
@@ -8,6 +9,7 @@ import { lazyImportModule } from '../../util/LazyImport.js';
 import { AMQP_DRAIN_TIMEOUT_MS } from '../Constants.js';
 import {
   BrokerAcknowledgmentTracker,
+  BrokerDeliveryNotAcknowledgedError,
   BrokerSilentTargetWatch,
   type BrokerDeliveryReply,
 } from './BrokerAcknowledgment.js';
@@ -16,7 +18,13 @@ import {
   DEFAULT_BROKER_ACKNOWLEDGMENT_MODE,
   DEFAULT_BROKER_ACKNOWLEDGMENT_TIMEOUT_MS,
   readBrokerAcknowledgmentOptionsFromConfig,
+  readBrokerDeadLetterOptionsFromConfig,
 } from './BrokerOptions.js';
+import {
+  BrokerDeliveryAttemptCounter,
+  resolveBrokerPoisonMessagePolicy,
+  type BrokerPoisonMessagePolicy,
+} from './BrokerPoisonMessages.js';
 import { toBrokerDriverTls } from './BrokerTls.js';
 import type { BrokerDriverTlsOptions } from './BrokerTls.js';
 import { AmqpOptionsValidator } from './AmqpOptions.js';
@@ -32,6 +40,14 @@ export type AmqpDelivery = {
    * to the actor as `{ kind: 'acknowledgment', delivery }` to ack it.
    */
   readonly ackToken: number;
+  /**
+   * Which delivery of this message this is, from 1 — present when it is
+   * known: always under a `deadLetter` policy (#991), and without one on a
+   * queue that counts deliveries itself (RabbitMQ's quorum queues, through
+   * the `x-delivery-count` header).  The delivery numbered `maxAttempts` is
+   * the last one the policy lets fail.
+   */
+  readonly deliveryAttempt?: number;
   /**
    * Where the target replies `{ kind: 'acknowledgment' }` once it has
    * processed the delivery — present only under the default
@@ -67,6 +83,17 @@ export type AmqpQueueBinding = {
     readonly durable?: boolean;
     readonly autoDelete?: boolean;
     readonly exclusive?: boolean;
+    /**
+     * The exchange RabbitMQ routes a message to when it is rejected without
+     * requeue — the queue's dead-letter exchange (`x-dead-letter-exchange`).
+     * A `deadLetter` policy (#991) rejects the delivery it gives up on that
+     * way, so with this set the broker keeps a copy an operator can inspect;
+     * without it RabbitMQ discards the message.  The exchange is not declared
+     * here: assert it, and the queue bound to it, as you would any other.
+     */
+    readonly deadLetterExchange?: string;
+    /** The routing key a dead-lettered message is published with (`x-dead-letter-routing-key`). */
+    readonly deadLetterRoutingKey?: string;
   };
 };
 
@@ -105,12 +132,30 @@ export type AmqpCommand = PublishCommand | AcknowledgmentCommand | NegativeAckno
  * and a `BrokerAcknowledgmentFailed` event.  With `autoAcknowledge: false`
  * the target settles each delivery by telling the actor
  * `{ kind: 'acknowledgment' | 'negativeAcknowledgment', delivery }`.
+ *
+ * **Poison messages** (#991).  Every nack above requeues, so a message no
+ * target can process is redelivered at once, forever.  With a `deadLetter`
+ * block the delivery that fails for the `maxAttempts`-th time is nacked with
+ * requeue off instead — RabbitMQ routes it to the queue's dead-letter
+ * exchange when `queueOptions.deadLetterExchange` names one — and published
+ * to `system.deadLetters` (or only logged, under `action: 'drop'`).
  */
 export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPublish> {
   private connection: AmqpConnectionLike | null = null;
   private channel: AmqpChannelLike | null = null;
   /** Map ackToken → underlying amqplib message object (we never expose amqplib types upward). */
-  private readonly pendingAcks = new Map<number, AmqpRawMessage>();
+  private readonly pendingAcks = new Map<number, PendingAmqpAcknowledgment>();
+  /**
+   * The `deadLetter` policy, or `null` for unlimited redelivery (#991).
+   * Resolved on connect, from the options `preStart` validated.
+   */
+  private poisonMessagePolicy: BrokerPoisonMessagePolicy | null = null;
+  /**
+   * Failed deliveries per message, for a queue that does not count them —
+   * every classic queue.  Kept across reconnects: RabbitMQ requeues what a
+   * dropped channel left unacknowledged, so a message keeps its count.
+   */
+  private readonly attempts = new BrokerDeliveryAttemptCounter();
   private nextAcknowledgmentToken = 1;
   /**
    * The `acknowledgment`-mode replies outstanding on the current channel.
@@ -150,6 +195,7 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
     this.connection = await amqp.connect(this.options.url!, toBrokerDriverTls(this.options.tls));
     const channel = await this.connection.createChannel();
     this.channel = channel;
+    this.poisonMessagePolicy = resolveBrokerPoisonMessagePolicy(this.options);
     this.acknowledgments = new BrokerAcknowledgmentTracker(
       this.options.acknowledgment ?? DEFAULT_BROKER_ACKNOWLEDGMENT_MODE,
       this.options.acknowledgmentTimeoutMs ?? DEFAULT_BROKER_ACKNOWLEDGMENT_TIMEOUT_MS,
@@ -185,14 +231,16 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
     message: AmqpRawMessage,
   ): void {
     const ackToken = this.nextAcknowledgmentToken++;
+    const attempt = this.attemptOf(queue, message);
     const delivery: AmqpDelivery = {
       queue,
       content: message.content,
       properties: message.properties ?? {},
       ackToken,
+      ...(attempt.number === undefined ? {} : { deliveryAttempt: attempt.number }),
     };
     if (!this.options.autoAcknowledge) {
-      this.pendingAcks.set(ackToken, message);
+      this.pendingAcks.set(ackToken, { message, attempt });
       target.tell(delivery);
       return;
     }
@@ -205,9 +253,55 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
       return;
     }
     void acknowledgments.deliver(target, delivery).then(
-      () => { this.acknowledgeOn(channel, queue, message); },
-      (error: unknown) => { this.requeueOn(channel, queue, message, error as Error); },
+      () => {
+        if (this.acknowledgeOn(channel, queue, message) && attempt.key !== null) this.attempts.forget(attempt.key);
+      },
+      (error: unknown) => {
+        const cancelled = error instanceof BrokerDeliveryNotAcknowledgedError && error.cancelled;
+        if (!cancelled && this.giveUpIfExhausted(channel, delivery, message, attempt)) return;
+        this.requeueOn(channel, queue, message, error as Error);
+      },
     );
+  }
+
+  /**
+   * Number this delivery of `message` (#991).  A quorum queue's
+   * `x-delivery-count` is the number wherever it is present — the broker's own
+   * count survives this actor.  Otherwise only a `deadLetter` policy numbers
+   * it, by counting in the actor, keyed by the message id, or by a digest of
+   * the queue and the content when the publisher set none.  The digest is the
+   * limitation: two messages with the same bytes and no id share one count.
+   */
+  private attemptOf(queue: string, message: AmqpRawMessage): AmqpDeliveryAttempt {
+    const counted = brokerDeliveryCountOf(message);
+    if (counted !== undefined) return { number: counted + 1, key: null };
+    if (this.poisonMessagePolicy === null) return { number: undefined, key: null };
+    const key = attemptKeyOf(queue, message);
+    return { number: this.attempts.attemptOf(key), key };
+  }
+
+  /**
+   * Book a failed delivery and, when it was the `maxAttempts`-th, settle it
+   * with requeue off — RabbitMQ then routes it to the queue's dead-letter
+   * exchange, or discards it when none is configured — and give up on it.
+   * Returns whether it did; `false` leaves the caller to requeue as before.
+   */
+  private giveUpIfExhausted(
+    channel: AmqpChannelLike, delivery: AmqpDelivery, message: AmqpRawMessage, attempt: AmqpDeliveryAttempt,
+  ): boolean {
+    const policy = this.poisonMessagePolicy;
+    if (policy === null || channel !== this.channel) return false;
+    const failed = attempt.key === null ? attempt.number ?? 1 : this.attempts.recordFailure(attempt.key);
+    if (failed < policy.maxAttempts) return false;
+    if (attempt.key !== null) this.attempts.forget(attempt.key);
+    try {
+      channel.nack(message, false, false);
+    } catch (error) {
+      this.reportAcknowledgmentFailure(delivery.queue, error instanceof Error ? error : new Error(String(error)));
+      return true;
+    }
+    this.giveUpOnPoisonMessage('amqp', delivery, `delivery from '${delivery.queue}'`, failed, policy);
+    return true;
   }
 
   /**
@@ -351,19 +445,30 @@ export class AmqpActor extends BrokerActor<AmqpOptionsType, AmqpCommand, AmqpPub
    */
 
   private onAcknowledgment(command: AcknowledgmentCommand): void {
-    const raw = this.pendingAcks.get(command.delivery.ackToken);
-    if (raw && this.channel) {
+    const pending = this.pendingAcks.get(command.delivery.ackToken);
+    if (pending && this.channel) {
       this.pendingAcks.delete(command.delivery.ackToken);
-      this.acknowledgeOn(this.channel, command.delivery.queue, raw);
+      if (this.acknowledgeOn(this.channel, command.delivery.queue, pending.message) && pending.attempt.key !== null) {
+        this.attempts.forget(pending.attempt.key);
+      }
     }
   }
 
+  /**
+   * A nack that asks for requeue — the default — is a failed attempt to the
+   * `deadLetter` policy, and the one that exhausts it is rejected without
+   * requeue instead.  An explicit `requeue: false` is the target giving up
+   * itself, and is passed through as it is.
+   */
   private onNegativeAcknowledgment(command: NegativeAcknowledgmentCommand): void {
-    const raw = this.pendingAcks.get(command.delivery.ackToken);
-    if (raw && this.channel) {
+    const pending = this.pendingAcks.get(command.delivery.ackToken);
+    if (pending && this.channel) {
       this.pendingAcks.delete(command.delivery.ackToken);
+      const requeue = command.requeue ?? true;
+      if (requeue && this.giveUpIfExhausted(this.channel, command.delivery, pending.message, pending.attempt)) return;
+      if (!requeue && pending.attempt.key !== null) this.attempts.forget(pending.attempt.key);
       try {
-        this.channel.nack(raw, false, command.requeue ?? true);
+        this.channel.nack(pending.message, false, requeue);
       } catch (error) {
         this.reportAcknowledgmentFailure(
           command.delivery.queue, error instanceof Error ? error : new Error(String(error)),
@@ -399,10 +504,55 @@ export function readAmqpOptionsFromConfig(
   if (config.hasPath(keys.url)) out.url = config.getString(keys.url);
   if (config.hasPath(keys.prefetch)) out.prefetch = config.getInt(keys.prefetch);
   if (config.hasPath(keys.autoAcknowledge)) out.autoAcknowledge = config.getBoolean(keys.autoAcknowledge);
-  return { ...out, ...readBrokerAcknowledgmentOptionsFromConfig(config, keys) };
+  return {
+    ...out,
+    ...readBrokerAcknowledgmentOptionsFromConfig(config, keys),
+    ...readBrokerDeadLetterOptionsFromConfig(config, keys.deadLetter),
+  };
 }
 
 /* ----------------------------- internals -------------------------------- */
+
+/**
+ * The number of a delivery (#991), and the key it is counted under in the
+ * actor's own counter — `null` when nothing is counted there: no policy, or a
+ * queue that counts deliveries itself.
+ */
+type AmqpDeliveryAttempt = {
+  readonly number: number | undefined;
+  readonly key: string | null;
+};
+
+/** A delivery waiting for an explicit settle command, with its attempt number. */
+type PendingAmqpAcknowledgment = {
+  readonly message: AmqpRawMessage;
+  readonly attempt: AmqpDeliveryAttempt;
+};
+
+/**
+ * How often RabbitMQ delivered `message` before, where the queue counts it —
+ * a quorum queue's `x-delivery-count` header.  `undefined` on a classic queue
+ * and on a quorum queue's first delivery, which carries no header; the actor's
+ * counter numbers that one 1, which agrees.
+ */
+function brokerDeliveryCountOf(message: AmqpRawMessage): number | undefined {
+  const headers = message.properties?.headers;
+  if (typeof headers !== 'object' || headers === null) return undefined;
+  const count = (headers as Record<string, unknown>)['x-delivery-count'];
+  return typeof count === 'number' && Number.isInteger(count) && count >= 0 ? count : undefined;
+}
+
+/**
+ * What names a message across its redeliveries in the actor's counter: the
+ * publisher's `messageId` when it set one, otherwise a SHA-256 of the content,
+ * both scoped to the queue.  A digest rather than the bytes, so a large
+ * payload does not sit in the counter.
+ */
+function attemptKeyOf(queue: string, message: AmqpRawMessage): string {
+  const messageId = message.properties?.messageId;
+  if (typeof messageId === 'string' && messageId !== '') return `${queue}|id:${messageId}`;
+  return `${queue}|sha256:${createHash('sha256').update(message.content).digest('hex')}`;
+}
 
 /**
  * The amqplib shapes below are exported as test seams, so a subclass
@@ -418,7 +568,13 @@ export type AmqpRawMessage = {
 
 export interface AmqpChannelLike {
   prefetch(count: number): Promise<void>;
-  assertQueue(queue: string, options: { durable?: boolean; autoDelete?: boolean; exclusive?: boolean }): Promise<unknown>;
+  assertQueue(
+    queue: string,
+    options: {
+      durable?: boolean; autoDelete?: boolean; exclusive?: boolean;
+      deadLetterExchange?: string; deadLetterRoutingKey?: string;
+    },
+  ): Promise<unknown>;
   bindQueue(queue: string, exchange: string, routingKey: string): Promise<unknown>;
   consume(
     queue: string, onMessage: (message: AmqpRawMessage | null) => void,

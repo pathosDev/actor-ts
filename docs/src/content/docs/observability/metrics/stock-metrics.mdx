@@ -637,6 +637,19 @@ booked when it ends, on resume or when the connection goes, so a socket
 that is paused right now has not been counted yet.  A rising rate means
 `onMessage` is not keeping up with what the peer publishes.
 
+## Broker metrics
+
+| Metric | Type | Labels | Meaning |
+| --- | --- | --- | --- |
+| `broker_messages_dead_lettered_total` | counter | `broker`, `action` | Deliveries a broker actor's poison-message policy gave up on. |
+
+Only moves on a `KafkaActor`, `AmqpActor` or `JetStreamActor` with a
+`deadLetter` block; see
+[poison messages](/io/broker-actor-base/#poison-messages).  `broker` is
+`kafka`, `amqp` or `jetstream`, `action` is `dead-letter` or `drop`.
+Every increment is a message the broker will not deliver again — any
+non-zero rate is worth a look at what the targets refuse.
+
 ## Worker-mesh metrics
 
 A [worker mesh](/cluster/worker-mesh/) relays every worker's registry

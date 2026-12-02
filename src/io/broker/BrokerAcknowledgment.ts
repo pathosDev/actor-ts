@@ -77,9 +77,18 @@ export function negativelyAcknowledgeDelivery(delivery: BrokerReplyableDelivery,
  * The broker actor catches it and leaves the delivery to be redelivered.
  */
 export class BrokerDeliveryNotAcknowledgedError extends Error {
-  constructor(message: string) {
+  /**
+   * `true` when the wait was given up by a teardown rather than ended by the
+   * target — no reply arrived because the connection went, not because the
+   * delivery failed.  A poison-message policy does not count such a delivery
+   * as an attempt (#991): the target never had its say.
+   */
+  readonly cancelled: boolean;
+
+  constructor(message: string, cancelled = false) {
     super(message);
     this.name = 'BrokerDeliveryNotAcknowledgedError';
+    this.cancelled = cancelled;
   }
 }
 
@@ -215,7 +224,7 @@ export class BrokerAcknowledgmentTracker {
 
   /** Give up on every outstanding reply — the connection they would have acknowledged on is gone. */
   cancelAll(cause: string): void {
-    for (const fail of [...this.outstanding]) fail(new BrokerDeliveryNotAcknowledgedError(cause));
+    for (const fail of [...this.outstanding]) fail(new BrokerDeliveryNotAcknowledgedError(cause, true));
   }
 }
 
