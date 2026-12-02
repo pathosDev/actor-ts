@@ -277,6 +277,12 @@ conservative SemVer.) See `docs/.../reference/version-policy.mdx`.
   `i18n` label tracks translation work.
 - Feature or behavior changes also update **`README.md`** and
   **`CHANGELOG.md`**.
+- **Docs are part of the feature** (#420): the definition of done is the
+  checklist in `.github/pull_request_template.md`, and `CONTRIBUTING.md`
+  says why. Since work reaches `develop` by local merge, that template is
+  rarely rendered, so `docs-reminder.yml` warns on a push or pull request
+  whose `src/` changes carry no docs page, or whose docs change in one
+  language only. It never fails a run; the judgement stays yours.
 - **The README test-count / coverage badges are bot-maintained** — a CI
   workflow pushes `chore(readme): update test count + coverage stats
   [skip ci]` commits directly to `develop` after test runs. Do NOT edit
