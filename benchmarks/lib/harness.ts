@@ -1,3 +1,4 @@
+import { appendFileSync } from 'node:fs';
 import { highResNow } from '../../src/runtime/Detect.js';
 import { ansi, ansiResetLine, formatMemoryDelta, formatNs, formatRate, statsOf, type BenchStats } from './stats.js';
 
@@ -28,6 +29,8 @@ export type BenchmarkResult = {
   readonly group: string;
   readonly unit: string;
   readonly iterations: number;
+  /** Unmeasured iterations run first — recorded because a baseline is only comparable at the same warmup (#528). */
+  readonly warmupIterations: number;
   readonly opsPerIteration: number;
   readonly totalNs: number;
   readonly totalOps: number;
@@ -51,6 +54,54 @@ export type BenchmarkResult = {
  * `process.env` per benchmark would let a suite silently change it mid-run.
  */
 const smokeMode = process.env.ACTOR_TS_BENCH_SMOKE === '1';
+
+/**
+ * Where to append one JSON line per measured case, and the suite those cases
+ * belong to — set by `run-all.ts --results=<file>`, which is what the
+ * baseline generator and the nightly comparison drive (#528).  Unset, nothing
+ * is written and a suite run by hand behaves as it always did.
+ *
+ * Smoke mode never records: one unwarmed iteration measures the JIT, and a
+ * file of those must not be mistaken for a measurement — the rule the
+ * comparison suite applies to its own `results/` for the same reason.
+ */
+const resultsFile = smokeMode ? undefined : process.env.ACTOR_TS_BENCH_RESULTS;
+const suiteName = process.env.ACTOR_TS_BENCH_SUITE ?? 'unknown';
+
+/** The machine-readable form of one result: the line `benchmarks/baseline.ts` aggregates. */
+export type RecordedResult = {
+  readonly suite: string;
+  readonly group: string;
+  readonly name: string;
+  readonly unit: string;
+  readonly iterations: number;
+  readonly warmupIterations: number;
+  readonly opsPerIteration: number;
+  readonly opsPerSec: number;
+  readonly perOpNs: number;
+  readonly p50Ns: number;
+  readonly p99Ns: number;
+  readonly rssDeltaBytes: number;
+};
+
+function record(result: BenchmarkResult): void {
+  if (resultsFile === undefined || resultsFile === '') return;
+  const line: RecordedResult = {
+    suite: suiteName,
+    group: result.group,
+    name: result.name,
+    unit: result.unit,
+    iterations: result.iterations,
+    warmupIterations: result.warmupIterations,
+    opsPerIteration: result.opsPerIteration,
+    opsPerSec: result.opsPerSec,
+    perOpNs: result.perOpNs,
+    p50Ns: result.iterationStats.p50,
+    p99Ns: result.iterationStats.p99,
+    rssDeltaBytes: result.rssDeltaBytes,
+  };
+  appendFileSync(resultsFile, `${JSON.stringify(line)}\n`);
+}
 
 /**
  * Force a full collection, so a memory delta measures what survived rather
@@ -115,11 +166,12 @@ export async function runBenchmark(spec: BenchmarkSpec): Promise<BenchmarkResult
   const opsPerSec = 1e9 / perOpNs;
   const iterationStats = statsOf(Array.from(samples));
 
-  return {
+  const result: BenchmarkResult = {
     name: spec.name,
     group: spec.group ?? 'benchmark',
     unit: spec.unit ?? 'op',
     iterations,
+    warmupIterations: warmup,
     opsPerIteration,
     totalNs,
     totalOps,
@@ -128,6 +180,8 @@ export async function runBenchmark(spec: BenchmarkSpec): Promise<BenchmarkResult
     iterationStats,
     rssDeltaBytes: rssAfter - rssBefore,
   };
+  record(result);
+  return result;
 }
 
 /* =============================== Table helpers ============================= */

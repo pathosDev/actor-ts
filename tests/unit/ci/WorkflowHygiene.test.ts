@@ -1385,6 +1385,7 @@ describe('workflow hygiene', () => {
         .map((file) => file.name)
         .sort(),
     ).toEqual([
+      'benchmarks-nightly.yml',
       'benchmarks.yml',
       'build.yml',
       'codeql.yml',

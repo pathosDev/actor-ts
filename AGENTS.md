@@ -207,6 +207,15 @@ Tags are `vX.Y.Z`; GitHub Releases are cut as normal **Latest** releases
    result file carries its own date and commit and `RESULTS.md` prints one
    environment row per arm, precisely so a stale arm is visible as stale
    instead of averaging in silently.
+
+   **Refresh the regression baselines in the same session** (#528):
+   `bun run bench:baseline` (five interleaved rounds of the whole suite,
+   rewriting `benchmarks/baselines/bun/`; it refuses to write if any suite
+   failed). Commit them on the release branch with the other figures. The
+   nightly `benchmarks-nightly.yml` compares against them, and until the
+   first refresh it reports "no baseline" and compares nothing. Format,
+   calibration and threshold: `benchmarks/README.md`, "Baselines and the
+   nightly comparison".
 3. Open a pull request from `develop` to `main` and merge it with **Create a
    merge commit** (`gh pr merge --merge`) — the same `--no-ff` shape as
    before, but through the gate: the required checks run on exactly the tree

@@ -39,8 +39,13 @@ benchmarks/
   memory/             # ΔRSS / Δheap probes
   persistence/        # journal append, recovery, snapshot tradeoffs
   http/               # Fastify vs. Express vs. Hono (+ REST comparison)
+  serialization/      # JSON vs. CBOR round-trip
+  delivery/           # reliable-delivery throughput vs. a plain tell
+  crdt/               # CRDT merge and gossip-receipt cost
+  baselines/          # committed baselines the nightly compares against
   comparison/         # vs. OTHER actor frameworks — own manifest + own driver
   run-all.ts          # driver — spawns every file in a subprocess
+  baseline.ts         # records baselines / tonight's measurement (#528)
 ```
 
 `comparison/` is the one directory the driver does **not** discover.  It
@@ -150,7 +155,10 @@ Every benchmark renders one bordered table per group.  Columns:
   real terminal — the headline metric.
 - **perOp**      — average cost of one logical op.
 - **p50 / p99**  — per-iteration latency distribution.  In batch
-  benchmarks one iteration = one batch of `opsPerIteration` ops.
+  benchmarks one iteration = one batch of `opsPerIteration` ops, so
+  these are batch latencies, not the latency of one message.  Recorded in
+  the baselines beside the throughput, but never what the nightly gate
+  decides on.
 - **memory**     — process RSS change across the measurement window,
   with an explicit sign so `+1.80 MB` means "allocated", `-2.10 MB`
   means "shrank" (GC released more than was allocated).  Tinted yellow
@@ -175,9 +183,110 @@ is not a TTY (piping to a file works without ANSI noise).
 | `memory`      | ΔRSS per idle actor, ΔRSS per queued message |
 | `persistence` | journal append rate (InMemory / SQLite mem / SQLite file), recovery time at 100 and 10 000 events, **snapshot-frequency tradeoff** (write rate vs. recovery time for never / every 1000 / every 100 / every 10 events) |
 | `http`        | Fastify, Express, and Hono route throughput (plain text + JSON) plus a side-by-side REST comparison |
+| `serialization` | JSON vs. CBOR `toBinary` → `fromBinary` round-trip for a small event, a nested document and a binary payload with rich types, plus each encoding's size |
+| `delivery`    | reliable-delivery throughput (completion-verified: every confirmation fired) at window 16 and 256, against a plain tell of the same batch |
+| `crdt`        | merge and gossip-receipt cost (`toJSON` → JSON → `decodeCrdt` → `merge`) for GCounter (16 / 256 replicas) and ORSet (100 / 2 000 elements, with tombstones) |
 | `comparison`  | actor-ts vs. **other actor frameworks** — spawn rate, tell throughput, ask latency, ping-pong (#27).  Not discovered by `run-all.ts`: own manifest, own driver, own README |
 
 ---
+
+## Baselines and the nightly comparison
+
+`benchmarks.yml` proves every suite compiles and runs; it measures nothing.
+The regression gate is a second, nightly workflow, `benchmarks-nightly.yml`,
+that compares the full suite with **committed baselines** (#528).
+
+### What a baseline is
+
+One JSON file per suite under `baselines/<runtime>/`, mirroring the suite's
+path — `baselines/bun/single-node/tell-throughput.json` for
+`single-node/tell-throughput.ts`.  Only `bun` has a directory today: the
+driver runs every suite on Bun.  Each file is a document of schema version 1:
+
+```jsonc
+{
+  "schemaVersion": 1,
+  "environment": {
+    "runtime": "bun", "runtimeVersion": "1.4.4",
+    "machine": { "cpu": "…", "cores": 32, "memoryBytes": 0, "platform": "linux", "release": "…", "arch": "x64" },
+    "actorTsVersion": "0.20.0", "commit": "abc123def456",   // "-dirty" when the tree was not clean
+    "date": "2026-12-02T00:00:00.000Z", "rounds": 5,
+    "calibrationOpsPerSec": 70.4                            // the per-machine yardstick, below
+  },
+  "cases": [
+    {
+      "suite": "single-node/tell-throughput.ts", "group": "single-node · tell-throughput",
+      "name": "batch=1k", "unit": "msg",
+      "iterations": 100, "warmupIterations": 10, "opsPerIteration": 1000,
+      "rounds": 5,
+      "opsPerSec": 740000, "perOpNs": 1351, "p50Ns": 1290000, "p99Ns": 2400000,  // medians over the rounds
+      "opsPerSecRounds": [731000, 744000, 740000, 752000, 738000]
+    }
+  ]
+}
+```
+
+Every figure is the **median over the rounds**, and the rounds are
+interleaved: each round runs the whole suite once, so one suite never runs N
+times in a block while the machine drifts.  `warmupIterations` is recorded
+because a figure is only comparable at the same warmup — the comparison suite
+measured a compiled runtime 130 % faster once three warmup iterations became
+enough (#27).  A case whose `iterations`, `warmupIterations` or
+`opsPerIteration` changed is never compared with its old baseline; the
+report lists it as needing a refresh.
+
+The machine-readable lines come from the harness itself: `run-all.ts
+--results=<file>` makes every `runBenchmark` append one JSON line per case
+(smoke mode never does).  Memory-only suites (`memory/`, which use
+`memoryGroup`) record nothing and have no baseline.
+
+### The calibration
+
+A baseline is produced on a reference machine and the nightly runs on a
+hosted runner — a different computer — so raw throughput cannot be compared.
+Each document carries `calibrationOpsPerSec`, the throughput of a fixed
+pure-JavaScript workload (sorting, a JSON round trip, map inserts and
+lookups; `calibrationWorkload` in `baseline.ts`) measured at the start of
+every round, and every figure is compared **relative to its own machine's
+calibration**.  That takes the CPU's speed out of the ratio.  It does not
+take out core count, memory bandwidth or I/O, which is one reason the
+threshold is generous.
+
+### Refreshing the baselines
+
+On the reference machine, idle, with the release commit checked out and a
+clean tree:
+
+```bash
+bun run bench:baseline                 # 5 rounds, rewrites baselines/bun/
+bun run bench:baseline -- --rounds=7   # more rounds where the spread is wide
+```
+
+It refuses to write if any suite failed in any round — a baseline with a hole
+would report that suite as unmeasured every night.  Commit the changed files
+with the release; the version and commit inside them say which release they
+describe.  `single-node/actor-creation.ts` is measured but not baselined
+until #1204 is fixed: it times the spawn request being enqueued, not the
+actor starting, and a baseline would freeze that number.
+
+This is a step of the release checklist in `AGENTS.md`, beside the
+comparison-suite re-measurement.
+
+### The nightly comparison
+
+`benchmarks-nightly.yml` runs `bun run benchmarks/baseline.ts measure
+--rounds=3` on a hosted runner, then
+`scripts/benchmark-regression-report.mjs` sets the medians against the
+baselines.  A case **regresses** when its calibration-normalised throughput
+fell by more than **25 %** in the **median of at least three rounds** —
+more than half the rounds were that much slower, not one unlucky sample.
+p50 and p99 are reported beside it and never decide: p99 on a shared runner
+is the noisiest figure there is.
+
+A regression never fails a run.  It opens one issue labelled
+`nightly-benchmark` (or comments on the open one), and a night within the
+threshold closes it.  With no baseline committed the report says so and
+files nothing; a measurement that never arrived is a warning on the run.
 
 ## Day-to-day scaling questions
 
