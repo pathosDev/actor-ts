@@ -316,7 +316,7 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
     dd1.update<GCounter>('session-9', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 2));
     dd1.update<GCounter>('unrelated', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 3));
     await awaitCondition(async () => {
-      const record = await persistedView(durable, dd1.selfReplicaId());
+      const record = await persistedView(durable, a1.cluster.selfAddress.toString());
       return record.has('cart-42') && record.has('session-9') && record.has('unrelated');
     }, { timeoutMs: 4_000, intervalMs: 20, label: 'all three keys reached the durable record' });
     await stopNode(a1);
@@ -356,7 +356,7 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
     // update above had been applied, which is when a broken filter would have
     // written the other two.
     dd1.update<GCounter>('cart-42', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 1));
-    await awaitCondition(async () => (await persistedView(durable, dd1.selfReplicaId())).has('cart-42'), {
+    await awaitCondition(async () => (await persistedView(durable, a1.cluster.selfAddress.toString())).has('cart-42'), {
       timeoutMs: 4_000,
       intervalMs: 20,
       label: 'the last-written whitelisted key reached the durable record',
@@ -423,7 +423,7 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
     dd1.update<GCounter>('cart-42', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 1));
     dd1.update<GCounter>('unrelated', GCounter.empty, (c) => c.increment(dd1.selfReplicaId(), 3));
     await awaitCondition(async () => {
-      const record = await persistedView(durable, dd1.selfReplicaId());
+      const record = await persistedView(durable, a1.cluster.selfAddress.toString());
       return record.has('cart-42') && record.has('unrelated');
     }, { timeoutMs: 4_000, intervalMs: 20, label: 'both keys reached the wide durable record' });
     await stopNode(a1);
@@ -445,7 +445,7 @@ describe('DurableDistributedData — durableKeys (#856)', () => {
     // what it loaded — so waiting on its absence alone would return before the
     // increment was persisted and make the value assertion below a race.
     await awaitCondition(async () => {
-      const record = await persistedView(durable, dd2.selfReplicaId());
+      const record = await persistedView(durable, a2.cluster.selfAddress.toString());
       return !record.has('unrelated') && (record.get('cart-42') as GCounter | undefined)?.value() === 2;
     }, {
       timeoutMs: 4_000,

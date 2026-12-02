@@ -30,8 +30,9 @@ contribution, mergeable via per-key max.
 The contract:
 
 - **Increments must be ≥ 0.**  Passing a negative `delta` throws.
-- **`replica` is each replica's stable ID** — in DistributedData,
-  use `dd.selfReplicaId()`.
+- **`replica` is each replica's ID** — in DistributedData, use
+  `dd.selfReplicaId()`, which names this process, so a restarted
+  node is a new replica and its writes add up.
 - **Merge takes the per-replica max** — replaying merges is
   idempotent.
 
@@ -100,8 +101,10 @@ console.log(counter?.value());
 
 Three things to note:
 
-- **`dd.selfReplicaId()`** is this replica's stable ID — pass it
-  to every `increment` / `decrement`.
+- **`dd.selfReplicaId()`** is this process's replica ID — pass it
+  to every `increment` / `decrement`.  A slot whose process has
+  left the cluster is folded into a live one without changing the
+  value; see [When a peer leaves](/distributed-data/replication/#when-a-peer-leaves).
 - **`GCounter.empty` is the factory** — DistributedData calls it
   when the key has no value yet.
 - **`get` is local** — returns whatever the local replica has

@@ -278,27 +278,85 @@ dahinter eingereihten lokalen Read um 203 ms aufgehalten.  Siehe
 
 ## Wenn ein Peer den Cluster verlässt
 
-Wenn `MemberRemoved` für ein Cluster-Mitglied feuert, tut
-DistributedData **nichts** — es gibt keinen Zustand pro Peer, der
-aufzuräumen wäre.  Gossip hält keinen Version Vector und keine
-Empfangs-Historie pro Peer; jeder Tick wählt einfach einen
+Gossip hält keinen Zustand pro Peer — jeder Tick wählt einen
 zufälligen Peer aus den *aktuellen* Up-Members, sodass ein
-ausgeschiedener Node schlicht kein Gossip-Ziel mehr ist.
+ausgeschiedener Node schlicht kein Gossip-Ziel mehr ist.  Bei den
+**Werten** sieht es anders aus: ein `GCounter` hält einen Slot pro
+Replika, die je in ihn geschrieben hat, ein `PNCounter` zwei, eine
+`GCounterMap` einen pro Key, ein `MVRegister` einen Eintrag in der
+Vektoruhr, und eine `ORMap` das, was ihre Werte halten.  Ein
+zustandsbasierter Merge kann "diese Replika ist weg" nicht von "ich
+habe noch nichts von ihr gehört" unterscheiden, also bliebe der Slot
+einer ausgeschiedenen Replika ohne Hilfe für immer und reiste in
+jeder Gossip-Runde mit.
 
-Der Zustand, den der Peer beigetragen hat, bleibt in der lokalen
-Replika, eingemerged wie jedes andere Update.  CRDT-Tombstones
-(ein entferntes `ORSet`-Element, ein `null`-Register in einer
-`LWWMap`) werden **nie garbage-collected** — sie bleiben dauerhaft
-erhalten, damit ein veraltetes Gossip einen entfernten Key nicht
-wiederauferstehen lassen kann.  Über einen langlebigen Store mit
-starkem Churn ist die Tombstone-Akkumulation der praktische
-Kostenpunkt, den man im Auge behalten sollte.
+### Eine Replika pro Prozess
 
-Eine Replika, die **später unter derselben Identität wieder
-beitritt** (stabile Pod-Namen, persistente Volumes), braucht keine
-Sonderbehandlung — sie ist einfach wieder ein weiterer Up-Member,
-und Gossip lässt ihren Zustand über die nächsten paar Ticks erneut
-konvergieren.
+`dd.selfReplicaId()` ist `system@host:port#<incarnation>` — die
+Inkarnation wird pro Prozess erzeugt, also ist ein **unter derselben
+Adresse neu gestarteter Node eine neue Replika**.  Was er vor seinem
+ersten Gossip schreibt, addiert sich zu dem, was der vorige Lauf
+geschrieben hat, statt vom Maximum pro Replika weggemerged zu werden.
+Übergib `selfReplicaId()` an jede CRDT-Operation: eine ID, die einen
+Neustart überlebt, während der In-Memory-Zustand es nicht tut (etwa
+ein von Hand geschriebenes `cluster.selfAddress.toString()`), verliert
+die Schreibvorgänge des neuen Laufs unterhalb des Zählerstands des
+alten Laufs und wird nie geprunt.
+
+### Eine ausgeschiedene Replika prunen
+
+Der Slot des vorigen Laufs ist dann eine Replika, die kein Mitglied
+mehr beansprucht, und DistributedData faltet ihn weg — pro Key, in
+zwei Phasen, mitgeführt mit dem Wert des Keys im Gossip und in
+Quorum-Reads und -Writes:
+
+1. **Der Leader beginnt.**  Sobald eine Replika-ID dieser Form für
+   `max-pruning-dissemination` von keinem Mitglied beansprucht wurde,
+   fügt der Leader eine Pruning-Markierung hinzu, die ihn selbst als
+   Owner nennt.  Jede Replika, die den Wert merged, trägt sich in die
+   *seen*-Liste der Markierung ein — nach dem Merge, also steckt ihre
+   Kopie des Slots in dem Wert, der zum Owner zurückgeht.
+2. **Der Owner faltet.**  Wenn jedes Mitglied, das noch eine Kopie
+   halten kann (jedes, das nicht `down` oder `removed` ist), die
+   Markierung gesehen hat, addiert der Owner den ausgeschiedenen Slot
+   zu seinem eigenen und markiert den Key als *performed*.  Der Wert
+   liest sich davor und danach gleich.
+
+Ab dann entfernt jeder Merge die ausgeschiedene ID auf beiden Seiten,
+also kann ein veralteter Peer, der den Slot erneut gossipt, ihn nicht
+zurückbringen.  Die Markierung verfällt
+`pruning-marker-time-to-live` nach dem Falten.
+
+| Key | Default | Was er tut |
+| --- | --- | --- |
+| `pruning-interval` | `30s` | Wie oft der Durchlauf läuft. |
+| `max-pruning-dissemination` | `60s` | Wie lange eine ID unbeansprucht sein muss, bevor der Leader beginnt. |
+| `pruning-marker-time-to-live` | `6h` | Wie lange eine Markierung veraltete Kopien nach dem Falten fernhält. |
+
+Was geprunt wird und was nicht:
+
+- Nur IDs, die einen Prozess benennen — die Form, die
+  `selfReplicaId()` schreibt.  Eigene Strings der Anwendung und
+  nackte Adressen können jederzeit wieder beschrieben werden; sie zu
+  prunen würde diesen späteren Schreibvorgang verwerfen.
+- `GSet`, `ORSet`, `LWWRegister` und `LWWMap` halten keinen Slot pro
+  Replika (ein `ORSet`-Tag *benennt* nur die Replika, die ihn erzeugt
+  hat), also gibt es nichts zu prunen.  Ein eigener CRDT nimmt teil,
+  indem er `replicaIds`, `prune` und `pruningCleanup` implementiert.
+- Ein unerreichbares Mitglied hält das Falten auf, bis es zurück oder
+  entfernt ist — es kann noch eine Kopie des Slots halten.
+- **Daten, die den Cluster erst nach Ablauf der Markierung erreichen,
+  werden erneut gezählt**: ein durabler Datensatz, der älter als die
+  Time-to-live ist, ein Node, der länger abgeschnitten war.  Halte
+  `pruning-marker-time-to-live` länger als jeden Ausfall, aus dem ein
+  Mitglied zurückkommen kann.
+
+CRDT-Tombstones (ein entferntes `ORSet`-Element, ein `null`-Register
+in einer `LWWMap`) sind etwas anderes und werden **nie
+garbage-collected** — sie bleiben, damit ein veraltetes Gossip einen
+entfernten Key nicht wiederauferstehen lassen kann.  Über einen
+langlebigen Store mit starkem Churn ist die Tombstone-Akkumulation der
+praktische Kostenpunkt, den man im Auge behalten sollte.
 
 ## Bandbreitenkosten
 

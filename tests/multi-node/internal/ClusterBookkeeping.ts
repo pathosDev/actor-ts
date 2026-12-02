@@ -1,4 +1,8 @@
 import type { Cluster } from '../../../src/cluster/Cluster.js';
+import type { Crdt } from '../../../src/crdt/Crdt.js';
+import type { DistributedDataHandle } from '../../../src/crdt/DistributedData.js';
+import { replicaIdOf } from '../../../src/crdt/ReplicaIdentity.js';
+import type { PruningMarkers } from '../../../src/crdt/ReplicaPruning.js';
 import type { Member } from '../../../src/cluster/Member.js';
 import type { MultiNodeSpec } from '../../../src/testkit/MultiNodeSpec.js';
 
@@ -134,4 +138,54 @@ export function bookkeepingViolations(
   }
   if (leaders.size !== 1) violations.push(`the nodes name ${leaders.size} leaders: ${[...leaders].join(', ')}`);
   return violations;
+}
+
+/**
+ * Every replica slot a `DistributedData` key holds, on every running role,
+ * that does not belong to a current member's run — and every role whose
+ * value differs from the first role's (#955).
+ *
+ * A slot is keyed by the run that wrote it (`selfReplicaId()` names the
+ * incarnation), so a restart, a crash and a leave each leave one slot behind
+ * that only pruning removes.  Phrased like the checks above: proportional to
+ * the current membership, never "the same as last time".  Called once
+ * pruning has had its time, so it demands the strict form — no slot for a run
+ * that is gone, and no marker still gathering.
+ */
+export function replicaSlotViolations(
+  spec: MultiNodeSpec,
+  roles: ReadonlyArray<string>,
+  handles: ReadonlyMap<string, DistributedDataHandle>,
+  key: string,
+): string[] {
+  const violations: string[] = [];
+  const currentRuns = new Set(roles.map((role) => replicaIdOf(spec.clusterFor(role).selfAddress)));
+  let reference: string | undefined;
+  for (const role of roles) {
+    const value = handles.get(role)?.get<Crdt<any>>(key);
+    if (value === undefined) {
+      violations.push(`${role}: holds no value for "${key}"`);
+      continue;
+    }
+    for (const replica of value.replicaIds?.() ?? []) {
+      if (!currentRuns.has(replica)) violations.push(`${role}: "${key}" still holds a slot for ${replica}, not a current run`);
+    }
+    const markers = (handles.get(role) as unknown as { readonly view: { readonly pruning: Map<string, PruningMarkers> } })
+      .view.pruning.get(key) ?? new Map();
+    for (const [replica, marker] of markers) {
+      if (marker.kind === 'initialized') violations.push(`${role}: "${key}" is still gathering the pruning of ${replica}`);
+    }
+    const encoded = JSON.stringify(canonical(value.toJSON()));
+    reference ??= encoded;
+    if (encoded !== reference) violations.push(`${role}: "${key}" differs from ${roles[0]}: ${encoded} vs ${reference}`);
+  }
+  return violations;
+}
+
+/** `value` with every object's keys sorted, so two encodings compare by content and not by insertion order. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, inner]) => [key, canonical(inner)] as const));
 }

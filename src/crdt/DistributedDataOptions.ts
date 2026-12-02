@@ -80,6 +80,47 @@ export const DEFAULT_MAX_GOSSIP_BYTES = 1024 * 1024;
 export const DEFAULT_LOG_DATA_SIZE_EXCEEDING_BYTES = 100 * 1024;
 
 /** Plain options-object shape accepted by {@link DistributedData.start}. */
+/**
+ * Built-in default for {@link DistributedDataOptionsType.pruningInterval} —
+ * 30 s.
+ *
+ * The pass is cheap when there is nothing to do (a walk of each key's replica
+ * ids on the leader, a walk of the markers everywhere), and every phase of a
+ * prune waits for gossip rather than for this timer — except the two steps
+ * only the timer takes: the leader starting a marker and the owner folding.
+ * So a prune completes in about two intervals plus the dissemination delay
+ * below; a shorter interval mostly costs walks that find nothing.
+ */
+export const DEFAULT_PRUNING_INTERVAL_MS = 30_000;
+
+/**
+ * Built-in default for
+ * {@link DistributedDataOptionsType.maxPruningDissemination} — 60 s.
+ *
+ * How long a departed replica's id must stay claimed by no member before the
+ * leader starts pruning it.  The protocol does not need the wait for
+ * correctness against members — `seen` already makes the owner wait for every
+ * one of them — but it does for what is still on the wire: a frame the
+ * departed process sent before it went, or a member's view that has not yet
+ * caught up with a join.  A minute is many gossip rounds at the default
+ * `gossip-interval`, and short next to the marker's time-to-live.
+ */
+export const DEFAULT_MAX_PRUNING_DISSEMINATION_MS = 60_000;
+
+/**
+ * Built-in default for
+ * {@link DistributedDataOptionsType.pruningMarkerTimeToLive} — 6 h.
+ *
+ * A marker is what stops a stale copy of a folded slot from being merged back
+ * in — and counted twice, since its contribution already lives in the owner's
+ * slot.  It has to outlive every copy that can still arrive: a member that was
+ * unreachable, a durable record reloaded by a node that was down.  Six hours
+ * covers an ordinary outage and a deploy; a record older than that brings its
+ * slot back.  A marker costs one small entry per key per departed process, so
+ * the window is cheap to keep long.
+ */
+export const DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS = 6 * 60 * 60_000;
+
 export type DistributedDataOptionsType = {
   /** Period between gossip pushes.  Default: 1 s. */
   readonly gossipInterval?: number;
@@ -212,15 +253,41 @@ export type DistributedDataOptionsType = {
    */
   readonly durableKeys?: readonly string[];
   /**
+   * Period of the pruning pass in milliseconds (#955).  Default 30 s.
+   *
+   * On every replica it expires old pruning markers and lets an owner fold a
+   * departed replica once every member has seen the marker; on the leader it
+   * also starts a marker for each departed replica found in a key's value.
+   * See {@link DEFAULT_PRUNING_INTERVAL_MS}.
+   */
+  readonly pruningInterval?: number;
+  /**
+   * How long, in milliseconds, a departed replica's id must be claimed by no
+   * member before the leader starts pruning it.  Default 60 s.  See
+   * {@link DEFAULT_MAX_PRUNING_DISSEMINATION_MS}.
+   */
+  readonly maxPruningDissemination?: number;
+  /**
+   * How long, in milliseconds, a pruning marker is kept after the fold.
+   * Default 6 h.
+   *
+   * **Data that only reaches the cluster after this has passed is counted
+   * again** — a durable record older than it, a node that was cut off for
+   * longer.  See {@link DEFAULT_PRUNING_MARKER_TIME_TO_LIVE_MS}.
+   */
+  readonly pruningMarkerTimeToLive?: number;
+  /**
    * Optional durable backend.  When provided, the local CRDT view
    * is loaded from the store on `preStart` and re-saved after every
    * mutation (local update, gossip merge, delete).  Without this,
    * `DistributedData` is purely in-memory — a full cluster restart
    * (deploy / outage) starts every replica empty.
    *
-   * The store is keyed by replica id, so each cluster member owns
-   * its own durable record.  CRDT semantics handle convergence
-   * across replicas via gossip — durability is per-replica.
+   * The store is keyed by the node's address (`system@host:port`), so
+   * each cluster member owns its own durable record and a node
+   * restarted at the same address reloads it — as another replica's
+   * slots, since `selfReplicaId()` names the process (#955).  CRDT
+   * semantics handle convergence across replicas via gossip.
    *
    * Plug in any of the existing `DurableStateStore` implementations:
    * `InMemoryDurableStateStore` for tests, the SQLite / Cassandra /
@@ -280,6 +347,21 @@ export class DistributedDataOptionsBuilder extends OptionsBuilder<DistributedDat
     return this.set('durableKeys', durableKeys);
   }
 
+  /** Period of the pass that prunes departed replicas, in ms.  Default 30 s. */
+  withPruningInterval(ms: number): this {
+    return this.set('pruningInterval', ms);
+  }
+
+  /** How long a departed replica's id stays unclaimed before pruning starts, in ms.  Default 60 s. */
+  withMaxPruningDissemination(ms: number): this {
+    return this.set('maxPruningDissemination', ms);
+  }
+
+  /** How long a pruning marker is kept after the fold, in ms.  Default 6 h. */
+  withPruningMarkerTimeToLive(ms: number): this {
+    return this.set('pruningMarkerTimeToLive', ms);
+  }
+
   /** Durable per-replica backend — load on start, re-save after each mutation. */
   withDurableStore(store: DurableStateStore): this {
     return this.set('durableStore', store);
@@ -307,6 +389,11 @@ export class DistributedDataOptionsValidator extends OptionsValidator<Distribute
     this.nonNegativeInt('maxGossipBytes');
     // Same reasoning again: a byte count, and `0` is how it is switched off.
     this.nonNegativeInt('logDataSizeExceeding');
+    // Positive, all three: none of them has an "off" — a pass that never runs
+    // and a marker kept for no time are both the defect #955 fixes.
+    this.positiveNumber('pruningInterval');
+    this.positiveNumber('maxPruningDissemination');
+    this.positiveNumber('pruningMarkerTimeToLive');
     // Cross-field rather than a helper, because there is no list helper and
     // the rule is about a pattern's *shape*: an entry that matches nothing is
     // silently a no-op, and on a whitelist a no-op entry is a key an operator
@@ -373,6 +460,15 @@ export function readDistributedDataOptionsFromConfig(
   }
   if (config.hasPath(keys.durableKeys)) {
     out.durableKeys = config.getStringList(keys.durableKeys);
+  }
+  if (config.hasPath(keys.pruningInterval)) {
+    out.pruningInterval = config.getDuration(keys.pruningInterval);
+  }
+  if (config.hasPath(keys.maxPruningDissemination)) {
+    out.maxPruningDissemination = config.getDuration(keys.maxPruningDissemination);
+  }
+  if (config.hasPath(keys.pruningMarkerTimeToLive)) {
+    out.pruningMarkerTimeToLive = config.getDuration(keys.pruningMarkerTimeToLive);
   }
   return out;
 }

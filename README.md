@@ -85,7 +85,8 @@ A short tour of what's in the box:
   channels to every node, and a local channel can be bridged onto the
   cluster one per channel.
 - **Distributed Data** — nine CRDTs (counters, registers, sets, maps) with
-  durable-storage backend, quorum reads/writes, automatic gossip.
+  durable-storage backend, quorum reads/writes, automatic gossip, and
+  pruning of the replicas of processes that have left the cluster.
 - **Persistence** — `PersistentActor`, `DurableState`, snapshots, projections
   (event by event or a group per call with `withHandleGroup`, and a
   per-projection handler-failure strategy: retry with backoff, skip to dead

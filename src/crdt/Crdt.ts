@@ -62,6 +62,49 @@ export interface Crdt<Self extends Crdt<Self>> {
    * files would never match.
    */
   customIdentity?(): CrdtIdentityFunction | undefined;
+
+  /**
+   * Every replica id this value holds state *for* — a counter slot, a clock
+   * entry — or nothing, for a type that keeps no per-replica state.
+   *
+   * The three pruning members below are what lets `DistributedData` drop the
+   * state of a replica that has left the cluster (#955).  A state-based merge
+   * cannot tell "this replica is gone" from "I have not heard from it yet", so
+   * without them a slot lives for the life of the cluster and travels in every
+   * gossip round.
+   *
+   * **Optional, like {@link customIdentity}, and for the same reason.**  Four
+   * of the nine bundled types keep no per-replica state: an `ORSet` tag only
+   * *names* the replica that minted it, an `LWWRegister` holds one writer id
+   * for its tie-break, and `GSet` and `LWWMap` hold neither.  A required
+   * member would be stubs there and a breaking change for every CRDT outside
+   * this repository; a type without these is simply never pruned.  All three
+   * come together or not at all — `DistributedData` reads them as one
+   * capability.
+   */
+  replicaIds?(): ReadonlySet<ReplicaId>;
+
+  /**
+   * Fold everything `removed` contributed into `into`, and drop `removed`.
+   *
+   * **The observable value must not change** — that is the whole contract.
+   * A counter adds the removed slot to `into`'s; a clock moves the removed
+   * entry's order into `into`'s.  Run exactly once per removed replica per
+   * key, by one replica, on a value that already holds every other replica's
+   * copy of the removed slot; {@link pruningCleanup} is what everyone else
+   * applies to the copies they still hold.
+   */
+  prune?(removed: ReplicaId, into: ReplicaId): Self;
+
+  /**
+   * Drop whatever `removed` holds, *without* folding it anywhere.
+   *
+   * Only correct on a value whose `removed` contribution already lives under
+   * another replica — a stale copy meeting the result of {@link prune}.  On
+   * its own it lowers a counter, which is exactly what the pruning marker
+   * guards against.
+   */
+  pruningCleanup?(removed: ReplicaId): Self;
 }
 
 /**
@@ -80,11 +123,12 @@ export type CrdtIdentityFunction = (value: any) => string;
 
 /**
  * Identifier of the replica producing an update.  In a cluster, this is
- * typically `cluster.selfAddress.toString()` — every NodeAddress is
- * already unique within the cluster, so we can reuse it as the replica
- * id rather than minting a separate one.
+ * `DistributedDataHandle.selfReplicaId()` — `system@host:port#<incarnation>`,
+ * one per process, so a node restarted at the same address is a new replica
+ * rather than one that has forgotten its own count (#955).
  *
  * The CRDT operations themselves treat the id as opaque — any string
- * that's stable across a process's lifetime is fine.
+ * that's stable across a process's lifetime is fine.  Only an id of the
+ * shape above is ever pruned once its process has left the cluster.
  */
 export type ReplicaId = string;

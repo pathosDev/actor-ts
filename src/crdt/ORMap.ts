@@ -180,6 +180,39 @@ export class ORMap<K, V extends Crdt<V>> implements Crdt<ORMap<K, V>> {
     return new ORMap<K, V>(mergedKeyset, mergedEntries, this.identity);
   }
 
+  /**
+   * Every replica id any value holds state for — removed entries' values
+   * included, since {@link merge} still joins them.  The keyset is an
+   * `ORSet` and holds none.  @see {@link Crdt.replicaIds}
+   */
+  replicaIds(): ReadonlySet<ReplicaId> {
+    const out = new Set<ReplicaId>();
+    for (const { value } of this.entries.values()) {
+      for (const replica of value.replicaIds?.() ?? []) out.add(replica);
+    }
+    return out;
+  }
+
+  /**
+   * Prune every value that can be pruned — removed entries' values too, for
+   * the reason {@link replicaIds} counts them.  A value of a type without
+   * pruning is left as it is.  @see {@link Crdt.prune}
+   */
+  prune(removed: ReplicaId, into: ReplicaId): ORMap<K, V> {
+    return this.mapValues((value) => value.prune?.(removed, into) ?? value);
+  }
+
+  /** @see {@link Crdt.pruningCleanup} */
+  pruningCleanup(removed: ReplicaId): ORMap<K, V> {
+    return this.mapValues((value) => value.pruningCleanup?.(removed) ?? value);
+  }
+
+  private mapValues(transform: (value: V) => V): ORMap<K, V> {
+    const next = new Map<string, Entry<K, V>>();
+    for (const [id, entry] of this.entries) next.set(id, { key: entry.key, value: transform(entry.value) });
+    return new ORMap<K, V>(this.keyset, next, this.identity);
+  }
+
   toJSON(): ORMapJson {
     // Each value is a CRDT — its toJSON is the standard discriminated shape.
     //

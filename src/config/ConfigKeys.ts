@@ -2250,6 +2250,13 @@ export const ConfigKeys = {
    * caller's own.  It shares its built-in value with `actor.ask-timeout` and
    * nothing else: that key moves `ActorRef.ask`, and inheriting it would tie
    * how long a replica holds a pending slot to an unrelated wait (#856).
+   *
+   * The three `pruning` leaves tune how the state of a replica whose process
+   * has left the cluster is folded away (#955): how often the pass runs, how
+   * long a departed replica's id must stay unclaimed before the leader starts
+   * on it, and how long the marker that stops a stale copy coming back is
+   * kept.  The first two were proposed by #856 and moved to #955, which is
+   * what reads them.
    */
   distributedData: {
     gossipInterval: 'actor-ts.distributed-data.gossip-interval',
@@ -2259,6 +2266,9 @@ export const ConfigKeys = {
     maxGossipBytes: 'actor-ts.distributed-data.max-gossip-bytes',
     logDataSizeExceeding: 'actor-ts.distributed-data.log-data-size-exceeding',
     durableKeys: 'actor-ts.distributed-data.durable-keys',
+    pruningInterval: 'actor-ts.distributed-data.pruning-interval',
+    maxPruningDissemination: 'actor-ts.distributed-data.max-pruning-dissemination',
+    pruningMarkerTimeToLive: 'actor-ts.distributed-data.pruning-marker-time-to-live',
   },
 
   /**

@@ -298,6 +298,14 @@ restart, the state is restored before joining the gossip.
 See [Durable storage](/distributed-data/durable-storage/)
 for the configuration details.
 
+A **single node restarting** loses nothing either way, as long as
+every CRDT operation passes `dd.selfReplicaId()`: it names the
+process, not only the address, so the restarted node is a new replica
+and what it writes before its first gossip adds to what the previous
+run wrote.  The previous run's slot is folded into a live one once
+that run has left — see
+[When a peer leaves](/distributed-data/replication/#when-a-peer-leaves).
+
 ## When NOT to use DistributedData
 
 import { Aside } from '@astrojs/starlight/components';

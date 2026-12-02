@@ -261,23 +261,76 @@ fire on every change* below.
 
 ## When a peer leaves
 
-When `MemberRemoved` fires for a cluster member, DistributedData
-does **nothing** — there's no per-peer state to clean up.  Gossip
-holds no version vector and no per-peer receipt history; each tick
-just picks a random peer from the *current* up-members, so a
-departed node simply stops being a gossip target.
+Gossip holds no per-peer state — each tick picks a random peer from
+the *current* up-members, so a departed node simply stops being a
+gossip target.  The **values** are another matter: a `GCounter` keeps
+one slot per replica that ever wrote to it, a `PNCounter` two, a
+`GCounterMap` one per key, an `MVRegister` one clock entry, and an
+`ORMap` whatever its values keep.  A state-based merge cannot tell
+"this replica is gone" from "I have not heard from it yet", so without
+help a departed replica's slot would stay forever and travel in every
+gossip round.
 
-State the peer contributed stays in the local replica, merged in
-like any other update.  CRDT tombstones (a removed `ORSet`
-element, a `null` register in an `LWWMap`) are **never garbage
-collected** — they're kept permanently so a stale gossip can't
-resurrect a removed key.  Over a long-lived store with heavy
-churn, tombstone accumulation is the practical cost to watch.
+### One replica per process
 
-A replica that **rejoins under the same identity later** (stable
-pod names, persistent volumes) needs no special handling — it's
-just another up-member again, and gossip reconverges its state
-over the next few ticks.
+`dd.selfReplicaId()` is `system@host:port#<incarnation>` — the
+incarnation is minted per process, so a node **restarted at the same
+address is a new replica**.  What it writes before its first gossip
+adds to what the previous run wrote instead of being merged away by
+the per-replica maximum.  Pass `selfReplicaId()` to every CRDT
+operation: an id that survives a restart while the in-memory state
+does not (`cluster.selfAddress.toString()` written by hand, say)
+loses the new run's writes below the old run's count, and is never
+pruned.
+
+### Pruning a departed replica
+
+The previous run's slot is then a replica no member claims any more,
+and DistributedData folds it away — per key, in two phases, carried
+with the key's value in gossip and in quorum reads and writes:
+
+1. **The leader starts it.**  Once a replica id of that shape has gone
+   unclaimed by every member for `max-pruning-dissemination`, the
+   leader adds a pruning marker naming itself as owner.  Every replica
+   that merges the value adds itself to the marker's *seen* list —
+   after merging, so its copy of the slot is in the value that goes
+   back to the owner.
+2. **The owner folds it.**  When every member that can still hold a
+   copy (every one not `down` or `removed`) has seen the marker, the
+   owner adds the departed slot to its own and marks the key
+   *performed*.  The value reads the same before and after.
+
+From then on every merge drops the departed id from both sides, so a
+stale peer re-gossiping the slot cannot bring it back.  The marker
+expires `pruning-marker-time-to-live` after the fold.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `pruning-interval` | `30s` | How often the pass runs. |
+| `max-pruning-dissemination` | `60s` | How long an id must go unclaimed before the leader starts on it. |
+| `pruning-marker-time-to-live` | `6h` | How long a marker keeps stale copies out after the fold. |
+
+What is pruned and what is not:
+
+- Only ids that name a process — the shape `selfReplicaId()` writes.
+  An application's own strings and bare addresses can always be
+  written again, so pruning them would drop that later write.
+- `GSet`, `ORSet`, `LWWRegister` and `LWWMap` hold no per-replica
+  slot (an `ORSet` tag only *names* the replica that minted it), so
+  there is nothing to prune.  A CRDT of your own takes part by
+  implementing `replicaIds`, `prune` and `pruningCleanup`.
+- An unreachable member holds the fold back until it is back or
+  removed — it may still hold a copy of the slot.
+- **Data that reaches the cluster only after the marker expired is
+  counted again**: a durable record older than the time-to-live, a
+  node cut off for longer.  Keep `pruning-marker-time-to-live` longer
+  than any outage a member can come back from.
+
+CRDT tombstones (a removed `ORSet` element, a `null` register in an
+`LWWMap`) are a different thing and are **never garbage collected** —
+they stay so a stale gossip cannot resurrect a removed key.  Over a
+long-lived store with heavy churn, tombstone accumulation is the
+practical cost to watch.
 
 ## Bandwidth costs
 

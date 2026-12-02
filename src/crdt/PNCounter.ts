@@ -40,6 +40,21 @@ export class PNCounter implements Crdt<PNCounter> {
     return new PNCounter(this.p.merge(other.p), this.n.merge(other.n));
   }
 
+  /** @see {@link Crdt.replicaIds} — every slot of either half. */
+  replicaIds(): ReadonlySet<ReplicaId> {
+    return new Set([...this.p.replicaIds(), ...this.n.replicaIds()]);
+  }
+
+  /** Both halves fold the same way, so their difference is unchanged.  @see {@link Crdt.prune} */
+  prune(removed: ReplicaId, into: ReplicaId): PNCounter {
+    return new PNCounter(this.p.prune(removed, into), this.n.prune(removed, into));
+  }
+
+  /** @see {@link Crdt.pruningCleanup} */
+  pruningCleanup(removed: ReplicaId): PNCounter {
+    return new PNCounter(this.p.pruningCleanup(removed), this.n.pruningCleanup(removed));
+  }
+
   toJSON(): PNCounterJson {
     return { kind: 'PNCounter', p: this.p.toJSON(), n: this.n.toJSON() };
   }
