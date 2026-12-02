@@ -28,7 +28,7 @@ describe('ActorSystem — config integration', () => {
     expect(sys.config.getDuration('actor-ts.cluster.gossip-interval')).toBe(100);
     expect(sys.config.getInt('actor-ts.sharding.number-of-shards')).toBe(32);
     // Untouched fields still come from reference.
-    expect(sys.config.getString('actor-ts.http.backend')).toBe('fastify');
+    expect(sys.config.getString('actor-ts.http.backend')).toBe('native');
     await sys.terminate();
   });
 

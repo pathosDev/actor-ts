@@ -47,7 +47,7 @@ const BACKENDS: ReadonlyArray<readonly [string, () => HttpServerBackend]> = [
   ['express', () => new ExpressBackend()],
   ['hono', () => new HonoBackend()],
   ['native', () => new NativeHttpBackend()],
-  ['native (node listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'))],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
 ];
 
 describe('terminate() unbinds the HTTP servers the system bound (#1897)', () => {

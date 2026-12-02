@@ -210,8 +210,8 @@ const backends: readonly BackendCase[] = [
   { name: 'Fastify', backend: () => new FastifyBackend(), terminates: true },
   { name: 'Express', backend: () => new ExpressBackend(), terminates: true },
   { name: 'Hono on Bun', backend: () => new HonoBackend(), terminates: true },
-  { name: 'native on Bun.serve', backend: () => new NativeHttpBackend(), terminates: true },
-  { name: 'native on node:http', backend: () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node')), terminates: true },
+  { name: 'native on node:http', backend: () => new NativeHttpBackend(), terminates: true },
+  { name: 'native on Bun.serve', backend: () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')), terminates: true },
   {
     name: 'Hono on Node',
     backend: () => new HonoBackend(),

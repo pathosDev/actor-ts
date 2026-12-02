@@ -164,6 +164,7 @@ import {
   DEFAULT_WEBSOCKET_MAX_PRE_ATTACH_BYTES,
   DEFAULT_WEBSOCKET_MAX_PRE_ATTACH_FRAMES,
 } from '../../../src/http/Constants.js';
+import { DEFAULT_NATIVE_HTTP_LISTENER } from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import { DEFAULT_CORS_CREDENTIALS } from '../../../src/http/middleware/CorsOptions.js';
 import {
   DEFAULT_HTTP_CLIENT_MAX_REDIRECTS,
@@ -840,6 +841,7 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
 
   /* --- http --- */
   { key: 'actor-ts.http.shutdown-grace-period', kind: 'duration', constant: DEFAULT_HTTP_SHUTDOWN_GRACE_PERIOD_MS },
+  { key: 'actor-ts.http.native.listener', kind: 'string', constant: DEFAULT_NATIVE_HTTP_LISTENER },
   { key: 'actor-ts.http.websocket.max-frame-bytes', kind: 'bytes', constant: DEFAULT_WEBSOCKET_MAX_FRAME_BYTES },
   { key: 'actor-ts.http.websocket.max-buffered-bytes', kind: 'bytes', constant: DEFAULT_WEBSOCKET_POLICY.maxBufferedBytes },
   { key: 'actor-ts.http.websocket.on-oversize-frame', kind: 'string', constant: DEFAULT_WEBSOCKET_POLICY.onOversizeFrame },
@@ -1535,7 +1537,7 @@ const FEATURE_SWITCHES: readonly string[] = [
 const LITERAL_AT_THE_READ_SITE: readonly string[] = [
   'actor-ts.system.name', // 'default' — ActorSystem.ts
   'actor-ts.logger.sinks.loki.format', // 'text' — LokiSink.ts
-  'actor-ts.http.backend', // 'fastify' — HttpExtension.ts
+  'actor-ts.http.backend', // 'native' — HttpExtension.ts
   'actor-ts.persistence.journal.plugin', // the in-memory journal id — PersistenceExtension.ts
   'actor-ts.persistence.snapshot-store.plugin', // the in-memory store id — PersistenceExtension.ts
   // '' — ObjectStorageSnapshotStore.ts / ObjectStorageDurableStateStore.ts

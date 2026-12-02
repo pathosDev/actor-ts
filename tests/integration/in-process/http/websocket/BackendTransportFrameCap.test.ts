@@ -329,7 +329,7 @@ function nativeInstalledCap(backend: NativeHttpBackend): number | undefined {
 }
 
 describe('native backend — the transport frame cap it installs (#413, #373)', () => {
-  const nodeListener = (): NativeHttpBackend => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'));
+  const nodeListener = (): NativeHttpBackend => new NativeHttpBackend();
 
   test("the node listener's ws server is built with the route's own cap, not the framework default", async () => {
     const backend = nodeListener();
@@ -353,7 +353,7 @@ describe('native backend — the transport frame cap it installs (#413, #373)', 
     expect(nativeInstalledCap(configured)).toBe(NARROW_ROUTE_FRAME_CAP_BYTES);
   }, BIND_BUDGET_MS);
 
-  test('on Bun.serve the transport refuses the oversize frame, before the connection actor could', async () => {
+  test('on Bun.serve — the runtime listener — the transport refuses the oversize frame, before the connection actor could', async () => {
     // Bun.serve honours `maxPayloadLength`, unlike its `ws` shim: past the
     // route's cap it drops the connection while the frame arrives, so the
     // hub hears of a close the client side reported — never the actor's own
@@ -362,7 +362,7 @@ describe('native backend — the transport frame cap it installs (#413, #373)', 
     const closes: WebsocketCloseInfo[] = [];
     const port = await bind({
       name: 'ws-cap-native-bun-refusal',
-      backend: new NativeHttpBackend(),
+      backend: new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')),
       makeRoutes: (s) => routeWithCap(s, '/ws', NARROW_ROUTE_FRAME_CAP_BYTES),
       accepted,
       closes,

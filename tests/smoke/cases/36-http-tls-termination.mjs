@@ -371,9 +371,9 @@ async function mintCertificate(commonName, issuer, authority) {
 
 /**
  * Client certificates differ by runtime, which only a real runtime can show,
- * so each backend is asked for one under the same `withTls(...)`: Hono on this
- * runtime's runner, the framework-built Fastify a system with no backend
- * configured gets — the default — and Express.
+ * so each backend is asked for one under the same `withTls(...)`: the native
+ * backend on both listeners, Hono on this runtime's runner, the framework-built
+ * Fastify, and Express.
  *
  * Node and Bun verify the certificate against the configured `ca`: a client
  * certificate signed by it is answered, and one signed by an unrelated CA, or
@@ -498,11 +498,13 @@ export async function run({ actorTs, runtime, loadEntry }) {
     .withLogLevel(LogLevel.Off)
     .withConfig({ 'actor-ts': { http: { backend: 'hono' } } });
   const system = ActorSystem.create('smoke-http-tls', systemOptions);
-  // No backend configured: the one a demand reaches by default, Fastify.
-  const defaultBackendOptions = ActorSystemOptions.create()
+  // The framework-built Fastify: it takes TLS at construction, so the demand
+  // has to reach it through bind() resolving the options first.
+  const fastifyOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
-  const defaultBackendSystem = ActorSystem.create('smoke-http-tls-default-backend', defaultBackendOptions);
+    .withLogLevel(LogLevel.Off)
+    .withConfig({ 'actor-ts': { http: { backend: 'fastify' } } });
+  const fastifySystem = ActorSystem.create('smoke-http-tls-fastify', fastifyOptions);
   const routes = path('', get(() => completeText(200, 'tls on this runtime')));
   const serverOptions = HttpServerOptions.create()
     .withTls({ cert, key })
@@ -528,11 +530,11 @@ export async function run({ actorTs, runtime, loadEntry }) {
     if (express.ok) await expressArm(context);
     else console.log(`  (express arm skipped: express not loadable on this runtime — ${express.reason})`);
     if (honoBound) await clientCertificateLeg(context, { label: 'hono', system });
-    if (fastify.ok) await clientCertificateLeg(context, { label: 'fastify', system: defaultBackendSystem });
+    if (fastify.ok) await clientCertificateLeg(context, { label: 'fastify', system: fastifySystem });
     else console.log(`  (fastify client-certificate leg skipped: fastify not loadable on this runtime — ${fastify.reason})`);
     if (express.ok) await clientCertificateLeg(context, { label: 'express', system, backend: () => new ExpressBackend() });
   } finally {
     await system.terminate();
-    await defaultBackendSystem.terminate();
+    await fastifySystem.terminate();
   }
 }

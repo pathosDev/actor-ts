@@ -52,10 +52,10 @@ const backends: Array<[name: string, make: () => HttpServerBackend, installsCap:
   // Node.  The idle timeout is true on every runtime but Deno: under Bun it is
   // `Bun.serve`'s own `idleTimeout`, which the runner writes (#1487).
   ['hono', () => new HonoBackend(), false, true],
-  // The native backend's runtime listener is `Bun.serve` here, Hono's case;
-  // its `node` listener is a `node:http` server of its own, Express's.
-  ['native', () => new NativeHttpBackend(), false, true],
-  ['native (node listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node')), true, true],
+  // The native backend's default `node` listener is a `node:http` server of
+  // its own, Express's case; its `runtime` listener is `Bun.serve` here, Hono's.
+  ['native', () => new NativeHttpBackend(), true, true],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')), false, true],
 ];
 
 const live: Array<{ binding: ServerBinding; system: ActorSystem }> = [];

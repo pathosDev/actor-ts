@@ -278,9 +278,16 @@ describe('max-header-bytes — a Fastify built by hand', () => {
 });
 
 describe('max-header-bytes — the native backend', () => {
-  const nodeListener = (): NativeHttpBackend => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'));
+  test('the framework-built native backend caps a 4 KiB header block from HOCON', async () => {
+    const reached = { count: 0 };
+    const binding = await bindWith({ hocon: capped('native') }, countingRoute(reached));
 
-  test('on its node listener the server is built with the cap, plain and over TLS', async () => {
+    await expectOnlyTheOversizedRequestRefused(binding.port, false, reached);
+  });
+
+  const nodeListener = (): NativeHttpBackend => new NativeHttpBackend();
+
+  test('on its default node listener the server is built with the cap, plain and over TLS', async () => {
     for (const secure of [false, true]) {
       const reached = { count: 0 };
       const serverOptions = secure ? HttpServerOptions.create().withTls({ cert: CERT, key: KEY }) : undefined;
@@ -299,8 +306,9 @@ describe('max-header-bytes — the native backend', () => {
     await expectOnlyTheOversizedRequestRefused(binding.port, true, reached);
   });
 
-  test('on Bun.serve, which takes no per-server header cap, the binding reports it not held rather than claim it', async () => {
-    const binding = await bindWith({ hocon: capped('native') }, countingRoute({ count: 0 }));
+  test('on Bun.serve — the runtime listener — which takes no per-server header cap, the binding reports it not held', async () => {
+    const backend = new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'));
+    const binding = await bindWith({ hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend }, countingRoute({ count: 0 }));
 
     expect(binding.serverOptionsReport?.maxHeaderBytes).toBe(false);
   });

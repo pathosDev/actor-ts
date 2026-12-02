@@ -237,7 +237,7 @@ describe.each([
   ['express', () => new ExpressBackend()],
   ['hono', () => new HonoBackend()],
   ['native', () => new NativeHttpBackend()],
-  ['native (node listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'))],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
 ] as const)('max-content-length — a %s backend built by hand with no cap of its own', (_name, make) => {
   test('adopts the key: a 1 KiB body under max-content-length = 16 is refused before the handler runs', async () => {
     const seen = { called: false };

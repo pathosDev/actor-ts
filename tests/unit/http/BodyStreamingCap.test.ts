@@ -66,7 +66,7 @@ const backends: Array<[string, () => HttpServerBackend]> = [
   ['express', () => new ExpressBackend(ExpressBackendOptions.create().withMaxBodyBytes(CAP_BYTES))],
   ['hono', () => new HonoBackend(HonoBackendOptions.create().withMaxBodyBytes(CAP_BYTES))],
   ['native', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(CAP_BYTES))],
-  ['native (node listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(CAP_BYTES).withListener('node'))],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withMaxBodyBytes(CAP_BYTES).withListener('runtime'))],
 ];
 
 const live: Array<{ binding: ServerBinding; system: ActorSystem }> = [];
@@ -297,7 +297,7 @@ describe.each([
   ['express', () => new ExpressBackend()],
   ['hono', () => new HonoBackend()],
   ['native', () => new NativeHttpBackend()],
-  ['native (node listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'))],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
 ] as const)('max-content-length is applied before the body is complete — %s backend', (_name, makeBackend) => {
   const serverOptions = HttpServerOptions.create().withMaxContentLength(CAP_BYTES);
 

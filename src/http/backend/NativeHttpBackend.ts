@@ -43,7 +43,7 @@ import {
   type ServerOptionsReport,
   type WebsocketRouteRegistration,
 } from './HttpServerBackend.js';
-import { NativeHttpBackendOptionsValidator, type NativeHttpListener } from './NativeHttpBackendOptions.js';
+import { DEFAULT_NATIVE_HTTP_LISTENER, NativeHttpBackendOptionsValidator, type NativeHttpListener } from './NativeHttpBackendOptions.js';
 import type { NativeHttpBackendOptions, NativeHttpBackendOptionsType } from './NativeHttpBackendOptions.js';
 import { NativeRouter } from './NativeRouter.js';
 import {
@@ -400,7 +400,7 @@ async function nodeServerFor(
     if (typeof module.createSecureServer !== 'function') {
       throw new Error(
         'NativeHttpBackend: HttpServerOptions.http2 needs node:http2.createSecureServer, which this runtime\'s node '
-        + 'listener does not implement.  Use the runtime listener (the default), or leave http2 off.',
+        + 'listener does not implement.  Use the runtime listener, or leave http2 off.',
       );
     }
     return module.createSecureServer({ ...secure, allowHTTP1: true } as object, listener as never) as unknown as Server;
@@ -422,22 +422,24 @@ async function nodeServerFor(
  * to the same contract (`RequestBodyStream`, `StreamBodyFailure`,
  * `HttpServerBackend`).  The listener only translates:
  *
- * - **`runtime`** (the default) — `Bun.serve` on Bun and `Deno.serve` on Deno,
- *   through the same runners the Hono backend serves on, so the idle-timeout
- *   derivation (#1487), the body-size raise (#1868), the TLS mapping and the
+ * - **`node`** (the default) — `node:http` / `node:https` / `node:http2` on
+ *   every runtime.  The server is the backend's, so `applyServerOptions`
+ *   installs the header deadline, the request timeout, keep-alive, the
+ *   connection cap and the HTTP/2 bounds on it exactly as on the Fastify and
+ *   Express backends — the same server the Fastify default listened on, so
+ *   making this backend the default takes no bound away (#413).
+ * - **`runtime`** — `Bun.serve` on Bun and `Deno.serve` on Deno, through the
+ *   same runners the Hono backend serves on, so the idle-timeout derivation
+ *   (#1487), the body-size raise (#1868), the TLS mapping and the
  *   listener-shape rules (#1486) are the ones that backend already holds.  On
- *   Node it is `node:http`, the runtime's own.
- * - **`node`** — `node:http` / `node:https` / `node:http2` on every runtime.
- *   The server is the backend's, so `applyServerOptions` installs the header
- *   deadline, the request timeout, keep-alive, the connection cap and the
- *   HTTP/2 bounds on it exactly as on the Fastify and Express backends.
+ *   Node it is `node:http`, the runtime's own, and the same as `node`.
  *
  * **What each listener holds is reported, never assumed.**  `Bun.serve` and
  * `Deno.serve` expose no header deadline, request timeout or connection cap,
- * so the binding reports those not in effect and `bind()` warns, as for the
- * Hono backend there — an operator who needs them on Bun takes
- * `withListener('node')`.  Refusals are the shared ones: an idle timeout past
- * `Bun.serve`'s ceiling or `0` under it, a client-certificate demand on Deno.
+ * so on the `runtime` listener the binding reports those not in effect and
+ * `bind()` warns, as for the Hono backend there — which is why it is opt-in.
+ * Refusals are the shared ones: an idle timeout past `Bun.serve`'s ceiling or
+ * `0` under it, a client-certificate demand on Deno.
  */
 export class NativeHttpBackend implements HttpServerBackend {
   readonly name = 'native';
@@ -465,7 +467,7 @@ export class NativeHttpBackend implements HttpServerBackend {
     const resolvedOptions = options as Partial<NativeHttpBackendOptionsType>;
     new NativeHttpBackendOptionsValidator().validate(resolvedOptions);
     this.maxBodyBytes = resolvedOptions.maxBodyBytes;
-    this.listenerChoice = resolvedOptions.listener ?? 'runtime';
+    this.listenerChoice = resolvedOptions.listener ?? DEFAULT_NATIVE_HTTP_LISTENER;
   }
 
   registerRoute(route: RouteRegistration): void {

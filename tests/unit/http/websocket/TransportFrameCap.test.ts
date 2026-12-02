@@ -24,6 +24,7 @@ import { LogLevel, NoopLogger } from '../../../../src/Logger.js';
 import { DEFAULT_WEBSOCKET_MAX_FRAME_BYTES } from '../../../../src/http/Constants.js';
 import { HonoBackend } from '../../../../src/http/backend/HonoBackend.js';
 import { NativeHttpBackend } from '../../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../../src/http/backend/NativeHttpBackendOptions.js';
 import { HttpExtensionId } from '../../../../src/http/HttpExtension.js';
 import type { HttpServerBackend, ServerBinding } from '../../../../src/http/backend/HttpServerBackend.js';
 import { websocket } from '../../../../src/http/websocket/WebsocketRoute.js';
@@ -64,7 +65,7 @@ afterEach(async () => {
 /** The backends whose runtime transport takes the route's cap under Bun: Hono and the native backend, both on `Bun.serve`. */
 const BACKENDS: ReadonlyArray<readonly [string, () => HttpServerBackend]> = [
   ['Hono', () => new HonoBackend()],
-  ['native', () => new NativeHttpBackend()],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
 ];
 
 async function bindEchoServer(makeBackend: () => HttpServerBackend, accepted: number[], maxFrameBytes: number): Promise<string> {

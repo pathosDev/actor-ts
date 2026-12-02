@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { request as httpsRequest } from 'node:https';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
+import type { ConfigObject } from '../../../src/config/HoconParser.js';
 import { FastifyBackend, fastifyFactoryOptions } from '../../../src/http/backend/FastifyBackend.js';
 import type { ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
@@ -94,14 +95,20 @@ afterEach(async () => {
 
 const routes = path('', get(() => completeText(200, 'verified')));
 
+/** `actor-ts.http.backend`, and for `native:<listener>` the native backend's listener beside it. */
+function backendConfigOf(backend: string): ConfigObject {
+  const [name, listener] = backend.split(':');
+  return { 'actor-ts': { http: { backend: name!, ...(listener !== undefined ? { native: { listener } } : {}) } } };
+}
+
 /** The backend under test, built by the framework from `actor-ts.http.backend`, bound through `bind()`. */
 async function boundDemanding(backend: string, runtime: RuntimeKind | undefined, ca: string): Promise<ServerBinding> {
   if (runtime !== undefined) setRuntimeOverride(runtime);
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off)
-    .withConfig({ 'actor-ts': { http: { backend } } });
-  const system = ActorSystem.create(`http-client-certificates-${backend}`, systemOptions);
+    .withConfig(backendConfigOf(backend));
+  const system = ActorSystem.create(`http-client-certificates-${backend.replace(':', '-')}`, systemOptions);
   systems.push(system);
   const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY, ca, requestClientCert: true });
   const binding = await system.extension(HttpExtensionId)
@@ -117,8 +124,8 @@ const arms: ReadonlyArray<readonly [string, string, RuntimeKind | undefined]> = 
   ['Fastify', 'fastify', undefined],
   ['Hono on Bun.serve', 'hono', undefined],
   ['Hono on @hono/node-server', 'hono', 'node'],
-  ['native on Bun.serve', 'native', undefined],
-  ['native on node:https', 'native', 'node'],
+  ['native on node:https', 'native', undefined],
+  ['native on Bun.serve', 'native:runtime', undefined],
 ];
 
 describe.each(arms)('%s — a client-certificate demand verifies against the configured ca (#1522)', (_label, backend, runtime) => {

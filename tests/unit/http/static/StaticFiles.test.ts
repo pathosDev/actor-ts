@@ -52,7 +52,7 @@ const backends: Array<[string, () => HttpServerBackend]> = [
   ['express', () => new ExpressBackend()],
   ['hono', () => new HonoBackend()],
   ['native', () => new NativeHttpBackend()],
-  ['native (node listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'))],
+  ['native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))],
 ];
 
 const live: Array<{ binding: ServerBinding; system: ActorSystem }> = [];
@@ -95,9 +95,9 @@ async function start(mk: () => HttpServerBackend, routes: Route): Promise<string
  * as chunked; `node:http` and `Deno.serve` keep it, so the same mount IS
  * length-stated on the other two runtimes (the smoke case covers that side —
  * `bun test` only ever runs here).  The native backend is Hono's case on its
- * runtime listener and Express's on its `node` listener (#413).
+ * runtime listener and Express's on its default `node` listener (#413).
  */
-const backendsStatingStreamLength = new Set(['fastify', 'express', 'native (node listener)']);
+const backendsStatingStreamLength = new Set(['fastify', 'express', 'native']);
 
 describe.each(backends)('static files — %s backend', (backendName, mk) => {
   const routes = (): Route => {

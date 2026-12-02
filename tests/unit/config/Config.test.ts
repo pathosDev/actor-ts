@@ -139,7 +139,7 @@ describe('Config.loadReference', () => {
     expect(ref.getDuration('actor-ts.cluster.gossip-interval')).toBe(1_000);
     expect(ref.getDuration('actor-ts.cluster.failure-detector.heartbeat-interval')).toBe(500);
     expect(ref.getInt('actor-ts.sharding.number-of-shards')).toBe(64);
-    expect(ref.getString('actor-ts.http.backend')).toBe('fastify');
+    expect(ref.getString('actor-ts.http.backend')).toBe('native');
   });
 });
 

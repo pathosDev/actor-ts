@@ -689,6 +689,14 @@ export const ConfigKeys = {
   http: {
     /** Which shipped backend `newServerAt(...).bind()` uses when none is set in code. */
     backend: 'actor-ts.http.backend',
+    /**
+     * The native backend's options block — `NativeHttpBackendOptions`, read
+     * when the framework builds that backend (#413).
+     */
+    native: {
+      /** Which server the native backend listens on — `node` or `runtime`. */
+      listener: 'actor-ts.http.native.listener',
+    },
     /** How long `unbind()` lets in-flight requests drain before forcing. */
     shutdownGracePeriod: 'actor-ts.http.shutdown-grace-period',
     /**

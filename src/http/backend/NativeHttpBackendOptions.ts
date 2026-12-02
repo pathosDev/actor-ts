@@ -10,7 +10,7 @@
  *     value alias to the builder so `NativeHttpBackendOptions.create()` /
  *     `new NativeHttpBackendOptions()` keep working.
  *
- *     const backendOptions = NativeHttpBackendOptions.create().withListener('node');
+ *     const backendOptions = NativeHttpBackendOptions.create().withListener('runtime');
  *     new NativeHttpBackend(backendOptions);
  */
 import { OptionsBuilder } from '../../util/OptionsBuilder.js';
@@ -19,16 +19,24 @@ import { OptionsValidator } from '../../util/OptionsValidator.js';
 /**
  * Which server the native backend listens on.
  *
+ * - `'node'` (the default) — `node:http` (`node:https`, `node:http2` under
+ *   TLS) on every runtime: the server every bound of `actor-ts.http.server`
+ *   reaches — `header-timeout`, `request-timeout`, `max-connections`, the
+ *   HTTP/2 session and stream bounds — and the one the Fastify default served
+ *   on, so the default backend holds what it held before (#413).  On Deno it is
+ *   the `node:http` shim, which holds what it holds for the Express backend
+ *   there.
  * - `'runtime'` — the runtime's own: `Bun.serve` on Bun, `Deno.serve` on Deno,
- *   `node:http` on Node, where it is the runtime's own.
- * - `'node'` — `node:http` (`node:https`, `node:http2` under TLS) on every
- *   runtime.  On Bun this is the listener that holds `header-timeout`,
- *   `request-timeout` and `max-connections`, which `Bun.serve` has no knob for;
- *   on Deno it is the `node:http` shim, which holds what it holds for the
- *   Express backend there — the per-runtime table is in the native backend's
+ *   `node:http` on Node.  Neither `Bun.serve` nor `Deno.serve` has a header
+ *   deadline, a request timeout or a connection cap to install, so those are
+ *   reported not in effect and `bind()` warns — the Hono backend's profile on
+ *   the same runtime.  The per-runtime table is in the native backend's
  *   documentation page.
  */
-export type NativeHttpListener = 'runtime' | 'node';
+export type NativeHttpListener = 'node' | 'runtime';
+
+/** The listener a native backend serves on when nothing names one. */
+export const DEFAULT_NATIVE_HTTP_LISTENER: NativeHttpListener = 'node';
 
 /** Plain options-object shape accepted by a {@link NativeHttpBackend}. */
 export type NativeHttpBackendOptionsType = {
@@ -42,7 +50,7 @@ export type NativeHttpBackendOptionsType = {
    * refuses rather than hold one and ignore the other (#1488).
    */
   readonly maxBodyBytes?: number;
-  /** Which server to listen on — see {@link NativeHttpListener}.  Default `'runtime'`. */
+  /** Which server to listen on — see {@link NativeHttpListener}.  Default `'node'`. */
   readonly listener?: NativeHttpListener;
 };
 
@@ -58,7 +66,7 @@ export class NativeHttpBackendOptionsBuilder extends OptionsBuilder<NativeHttpBa
     return this.set('maxBodyBytes', bytes);
   }
 
-  /** Which server to listen on — `'runtime'` (default) or `'node'`. */
+  /** Which server to listen on — `'node'` (default) or `'runtime'`. */
   withListener(listener: NativeHttpListener): this {
     return this.set('listener', listener);
   }
@@ -71,7 +79,7 @@ export class NativeHttpBackendOptionsValidator extends OptionsValidator<NativeHt
   }
   protected rules(_s: Partial<NativeHttpBackendOptionsType>): void {
     this.positiveInt('maxBodyBytes');
-    this.oneOf('listener', ['runtime', 'node']);
+    this.oneOf('listener', ['node', 'runtime']);
   }
 }
 

@@ -13,7 +13,7 @@
  *   - **Deno** (Hono) — a standard `WebSocket`, which has no ping at all: the
  *     route warns that it runs without the heartbeat, and the peer is left to
  *     Deno's own `idleTimeout`.
- *   - **the default backend** (Fastify, through `ws`) wherever it binds.
+ *   - **the default backend** (native, its node listener through `ws`) wherever it binds.
  *
  * The silent peer is raw TCP through `node:net`, which all three runtimes
  * implement: it completes the upgrade and then answers nothing.  The live

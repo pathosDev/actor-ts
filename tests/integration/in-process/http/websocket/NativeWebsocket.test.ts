@@ -2,7 +2,7 @@ import { NativeHttpBackend } from '../../../../../src/http/backend/NativeHttpBac
 import { NativeHttpBackendOptions } from '../../../../../src/http/backend/NativeHttpBackendOptions.js';
 import { runWebsocketBackendSuite } from './WebsocketBackendSuite.js';
 
-// The default listener — `Bun.serve`'s own upgrade under `bun test` — and the
-// `node` listener, whose upgrade goes through `node:http` and `ws`.
+// The default `node` listener, whose upgrade goes through `node:http` and `ws`,
+// and the `runtime` listener — `Bun.serve`'s own upgrade under `bun test`.
 runWebsocketBackendSuite('native', () => new NativeHttpBackend());
-runWebsocketBackendSuite('native (node listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node')));
+runWebsocketBackendSuite('native (runtime listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime')));

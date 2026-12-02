@@ -40,23 +40,23 @@ import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
 
 /**
  * By the `actor-ts.http.backend` name the framework builds — except
- * `native-node`, the native backend on its `node` listener, which no key names
- * and which is therefore handed over with `useBackend` (see {@link serverAt}).
+ * `native-runtime`, the native backend on its `runtime` listener, which is
+ * handed over with `useBackend` (see {@link serverAt}).
  */
-const BACKENDS = ['fastify', 'express', 'hono', 'native', 'native-node'] as const;
+const BACKENDS = ['fastify', 'express', 'hono', 'native', 'native-runtime'] as const;
 
 /** The backends that answer on `Bun.serve` in this suite, which runs on Bun. */
-const ON_BUN_SERVE: ReadonlySet<string> = new Set(['hono', 'native']);
+const ON_BUN_SERVE: ReadonlySet<string> = new Set(['hono', 'native-runtime']);
 
 /** A server builder for `backend` in `system` — see {@link BACKENDS}. */
 function serverAt(system: ActorSystem, backend: string): ServerBuilder {
   const server = system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0);
-  return backend === 'native-node' ? server.useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'))) : server;
+  return backend === 'native-runtime' ? server.useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('runtime'))) : server;
 }
 
 /** The HOCON that names `backend`, empty for the one {@link serverAt} hands over itself. */
 function configFor(backend: string): Config {
-  return Config.parseString(backend === 'native-node' ? '' : `actor-ts.http.backend = ${backend}`);
+  return Config.parseString(backend === 'native-runtime' ? '' : `actor-ts.http.backend = ${backend}`);
 }
 
 /**
@@ -511,7 +511,7 @@ const KEY = readFileSync(new URL('localhost-key.pem', TLS_FIXTURES), 'utf8');
 const CA = readFileSync(new URL('test-ca.pem', TLS_FIXTURES), 'utf8');
 
 /** The backends that serve HTTP/2; Express refuses it at bind(). */
-const HTTP2_BACKENDS = ['fastify', 'hono', 'native', 'native-node'] as const;
+const HTTP2_BACKENDS = ['fastify', 'hono', 'native', 'native-runtime'] as const;
 
 async function startHttp2(backend: string, routes: Route): Promise<number> {
   const systemOptions = ActorSystemOptions.create()

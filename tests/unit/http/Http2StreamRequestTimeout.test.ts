@@ -66,11 +66,12 @@ const routes = concat(
   path('slow', concat(post(slowAnswer), get(slowAnswer))),
 );
 
-/** Bind the framework-built Fastify backend over TLS + HTTP/2 under `request-timeout`. */
-async function bindHttp2(): Promise<number> {
+/** Bind the framework-built `backend` — Fastify unless named — over TLS + HTTP/2 under `request-timeout`. */
+async function bindHttp2(backend = 'fastify'): Promise<number> {
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
-    .withLogLevel(LogLevel.Off);
+    .withLogLevel(LogLevel.Off)
+    .withConfig({ 'actor-ts': { http: { backend } } });
   const system = ActorSystem.create('http2-stream-request-timeout', systemOptions);
   cleanups.push(() => system.terminate());
   const serverOptions = HttpServerOptions.create()
@@ -136,9 +137,10 @@ function expectCutInsideTheWindow(outcome: Outcome): void {
   expect(outcome.closedAfterMs!, 'the stream was cut long before request-timeout').toBeGreaterThanOrEqual(CUT_NOT_BEFORE_MS);
 }
 
-describe('request-timeout bounds the receive of an HTTP/2 stream', () => {
+// The native backend's node listener is an `http2.createSecureServer` of its own (#413).
+describe.each(['fastify', 'native'])('request-timeout bounds the receive of an HTTP/2 stream — %s', (backend) => {
   test('a body that stalls is answered 408 and the stream reset at the deadline', async () => {
-    const session = http2Client(await bindHttp2());
+    const session = http2Client(await bindHttp2(backend));
     const outcome = await watchStream(
       session,
       { ':method': 'POST', ':path': '/upload', 'content-length': '1000' },
@@ -150,7 +152,7 @@ describe('request-timeout bounds the receive of an HTTP/2 stream', () => {
   }, LIVE_TEST_TIMEOUT_MS);
 
   test('a body trickled a byte at a time is cut at the same deadline, though the connection is never quiet', async () => {
-    const session = http2Client(await bindHttp2());
+    const session = http2Client(await bindHttp2(backend));
     const outcome = await watchStream(
       session,
       { ':method': 'POST', ':path': '/upload', 'content-length': '1000' },
