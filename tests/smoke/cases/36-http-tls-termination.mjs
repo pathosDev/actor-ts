@@ -1,6 +1,7 @@
 /**
  * Smoke case: the HTTP server **terminates TLS on every runtime**, through one
- * option shape (#1522), on the Hono backend and on the Express backend.
+ * option shape (#1522), on the native backend (both listeners, #413), the Hono
+ * backend and the Express backend.
  *
  * `tests/unit/http/HttpServerTls.test.ts` proves the mechanism on Bun — and
  * drives the Node runner under Bun, since `@hono/node-server` sits on
@@ -32,7 +33,8 @@
  * `Deno.serve` nor its `node:https` enforces a demand, so every backend must
  * refuse to bind under one (#1522).
  *
- * On Node it also holds the header deadline over TLS (#870), on both backends,
+ * On Node it also holds the header deadline over TLS (#870), on the native and
+ * Express backends,
  * which is the one place `bun test` cannot reach: Node's TLS server hands
  * `'connection'` the raw TCP socket and a request the separate TLS socket,
  * while Bun hands both the same object.  A deadline that stayed on the TCP
@@ -61,7 +63,7 @@ import { connect as http2Connect } from 'node:http2';
 import { connect as tlsConnect } from 'node:tls';
 
 export const name = 'http tls termination';
-export const description = 'the Hono and Express backends terminate TLS with a CA-verified client on every runtime, Hono, Fastify and Express verify a client certificate against the configured ca (or, on Deno, refuse the demand), and on Node both hold the header deadline inside TLS and Hono idle-timeout on an HTTP/2 session';
+export const description = 'the native (both listeners), Hono and Express backends terminate TLS with a CA-verified client on every runtime, native, Hono, Fastify and Express verify a client certificate against the configured ca (or, on Deno, refuse the demand), and on Node native and Express hold the header deadline inside TLS and Hono idle-timeout on an HTTP/2 session';
 
 const FIXTURES = new URL('../../fixtures/tls/', import.meta.url);
 const SETTLE_TIMEOUT_MS = 5_000;
@@ -453,17 +455,37 @@ async function expressArm(context) {
   }
 }
 
+/**
+ * The native arm (#413): the same claims on both of its listeners — the
+ * runtime's own server (`Bun.serve`, `node:https`, `Deno.serve`) and
+ * `node:https` everywhere — and on Node the header deadline inside TLS, which
+ * the `node` listener installs as Express does.
+ */
+async function nativeArm(context) {
+  const { system, runtime, HttpExtensionId, NativeHttpBackend, NativeHttpBackendOptions, serverOptions, routes, ca } = context;
+  for (const listener of ['runtime', 'node']) {
+    let binding;
+    try {
+      binding = await system.extension(HttpExtensionId)
+        .newServerAt('127.0.0.1', 0)
+        .useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener(listener)))
+        .withServerOptions(serverOptions)
+        .bind(routes);
+      await assertTerminatesTls({ label: `native (${listener})`, port: binding.port, ca });
+      if (runtime === 'node') await assertHeaderDeadlineInsideTls({ label: `native (${listener})`, port: binding.port, ca });
+    } finally {
+      if (binding) await binding.unbind().catch(() => {});
+    }
+  }
+}
+
 export async function run({ actorTs, runtime, loadEntry }) {
   const { ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } = actorTs;
-  const { HttpExtensionId, HttpServerOptions, ExpressBackend, completeText, get, path } = await loadEntry('http');
+  const { HttpExtensionId, HttpServerOptions, ExpressBackend, NativeHttpBackend, NativeHttpBackendOptions, completeText, get, path } = await loadEntry('http');
 
   const hono = await loadable('hono');
   const express = await loadable('express');
   const fastify = await loadable('fastify');
-  if (!hono.ok && !express.ok && !fastify.ok) {
-    console.log(`  (skipped: neither hono, express nor fastify loadable on this runtime — ${hono.reason})`);
-    return;
-  }
 
   const [cert, key, ca] = await Promise.all([
     readFile(new URL('localhost-cert.pem', FIXTURES), 'utf8'),
@@ -487,8 +509,20 @@ export async function run({ actorTs, runtime, loadEntry }) {
     .withHeaderTimeoutMs(HEADER_DEADLINE_MS);
   // Deno refuses every demand at bind, so it never needs a client certificate.
   const clients = runtime === 'deno' ? undefined : await mintClients();
-  const context = { system, runtime, HttpExtensionId, HttpServerOptions, ExpressBackend, serverOptions, routes, cert, key, ca, clients };
+  const context = {
+    system, runtime, HttpExtensionId, HttpServerOptions, ExpressBackend, NativeHttpBackend, NativeHttpBackendOptions,
+    serverOptions, routes, cert, key, ca, clients,
+  };
   try {
+    // The native backend needs no package, so its arm never skips.
+    await nativeArm(context);
+    for (const listener of ['runtime', 'node']) {
+      await clientCertificateLeg(context, {
+        label: `native (${listener})`,
+        system,
+        backend: () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener(listener)),
+      });
+    }
     const honoBound = hono.ok && await honoArm(context);
     if (!hono.ok) console.log(`  (hono arm skipped: hono not loadable on this runtime — ${hono.reason})`);
     if (express.ok) await expressArm(context);

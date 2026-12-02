@@ -10,6 +10,8 @@ import { ConfigError } from '../../../src/config/Config.js';
 import type { ConfigObject } from '../../../src/config/HoconParser.js';
 import { ExpressBackend } from '../../../src/http/backend/ExpressBackend.js';
 import { FastifyBackend, fastifyFactoryOptions } from '../../../src/http/backend/FastifyBackend.js';
+import { NativeHttpBackend } from '../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import type { ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
 import {
@@ -429,6 +431,58 @@ describe('HttpExtension — TLS through the backends (#1522)', () => {
     const response = await verifiedFetch(`https://127.0.0.1:${binding.port}/`);
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('bound over tls');
+  });
+
+  /** Bind `routes` on a native backend built by hand, under `serverOptions`. */
+  async function boundOnNative(system: ActorSystem, serverOptions: HttpServerOptions, listener: 'runtime' | 'node'): Promise<ServerBinding> {
+    const binding = await system.extension(HttpExtensionId)
+      .newServerAt('127.0.0.1', 0)
+      .useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener(listener)))
+      .withServerOptions(serverOptions)
+      .bind(routes);
+    bindings.push(binding);
+    return binding;
+  }
+
+  test('the framework-built native backend terminates TLS from withTls, and the port speaks nothing else', async () => {
+    const system = systemWith('http-tls-native', { 'actor-ts': { http: { backend: 'native' } } });
+    const binding = await boundOverTls(system);
+    const response = await verifiedFetch(`https://127.0.0.1:${binding.port}/`);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('bound over tls');
+    await expect(fetch(`http://127.0.0.1:${binding.port}/`)).rejects.toThrow();
+  });
+
+  test.each(['runtime', 'node'] as const)('the native backend on its %s listener negotiates h2 under withHttp2 and keeps HTTP/1.1 beside it', async (listener) => {
+    const system = systemWith(`http-tls-native-h2-${listener}`);
+    const binding = await boundOnNative(system, HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2(), listener);
+    const h2 = await http2Request(binding.port);
+    expect(h2.alpn).toBe('h2');
+    expect(h2.status).toBe(200);
+    expect(h2.body).toBe('bound over tls');
+    const h1 = await verifiedFetch(`https://127.0.0.1:${binding.port}/`);
+    expect(h1.status).toBe(200);
+  });
+
+  test('the native backend on its node listener terminates TLS alone without offering h2', async () => {
+    const system = systemWith('http-tls-native-node');
+    const binding = await boundOnNative(system, HttpServerOptions.create().withTls({ cert: CERT, key: KEY }), 'node');
+    expect((await verifiedFetch(`https://127.0.0.1:${binding.port}/`)).status).toBe(200);
+    await expect(fetch(`http://127.0.0.1:${binding.port}/`)).rejects.toThrow();
+    await expect(http2Request(binding.port)).rejects.toThrow();
+  });
+
+  test('the node listener of the native backend refuses a client-certificate demand on Deno, whose node:https ignores it', async () => {
+    setRuntimeOverride('deno');
+    try {
+      const system = systemWith('http-tls-native-node-deno');
+      const demanding = HttpServerOptions.create().withTls({ cert: CERT, key: KEY, ca: CA, requestClientCert: true });
+      const outcome = await boundOnNative(system, demanding, 'node').then(() => null, (error: unknown) => error);
+      expect(outcome).toBeInstanceOf(Error);
+      expect((outcome as Error).message).toMatch(/requestClientCert is not supported by the node listener on Deno/);
+    } finally {
+      setRuntimeOverride(null);
+    }
   });
 
   test('the framework-built Fastify backend is constructed with the TLS it was asked for', async () => {

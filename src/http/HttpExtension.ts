@@ -44,7 +44,7 @@ import { HttpError, Status, type HttpRequest, type HttpResponse } from './Types.
 import { ConnectionTracker, trackSocket } from './websocket/ConnectionWiring.js';
 
 export interface ServerBuilder {
-  /** Override the default Fastify backend (or use Express / Hono). */
+  /** Override the default Fastify backend (or use the native one, Express or Hono). */
   useBackend(backend: HttpServerBackend): ServerBuilder;
   /**
    * Security response headers for **this whole server**, stamped by the
@@ -130,7 +130,7 @@ export interface ServerBuilder {
  * System-wide HTTP extension — entry point for the routing DSL and the
  * shared HttpClient.  Every ActorSystem gets one HttpClient and a factory
  * for HTTP servers.  The default server backend is Fastify; swap it per
- * server via `builder.useBackend(new HonoBackend())`.
+ * server via `builder.useBackend(new NativeHttpBackend())`.
  */
 export class HttpExtension implements Extension {
   /**
@@ -883,8 +883,8 @@ function idleTimeoutEarliestCutWarning(
     + `Raise ${key} (withIdleTimeoutMs in code), leave it unset to have it derived from the deadline, or shorten the deadline.`;
 }
 
-/** The backends `actor-ts.http.backend` can name: the three that ship. */
-export type HttpBackendName = 'fastify' | 'express' | 'hono';
+/** The backends `actor-ts.http.backend` can name: the four that ship. */
+export type HttpBackendName = 'native' | 'fastify' | 'express' | 'hono';
 
 /**
  * The backend `actor-ts.http.backend` names, or `undefined` when the key is
@@ -902,11 +902,11 @@ export function readHttpBackendFromConfig(config: Config): HttpBackendName | und
   if (!config.hasPath(key)) return undefined;
   const name = config.getString(key);
   return match(name)
-    .with('fastify', 'express', 'hono', (known) => known)
+    .with('native', 'fastify', 'express', 'hono', (known) => known)
     .otherwise(() => {
       throw new ConfigError(
         `${key} = "${name}" is not a known backend — `
-        + 'expected "fastify", "express" or "hono".  For a backend of your own, '
+        + 'expected "native", "fastify", "express" or "hono".  For a backend of your own, '
         + 'pass it to newServerAt(...).useBackend(...) instead.',
       );
     });
@@ -916,20 +916,22 @@ export function readHttpBackendFromConfig(config: Config): HttpBackendName | und
  * Instantiate the backend `name` denotes.  Only reached when the builder was
  * not given one — `useBackend(...)` is the explicit layer and always wins.
  *
- * All three backends are imported dynamically rather than at module scope.
- * For Express and Hono that keeps optional peer dependencies out of the
- * bundle of an application that uses another backend.  Fastify is the
- * built-in default and a hard dependency, but ActorSystem reaches this
- * module statically (the newServerAt sugar needs the extension id and its
- * factory synchronously), so a static Fastify import here would make every
- * `import { ActorSystem } from 'actor-ts'` pay Fastify's parse cost (#1005)
- * — the lazy import moves it to the first bind, on an already-async path.
+ * Every backend is imported dynamically rather than at module scope.  For
+ * Express and Hono that keeps optional peer dependencies out of the bundle of
+ * an application that uses another backend.  Fastify is the built-in default
+ * and a hard dependency, but ActorSystem reaches this module statically (the
+ * newServerAt sugar needs the extension id and its factory synchronously), so
+ * a static Fastify import here would make every `import { ActorSystem } from
+ * 'actor-ts'` pay Fastify's parse cost (#1005) — the lazy import moves it to
+ * the first bind, on an already-async path.  The native backend is loaded the
+ * same way.
  */
 async function createHttpBackend(
   name: HttpBackendName,
   serverOptions: Partial<HttpServerOptionsType>,
 ): Promise<HttpServerBackend> {
   return await match(name)
+    .with('native', async () => new (await import('./backend/NativeHttpBackend.js')).NativeHttpBackend())
     // Fastify alone takes TLS and HTTP/2 at construction — `Fastify({ https,
     // http2 })` — so the framework-built instance is handed the resolved
     // answer here.  A `useBackend(new FastifyBackend(…))` never reaches this

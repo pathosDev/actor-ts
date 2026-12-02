@@ -26,8 +26,10 @@ import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Config } from '../../../src/config/Config.js';
 import type { ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
+import { NativeHttpBackend } from '../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import { STREAMED_BODY_DRAIN_LIMIT_BYTES } from '../../../src/http/Constants.js';
-import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
+import { HttpExtensionId, type ServerBuilder } from '../../../src/http/HttpExtension.js';
 import { HttpServerOptions } from '../../../src/http/HttpServerOptions.js';
 import { BearerTokenAuth } from '../../../src/http/middleware/BearerToken.js';
 import { complete, completeJson, path, put, withMiddleware, type Route } from '../../../src/http/Route.js';
@@ -36,7 +38,26 @@ import { RequestBodyAbortedError, RequestBodyTooLargeError, Status, type Streame
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
 
-const BACKENDS = ['fastify', 'express', 'hono'] as const;
+/**
+ * By the `actor-ts.http.backend` name the framework builds — except
+ * `native-node`, the native backend on its `node` listener, which no key names
+ * and which is therefore handed over with `useBackend` (see {@link serverAt}).
+ */
+const BACKENDS = ['fastify', 'express', 'hono', 'native', 'native-node'] as const;
+
+/** The backends that answer on `Bun.serve` in this suite, which runs on Bun. */
+const ON_BUN_SERVE: ReadonlySet<string> = new Set(['hono', 'native']);
+
+/** A server builder for `backend` in `system` — see {@link BACKENDS}. */
+function serverAt(system: ActorSystem, backend: string): ServerBuilder {
+  const server = system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0);
+  return backend === 'native-node' ? server.useBackend(new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'))) : server;
+}
+
+/** The HOCON that names `backend`, empty for the one {@link serverAt} hands over itself. */
+function configFor(backend: string): Config {
+  return Config.parseString(backend === 'native-node' ? '' : `actor-ts.http.backend = ${backend}`);
+}
 
 /**
  * Whether a response written over an unread body reaches a client that keeps
@@ -48,7 +69,7 @@ const BACKENDS = ['fastify', 'express', 'hono'] as const;
  * answer arrived.
  */
 function answersAClientStillWriting(backend: string): boolean {
-  return backend !== 'hono';
+  return !ON_BUN_SERVE.has(backend);
 }
 
 /**
@@ -82,10 +103,10 @@ async function start(backend: string, routes: Route): Promise<number> {
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off)
-    .withConfig(Config.parseString(`actor-ts.http.backend = ${backend}`));
+    .withConfig(configFor(backend));
   const system = ActorSystem.create('streamed-body-parity', systemOptions);
   try {
-    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0).bind(routes);
+    const binding = await serverAt(system, backend).bind(routes);
     live.push({ binding, system });
     return binding.port;
   } catch (e) {
@@ -233,7 +254,7 @@ class RawClient {
  * runs, and offers no hook to do otherwise.
  */
 function defersContinue(backend: string): boolean {
-  return backend !== 'hono';
+  return !ON_BUN_SERVE.has(backend);
 }
 
 describe.each(BACKENDS)('streamedBody() on the %s backend — HTTP/1.1', (backend) => {
@@ -490,19 +511,19 @@ const KEY = readFileSync(new URL('localhost-key.pem', TLS_FIXTURES), 'utf8');
 const CA = readFileSync(new URL('test-ca.pem', TLS_FIXTURES), 'utf8');
 
 /** The backends that serve HTTP/2; Express refuses it at bind(). */
-const HTTP2_BACKENDS = ['fastify', 'hono'] as const;
+const HTTP2_BACKENDS = ['fastify', 'hono', 'native', 'native-node'] as const;
 
 async function startHttp2(backend: string, routes: Route): Promise<number> {
   const systemOptions = ActorSystemOptions.create()
     .withLogger(new NoopLogger())
     .withLogLevel(LogLevel.Off)
-    .withConfig(Config.parseString(`actor-ts.http.backend = ${backend}`));
+    .withConfig(configFor(backend));
   const system = ActorSystem.create('streamed-body-parity-h2', systemOptions);
   const serverOptions = HttpServerOptions.create()
     .withTls({ cert: CERT, key: KEY })
     .withHttp2();
   try {
-    const binding = await system.extension(HttpExtensionId).newServerAt('127.0.0.1', 0)
+    const binding = await serverAt(system, backend)
       .withServerOptions(serverOptions)
       .bind(routes);
     live.push({ binding, system });

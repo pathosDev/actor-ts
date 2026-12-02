@@ -117,6 +117,8 @@ const arms: ReadonlyArray<readonly [string, string, RuntimeKind | undefined]> = 
   ['Fastify', 'fastify', undefined],
   ['Hono on Bun.serve', 'hono', undefined],
   ['Hono on @hono/node-server', 'hono', 'node'],
+  ['native on Bun.serve', 'native', undefined],
+  ['native on node:https', 'native', 'node'],
 ];
 
 describe.each(arms)('%s — a client-certificate demand verifies against the configured ca (#1522)', (_label, backend, runtime) => {

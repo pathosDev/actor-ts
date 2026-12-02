@@ -118,7 +118,7 @@ describe('actor-ts.http.backend', () => {
     await system.terminate();
   });
 
-  test.each(['fastify', 'express', 'hono'] as const)('a configured %s is the backend bind() builds', async (name) => {
+  test.each(['native', 'fastify', 'express', 'hono'] as const)('a configured %s is the backend bind() builds', async (name) => {
     // The reader only names a backend; this is the half that builds one, and
     // nothing above would notice an arm that built the wrong one — every
     // backend answers the request.  The bind line names the backend that is
@@ -1249,7 +1249,7 @@ describe('actor-ts.http.shutdown-grace-period', () => {
  * would ever look up.
  */
 describe('readHttpBackendFromConfig', () => {
-  test.each(['fastify', 'express', 'hono'] as const)('reads %s as that name', (name) => {
+  test.each(['native', 'fastify', 'express', 'hono'] as const)('reads %s as that name', (name) => {
     expectExactOptions(readHttpBackendFromConfig(Config.parseString(`actor-ts.http.backend = "${name}"`)), name);
   });
 

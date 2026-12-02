@@ -37,6 +37,8 @@ import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Config } from '../../../src/config/Config.js';
 import { ExpressBackend } from '../../../src/http/backend/ExpressBackend.js';
+import { NativeHttpBackend } from '../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import { FastifyBackend, fastifyFactoryOptions } from '../../../src/http/backend/FastifyBackend.js';
 import type { HttpServerBackend, ServerBinding } from '../../../src/http/backend/HttpServerBackend.js';
 import { HttpExtensionId } from '../../../src/http/HttpExtension.js';
@@ -272,6 +274,35 @@ describe('max-header-bytes — a Fastify built by hand', () => {
     const binding = await bindWith({ hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend }, countingRoute(reached));
 
     await expectOnlyTheOversizedRequestRefused(binding.port, false, reached);
+  });
+});
+
+describe('max-header-bytes — the native backend', () => {
+  const nodeListener = (): NativeHttpBackend => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'));
+
+  test('on its node listener the server is built with the cap, plain and over TLS', async () => {
+    for (const secure of [false, true]) {
+      const reached = { count: 0 };
+      const serverOptions = secure ? HttpServerOptions.create().withTls({ cert: CERT, key: KEY }) : undefined;
+      const binding = await bindWith({ hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: nodeListener(), ...(serverOptions ? { serverOptions } : {}) }, countingRoute(reached));
+
+      expect(binding.serverOptionsReport?.maxHeaderBytes).toBe(true);
+      await expectOnlyTheOversizedRequestRefused(binding.port, secure, reached);
+    }
+  });
+
+  test('on its node listener under HTTP/2 the HTTP/1.1 requests sharing the port are capped', async () => {
+    const reached = { count: 0 };
+    const serverOptions = HttpServerOptions.create().withTls({ cert: CERT, key: KEY }).withHttp2();
+    const binding = await bindWith({ hocon: `${MAX_HEADER_BYTES} = ${CAP_BYTES}`, backend: nodeListener(), serverOptions }, countingRoute(reached));
+
+    await expectOnlyTheOversizedRequestRefused(binding.port, true, reached);
+  });
+
+  test('on Bun.serve, which takes no per-server header cap, the binding reports it not held rather than claim it', async () => {
+    const binding = await bindWith({ hocon: capped('native') }, countingRoute({ count: 0 }));
+
+    expect(binding.serverOptionsReport?.maxHeaderBytes).toBe(false);
   });
 });
 

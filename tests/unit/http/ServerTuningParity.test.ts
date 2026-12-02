@@ -6,6 +6,8 @@ import { Config } from '../../../src/config/Config.js';
 import { ExpressBackend } from '../../../src/http/backend/ExpressBackend.js';
 import { FastifyBackend } from '../../../src/http/backend/FastifyBackend.js';
 import { HonoBackend } from '../../../src/http/backend/HonoBackend.js';
+import { NativeHttpBackend } from '../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../src/http/backend/NativeHttpBackendOptions.js';
 import {
   applyServerOptions,
   enforceHeaderTimeout,
@@ -50,6 +52,10 @@ const backends: Array<[name: string, make: () => HttpServerBackend, installsCap:
   // Node.  The idle timeout is true on every runtime but Deno: under Bun it is
   // `Bun.serve`'s own `idleTimeout`, which the runner writes (#1487).
   ['hono', () => new HonoBackend(), false, true],
+  // The native backend's runtime listener is `Bun.serve` here, Hono's case;
+  // its `node` listener is a `node:http` server of its own, Express's.
+  ['native', () => new NativeHttpBackend(), false, true],
+  ['native (node listener)', () => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node')), true, true],
 ];
 
 const live: Array<{ binding: ServerBinding; system: ActorSystem }> = [];

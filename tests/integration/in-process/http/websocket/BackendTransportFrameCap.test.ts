@@ -44,6 +44,8 @@ import { DEFAULT_WEBSOCKET_MAX_FRAME_BYTES } from '../../../../../src/http/Const
 import { HttpExtensionId } from '../../../../../src/http/HttpExtension.js';
 import { ExpressBackend } from '../../../../../src/http/backend/ExpressBackend.js';
 import { FastifyBackend } from '../../../../../src/http/backend/FastifyBackend.js';
+import { NativeHttpBackend } from '../../../../../src/http/backend/NativeHttpBackend.js';
+import { NativeHttpBackendOptions } from '../../../../../src/http/backend/NativeHttpBackendOptions.js';
 import type { HttpServerBackend, ServerBinding } from '../../../../../src/http/backend/HttpServerBackend.js';
 import { concat, type Route } from '../../../../../src/http/Route.js';
 import { detectRuntime } from '../../../../../src/runtime/Detect.js';
@@ -315,6 +317,65 @@ describe('Fastify backend — the transport frame cap it installs (#373)', () =>
     });
 
     expect(fastifyInstalledCap(backend)).toBe(NARROW_ROUTE_FRAME_CAP_BYTES);
+  }, BIND_BUDGET_MS);
+});
+
+/** `NativeHttpBackend` keeps its `node` listener's one `noServer` server on a private field. */
+type NativeBackendView = { readonly websocketServer: WebsocketServerView | null };
+
+/** The `maxPayload` the native backend's `node` listener built its `WebSocketServer` with. */
+function nativeInstalledCap(backend: NativeHttpBackend): number | undefined {
+  return (backend as unknown as NativeBackendView).websocketServer?.options?.maxPayload;
+}
+
+describe('native backend — the transport frame cap it installs (#413, #373)', () => {
+  const nodeListener = (): NativeHttpBackend => new NativeHttpBackend(NativeHttpBackendOptions.create().withListener('node'));
+
+  test("the node listener's ws server is built with the route's own cap, not the framework default", async () => {
+    const backend = nodeListener();
+    await bind({ name: 'ws-cap-native-route', backend, makeRoutes: (s) => routeWithCap(s, '/ws', WIDE_ROUTE_FRAME_CAP_BYTES) });
+
+    expect(nativeInstalledCap(backend)).toBe(WIDE_ROUTE_FRAME_CAP_BYTES);
+    expect(nativeInstalledCap(backend)).not.toBe(DEFAULT_WEBSOCKET_MAX_FRAME_BYTES);
+  }, BIND_BUDGET_MS);
+
+  test('two routes reconcile to the widest, and a HOCON-lowered cap reaches the ws server with no route option', async () => {
+    const twoRoutes = nodeListener();
+    await bind({
+      name: 'ws-cap-native-two',
+      backend: twoRoutes,
+      makeRoutes: (s) => concat(routeWithCap(s, '/narrow', NARROW_ROUTE_FRAME_CAP_BYTES), routeWithCap(s, '/middle', MIDDLE_ROUTE_FRAME_CAP_BYTES)),
+    });
+    expect(nativeInstalledCap(twoRoutes)).toBe(MIDDLE_ROUTE_FRAME_CAP_BYTES);
+
+    const configured = nodeListener();
+    await bind({ name: 'ws-cap-native-hocon', backend: configured, makeRoutes: (s) => websocket('/ws', s), configuredMaxFrameBytes: NARROW_ROUTE_FRAME_CAP_BYTES });
+    expect(nativeInstalledCap(configured)).toBe(NARROW_ROUTE_FRAME_CAP_BYTES);
+  }, BIND_BUDGET_MS);
+
+  test('on Bun.serve the transport refuses the oversize frame, before the connection actor could', async () => {
+    // Bun.serve honours `maxPayloadLength`, unlike its `ws` shim: past the
+    // route's cap it drops the connection while the frame arrives, so the
+    // hub hears of a close the client side reported — never the actor's own
+    // 1009, which would mean the frame was buffered in full first.
+    const accepted: number[] = [];
+    const closes: WebsocketCloseInfo[] = [];
+    const port = await bind({
+      name: 'ws-cap-native-bun-refusal',
+      backend: new NativeHttpBackend(),
+      makeRoutes: (s) => routeWithCap(s, '/ws', NARROW_ROUTE_FRAME_CAP_BYTES),
+      accepted,
+      closes,
+    });
+    const socket = await openSocket(`ws://127.0.0.1:${port}/ws`);
+    const outcome = replyOrClose(socket);
+    socket.send(JSON.stringify({ kind: 'echo', text: 'x'.repeat(256 * 1024) }));
+
+    expect((await outcome).kind).toBe('close');
+    expect(accepted).toEqual([]);
+    await awaitCondition(() => closes.length === 1, { timeoutMs: 4_000, intervalMs: 10, label: 'the server actor was told about the disconnect' });
+    expect(detectRuntime()).toBe('bun');
+    expect(closes[0]!.initiatedBy).toBe('client');
   }, BIND_BUDGET_MS);
 });
 
