@@ -264,9 +264,11 @@ system.extension(DistributedPubSubId).start(cluster, distributedPubSubOptions);
 ```
 
 Lower intervals → faster anti-entropy, more chatter.  Subscribing,
-unsubscribing and a member reaching `up` each broadcast right away to
-every `up` peer and do not wait for the interval; what the interval
-repairs is a frame that was dropped.  Because each tick reaches one
+unsubscribing and a member reaching `up` each broadcast to every `up`
+peer within about 10 ms and do not wait for the interval — a burst of
+subscribes in that window shares one push per peer, carrying the list
+the burst ended in, rather than costing one full push per subscribe
+(#1261).  What the interval repairs is a frame that was dropped.  Because each tick reaches one
 random peer, a given peer hears a given node's periodic push about once
 every N−1 ticks in an N-node cluster, so that repair slows as the
 cluster grows.  500 ms is reasonable for chat-style use cases.
@@ -297,8 +299,8 @@ class Subscriber extends Actor<...> {
 
 The mediator holds three things that a subscriber — or a peer's
 gossip — could otherwise grow without end, and publish fan-out
-walks all three.  Each has a cap, and a fourth bounds one peer's
-share:
+walks all three.  Each has a cap, a fourth bounds one peer's share,
+and a fifth bounds what a single topic name may cost:
 
 | Option | HOCON leaf | Default | Bounds |
 | --- | --- | --- | --- |
@@ -306,6 +308,7 @@ share:
 | `maxTopics` | `cluster.pub-sub.max-topics` | `10000` | Distinct topics on this mediator, per pool (see below) |
 | `maxRemoteNodesPerTopic` | `cluster.pub-sub.max-remote-nodes-per-topic` | `1000` | Peers claiming subscribers for one topic |
 | `maxTopicsClaimedPerSender` | `cluster.pub-sub.max-topics-claimed-per-sender` | `1024` | Topics one peer may claim |
+| `maxTopicNameLength` | `cluster.pub-sub.max-topic-name-length` | `1024` | Length of a topic name, in UTF-16 code units |
 
 ```ts
 const distributedPubSubOptions = DistributedPubSubOptions.create()
@@ -314,14 +317,15 @@ const distributedPubSubOptions = DistributedPubSubOptions.create()
 system.extension(DistributedPubSubId).start(cluster, distributedPubSubOptions);
 ```
 
-A `Subscribe` over `maxSubscribersPerTopic` or `maxTopics` is
+A `Subscribe` over `maxSubscribersPerTopic` or `maxTopics`, or
+naming a topic longer than `maxTopicNameLength`, is
 **refused, not dropped** — the reply is a `SubscribeRejected`
 carrying the cap that refused it:
 
 ```ts
 import { SubscribeRejected } from 'actor-ts/cluster';
 
-// message.reason: 'maxSubscribersPerTopic' | 'maxTopics'
+// message.reason: 'maxSubscribersPerTopic' | 'maxTopics' | 'maxTopicNameLength'
 // message.limit:  the value that cap is set to
 ```
 
@@ -343,6 +347,14 @@ local slot.  Within the peer pool, each sender holds at most
 cannot deny it to the rest.  Raise that cap if one node of yours
 subscribes to more topics than it: claims past it never reach the
 other nodes, and their publishes to those topics miss that node.
+
+`maxTopicNameLength` exists because the count caps alone bound
+nothing in bytes: a topic name was an unbounded string, and every
+topic name goes into this node's gossip.  A peer that can address the
+mediator chooses the names it subscribes with, so the bound is
+checked on a local `Subscribe` **and** on a peer's gossip, where a
+longer name — or an entry that is not a string — is dropped and
+logged with the sender named (#1261).
 
 ## Publishes that reach nobody
 

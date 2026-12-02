@@ -10,13 +10,14 @@ import { SystemActorNames, SystemGroups, systemActorPath } from '../../internal/
 import {
   DEFAULT_MAX_REMOTE_NODES_PER_TOPIC,
   DEFAULT_MAX_SUBSCRIBERS_PER_TOPIC,
+  DEFAULT_MAX_TOPIC_NAME_LENGTH,
   DEFAULT_MAX_TOPICS,
   DEFAULT_MAX_TOPICS_CLAIMED_PER_SENDER,
   DistributedPubSubOptionsValidator,
 } from './DistributedPubSubOptions.js';
 import type { DistributedPubSubOptions, DistributedPubSubOptionsType } from './DistributedPubSubOptions.js';
 import { MemberRemoved, MemberUp } from '../ClusterEvents.js';
-import { MAX_GOSSIP_ROUND_PARTS } from '../Constants.js';
+import { MAX_GOSSIP_ROUND_PARTS, PUBSUB_EAGER_GOSSIP_COALESCE_MS } from '../Constants.js';
 import {
   GossipRoundAssembler,
   gossipWireBytes,
@@ -165,6 +166,11 @@ type SubscriberEntry = {
 export class DistributedPubSubMediator extends Actor<MediatorInbox> {
   private readonly topics = new Map<string, TopicState>();
   private gossipTimer: Cancellable | null = null;
+  /**
+   * The pending coalesced push to every peer, if one is scheduled — see
+   * {@link eagerGossip}.  At most one at a time, which is the coalescing.
+   */
+  private eagerGossipTimer: Cancellable | null = null;
   private unsubscribeWire: (() => void) | null = null;
   private unsubscribeCluster: (() => void) | null = null;
   private version = 0;
@@ -214,6 +220,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
   private readonly maxTopics: number;
   private readonly maxRemoteNodesPerTopic: number;
   private readonly maxTopicsClaimedPerSender: number;
+  private readonly maxTopicNameLength: number;
   private readonly sendToDeadLettersWhenNoSubscribers: boolean;
 
   constructor(options: DistributedPubSubOptions) {
@@ -224,6 +231,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     this.maxTopics = this.options.maxTopics ?? DEFAULT_MAX_TOPICS;
     this.maxRemoteNodesPerTopic = this.options.maxRemoteNodesPerTopic ?? DEFAULT_MAX_REMOTE_NODES_PER_TOPIC;
     this.maxTopicsClaimedPerSender = this.options.maxTopicsClaimedPerSender ?? DEFAULT_MAX_TOPICS_CLAIMED_PER_SENDER;
+    this.maxTopicNameLength = this.options.maxTopicNameLength ?? DEFAULT_MAX_TOPIC_NAME_LENGTH;
     this.sendToDeadLettersWhenNoSubscribers = this.options.sendToDeadLettersWhenNoSubscribers ?? true;
   }
 
@@ -249,6 +257,8 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     this.unsubscribeWire?.();
     this.unsubscribeCluster?.();
     this.gossipTimer?.cancel();
+    this.eagerGossipTimer?.cancel();
+    this.eagerGossipTimer = null;
   }
 
   override onReceive(message: MediatorInbox): void {
@@ -276,6 +286,8 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     const key = message.ref.path.toString();
     const changed = !this.subscriptions.has(message.topic, key);
     if (changed) {
+      // The name bound is one of the caps: a name over it is never held, so
+      // it can never reach the duplicate path above this check.
       const refusal = this.capRefusal(message.topic);
       if (refusal) {
         this.log.warn(
@@ -302,6 +314,7 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     // tick gossip leaves a probabilistic gap (~1/2^N for N ticks)
     // where a publish-immediately-after-subscribe misses the new
     // subscriber.  Periodic gossip continues to handle anti-entropy.
+    // Coalesced with whatever other churn follows it closely (#1261).
     if (changed) this.eagerGossip();
   }
 
@@ -587,17 +600,33 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
   }
 
   /**
-   * Send the current subscription state to **every** peer
-   * immediately.  Used after local subscribe / unsubscribe so a
-   * follow-up publish doesn't have to wait several gossip ticks
-   * for the random-peer-per-tick scheme to reach every node —
-   * and after a member reaches `up`, which is both the first
-   * chance to tell that member anything and the retry for every
-   * peer that was not yet listening when we subscribed (#1193).
-   * Periodic `gossipTick` continues to run as steady-state
-   * anti-entropy.
+   * Send the current subscription state to **every** peer, within
+   * {@link PUBSUB_EAGER_GOSSIP_COALESCE_MS}.  Used after local subscribe /
+   * unsubscribe so a follow-up publish doesn't have to wait several gossip
+   * ticks for the random-peer-per-tick scheme to reach every node — and after
+   * a member reaches `up`, which is both the first chance to tell that member
+   * anything and the retry for every peer that was not yet listening when we
+   * subscribed (#1193).  Periodic `gossipTick` continues to run as
+   * steady-state anti-entropy.
+   *
+   * Coalesced rather than sent on the spot (#1261): every call inside the
+   * window shares one push, built when it fires, so a burst of N churn events
+   * costs one full-list send per peer instead of N.  Built at fire time is
+   * what keeps it correct — the receiver replaces this node's claims with the
+   * list wholesale, so the one push has to carry the state the burst ended
+   * in, not the state any single event saw.  Runs on the actor system's
+   * scheduler, like {@link gossipTick}, and is cancelled in {@link postStop}.
    */
   private eagerGossip(): void {
+    if (this.eagerGossipTimer !== null) return;
+    this.eagerGossipTimer = this.system.scheduler.scheduleOnceFunction(
+      PUBSUB_EAGER_GOSSIP_COALESCE_MS, () => this.flushEagerGossip(),
+    );
+  }
+
+  /** The push {@link eagerGossip} scheduled: the current list to every `up` peer. */
+  private flushEagerGossip(): void {
+    this.eagerGossipTimer = null;
     const peers = this.options.cluster.upMembers()
       .filter(m => !m.address.equals(this.options.cluster.selfAddress));
     if (peers.length === 0) return;
@@ -738,7 +767,12 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
     }
     const quota = new SenderClaimQuota(this.maxTopicsClaimedPerSender);
     let refusedByCaps = 0;
+    let refusedNames = 0;
     for (const topic of entries) {
+      // The names are the peer's choice, so the length bound a local
+      // Subscribe is held to applies here as well (#1261) — and a frame is
+      // JSON, so an entry need not be a string at all.
+      if (typeof topic !== 'string' || topic.length > this.maxTopicNameLength) { refusedNames++; continue; }
       const existing = this.topics.get(topic);
       // A name repeated in one frame is one claim, already held.
       if (existing?.remoteNodes.has(senderAddr) === true) continue;
@@ -753,6 +787,12 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
         + `which now holds ${quota.claimed} — ${quota.refused} past maxTopicsClaimedPerSender `
         + `(${this.maxTopicsClaimedPerSender}), ${refusedByCaps} because maxTopics (${this.maxTopics}, `
         + `topics only peers claim) / maxRemoteNodesPerTopic (${this.maxRemoteNodesPerTopic}) is full`,
+      );
+    }
+    if (refusedNames > 0) {
+      this.log.warn(
+        `[pubsub] dropped ${refusedNames} topic claim(s) gossiped by ${senderAddr} whose name is not a string `
+        + `or is longer than maxTopicNameLength (${this.maxTopicNameLength})`,
       );
     }
   }
@@ -894,6 +934,9 @@ export class DistributedPubSubMediator extends Actor<MediatorInbox> {
    * any other.
    */
   private capRefusal(topic: string): CapRefusal | null {
+    if (topic.length > this.maxTopicNameLength) {
+      return { reason: 'maxTopicNameLength', limit: this.maxTopicNameLength };
+    }
     const locallyHeld = this.subscriptions.hasLeft(topic);
     if (!locallyHeld && this.subscriptions.leftSize >= this.maxTopics) {
       return { reason: 'maxTopics', limit: this.maxTopics };

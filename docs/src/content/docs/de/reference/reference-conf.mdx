@@ -1081,13 +1081,16 @@ actor-ts {
     # SubscribeRejected, never silently dropped.  max-topics bounds two pools
     # separately -- topics with a local subscriber, and topics only peers
     # claim -- so a peer's claims never deny a local Subscribe; one sender
-    # may claim at most max-topics-claimed-per-sender of them.
+    # may claim at most max-topics-claimed-per-sender of them.  A topic name
+    # longer than max-topic-name-length (UTF-16 code units) is refused on
+    # Subscribe and dropped from a peer's gossip, so no name sizes a frame.
     pub-sub {
       gossip-interval = 1s
       max-subscribers-per-topic = 10000
       max-topics = 10000
       max-remote-nodes-per-topic = 1000
       max-topics-claimed-per-sender = 1024
+      max-topic-name-length = 1024
       # A publish that reached no subscriber goes to system.deadLetters, so a
       # mistyped topic is observable instead of silent.  off = discard it.
       send-to-dead-letters-when-no-subscribers = on

@@ -1390,11 +1390,14 @@ describe('gossip-interval validators', () => {
     // #1074: a quota of 0 would drop every peer's claims — a mediator nothing
     // remote can publish to.
     expect(() => check({ maxTopicsClaimedPerSender: 0 })).toThrow(/maxTopicsClaimedPerSender/);
+    // #1261: a bound of 0 would refuse every topic name.
+    expect(() => check({ maxTopicNameLength: 0 })).toThrow(/maxTopicNameLength/);
     expect(() => check({
       maxSubscribersPerTopic: 10_000,
       maxTopics: 10_000,
       maxRemoteNodesPerTopic: 1_000,
       maxTopicsClaimedPerSender: 1_024,
+      maxTopicNameLength: 1_024,
       sendToDeadLettersWhenNoSubscribers: false,
     })).not.toThrow();
   });

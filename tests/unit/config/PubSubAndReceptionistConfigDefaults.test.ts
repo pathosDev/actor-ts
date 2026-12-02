@@ -25,6 +25,7 @@ describe('readDistributedPubSubOptionsFromConfig', () => {
         max-topics                 = 8
         max-remote-nodes-per-topic = 4
         max-topics-claimed-per-sender = 2
+        max-topic-name-length = 64
         send-to-dead-letters-when-no-subscribers = off
       }
     `);
@@ -35,6 +36,7 @@ describe('readDistributedPubSubOptionsFromConfig', () => {
       maxTopics: 8,
       maxRemoteNodesPerTopic: 4,
       maxTopicsClaimedPerSender: 2,
+      maxTopicNameLength: 64,
       sendToDeadLettersWhenNoSubscribers: false,
     });
   });
@@ -54,6 +56,7 @@ describe('readDistributedPubSubOptionsFromConfig', () => {
       maxTopics: 10_000,
       maxRemoteNodesPerTopic: 1_000,
       maxTopicsClaimedPerSender: 1_024,
+      maxTopicNameLength: 1_024,
       sendToDeadLettersWhenNoSubscribers: true,
     });
   });

@@ -23,6 +23,7 @@ import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
+import { PUBSUB_EAGER_GOSSIP_COALESCE_MS } from '../../../src/cluster/Constants.js';
 import type { WireMessage } from '../../../src/cluster/Protocol.js';
 import { InMemoryTransport } from '../../../src/cluster/Transport.js';
 import {
@@ -218,11 +219,13 @@ describe('DistributedPubSub.start applies actor-ts.cluster.pub-sub.* (#857)', ()
       'actor-ts.cluster.pub-sub.gossip-interval = 250ms');
     introducePeer(node, 64_714);
     await startMediator(node);
-    // The pushes so far are the eager ones a subscribe and a member reaching
-    // `up` set off.  Only the timer adds to them from here.
+    // The eager pushes a subscribe and a member reaching `up` set off share
+    // one coalesced push on this same scheduler (#1261); let it go out before
+    // counting.  Only the timer adds to them from here.
+    node.scheduler.advance(PUBSUB_EAGER_GOSSIP_COALESCE_MS);
     const before = framesOfKind(node, 'pubsub-gossip').length;
 
-    node.scheduler.advance(249);
+    node.scheduler.advance(249 - PUBSUB_EAGER_GOSSIP_COALESCE_MS);
     expect(framesOfKind(node, 'pubsub-gossip').length).toBe(before);
     node.scheduler.advance(1);
     expect(framesOfKind(node, 'pubsub-gossip').length).toBe(before + 1);
@@ -239,10 +242,12 @@ describe('DistributedPubSub.start applies actor-ts.cluster.pub-sub.* (#857)', ()
       'actor-ts.cluster.gossip-interval = 100ms');
     introducePeer(node, 64_716);
     await startMediator(node);
+    // Past the coalesced eager push first (#1261), as above.
+    node.scheduler.advance(PUBSUB_EAGER_GOSSIP_COALESCE_MS);
     const pubSubBefore = framesOfKind(node, 'pubsub-gossip').length;
     const clusterBefore = framesOfKind(node, 'gossip').length;
 
-    node.scheduler.advance(999);
+    node.scheduler.advance(999 - PUBSUB_EAGER_GOSSIP_COALESCE_MS);
 
     // Time did pass on this node: the cluster pushed its nine rounds meanwhile.
     expect(framesOfKind(node, 'gossip').length - clusterBefore).toBe(9);
