@@ -2101,6 +2101,7 @@ export const ConfigKeys = {
       maxTopics: 'actor-ts.cluster.pub-sub.max-topics',
       maxRemoteNodesPerTopic: 'actor-ts.cluster.pub-sub.max-remote-nodes-per-topic',
       maxTopicsClaimedPerSender: 'actor-ts.cluster.pub-sub.max-topics-claimed-per-sender',
+      maxTopicNameLength: 'actor-ts.cluster.pub-sub.max-topic-name-length',
       sendToDeadLettersWhenNoSubscribers:
         'actor-ts.cluster.pub-sub.send-to-dead-letters-when-no-subscribers',
     },

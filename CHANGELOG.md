@@ -814,6 +814,18 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Security
 
+- **A pub-sub topic name has a length bound, and eager gossip is coalesced**
+  (#1261). The mediator capped the topic *count* but not a name's length, so
+  its gossip payload was bounded by nothing, and a peer that can address the
+  mediator chooses the names. New `maxTopicNameLength` (HOCON
+  `actor-ts.cluster.pub-sub.max-topic-name-length`, default 1024 UTF-16 code
+  units): a local `Subscribe` naming a longer topic is answered with
+  `SubscribeRejected` (reason `'maxTopicNameLength'`), and a longer name — or
+  a non-string entry — in a peer's gossip is dropped and logged with the
+  sender named. Separately, every local subscribe, unsubscribe and subscriber
+  death used to push the full topic list to every peer on the spot; churn
+  within 10 ms now shares one push per peer, built when it fires so it
+  carries the list the burst ended in.
 - **Declarative TLS for the cluster transport** (#1854). The transport the
   cluster builds was always plaintext: `actor-ts.remote.tls.enabled` only made
   the node warn about it, and encrypting the wire meant building a

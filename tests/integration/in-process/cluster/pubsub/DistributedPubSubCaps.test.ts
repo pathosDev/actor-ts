@@ -5,6 +5,7 @@ import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';
 import { NodeAddress } from '../../../../../src/cluster/NodeAddress.js';
+import { Member } from '../../../../../src/cluster/Member.js';
 import {
   Publish,
   Subscribe,
@@ -332,6 +333,99 @@ describe('DistributedPubSub — subscriber and topic caps (#139)', () => {
 
     await stopNode(node);
   });
+});
+
+describe('DistributedPubSub — topic-name bound and coalesced eager gossip (#1261)', () => {
+  test('a Subscribe naming a topic longer than maxTopicNameLength is answered with SubscribeRejected', async () => {
+    const node = await startNode('ps-cap-name', 51424);
+    const mediatorOptions = DistributedPubSubOptions.create()
+      .withCluster(node.cluster)
+      .withGossipIntervalMs(60_000)
+      .withMaxTopicNameLength(8);
+    const mediator = await spawnMediator(node, 'capped-name', mediatorOptions);
+
+    const probe = node.kit.createTestProbe();
+    mediator.ref.tell(new Subscribe('exactly8', probe, probe));
+    await probe.expectMessageType(SubscribeAcknowledgment, 500);
+
+    mediator.ref.tell(new Subscribe('nine-long', probe, probe));
+    const rejected = await probe.expectMessageType(SubscribeRejected, 500);
+    expect(rejected.topic).toBe('nine-long');
+    expect(rejected.reason).toBe('maxTopicNameLength');
+    expect(rejected.limit).toBe(8);
+    expect(mediator.internals.topics.has('nine-long')).toBe(false);
+    expect(mediator.internals.subscriptions.hasLeft('nine-long')).toBe(false);
+
+    await stopNode(node);
+  });
+
+  test('a gossiped topic name longer than maxTopicNameLength is dropped on receipt', async () => {
+    // The names in a peer's frame are untrusted input: bounding only local
+    // subscribes would leave the receiving side holding whatever a peer sends.
+    const node = await startNode('ps-cap-name-gossip', 51425);
+    const mediatorOptions = DistributedPubSubOptions.create()
+      .withCluster(node.cluster)
+      .withGossipIntervalMs(60_000)
+      .withMaxTopicNameLength(8);
+    const mediator = await spawnMediator(node, 'capped-name-gossip', mediatorOptions);
+
+    const peer = new NodeAddress('ps-cap-name-gossip', 'h', 51499);
+    mediator.internals.handleGossip(
+      {
+        kind: 'pubsub-gossip',
+        from: peer.toJSON(),
+        entries: ['short', 'x'.repeat(5_000), 'exactly8', 42 as unknown as string],
+        version: 1,
+      },
+      peer,
+    );
+
+    expect([...mediator.internals.topics.keys()].sort()).toEqual(['exactly8', 'short']);
+
+    await stopNode(node);
+  });
+
+  test('a burst of local subscribes is coalesced into far fewer eager gossip sends than subscribes', async () => {
+    const node = await startNode('ps-eager-coalesce', 51426);
+    const peer = new Member(new NodeAddress('ps-eager-coalesce', 'h', 51498), 'up', 1);
+    const realUpMembers = node.cluster.upMembers.bind(node.cluster);
+    node.cluster.upMembers = () => [...realUpMembers(), peer];
+    const sentToPeer: Array<ReadonlyArray<string>> = [];
+    const realSend = node.cluster.transport.send.bind(node.cluster.transport);
+    node.cluster.transport.send = (to, message) => {
+      const frame = message as unknown as { kind?: string; entries?: ReadonlyArray<string> };
+      if (to.equals(peer.address) && frame.kind === 'pubsub-gossip') {
+        sentToPeer.push(frame.entries ?? []);
+        return;
+      }
+      realSend(to, message);
+    };
+    const mediatorOptions = DistributedPubSubOptions.create()
+      .withCluster(node.cluster)
+      .withGossipIntervalMs(60_000);
+    const mediator = await spawnMediator(node, 'coalescing', mediatorOptions);
+
+    const burst = 20;
+    const probe = node.kit.createTestProbe();
+    for (let i = 0; i < burst; i++) mediator.ref.tell(new Subscribe(`burst-${i}`, probe, probe));
+    for (let i = 0; i < burst; i++) await probe.expectMessageType(SubscribeAcknowledgment, 1_000);
+
+    // The coalesced send still happens, and carries the whole list: the
+    // receiver replaces this node's claims with it, so a partial list would
+    // read as a run of unsubscribes.
+    await awaitCondition(() => sentToPeer.at(-1)?.length === burst, {
+      timeoutMs: 2_000, label: 'the peer was sent the full topic list',
+    });
+    expect(sentToPeer.length).toBeLessThanOrEqual(3);
+
+    // Churn after the window has passed is announced again rather than lost.
+    mediator.ref.tell(new Unsubscribe('burst-0', probe));
+    await awaitCondition(() => sentToPeer.at(-1)?.length === burst - 1, {
+      timeoutMs: 2_000, label: 'the unsubscribe reached the peer',
+    });
+
+    await stopNode(node);
+  }, 8_000);
 });
 
 describe('DistributedPubSub — dead letters for an unrouted publish (#857)', () => {

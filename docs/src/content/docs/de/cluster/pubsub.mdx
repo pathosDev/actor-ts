@@ -279,8 +279,11 @@ system.extension(DistributedPubSubId).start(cluster, distributedPubSubOptions);
 
 Niedrigere Intervalle → schnellere Anti-Entropie, mehr Geplapper.
 Subscribe, Unsubscribe und ein Member, der `up` wird, senden jeweils
-sofort an jeden `up`-Peer und warten nicht auf das Intervall; das
-Intervall repariert einen Frame, der verloren ging. Weil jeder Tick
+binnen etwa 10 ms an jeden `up`-Peer und warten nicht auf das
+Intervall — eine Folge von Subscribes in diesem Fenster teilt sich
+einen Push pro Peer mit der Liste, auf der die Folge endete, statt pro
+Subscribe einen vollständigen Push zu kosten (#1261). Das Intervall
+repariert einen Frame, der verloren ging. Weil jeder Tick
 einen zufälligen Peer erreicht, hört ein bestimmter Peer den
 periodischen Push eines bestimmten Nodes in einem N-Node-Cluster nur
 etwa alle N−1 Ticks; diese Reparatur wird also langsamer, je größer der
@@ -312,8 +315,9 @@ class Subscriber extends Actor<...> {
 
 Der Mediator hält drei Dinge, die ein Subscriber — oder der Gossip
 eines Peers — sonst unbegrenzt wachsen lassen könnte, und der
-Publish-Fan-out läuft über alle drei. Jedes hat eine Obergrenze, und
-eine vierte begrenzt den Anteil eines Peers:
+Publish-Fan-out läuft über alle drei. Jedes hat eine Obergrenze, eine
+vierte begrenzt den Anteil eines Peers, und eine fünfte begrenzt, was
+ein einzelner Topic-Name kosten darf:
 
 | Option | HOCON-Leaf | Default | Begrenzt |
 | --- | --- | --- | --- |
@@ -321,6 +325,7 @@ eine vierte begrenzt den Anteil eines Peers:
 | `maxTopics` | `cluster.pub-sub.max-topics` | `10000` | Verschiedene Topics auf diesem Mediator, pro Pool (siehe unten) |
 | `maxRemoteNodesPerTopic` | `cluster.pub-sub.max-remote-nodes-per-topic` | `1000` | Peers, die Subscriber für ein Topic beanspruchen |
 | `maxTopicsClaimedPerSender` | `cluster.pub-sub.max-topics-claimed-per-sender` | `1024` | Topics, die ein Peer beanspruchen darf |
+| `maxTopicNameLength` | `cluster.pub-sub.max-topic-name-length` | `1024` | Länge eines Topic-Namens, in UTF-16-Codeeinheiten |
 
 ```ts
 const distributedPubSubOptions = DistributedPubSubOptions.create()
@@ -329,14 +334,15 @@ const distributedPubSubOptions = DistributedPubSubOptions.create()
 system.extension(DistributedPubSubId).start(cluster, distributedPubSubOptions);
 ```
 
-Ein `Subscribe` über `maxSubscribersPerTopic` oder `maxTopics` wird
+Ein `Subscribe` über `maxSubscribersPerTopic` oder `maxTopics`, oder
+eines mit einem Topic-Namen länger als `maxTopicNameLength`, wird
 **abgelehnt, nicht verworfen** — die Antwort ist ein
 `SubscribeRejected` mit der Grenze, die es abgelehnt hat:
 
 ```ts
 import { SubscribeRejected } from 'actor-ts/cluster';
 
-// message.reason: 'maxSubscribersPerTopic' | 'maxTopics'
+// message.reason: 'maxSubscribersPerTopic' | 'maxTopics' | 'maxTopicNameLength'
 // message.limit:  der Wert, auf den diese Grenze gesetzt ist
 ```
 
@@ -360,6 +366,14 @@ füllt, ihn den anderen nicht nehmen kann. Erhöhe diese Grenze, wenn
 ein Node mehr Topics abonniert: Ansprüche darüber erreichen die
 anderen Nodes nie, und deren Publishes auf diese Topics verfehlen
 ihn.
+
+`maxTopicNameLength` gibt es, weil die Anzahlgrenzen allein nichts in
+Bytes begrenzen: ein Topic-Name war ein unbegrenzter String, und jeder
+Topic-Name landet im Gossip dieses Nodes. Ein Peer, der den Mediator
+adressieren kann, wählt die Namen, mit denen er abonniert; deshalb wird
+die Grenze bei einem lokalen `Subscribe` **und** im Gossip eines Peers
+geprüft, wo ein längerer Name — oder ein Eintrag, der kein String ist —
+verworfen und mit dem Absender protokolliert wird (#1261).
 
 ## Publishes, die niemanden erreichen
 

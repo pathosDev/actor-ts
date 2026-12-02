@@ -17,6 +17,13 @@ export const DEFAULT_MAX_REMOTE_NODES_PER_TOPIC = 1_000;
  * is in any deployment this was sized against.
  */
 export const DEFAULT_MAX_TOPICS_CLAIMED_PER_SENDER = 1_024;
+/**
+ * Built-in default for {@link DistributedPubSubOptionsType.maxTopicNameLength}
+ * (#1261) — far above any topic name an application spells out, and small
+ * enough that {@link DEFAULT_MAX_TOPICS} names of it stay a bounded gossip
+ * payload rather than one an attacker sizes.
+ */
+export const DEFAULT_MAX_TOPIC_NAME_LENGTH = 1_024;
 
 /** Plain options-object shape consumed by a {@link DistributedPubSubMediator}. */
 export type DistributedPubSubOptionsType = {
@@ -52,6 +59,17 @@ export type DistributedPubSubOptionsType = {
    * topics past it never reach that node from elsewhere.
    */
   readonly maxTopicsClaimedPerSender?: number;
+  /**
+   * Longest topic name this mediator accepts, in UTF-16 code units — what
+   * `String.length` counts (#1261).
+   *
+   * A local `Subscribe` naming a longer topic is answered with
+   * `SubscribeRejected`; a longer name in a peer's gossip is dropped and
+   * logged with the sender named.  The topic *count* was already capped, but
+   * a name was an unbounded string, so the gossip payload was bounded by
+   * nothing — and a peer that can address the mediator can choose the names.
+   */
+  readonly maxTopicNameLength?: number;
   /**
    * Route a `Publish` that reached nobody to `system.deadLetters` instead of
    * discarding it.  On by default — an unrouted publish is a bug worth
@@ -106,6 +124,11 @@ export class DistributedPubSubOptionsBuilder extends OptionsBuilder<DistributedP
     return this.set('maxTopicsClaimedPerSender', maxTopicsClaimedPerSender);
   }
 
+  /** Cap on the length of a topic name, local or gossiped. */
+  withMaxTopicNameLength(maxTopicNameLength: number): this {
+    return this.set('maxTopicNameLength', maxTopicNameLength);
+  }
+
   /** Send a publish that reached no subscriber to `system.deadLetters`. */
   withSendToDeadLettersWhenNoSubscribers(sendToDeadLettersWhenNoSubscribers: boolean): this {
     return this.set('sendToDeadLettersWhenNoSubscribers', sendToDeadLettersWhenNoSubscribers);
@@ -123,6 +146,7 @@ export class DistributedPubSubOptionsValidator extends OptionsValidator<Distribu
     this.positiveInt('maxTopics');
     this.positiveInt('maxRemoteNodesPerTopic');
     this.positiveInt('maxTopicsClaimedPerSender');
+    this.positiveInt('maxTopicNameLength');
   }
 }
 
@@ -153,6 +177,7 @@ export function readDistributedPubSubOptionsFromConfig(
   if (config.hasPath(keys.maxTopicsClaimedPerSender)) {
     out.maxTopicsClaimedPerSender = config.getInt(keys.maxTopicsClaimedPerSender);
   }
+  if (config.hasPath(keys.maxTopicNameLength)) out.maxTopicNameLength = config.getInt(keys.maxTopicNameLength);
   if (config.hasPath(keys.sendToDeadLettersWhenNoSubscribers)) {
     out.sendToDeadLettersWhenNoSubscribers = config.getBoolean(keys.sendToDeadLettersWhenNoSubscribers);
   }

@@ -864,3 +864,16 @@ export const REMEMBER_ENTITIES_COMPACTION_MIN_EVENTS = 1_000;
  * registry the per-sender claim quotas would accept anyway.
  */
 export const MAX_GOSSIP_ROUND_PARTS = 64;
+
+/**
+ * How long the pub-sub mediator gathers local subscription churn before it
+ * pushes its topic list to every peer, in milliseconds (#1261).
+ *
+ * Every local subscribe, unsubscribe and subscriber death used to send the
+ * whole list to every peer on the spot, so a burst of N subscriptions cost N
+ * full sends per peer — O(peers x topics x name length) per event.  Holding
+ * the push this long turns the burst into one send per peer.  It is short
+ * because it is also latency the eager push exists to remove: a publish
+ * right after a subscribe waits it out before the peers know.
+ */
+export const PUBSUB_EAGER_GOSSIP_COALESCE_MS = 10;

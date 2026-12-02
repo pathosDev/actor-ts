@@ -149,7 +149,8 @@ export class UnsubscribeAcknowledgment { constructor(public readonly unsubscribe
 /** Which cap refused a {@link Subscribe} — named after the option that set it. */
 export type PubSubSubscribeRejectionReason =
   | 'maxSubscribersPerTopic'
-  | 'maxTopics';
+  | 'maxTopics'
+  | 'maxTopicNameLength';
 
 /**
  * Refusal sent instead of a {@link SubscribeAcknowledgment} when a mediator
