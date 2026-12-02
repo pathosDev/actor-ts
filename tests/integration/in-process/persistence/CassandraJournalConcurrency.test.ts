@@ -224,8 +224,10 @@ describe('CassandraJournal — lightweightTransactions opt-out', () => {
     const client = new RecordingClient();
     await journalWith(client).append('pid', [{ event: 'e1' }], 0);
 
-    expect(conditionals(client)).toHaveLength(1);
-    expect(conditionals(client)[0]).toContain('IF NOT EXISTS');
+    // The first append of a stream seeds its compaction mark at 0 first (#1168).
+    expect(conditionals(client)).toHaveLength(2);
+    expect(conditionals(client)[0]).toMatch(/^INSERT INTO \S+\.compaction_marks .* IF NOT EXISTS$/);
+    expect(conditionals(client)[1]).toMatch(/^INSERT INTO \S+\.metadata .* IF NOT EXISTS$/);
   });
 
   test('mid-stream the claim is conditional on the current head', async () => {
@@ -293,10 +295,13 @@ describe('CassandraJournal — serial consistency for the claim', () => {
     );
     await journal.append('pid', [{ event: 'e1' }], 0);
 
+    // A stream's first append seeds its compaction mark (#1168), then claims.
     const claims = conditionalCalls(client);
-    expect(claims).toHaveLength(1);
-    expect(claims[0]!.options?.serialConsistency).toBe(9);
-    expect(claims[0]!.options?.consistency).toBe(6);
+    expect(claims).toHaveLength(2);
+    for (const claim of claims) {
+      expect(claim.options?.serialConsistency).toBe(9);
+      expect(claim.options?.consistency).toBe(6);
+    }
 
     // Everything else is a normal quorum operation — Paxos options there
     // would be meaningless at best and misleading at worst.

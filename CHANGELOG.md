@@ -11,6 +11,28 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **`CassandraJournal` records compaction marks, so a repair tells a compacted
+  stream from a crashed append** (#1168). A head with no event behind it was
+  either an append that died between its claim and its events or a stream
+  whose events were deleted on purpose, and `repairStream` could not tell the
+  two apart: it left an event-less stream alone — so a stream whose very first
+  append crashed stayed broken — and rewound a head `raiseCompactionMark` had
+  lifted past the last event. A new table, `compaction_marks`
+  (`compactionMarksTable`, `withCompactionMarksTable(…)`, HOCON
+  `actor-ts.persistence.journal.cassandra.compaction-marks-table`), records
+  per stream how far `delete` and `raiseCompactionMark` removed events —
+  written before they remove anything, and only ever raised — and a stream's
+  first append records 0. `repairStream` never rewinds below the mark and
+  rewinds an event-less head above it; its result carries the
+  `compactionMark` it went by. A stream with no row there, written before the
+  table existed, is treated as before. The first append of a stream costs one
+  more Paxos round.
+  **BREAKING for a schema managed outside the journal**: with
+  `autoCreateTables` off, create the table before deploying — `delete`,
+  `raiseCompactionMark` and a new stream's first append fail without it:
+  `CREATE TABLE <keyspace>.compaction_marks (persistence_id text PRIMARY KEY,
+  deleted_to bigint)`. During a rolling upgrade keep `repairOnRecovery` off
+  and do not run `repairStream` until every node runs this version.
 - **`CassandraJournal` can repair a stranded head on recovery** (#1168).
   `append` claims its sequence range before it writes the events, so a crash
   between the two leaves a head with no event behind it, and every later
@@ -437,6 +459,13 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A `ReplicatedEventSourcedActor` recovery runs the journal's repair hook**
+  (#1168). `PersistentActor` called `Journal.prepareRecovery` before its
+  replay read; the replicated recovery did not, so `repairOnRecovery` did
+  nothing for a replica, and its next append — which reads the head and
+  appends above it — landed past the range a crashed claim had stranded,
+  leaving a hole in the stream for good. The hook now runs inside the same
+  journal-breaker call as the read, and a repair is logged as a warning.
 - **A DistributedData node restarted at the same address no longer loses the
   writes it makes before its first gossip** (#955). Its replica id was the
   address, so the new run counted from zero under the old run's id and the

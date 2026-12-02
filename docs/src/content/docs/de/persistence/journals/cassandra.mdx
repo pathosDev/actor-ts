@@ -49,6 +49,7 @@ type CassandraJournalOptions = {
   metadataTable?:    string;        // Max-Seq-pro-pid-Tabelle, Default 'metadata'
   allIdsTable?:      string;        // persistenceIds()-Lookup, Default 'all_persistence_ids'
   tagIndexTable?:    string;        // Tag-Index-Seitentabelle, Default 'events_by_tag'
+  compactionMarksTable?: string;    // Marken absichtlicher Compaction, Default 'compaction_marks'
   partitionSize?:    number;        // Zeilen pro Partition, Default 500_000
   autoCreateTables?: boolean;       // Tabellen bei erster Verbindung erstellen, Default true
   useTagIndex?:      boolean;       // events_by_tag-Seitentabelle pflegen, Default false
@@ -68,6 +69,7 @@ type CassandraJournalOptions = {
 | `metadataTable` | Tabelle, die die höchste Sequenznummer pro pid verfolgt.  Default `metadata`. |
 | `allIdsTable` | Lookup-Tabelle hinter `persistenceIds()`.  Default `all_persistence_ids`. |
 | `tagIndexTable` | Tag-Index-Seitentabelle.  Default `events_by_tag`.  Wird nur geschrieben, wenn `useTagIndex` gesetzt ist. |
+| `compactionMarksTable` | Bis wohin die Events jedes Streams absichtlich gelöscht oder als kompaktiert markiert wurden.  Default `compaction_marks`.  Siehe [Compaction-Marken](#compaction-marken). |
 | `partitionSize` | Zeilen pro Partition, bevor auf einen neuen Bucket gerollt wird.  Default `500_000`. |
 | `autoCreateTables` | Tabellen bei der ersten Verbindung automatisch erstellen.  Default `true`. |
 | `useTagIndex` | Die `events_by_tag`-Seitentabelle für indizierte Tag-Queries pflegen.  Default `false`. |
@@ -76,10 +78,11 @@ type CassandraJournalOptions = {
 | `serialConsistency` | Consistency für die Paxos-Phase der LWT (numerisch, aus `types.consistencies` des Treibers).  Unbelegt gilt das Cluster-weite `SERIAL` des Treibers; auf einem Multi-DC-Keyspace setze `localSerial` (9). |
 | `repairOnRecovery` | `repairStream` ausführen, wenn ein Actor beim Recovery einen Head ohne Event dahinter findet.  Default `false`.  Siehe [Reparatur beim Recovery](#reparatur-beim-recovery). |
 
-Das Framework erstellt drei Tabellen automatisch, wenn der Store öffnet —
+Das Framework erstellt vier Tabellen automatisch, wenn der Store öffnet —
 beim Start, oder bei der ersten Verwendung, wenn das Öffnen beim Start
-abgeschaltet ist: `events`, `metadata` und `all_persistence_ids`, plus
-`events_by_tag`, wenn `useTagIndex` aktiviert ist.  Schemas:
+abgeschaltet ist: `events`, `metadata`, `all_persistence_ids` und
+`compaction_marks`, plus `events_by_tag`, wenn `useTagIndex` aktiviert
+ist.  Schemas:
 
 ```cql
 CREATE TABLE events (
@@ -104,6 +107,11 @@ CREATE TABLE all_persistence_ids (
   PRIMARY KEY (tag, persistence_id)
 );
 
+CREATE TABLE compaction_marks (
+  persistence_id  text PRIMARY KEY,
+  deleted_to      bigint
+);
+
 -- Only when useTagIndex is enabled:
 CREATE TABLE events_by_tag (
   tag             text,
@@ -122,7 +130,9 @@ werden in Partitions von `partitionSize` Zeilen (Default 500.000)
 gebucketet, sodass ein langlebiger Stream mehrere Partitions
 umfasst und Recovery eine Partition pro Bucket liest.  Die
 `metadata`-Tabelle verfolgt die höchste Sequenznummer pro pid;
-`all_persistence_ids` stützt `persistenceIds()`.  Die optionale
+`all_persistence_ids` stützt `persistenceIds()`; `compaction_marks`
+hält fest, bis wohin die Events jeder pid absichtlich entfernt wurden.
+Die optionale
 `events_by_tag`-Tabelle ist nach `tag` geschlüsselt —
 Projection-Queries treffen eine Partition pro Tag.
 
@@ -352,10 +362,11 @@ statt es zu beseitigen:
   und ein Retry mit demselben `expectedSeq` gelingt.
 - Stirbt der Prozess *zwischen* dem committeten Anspruch und
   den Events, steht der Head vor den gespeicherten Events: eine
-  Lücke.  Recovery lehnt diesen Stream dann bei jedem Versuch mit
-  einem `JournalIntegrityError` ab — ein Replay über ein Loch
-  würde die Historie umschreiben —, bis der Stream repariert ist,
-  siehe unten.
+  Lücke.  Die Events darunter werden weiterhin abgespielt, aber das
+  erste `persist` des Actors trifft auf den gestrandeten Head und
+  scheitert bei jedem Versuch jeder späteren Inkarnation mit einem
+  `JournalConcurrencyError`, bis der Stream repariert ist, siehe
+  unten.
 
 Die vorherige Reihenfolge hatte das spiegelbildliche Fenster
 (Events geschrieben, Head nicht vorgerückt, Waisen beim Retry
@@ -388,13 +399,14 @@ nicht liefert.
 
 ```ts
 const repair = await journal.repairStream('order-42');
-// { persistenceId, previousHead, head, removedEvents, tagRowsWritten }
+// { persistenceId, previousHead, head, compactionMark, removedEvents, tagRowsWritten }
 ```
 
 Es arbeitet in drei Schritten und meldet, was es getan hat:
 
 1. Es setzt den Head auf das letzte Event des zusammenhängenden
-   Laufs zurück.  Das Zurücksetzen ist konditional auf den gelesenen
+   Laufs zurück, oder auf die [Compaction-Marke](#compaction-marken)
+   des Streams, wo diese höher liegt.  Das Zurücksetzen ist konditional auf den gelesenen
    Head, sodass ein Writer, der weitergezogen ist, nie zurückgedreht
    wird; ein verlorenes Rennen wirft `JournalConcurrencyError`.  Der
    Stream verliert den Batch, den der Crash abgeschnitten hat — die
@@ -409,11 +421,39 @@ Es arbeitet in drei Schritten und meldet, was es getan hat:
 Es ist Offline-Werkzeug, kein Recovery-Schritt.  Es liest jedes
 Event des Streams bis zum Head, also lass es auf einem Stream
 laufen, den Recovery abgelehnt hat, und ohne laufenden Writer für
-diese Persistence-Id.  Ein Stream, dessen Events alle gelöscht
-sind, bleibt unangetastet.  Einen Head, den eine Compaction mit
-Absicht über das letzte Event hinaus angehoben hat, kann es nicht
-von einem Loch unterscheiden; deshalb lässt nichts es automatisch
-laufen, außer du entscheidest dich ausdrücklich dafür.
+diese Persistence-Id.
+
+### Compaction-Marken
+
+Ein Head ohne Event dahinter ist entweder ein abgestürzter Append oder
+eine Compaction: `delete` entfernt Events, ohne den Head zu bewegen,
+und `raiseCompactionMark` hebt den Head über Events, die absichtlich
+fehlen.  Die Tabelle `compaction_marks` unterscheidet die beiden.
+`delete` und `raiseCompactionMark` halten fest, bis wohin sie Events
+entfernen, *bevor* sie etwas entfernen; der Eintrag steigt nur, und der
+erste Append eines Streams hält 0 fest.  Deshalb setzt `repairStream`
+einen Head nie unter seine Marke zurück, und ein Head über der Marke
+ohne Event dahinter ist ein Anspruch, der nie gelandet ist — auch beim
+ersten Append eines Streams, der einen Head und gar kein Event
+hinterlässt.
+
+Ein Stream **ohne** Zeile in `compaction_marks` wurde geschrieben, und
+womöglich kompaktiert, bevor es die Tabelle gab.  Für ihn hat die
+Reparatur nur die Events: Ohne verbliebene Events bleibt er
+unangetastet, und ein Head, den eine Compaction über das letzte Event
+angehoben hat, sieht genau wie ein Loch aus.  Die Zeile entsteht mit dem
+nächsten `delete` oder `raiseCompactionMark` des Streams.
+
+**Upgrade.**  Mit eingeschaltetem `autoCreateTables` ist nichts zu tun.
+Ist es aus, lege die Tabelle oben vor dem Deployment an: `delete`,
+`raiseCompactionMark` und der erste Append eines neuen Streams
+schreiben hinein.  Während eines Rolling Upgrades hält das `delete`
+eines älteren Nodes keine Marke fest; ein Stream, den es vollständig
+kompaktiert, nachdem ein neuerer Node eine niedrigere Marke festgehalten
+hat, würde auf diese Marke zurückgesetzt.  Lass `repairOnRecovery` aus
+und `repairStream` ungenutzt, bis jeder Node diese Version fährt.  Der
+erste Append jedes Streams kostet eine Paxos-Runde mehr, für die Marke;
+spätere Appends kosten nichts zusätzlich.
 
 ### Reparatur beim Recovery
 
@@ -441,12 +481,14 @@ Seine Events werden weiterhin abgespielt.  Er scheitert danach, beim
 ersten `persist` des Actors, am gestrandeten Head, mit einem
 `JournalConcurrencyError` bei jedem Versuch jeder späteren Inkarnation.
 
-Sie ist **standardmäßig aus**, aus demselben Grund, aus dem
-`repairStream` nie von selbst läuft: Ein Head, den
+Sie ist **standardmäßig aus**, weil ein Stream ohne festgehaltene
+[Compaction-Marke](#compaction-marken) — einer, der kompaktiert wurde,
+bevor es die Tabelle gab — nichts hat, was einen Head, den
 `raiseCompactionMark` absichtlich über das letzte Event angehoben hat,
-sieht genauso aus wie der Crash und würde ebenfalls zurückgesetzt.
-Lass sie auf einem Keyspace aus, der migrierte, kompaktierte Streams
-aufnimmt.  Ein gesunder Stream kostet einen zusätzlichen Read pro
+vom Crash unterscheidet; dieser Head würde ebenfalls zurückgesetzt.
+Seither geschriebene Streams werden unterschieden.  Lass sie auf einem
+Keyspace mit solchen Streams aus, oder gib jedem zuerst eine Marke, mit
+`raiseCompactionMark` auf seinem aktuellen Head.  Ein gesunder Stream kostet einen zusätzlichen Read pro
 Recovery.  Die Reparatur läuft nur beim Recovery, nie in `read`, weil
 auch Projektionen und Queries lesen, und ein Zurücksetzen neben dem
 halbfertigen Append eines laufenden Writers würde den Stream beschädigen,

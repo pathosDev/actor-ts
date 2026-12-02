@@ -8,8 +8,8 @@
  * `repairOnRecovery` runs the same repair from the recovering actor, through
  * `Journal.prepareRecovery`, and only when the head has no event behind it.
  *
- * Bound against the in-process fake: the live suite under
- * `tests/integration/brokers/cassandra/` needs Docker.
+ * Bound against the in-process fake; the journal half runs against a live
+ * cluster in `tests/integration/brokers/cassandra/scenarios/05-stream-repair.ts`.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import type { ActorRef } from '../../../../src/ActorRef.js';

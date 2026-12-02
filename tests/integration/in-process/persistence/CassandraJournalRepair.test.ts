@@ -12,16 +12,21 @@
  * move it back.
  *
  * Bound against the in-process fake: no Cassandra was available when this
- * was written, and the live suite under `tests/integration/brokers/cassandra/`
- * does not cover either path yet.
+ * was written.  The repair against a live cluster is
+ * `tests/integration/brokers/cassandra/scenarios/05-stream-repair.ts`.
  */
 import { describe, expect, test } from 'bun:test';
 import { CassandraJournal } from '../../../../src/persistence/journals/CassandraJournal.js';
 import { CassandraJournalOptions } from '../../../../src/persistence/journals/CassandraJournalOptions.js';
 import {
+  DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE,
   DEFAULT_CASSANDRA_METADATA_TABLE,
 } from '../../../../src/persistence/journals/CassandraJournalOptions.js';
-import { DEFAULT_CASSANDRA_TAG_INDEX_TABLE, type CassandraBatchQuery } from '../../../../src/persistence/journals/CassandraClient.js';
+import {
+  DEFAULT_CASSANDRA_TAG_INDEX_TABLE,
+  type CassandraBatchQuery,
+  type CassandraRowResult,
+} from '../../../../src/persistence/journals/CassandraClient.js';
 import { DEFAULT_EVENTS_TABLE } from '../../../../src/persistence/Constants.js';
 import { FakeCassandraClient } from './FakeCassandraClient.js';
 
@@ -116,7 +121,7 @@ describe('CassandraJournal.repairStream (#1168)', () => {
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 5, head: 3, removedEvents: 0, tagRowsWritten: 0 });
+    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 5, head: 3, compactionMark: 0, removedEvents: 0, tagRowsWritten: 0 });
     expect(await journal.highestSeq('order-1')).toBe(3);
     await journal.append('order-1', [{ event: 4 }], 3);
     expect((await journal.read('order-1', 1)).map((event) => event.sequenceNr)).toEqual([1, 2, 3, 4]);
@@ -158,7 +163,7 @@ describe('CassandraJournal.repairStream (#1168)', () => {
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 2, head: 2, removedEvents: 0, tagRowsWritten: 3 });
+    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 2, head: 2, compactionMark: 0, removedEvents: 0, tagRowsWritten: 3 });
     expect(client.countRows(TAGS)).toBe(3);
   });
 
@@ -170,7 +175,117 @@ describe('CassandraJournal.repairStream (#1168)', () => {
 
     const repair = await journal.repairStream('order-1');
 
-    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 2, head: 2, removedEvents: 0, tagRowsWritten: 0 });
+    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 2, head: 2, compactionMark: 2, removedEvents: 0, tagRowsWritten: 0 });
     expect(await journal.highestSeq('order-1')).toBe(2);
+  });
+});
+
+/* ------------------------- compaction marks (#1168) ------------------------- */
+
+const MARKS = `ks.${DEFAULT_CASSANDRA_COMPACTION_MARKS_TABLE}`;
+
+/**
+ * A process that dies the moment its claim commits: every later statement
+ * fails, the best-effort release included — the crash window itself.
+ */
+class DiesAfterClaimClient extends FakeCassandraClient {
+  armed = false;
+  private dead = false;
+
+  override async execute(
+    query: string,
+    params: ReadonlyArray<unknown> = [],
+    options?: { prepare?: boolean; consistency?: number },
+  ): Promise<CassandraRowResult> {
+    if (this.dead) throw new Error('process died');
+    const result = await super.execute(query, params, options);
+    if (this.armed && /^(INSERT INTO|UPDATE) \S+\.metadata .*\bIF\b/.test(query.trim().replace(/\s+/g, ' '))) this.dead = true;
+    return result;
+  }
+
+  override async batch(queries: ReadonlyArray<CassandraBatchQuery>, options?: { prepare?: boolean; logged?: boolean; consistency?: number }): Promise<void> {
+    if (this.dead) throw new Error('process died');
+    await super.batch(queries, options);
+  }
+
+  /** The next incarnation, on the same keyspace. */
+  restart(): void { this.dead = false; this.armed = false; }
+}
+
+describe('CassandraJournal compaction marks tell a compaction from a crash (#1168)', () => {
+  test('a stream whose very first append crashed has no event at all, and is rewound to 0', async () => {
+    const client = new DiesAfterClaimClient();
+    client.armed = true;
+    await expect(journalOn(client).append('order-1', [{ event: 1 }, { event: 2 }], 0)).rejects.toThrow(/process died/);
+    client.restart();
+    const journal = journalOn(client);
+    expect(await journal.highestSeq('order-1')).toBe(2);
+    expect(client.countRows(EVENTS)).toBe(0);
+
+    const repair = await journal.repairStream('order-1');
+
+    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 2, head: 0, compactionMark: 0, removedEvents: 0, tagRowsWritten: 0 });
+    await journal.append('order-1', [{ event: 1 }], 0);
+    expect((await journal.read('order-1', 1)).map((event) => event.sequenceNr)).toEqual([1]);
+  });
+
+  test('a crash after a full compaction is rewound to the compaction mark, not below it', async () => {
+    const client = new FakeCassandraClient();
+    const journal = journalOn(client);
+    await journal.append('order-1', [{ event: 1 }, { event: 2 }], 0);
+    await journal.delete('order-1', 2);
+    await claimWithoutEvents(client, 'order-1', 2, 4);
+
+    const repair = await journal.repairStream('order-1');
+
+    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 4, head: 2, compactionMark: 2, removedEvents: 0, tagRowsWritten: 0 });
+    await journal.append('order-1', [{ event: 3 }], 2);
+    expect((await journal.read('order-1', 1)).map((event) => event.sequenceNr)).toEqual([3]);
+  });
+
+  test('a head raiseCompactionMark lifted past the last event is not a hole, and repairOnRecovery leaves it', async () => {
+    const client = new FakeCassandraClient();
+    const journalOptions = CassandraJournalOptions.create()
+      .withKeyspace('ks')
+      .withAutoCreateKeyspace(true)
+      .withClient(client)
+      .withRepairOnRecovery(true);
+    const journal = new CassandraJournal(journalOptions);
+    await journal.append('order-1', [{ event: 1 }, { event: 2 }], 0);
+    await journal.raiseCompactionMark('order-1', 5);
+
+    expect(await journal.prepareRecovery('order-1')).toBeUndefined();
+    const repair = await journal.repairStream('order-1');
+
+    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 5, head: 5, compactionMark: 5, removedEvents: 0, tagRowsWritten: 0 });
+    expect(await journal.highestSeq('order-1')).toBe(5);
+  });
+
+  test('a stream with no mark recorded — written before the table existed — is left alone without events', async () => {
+    const client = new FakeCassandraClient();
+    const journal = journalOn(client);
+    await journal.append('order-1', [{ event: 1 }, { event: 2 }], 0);
+    await journal.delete('order-1', 2);
+    await client.execute(`DELETE FROM ${MARKS} WHERE persistence_id = ?`, ['order-1']);
+    await claimWithoutEvents(client, 'order-1', 2, 4);
+
+    const repair = await journal.repairStream('order-1');
+
+    expect(repair).toEqual({ persistenceId: 'order-1', previousHead: 4, head: 4, compactionMark: null, removedEvents: 0, tagRowsWritten: 0 });
+    expect(await journal.highestSeq('order-1')).toBe(4);
+  });
+
+  test('the mark only rises: a later, shorter delete does not lower it', async () => {
+    const client = new FakeCassandraClient();
+    const journal = journalOn(client);
+    await journal.append('order-1', [{ event: 1 }, { event: 2 }, { event: 3 }, { event: 4 }], 0);
+    await journal.delete('order-1', 3);
+    await journal.delete('order-1', 1);
+    await claimWithoutEvents(client, 'order-1', 4, 6);
+
+    const repair = await journal.repairStream('order-1');
+
+    expect(repair.compactionMark).toBe(3);
+    expect(repair.head).toBe(4);
   });
 });

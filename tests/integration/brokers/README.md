@@ -160,11 +160,12 @@ next.  `SqlPersistenceContext` requires three factories, and one of them is
 `makeDurableStateStore`; there is no Cassandra durable-state store, so a
 context built for the shared contract would have to fail or fake its third
 factory and the durable-state scenarios would go red or assert nothing.  Its
-four scenarios go at the seams `FakeCassandraClient` cannot reach instead:
+five scenarios go at the seams `FakeCassandraClient` cannot reach instead:
 the driver's own module shape (see below), the LWT append serializer against
 real Paxos, the `events_by_tag` side table including compaction reaching it
-(#654), and two stores agreeing on a storage identity over one keyspace
-(#1358).
+(#654), two stores agreeing on a storage identity over one keyspace
+(#1358), and the repair of a head a crashed claim stranded, told apart from
+a compacted one by the `compaction_marks` table (#1168).
 
 **Shared persistence contract.**  The eight persistence suites —
 postgres, mariadb, libsql, mssql, cockroachdb, yugabytedb, mongodb,
