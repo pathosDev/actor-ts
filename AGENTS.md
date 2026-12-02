@@ -85,8 +85,9 @@ lazy-loaded on demand.
   checks behind it yet, so required checks on `develop` would only ever be
   bypassed. They sit where they cannot be: `main` takes a pull request whose
   head is up to date with it (`strict`), with `test`, `typecheck-dev`,
-  `build`, `integration`, `package-health`, `bun unit suite` and
-  `smoke (bun|node|deno)` green, and admins are held to it too
+  `build`, `integration`, `package-health`, `bun unit suite`,
+  `smoke (bun|node|deno)` and `biome` (`lint.yml`, #417) green, and admins
+  are held to it too
   (`enforce_admins`). So a red `develop` is a notification, never a release.
   Every one of those workflows has `package.json` in its path filter, which is
   what makes each of them report on a release PR; a required workflow whose
