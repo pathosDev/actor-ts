@@ -145,6 +145,8 @@ class FakeRedisClient implements IoredisClientLike {
   async xack(): Promise<number> { return 0; }
   async xgroup(): Promise<unknown> { return undefined; }
   async xreadgroup(): Promise<unknown> { return undefined; }
+  async xautoclaim(): Promise<unknown> { return ['0-0', []]; }
+  async xpending(): Promise<unknown> { return []; }
   async quit(): Promise<unknown> { return undefined; }
 }
 

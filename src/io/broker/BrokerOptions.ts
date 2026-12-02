@@ -246,8 +246,9 @@ export type BrokerDeadLetterSettings = {
 
 /**
  * The opt-in poison-message policy of the consuming broker actors that can
- * settle one delivery on its own — `KafkaActor`, `AmqpActor` and
- * `JetStreamActor` (#991).
+ * settle one delivery on its own — `KafkaActor`, `AmqpActor`,
+ * `JetStreamActor` (#991) and `RedisStreamsActor`, where it needs the
+ * actor's `reclaim` pass (#462).
  *
  * Without the block a delivery the target does not acknowledge is handed back
  * to the broker every time, without limit — the behaviour before #991, kept
@@ -257,10 +258,10 @@ export type BrokerDeadLetterSettings = {
  * by default, published to `system.deadLetters`.
  *
  * A type of its own rather than part of {@link BrokerCommonOptionsType}, for
- * the reason {@link BrokerAcknowledgmentOptionsType} is: `RedisStreamsActor`
- * cannot reclaim a pending entry yet (#462) and MQTT settles no single
- * message, so on those two the block would be a knob that silently does
- * nothing.
+ * the reason {@link BrokerAcknowledgmentOptionsType} is: MQTT settles no
+ * single message, so there the block would be a knob that silently does
+ * nothing — and `RedisStreamsActor` refuses it unless its `reclaim` pass is on,
+ * since without that pass Redis never delivers an entry twice (#462).
  */
 export type BrokerDeadLetterOptionsType = {
   /**
@@ -272,9 +273,10 @@ export type BrokerDeadLetterOptionsType = {
 
 /**
  * The full config paths of the {@link BrokerDeadLetterOptionsType} block under
- * one broker's root.  Declared in `ConfigKeys` under each of the three roots
- * that read it — `ConfigKeys.io.broker.kafka.deadLetter`, `.amqp.deadLetter`
- * and `.jetstream.deadLetter` each satisfy this shape.
+ * one broker's root.  Declared in `ConfigKeys` under each of the four roots
+ * that read it — `ConfigKeys.io.broker.kafka.deadLetter`, `.amqp.deadLetter`,
+ * `.jetstream.deadLetter` and `.redisStreams.deadLetter` each satisfy this
+ * shape.
  */
 export type BrokerDeadLetterKeys = {
   readonly root: string;
@@ -284,7 +286,7 @@ export type BrokerDeadLetterKeys = {
 
 /**
  * Read the `dead-letter` block at the paths `keys` names — the protocol
- * readers of the three brokers that honour it each call it with their own
+ * readers of the four brokers that honour it each call it with their own
  * `ConfigKeys` group.  An absent block reads as nothing, so the policy stays
  * off; a present one reads as an object even when empty, because its presence
  * is what switches the policy on.  The block is read whole, so a `deadLetter`

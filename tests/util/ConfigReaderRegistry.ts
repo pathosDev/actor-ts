@@ -1127,13 +1127,14 @@ const amqpAcknowledgmentKeys = ConfigKeys.io.broker.amqp;
 const mqttAcknowledgmentKeys = ConfigKeys.io.broker.mqtt;
 
 /**
- * The `dead-letter` block (#991) is declared under the three roots whose
+ * The `dead-letter` block (#991) is declared under the four roots whose
  * readers fold it in — the same arrangement as the acknowledgment pair, for
  * the same reason.
  */
 const kafkaDeadLetterKeys = ConfigKeys.io.broker.kafka.deadLetter;
 const amqpDeadLetterKeys = ConfigKeys.io.broker.amqp.deadLetter;
 const jetstreamDeadLetterKeys = ConfigKeys.io.broker.jetstream.deadLetter;
+const redisStreamsDeadLetterKeys = ConfigKeys.io.broker.redisStreams.deadLetter;
 
 /**
  * A TCP framing block's leaves are read only beside the `kind` that selects
@@ -1164,7 +1165,12 @@ const brokerReaders: readonly ReaderEntry[] = [
     name: 'readBrokerDeadLetterOptionsFromConfig',
     read: (config) => readBrokerDeadLetterOptionsFromConfig(config, kafkaDeadLetterKeys),
     suite: BROKER_SUITE,
-    calledBy: ['readKafkaOptionsFromConfig', 'readAmqpOptionsFromConfig', 'readJetStreamOptionsFromConfig'],
+    calledBy: [
+      'readKafkaOptionsFromConfig',
+      'readAmqpOptionsFromConfig',
+      'readJetStreamOptionsFromConfig',
+      'readRedisStreamsOptionsFromConfig',
+    ],
   },
   { name: 'readAmqpOptionsFromConfig', read: (config) => readAmqpOptionsFromConfig(config), suite: BROKER_SUITE },
   {
@@ -1452,6 +1458,11 @@ const brokerUnpublishedLeaves: ReadonlyArray<readonly [string, UnpublishedLeaf]>
     [ConfigKeys.io.broker.redisStreams.consumerGroup.group, 'payments'],
     [ConfigKeys.io.broker.redisStreams.consumerGroup.consumer, 'worker-2'],
     [ConfigKeys.io.broker.redisStreams.consumerGroup.createIfMissing, false],
+    [ConfigKeys.io.broker.redisStreams.reclaim.minIdleTime, '2m'],
+    [ConfigKeys.io.broker.redisStreams.reclaim.interval, '45s'],
+    [ConfigKeys.io.broker.redisStreams.reclaim.count, 50],
+    [redisStreamsDeadLetterKeys.maxAttempts, 3],
+    [redisStreamsDeadLetterKeys.action, 'drop'],
   ),
   ...brokerLeaves(
     [ConfigKeys.io.broker.sse.url, 'https://events.local/stream'],

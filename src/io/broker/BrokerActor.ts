@@ -315,10 +315,10 @@ export abstract class BrokerActor<
    * stops the redelivery; this is the part an operator sees.
    *
    * `broker` is a closed word per subclass rather than the class name, so the
-   * metric's series stay three however the actors are subclassed.
+   * metric's series stay four however the actors are subclassed.
    */
   protected giveUpOnPoisonMessage(
-    broker: 'kafka' | 'amqp' | 'jetstream',
+    broker: 'kafka' | 'amqp' | 'jetstream' | 'redis-streams',
     delivery: unknown,
     description: string,
     attempt: number,

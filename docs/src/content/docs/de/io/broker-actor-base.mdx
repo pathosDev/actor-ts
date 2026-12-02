@@ -633,20 +633,27 @@ Wie jedes Protokoll zählt und settled:
 | `AmqpActor` | Den Header `x-delivery-count` einer Quorum-Queue, wenn vorhanden; sonst zählt der Actor, geschlüsselt nach `messageId` oder einem SHA-256 des Inhalts. | `nack` mit Requeue **aus**.  RabbitMQ routet sie an den Dead-Letter-Exchange der Queue, wenn `queueOptions.deadLetterExchange` einen nennt, und verwirft sie sonst. |
 | `JetStreamActor` | Den `deliveryCount` des Servers. | `term()` statt `nak()`.  Der Consumer wird außerdem mit `max_deliver` = `maxAttempts` angelegt, sodass der Server auch ohne angebundenen Actor aufhört. |
 | `KafkaActor` | Den Actor, pro `(topic, partition, offset)`. | Auto-Commit: Auflösen des kafkajs-Handlers, sodass der Offset committet wird.  Manueller Commit: Der Actor committet den Offset selbst. |
+| `RedisStreamsActor` | Die eigene Zustellzählung von Redis aus der Pending-Entries-Liste der Gruppe, gelesen per `XPENDING`, nachdem `XAUTOCLAIM` die Neuzustellung gezählt hat. | `XACK`, das den Eintrag aus der Pending-Liste nimmt.  Braucht den [`reclaim`](/de/io/redis-streams/#pending-einträge-und-reclaim)-Durchlauf des Actors. |
 
 Die Zählung steht auf der eingehenden Nachricht:
-`AmqpDelivery.deliveryAttempt`, `KafkaRecord.deliveryAttempt` und
-`JetStreamMessage.deliveries`, ab 1.  Eine Zählung im Actor liegt im
+`AmqpDelivery.deliveryAttempt`, `KafkaRecord.deliveryAttempt`,
+`RedisStreamEntry.deliveryAttempt` und `JetStreamMessage.deliveries`, ab 1.  Eine Zählung im Actor liegt im
 Speicher und ist begrenzt (10 000 Nachrichten, die älteste fliegt raus): Ein
 Restart oder ein Kafka-Rebalance, der die Partition verschiebt, beginnt
 wieder bei eins — später aufgegeben als nötig, nie früher.  Auf einer
 klassischen AMQP-Queue teilen sich Nachrichten mit denselben Bytes und ohne
 `messageId` eine Zählung.
 
-**Nicht abgedeckt:** `RedisStreamsActor` kann einen Eintrag noch nicht aus
-der Pending-Liste zurückholen (#462), es gibt also nichts zu zählen;
-`MqttActor` hat kein Settle pro Nachricht, mit dem sich eine Neuzustellung
-stoppen ließe.  Keiner von beiden akzeptiert den Block.
+**Redis Streams** kennt keine negative Bestätigung: Ein Eintrag *scheitert*,
+wenn sein Target ihn nicht innerhalb der `minIdleTimeMs` des
+Reclaim-Durchlaufs bestätigt hat, und nur dieser Durchlauf stellt ihn je
+erneut zu — deshalb akzeptiert `RedisStreamsActor` `deadLetter` nur neben
+`reclaim` und lehnt es allein ab (#462).  Einen Eintrag, den Redis
+`maxAttempts`-mal zugestellt hat, gibt der nächste Durchlauf auf, statt ihn
+noch einmal zuzustellen.
+
+**Nicht abgedeckt:** `MqttActor` hat kein Settle pro Nachricht, mit dem
+sich eine Neuzustellung stoppen ließe, und akzeptiert den Block nicht.
 
 ## Auflösung der Settings
 
