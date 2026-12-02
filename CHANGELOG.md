@@ -11,6 +11,24 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **`NativeHttpBackend` — the HTTP DSL on the runtime's own server, no npm
+  package** (#413). A fourth `HttpServerBackend`, and now the default. Its
+  own router (literal over `:param` over `/*` per segment, percent-decoded
+  parameters, duplicates refused) feeds one request pipeline that reuses the
+  shared body cap, streamed-request-body, `100 Continue`, default-header,
+  error-mapping and stream-response machinery of the other backends. Two
+  listeners: `node` — the default — builds `node:http` / `node:https` /
+  `http2.createSecureServer` itself on Bun, Node and Deno, so every bound of
+  `actor-ts.http.server` is installed on it exactly as on Fastify and
+  Express; `runtime` serves on `Bun.serve` / `Deno.serve` through the runners
+  the Hono backend uses, with the Hono profile there (no header deadline,
+  request timeout or connection cap — reported, and `bind()` warns).
+  `NativeHttpBackendOptions.withListener('node' | 'runtime')`, HOCON
+  `actor-ts.http.native.listener`. WebSocket routes upgrade through `ws`
+  (an optional peer) on the `node` listener, `server.upgrade()` on Bun and
+  `Deno.upgradeWebSocket` on Deno, each with the route's frame cap where the
+  runtime takes one. `NativeHttpBackend.listenInProcess()` runs the same
+  pipeline without a socket, which is what `RouteTestKit` now drives.
 - **`CassandraJournal` can repair a stranded head on recovery** (#1168).
   `append` claims its sequence range before it writes the events, so a crash
   between the two leaves a head with no event behind it, and every later
@@ -299,6 +317,20 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **BREAKING — the default HTTP backend is the native one, and `fastify` is
+  an optional peer dependency** (#413). A server bound without
+  `useBackend(...)` and without `actor-ts.http.backend` is served by
+  `NativeHttpBackend` on `node:http` — the server Fastify listened on, so no
+  connection bound changes — and `actor-ts.http.backend` ships as `native`.
+  `fastify` left `dependencies` (`ts-pattern` is the one runtime dependency
+  left); `FastifyBackend` imports it on first use and builds its instance in
+  `listen()`, `withPlugin()` or the new `ready()`, so importing actor-ts never
+  loads it. `backend.fastify` read before the instance exists throws.
+  `RouteTestKit` runs on the native backend and needs no HTTP package.
+  *Migration:* if you relied on the implicit Fastify default — its plugins,
+  its instance — `bun add fastify` and set
+  `actor-ts.http.backend = "fastify"` (or `useBackend(new FastifyBackend())`);
+  reach the instance with `await backend.ready()` before binding.
 - **BREAKING — `JwtAuth(...)` judges its settings when the route tree is
   compiled, not when it is called** (#810). With `actor-ts.http.jwt` able to
   supply what code leaves out, the merged settings are only known once the

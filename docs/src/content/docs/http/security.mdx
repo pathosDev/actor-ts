@@ -288,8 +288,9 @@ off.  An empty target is refused by `redirect('')` with a `400`.
   enforced on a periodic sweep —
   `http.createServer`'s `connectionsCheckingInterval`, 30 s by default and not
   set by actor-ts — so a connection is closed no later than one sweep past the
-  value you set. A bare `node:http` server answers it `408`; the default Fastify
-  backend under Bun closes it with no status line at all. An HTTP/2 stream
+  value you set. A bare `node:http` server — the default native backend's
+  included — answers it `408`; the Fastify backend under Bun closes it with no
+  status line at all. An HTTP/2 stream
   carries a deadline of its own instead, held to the value — see below. The
   headers are part of the request, so a `request-timeout` shorter than
   `header-timeout` is the header deadline as well: actor-ts writes the shorter

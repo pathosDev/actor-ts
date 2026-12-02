@@ -1,6 +1,6 @@
 ---
 title: HTTP im Überblick
-description: Eine typisierte Route-DSL mit drei pluggable Backends (Fastify, Hono, Express), ein gemeinsamer HTTP-Client und Middleware für Caching, Rate-Limiting und Idempotenz. Gebaut als Extension; nicht auf `BrokerActor` aufgesetzt.
+description: Eine typisierte Route-DSL mit vier pluggable Backends (nativ per Default; Fastify, Hono, Express als Opt-in), ein gemeinsamer HTTP-Client und Middleware für Caching, Rate-Limiting und Idempotenz. Gebaut als Extension; nicht auf `BrokerActor` aufgesetzt.
 ---
 
 Das HTTP-Modul ist **getrennt von den I/O-Broker-Actors** —
@@ -40,8 +40,9 @@ Drei Dinge passieren hier:
   Body je nach Content-Type; `completeJson` / `completeText`
   encoden die Response.
 - **Der Shortcut** — `system.http(port).bind(routes)` startet
-  einen Server mit dem Standard-Fastify-Backend.  Für ein anderes
-  Backend übergibst Du `backend:` (siehe unten).
+  einen Server mit dem nativen Standard-Backend — dem HTTP-Server der
+  Runtime selbst, ohne Paket zum Installieren.  Für ein anderes Backend
+  übergibst Du `backend:` (siehe unten).
 
   Ohne Host-Angabe bindet er **Loopback** — `127.0.0.1` —, die kürzeste
   Form ist also von der Maschine aus erreichbar und sonst nirgends.  Ein
@@ -56,7 +57,7 @@ Drei Dinge passieren hier:
 | --- | --- | --- |
 | **Routing** | `actor-ts/http` exportiert `path`, `get`, `post`, `complete*` usw. | [Route-DSL](/de/http/route-dsl/) |
 | **Marshalling** | `entity<T>(req)`-Dekodierung + `completeJson`-Kodierung. | [Marshalling](/de/http/marshalling/) |
-| **Backend** | Pluggable HTTP-Server — Fastify per Default, Hono, Express. | [Backends](/de/http/backends/fastify/) |
+| **Backend** | Pluggable HTTP-Server — nativ per Default; Fastify, Hono, Express. | [Backends](/de/http/backends/native/) |
 
 Die DSL baut einen In-Memory-Routenbaum;
 `system.http(...).bind(routes)` flacht ihn ab und registriert
@@ -67,10 +68,10 @@ alles beim gewählten Backend.
 ```ts
 import { HonoBackend } from 'actor-ts/http';
 
-// Default — keine Einrichtung nötig; Fastify ist eine Hard-Dependency:
+// Default — keine Einrichtung nötig; das native Backend braucht kein Paket:
 await system.http(8080).bind(routes);
 
-// Explizite Wahl (Express / Hono sind Peer-Deps; Opt-in):
+// Explizite Wahl (Fastify / Express / Hono sind Peer-Deps; Opt-in):
 await system.http(8080, { backend: new HonoBackend() }).bind(routes);
 
 // Volle Kontrolle — die Extension-Surface bleibt erhalten:
@@ -81,17 +82,25 @@ await system.extension(HttpExtensionId)
   .bind(routes);
 ```
 
-| Backend | Runtime-Eignung | Wann |
-| --- | --- | --- |
-| **`FastifyBackend`** *(Default)* | Bun, Node | Produktions-Default — Fastify ist das am stärksten kampferprobte. |
-| **`ExpressBackend`** | Node, Bun | Das bestehende Express-Middleware-Ökosystem passt sauber rein. |
-| **`HonoBackend`** | Bun, Node, Deno | Schlank + edge-tauglich; die Bun- und Deno-nativeste Option. |
+| Backend | Installation | Runtime-Eignung | Wann |
+| --- | --- | --- | --- |
+| **`NativeHttpBackend`** *(Default)* | nichts | Bun, Node, Deno | Der Default: `node:http` auf jeder Runtime, mit jeder Verbindungsgrenze; auf Wunsch `Bun.serve` / `Deno.serve`. |
+| **`FastifyBackend`** | `bun add fastify` | Bun, Node | Das Plugin-Ökosystem von Fastify. |
+| **`ExpressBackend`** | `bun add express` | Node, Bun | Das bestehende Express-Middleware-Ökosystem passt sauber rein. |
+| **`HonoBackend`** | `bun add hono` | Bun, Node, Deno | Schlank + edge-tauglich. |
 
-Alle drei implementieren dasselbe `HttpServerBackend`-Interface —
+Alle vier implementieren dasselbe `HttpServerBackend`-Interface —
 die Route-DSL kompiliert identisch; das Backend besitzt nur die
-Listen-/Dispatch-Schleife.
+Listen-/Dispatch-Schleife.  `actor-ts.http.backend` benennt das, das ein
+Server bekommt, wenn der Code keines nennt.
 
-Siehe die [Backend-Seiten](/de/http/backends/fastify/) für die
+Fastify war bis #413 der Default und damit eine Laufzeitabhängigkeit.
+Wenn du dich darauf verlassen hast: `bun add fastify` und
+`actor-ts.http.backend = "fastify"` setzen — die
+[Seite zum nativen Backend](/de/http/backends/native/#umstieg-vom-fastify-standard)
+hat die Details.
+
+Siehe die [Backend-Seiten](/de/http/backends/native/) für die
 Konfigurationsoptionen, die jedes akzeptiert.
 
 ## Schranken der Verbindung

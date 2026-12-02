@@ -4,10 +4,11 @@ description: actor-ts auf Bun, Node oder Deno installieren — plus die optional
 ---
 
 `actor-ts` wird als einzelnes npm-Paket ausgeliefert.  Der Kern hat
-**zwei kleine Runtime-Dependencies** (`ts-pattern` für erschöpfendes
-Matching, `fastify` für das Default-HTTP-Backend); alles andere — Kafka,
-Redis, S3, Cassandra, gRPC — ist opt-in über Peer-Dependencies, die Du
-nur installierst, wenn Du die entsprechende Extension verwendest.
+**eine kleine Runtime-Dependency** (`ts-pattern` für erschöpfendes
+Matching) — das Default-HTTP-Backend serviert auf dem eigenen `node:http`
+der Runtime —, und alles andere — Fastify, Kafka, Redis, S3, Cassandra,
+gRPC — ist opt-in über Peer-Dependencies, die Du nur installierst, wenn Du
+die entsprechende Extension verwendest.
 
 ## Runtime-Anforderungen
 
@@ -76,7 +77,8 @@ import { Aside } from '@astrojs/starlight/components';
 
 | Paket | Aktiviert |
 | --- | --- |
-| `fastify` *(Default)* | Fastify-basiertes `HttpServerBackend` — beste Bun + Node Performance. |
+| *(keins)* | Das native Default-Backend — der HTTP-Server der Runtime selbst, nichts zu installieren. |
+| `fastify` | Fastify-basiertes `HttpServerBackend` — das Plugin-Ökosystem von Fastify.  Bis #413 der Default. |
 | `express` | Express-basiertes Backend, für Projekte, die bereits auf Express laufen. |
 | `hono` + `@hono/node-server` *(nur Node)* | Hono mit runtime-aware Serve-Primitives — `Bun.serve`, `@hono/node-server`, `Deno.serve` pro Runtime. |
 

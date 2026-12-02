@@ -1,0 +1,133 @@
+---
+title: Natives Backend
+description: Das Standard-HTTP-Backend — die Routing-DSL auf dem HTTP-Server der Runtime selbst, ohne npm-Paket. Standardmäßig node:http auf jeder Runtime, auf Wunsch Bun.serve oder Deno.serve.
+---
+
+`NativeHttpBackend` ist das Backend, das jeder Server bekommt, solange
+kein anderes gewählt ist.  Es serviert die Routing-DSL auf dem HTTP-Server,
+den die Runtime ohnehin mitbringt — kein Fastify, kein Express, kein Hono,
+**überhaupt kein npm-Paket** — sodass `import 'actor-ts'` und
+`actor-ts/http` nichts laden, wonach du nicht gefragt hast.
+
+```ts
+import { ActorSystem } from 'actor-ts';
+
+const system = ActorSystem.create('api');
+// Kein Backend benannt: das ist das native Backend.
+const binding = await system.http(8080).bind(routes);
+```
+
+Von Hand gebaut, nimmt es wie jedes andere Backend einen Options-Builder:
+
+```ts
+import { HttpExtensionId, NativeHttpBackend, NativeHttpBackendOptions } from 'actor-ts/http';
+
+const nativeOptions = NativeHttpBackendOptions.create().withListener('runtime');
+await system.extension(HttpExtensionId)
+  .newServerAt('127.0.0.1', 8080)
+  .useBackend(new NativeHttpBackend(nativeOptions))
+  .bind(routes);
+```
+
+(Ein schlichtes `{ listener: 'runtime' }` geht auch.)
+
+## Zwei Listener
+
+Die Request-Pipeline — Routing, die Body-Grenze, gestreamte Request-Bodies,
+`100 Continue`, die Standard-Response-Header, das Fehler-Mapping,
+Stream-Response-Bodies — ist auf beiden dieselbe.  Was sich unterscheidet,
+ist der Server darunter und mit ihm, welche Verbindungsgrenzen sich
+installieren lassen.
+
+| Listener | Server | Wann |
+| --- | --- | --- |
+| **`node`** *(Standard)* | `node:http`; `node:https` unter `tls`; `http2.createSecureServer` mit HTTP/1.1 neben h2 unter `tls` + `http2` — auf Bun, Node **und** Deno. | Immer, solange du keinen gemessenen Grund dagegen hast.  Jede Grenze aus `actor-ts.http.server` erreicht ihn. |
+| **`runtime`** | `Bun.serve` auf Bun, `Deno.serve` auf Deno, `node:http` auf Node. | Durchsatz auf Bun oder Deno, wenn die Grenzen, die er unten nicht halten kann, vor dem Prozess gehalten werden. |
+
+Der Standard ist mit Absicht `node`.  `Bun.serve` und `Deno.serve` haben
+keine Header-Frist, kein Request-Timeout und keine Verbindungsgrenze, die
+sich installieren ließen, also hält ein `runtime`-Listener auf Bun oder
+Deno keine davon — die Standardwerte eingeschlossen: `header-timeout` ist
+60 s und `request-timeout` 300 s, ob du sie setzt oder nicht.  Der
+`node`-Listener ist der Server, auf dem der bisherige Standard (Fastify)
+lauschte; dass das native Backend Standard wurde, hat also keine Grenze
+weggenommen.
+
+Den Listener wählst du im Code mit `withListener(...)`, oder für einen
+Server, den das Framework baut:
+
+```hocon
+actor-ts.http.native.listener = "runtime"   # node (default) | runtime
+```
+
+## Was jeder Listener hält
+
+| `actor-ts.http.server` | `node`-Listener | `runtime` auf Bun (`Bun.serve`) | `runtime` auf Deno (`Deno.serve`) |
+| --- | --- | --- | --- |
+| `max-content-length` | gehalten | gehalten | gehalten |
+| `max-header-bytes` | gehalten (auf einem HTTP/2-Listener unter Node nur für HTTP/1.1; nicht auf Denos Shim) | nicht gehalten — Buns Grenze ist das prozessweite `--max-http-header-size` | nicht gehalten |
+| `header-timeout` | gehalten (nicht auf Deno) | nicht gehalten | nicht gehalten |
+| `request-timeout` | gehalten (Deno ab 2.7.13) | nicht gehalten | nicht gehalten |
+| `idle-timeout` | gehalten (Deno ab 2.7.13) | gehalten als `idleTimeout` von `Bun.serve` über die ganze Verbindung, in ganzen Sekunden, höchstens 255 s; `0` wird abgelehnt | nicht gehalten |
+| `max-connections` | gehalten (nicht auf Deno) | nicht gehalten | nicht gehalten |
+| HTTP/2-Session-Idle / Stream-Frist | gehalten (Bun und Node; Deno 2.6 baut keinen HTTP/2-Server) | nicht gehalten | nicht gehalten |
+| `tls` | gehalten | gehalten | gehalten |
+| `tls.requestClientCert` | gehalten auf Bun und Node; auf Deno **abgelehnt** | gehalten | **abgelehnt** |
+
+Nichts wird angenähert: Eine Grenze, die der Server nicht halten kann,
+meldet das Binding als nicht wirksam, und `bind()` nennt jede, die du
+gesetzt hast, in einer Warnung.  Auf dem `runtime`-Listener unter Bun wird
+das Idle-Timeout, wenn es nicht gesetzt ist, aus der Request-Frist
+abgeleitet, damit die `503` von `requestTimeout()` geschrieben ist, bevor
+Bun eine stille Verbindung kappt — dieselbe Regel, dieselben Ablehnungen
+und Warnungen wie beim [Hono-Backend](/de/http/backends/hono/) auf Bun, das
+auf demselben Runner serviert.
+
+Die Body-Grenze ist auf jedem Listener der eigene Reader dieses Backends:
+Eine angekündigte `Content-Length` darüber wird mit `413` beantwortet, bevor
+ein Byte gelesen ist, ein Chunked-Body wird in dem Moment aufgegeben, in dem
+er sie überschreitet, und die Verbindung wird geschlossen, statt den Rest
+zu lesen.
+
+## WebSocket-Routen
+
+| Listener | Upgrade | Frame-Grenze im Transport |
+| --- | --- | --- |
+| `node` | `'upgrade'` von `node:http` → das Paket `ws` (ein optionaler Peer: `bun add ws`) | das größte `maxFrameBytes` der Routen, als `maxPayload` von `ws` |
+| `runtime` auf Bun | `server.upgrade()` | `maxPayloadLength` — Bun trennt die Verbindung, während ein zu großer Frame ankommt |
+| `runtime` auf Deno | `Deno.upgradeWebSocket` | keine — Deno hat kein Payload-Limit zum Setzen; der Connection-Actor lehnt den Frame ab, nachdem er angekommen ist |
+
+Das `authorize` der Route — die über eine `websocket()`-Route gefaltete
+Middleware, der Origin-Schutz eingeschlossen — läuft, bevor irgendetwas
+upgradet; eine Ablehnung wird als gewöhnliche HTTP-Antwort geschrieben.
+Ein Upgrade-Request an einen Pfad ohne WebSocket-Route wird als der
+gewöhnliche Request beantwortet, der er auch ist.
+
+## Routing
+
+Die Muster sind die der DSL: wörtliche Segmente, `:name`-Parameter und ein
+abschließendes `/*`.  Pro Segment gewinnt ein wörtliches Segment vor einem
+Parameter und ein Parameter vor einem Wildcard, unabhängig von der
+Registrierungsreihenfolge; Parameter werden prozent-dekodiert, der Rest des
+Wildcards nicht.  Eine `GET`-Route beantwortet `HEAD`, solange es keine
+`HEAD`-Route gibt.  Abschließende Schrägstriche zählen: `/users/` ist nicht
+`/users`.
+
+## Umstieg vom Fastify-Standard
+
+Vor #413 war ein Server ohne Backend ein Fastify-Server, und `fastify` war
+eine Laufzeitabhängigkeit.  Jetzt ist es ein optionaler Peer.  Wenn du dich
+auf den impliziten Standard verlassen hast — Fastify-Plugins über
+`withPlugin`, die Fastify-Instanz über `backend.fastify` — installiere es
+und sag es:
+
+```sh
+bun add fastify
+```
+
+```hocon
+actor-ts.http.backend = "fastify"
+```
+
+Alles andere bleibt unverändert: Die DSL, die Middleware, die
+Server-Optionen und der Binding-Report sind auf jedem Backend dieselben.

@@ -1,6 +1,6 @@
 ---
 title: HTTP overview
-description: A typed route DSL with three pluggable backends (Fastify, Hono, Express), a shared HTTP client, and middleware for caching, rate-limiting, and idempotency. Built as an extension; not on top of `BrokerActor`.
+description: A typed route DSL with four pluggable backends (native by default; Fastify, Hono, Express opt-in), a shared HTTP client, and middleware for caching, rate-limiting, and idempotency. Built as an extension; not on top of `BrokerActor`.
 ---
 
 The HTTP module is **separate from the I/O broker actors** — HTTP
@@ -38,8 +38,9 @@ Three things going on:
   by Content-Type; `completeJson` / `completeText` encode the
   response.
 - **The shortcut** — `system.http(port).bind(routes)` starts a
-  server with the default Fastify backend.  For a different
-  backend, pass `backend:` (see below).
+  server with the default native backend — the runtime's own HTTP
+  server, no package to install.  For a different backend, pass
+  `backend:` (see below).
 
   It binds **loopback** — `127.0.0.1` — when you name no host, so the
   shortest form is reachable from the machine and nowhere else.  A server
@@ -54,7 +55,7 @@ Three things going on:
 | --- | --- | --- |
 | **Routing** | `actor-ts/http` exports `path`, `get`, `post`, `complete*`, etc. | [Route DSL](/http/route-dsl/) |
 | **Marshalling** | `entity<T>(req)` decode + `completeJson` encode. | [Marshalling](/http/marshalling/) |
-| **Backend** | Pluggable HTTP server — Fastify by default, Hono, Express. | [Backends](/http/backends/fastify/) |
+| **Backend** | Pluggable HTTP server — native by default; Fastify, Hono, Express. | [Backends](/http/backends/native/) |
 
 The DSL builds an in-memory route tree; `system.http(...).bind(routes)`
 flattens it and registers everything with the chosen backend.
@@ -64,10 +65,10 @@ flattens it and registers everything with the chosen backend.
 ```ts
 import { HonoBackend } from 'actor-ts/http';
 
-// Default — no setup needed; Fastify is a hard dependency:
+// Default — no setup needed; the native backend needs no package:
 await system.http(8080).bind(routes);
 
-// Explicit override (Express / Hono are peer-deps; opt-in):
+// Explicit override (Fastify / Express / Hono are peer-deps; opt-in):
 await system.http(8080, { backend: new HonoBackend() }).bind(routes);
 
 // For full control, the underlying extension surface is still there:
@@ -78,17 +79,25 @@ await system.extension(HttpExtensionId)
   .bind(routes);
 ```
 
-| Backend | Runtime fit | When |
-| --- | --- | --- |
-| **`FastifyBackend`** *(default)* | Bun, Node | Production default — Fastify is the most-battle-tested. |
-| **`ExpressBackend`** | Node, Bun | Existing Express middleware ecosystem fits cleanly. |
-| **`HonoBackend`** | Bun, Node, Deno | Tiny + edge-friendly; the most Bun-and-Deno-native option. |
+| Backend | Install | Runtime fit | When |
+| --- | --- | --- | --- |
+| **`NativeHttpBackend`** *(default)* | nothing | Bun, Node, Deno | The default: `node:http` on every runtime, holding every connection bound; `Bun.serve` / `Deno.serve` on request. |
+| **`FastifyBackend`** | `bun add fastify` | Bun, Node | Fastify's plugin ecosystem. |
+| **`ExpressBackend`** | `bun add express` | Node, Bun | Existing Express middleware ecosystem fits cleanly. |
+| **`HonoBackend`** | `bun add hono` | Bun, Node, Deno | Tiny + edge-friendly. |
 
-All three implement the same `HttpServerBackend` interface — the
+All four implement the same `HttpServerBackend` interface — the
 route DSL compiles identically; the backend just owns the
-listen/dispatch loop.
+listen/dispatch loop.  `actor-ts.http.backend` names the one a server
+gets when the code names none.
 
-See the [backend pages](/http/backends/fastify/) for the
+Fastify was the default until #413 and a runtime dependency with it.  If
+you relied on that, `bun add fastify` and set
+`actor-ts.http.backend = "fastify"` — the
+[native backend page](/http/backends/native/#migrating-from-the-fastify-default)
+has the details.
+
+See the [backend pages](/http/backends/native/) for the
 configuration options each accepts.
 
 ## Bounds on the connection

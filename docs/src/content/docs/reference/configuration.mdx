@@ -1469,8 +1469,9 @@ cluster resolves.
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `http.backend` | `"fastify"` | One of `fastify` / `express` / `hono`. |
-| `http.shutdown-grace-period` | `4s` | How long `unbind()` lets in-flight requests finish before their connections are forced closed — the same on Fastify, Express and Hono.  `0` forces at once.  On shutdown the drain is a `service-requests-done` task, so keep it under that phase's budget (`default-phase-timeout`, `5s`); `/ready` answers `503` from the start of the pipeline. |
+| `http.backend` | `"native"` | One of `native` / `fastify` / `express` / `hono`. |
+| `http.native.listener` | `"node"` | The [native backend](/http/backends/native/)'s server: `node` (`node:http` on every runtime, holding every bound below) or `runtime` (`Bun.serve` / `Deno.serve`). |
+| `http.shutdown-grace-period` | `4s` | How long `unbind()` lets in-flight requests finish before their connections are forced closed — the same on every backend.  `0` forces at once.  On shutdown the drain is a `service-requests-done` task, so keep it under that phase's budget (`default-phase-timeout`, `5s`); `/ready` answers `503` from the start of the pipeline. |
 | `http.server` | *(see below)* | Connection-level bounds for the listening socket itself. |
 | `http.cors` | *(see below)* | Per-route defaults for the [`cors()`](/http/middleware/cors/) directive. |
 | `http.hsts` | *(see below)* | The policy the [`hsts()`](/http/middleware/security-headers/) middleware sends. |
@@ -1483,8 +1484,10 @@ cluster resolves.
 builder was given no backend of its own — `useBackend(new HonoBackend())`
 always wins, and is still the only way to pass a backend you configured or
 wrote yourself.  An unrecognised name fails the `bind()` with a
-`ConfigError` rather than silently falling back to Fastify.  Express and
-Hono are optional peer dependencies, imported only if you name them.
+`ConfigError` rather than silently falling back to the default.  The native
+backend needs no package; Fastify, Express and Hono are optional peer
+dependencies, imported only if you name them — Fastify was the default, and a
+runtime dependency, until #413.
 
 The grace period defaults to `4s`, and it means the same on every backend:
 `unbind()` stops accepting at once, lets the requests in flight finish for
@@ -1555,14 +1558,20 @@ exists — two of them, marked †, are held by actor-ts on top of it, and
 `max-content-length` by each backend's own body reader, which needs no server
 at all.
 
-| Key | Fastify | Express | Hono / Node | Hono / Bun | Hono / Deno |
-| --- | --- | --- | --- | --- | --- |
-| `idle-timeout` | yes | yes | yes | yes § | **no** |
-| `header-timeout` | yes † | yes † | yes † | **no** | **no** |
-| `request-timeout` | yes | yes | yes | **no** | **no** |
-| `max-connections` | yes † | yes † | yes † | **no** | **no** |
-| `max-content-length` | yes | yes | yes | yes | yes |
-| `max-header-bytes` | yes ‡ | yes | yes ‡ | **no** | **no** |
+| Key | Native (`node`) | Fastify | Express | Hono / Node | Hono / Bun | Hono / Deno |
+| --- | --- | --- | --- | --- | --- | --- |
+| `idle-timeout` | yes | yes | yes | yes | yes § | **no** |
+| `header-timeout` | yes † | yes † | yes † | yes † | **no** | **no** |
+| `request-timeout` | yes | yes | yes | yes | **no** | **no** |
+| `max-connections` | yes † | yes † | yes † | yes † | **no** | **no** |
+| `max-content-length` | yes | yes | yes | yes | yes | yes |
+| `max-header-bytes` | yes ‡ | yes ‡ | yes | yes ‡ | **no** | **no** |
+
+The native backend's default `node` listener is a `node:http` server of its own
+on every runtime, so it is the Express column plus HTTP/2.  Its `runtime`
+listener serves on `Bun.serve` and `Deno.serve` through the runners Hono uses
+and holds exactly what the Hono / Bun and Hono / Deno columns say — see the
+[native backend](/http/backends/native/#what-each-listener-holds).
 
 Hono owns no server of its own — it delegates to a per-runtime runner — and
 only `@hono/node-server` hands its `node:http` server back.  `Deno.serve`
@@ -1738,8 +1747,8 @@ factory option actor-ts does not set — so a connection is closed **no earlier
 than** the value set here and **no later than one sweep after it**: measured
 on bun 1.4.0, a `2s` `request-timeout` closed a stalled body at 30.0 s.  What
 the peer is told depends on the backend.  A bare `node:http` server answers
-`408` before closing; the default Fastify backend under Bun closes with no
-status line at all, because Fastify's `clientError` handler writes its `408`
+`408` before closing — the default native backend's is one; the Fastify backend
+under Bun closes with no status line at all, because Fastify's `clientError` handler writes its `408`
 and then destroys the socket, and on bun 1.4.2 a handler of that shape
 delivers nothing.  `header-timeout` is not swept, because it is not the
 runtime that enforces it: it fires at the value set here.

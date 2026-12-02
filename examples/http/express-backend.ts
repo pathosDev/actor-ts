@@ -1,5 +1,5 @@
 /**
- * HTTP example: swap the default Fastify backend for an Express one.  The
+ * HTTP example: swap the default native backend for an Express one.  The
  * routing DSL is identical — only the backend instance passed to
  * `.useBackend(...)` changes.  Handy when you want to reuse an existing
  * Express middleware stack (auth, CORS, Swagger, …).

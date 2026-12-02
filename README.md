@@ -103,8 +103,9 @@ A short tour of what's in the box:
 - **Object storage** — S3 / MinIO / R2 / filesystem with optional gzip/zstd
   compression and client-side AES-256-GCM encryption (per-tenant subkeys via
   HKDF).
-- **HTTP** — directive-style routing DSL with Fastify default, Express + Hono
-  backends, response caching, rate-limiting, idempotency-key dedup.
+- **HTTP** — directive-style routing DSL served by a built-in backend on the
+  runtime's own HTTP server — no npm package — with Fastify, Express and Hono
+  as opt-in backends, response caching, rate-limiting, idempotency-key dedup.
   **Validated request input**: `await entity(request, schema)` checks the body
   against any Standard Schema value (zod, valibot, arktype — no dependency on
   any of them) and answers 400 with the rejected fields; `queryParam` and

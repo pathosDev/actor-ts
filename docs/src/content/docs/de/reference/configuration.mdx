@@ -1567,8 +1567,9 @@ die der Cluster auflöst.
 
 | Key | Default | Zweck |
 | --- | --- | --- |
-| `http.backend` | `"fastify"` | Einer von `fastify` / `express` / `hono`. |
-| `http.shutdown-grace-period` | `4s` | Wie lange `unbind()` laufende Requests zu Ende gehen lässt, bevor ihre Verbindungen erzwungen geschlossen werden — auf Fastify, Express und Hono gleich.  `0` erzwingt sofort.  Beim Shutdown ist der Drain ein Task in `service-requests-done`; halte den Wert also unter dem Budget dieser Phase (`default-phase-timeout`, `5s`).  `/ready` antwortet ab dem Start der Pipeline mit `503`. |
+| `http.backend` | `"native"` | Einer von `native` / `fastify` / `express` / `hono`. |
+| `http.native.listener` | `"node"` | Der Server des [nativen Backends](/de/http/backends/native/): `node` (`node:http` auf jeder Runtime, mit jeder Schranke unten) oder `runtime` (`Bun.serve` / `Deno.serve`). |
+| `http.shutdown-grace-period` | `4s` | Wie lange `unbind()` laufende Requests zu Ende gehen lässt, bevor ihre Verbindungen erzwungen geschlossen werden — auf jedem Backend gleich.  `0` erzwingt sofort.  Beim Shutdown ist der Drain ein Task in `service-requests-done`; halte den Wert also unter dem Budget dieser Phase (`default-phase-timeout`, `5s`).  `/ready` antwortet ab dem Start der Pipeline mit `503`. |
 | `http.server` | *(siehe unten)* | Verbindungsschranken für den lauschenden Socket selbst. |
 | `http.cors` | *(siehe unten)* | Pro-Route-Defaults für die [`cors()`](/de/http/middleware/cors/)-Direktive. |
 | `http.hsts` | *(siehe unten)* | Die Policy, die die Middleware [`hsts()`](/de/http/middleware/security-headers/) sendet. |
@@ -1582,8 +1583,10 @@ verwendet, wenn der Builder kein eigenes Backend bekommen hat —
 `useBackend(new HonoBackend())` gewinnt immer und bleibt der einzige Weg,
 ein selbst konfiguriertes oder selbst geschriebenes Backend zu übergeben.
 Ein unbekannter Name lässt `bind()` mit einem `ConfigError` scheitern,
-statt still auf Fastify zurückzufallen.  Express und Hono sind optionale
-Peer-Dependencies und werden nur importiert, wenn du sie benennst.
+statt still auf den Default zurückzufallen.  Das native Backend braucht kein
+Paket; Fastify, Express und Hono sind optionale Peer-Dependencies und werden
+nur importiert, wenn du sie benennst — Fastify war bis #413 der Default und
+eine Laufzeitabhängigkeit.
 
 Die Grace Period ist per Default `4s`, und sie bedeutet auf jedem Backend
 dasselbe: `unbind()` nimmt sofort keine Verbindungen mehr an, lässt die
@@ -1659,14 +1662,21 @@ damit genau dort, wo es einen gibt — zwei von ihnen, mit † markiert, hält
 actor-ts obendrein selbst, und `max-content-length` hält der eigene
 Body-Leser jedes Backends, der gar keinen Server braucht.
 
-| Key | Fastify | Express | Hono / Node | Hono / Bun | Hono / Deno |
-| --- | --- | --- | --- | --- | --- |
-| `idle-timeout` | ja | ja | ja | ja § | **nein** |
-| `header-timeout` | ja † | ja † | ja † | **nein** | **nein** |
-| `request-timeout` | ja | ja | ja | **nein** | **nein** |
-| `max-connections` | ja † | ja † | ja † | **nein** | **nein** |
-| `max-content-length` | ja | ja | ja | ja | ja |
-| `max-header-bytes` | ja ‡ | ja | ja ‡ | **nein** | **nein** |
+| Key | Nativ (`node`) | Fastify | Express | Hono / Node | Hono / Bun | Hono / Deno |
+| --- | --- | --- | --- | --- | --- | --- |
+| `idle-timeout` | ja | ja | ja | ja | ja § | **nein** |
+| `header-timeout` | ja † | ja † | ja † | ja † | **nein** | **nein** |
+| `request-timeout` | ja | ja | ja | ja | **nein** | **nein** |
+| `max-connections` | ja † | ja † | ja † | ja † | **nein** | **nein** |
+| `max-content-length` | ja | ja | ja | ja | ja | ja |
+| `max-header-bytes` | ja ‡ | ja ‡ | ja | ja ‡ | **nein** | **nein** |
+
+Der Default-Listener `node` des nativen Backends ist auf jeder Runtime ein
+eigener `node:http`-Server, also die Express-Spalte plus HTTP/2.  Sein
+Listener `runtime` serviert über die Runner, die Hono nutzt, auf `Bun.serve`
+und `Deno.serve` und hält genau das, was die Spalten Hono / Bun und
+Hono / Deno sagen — siehe das
+[native Backend](/de/http/backends/native/#was-jeder-listener-hält).
 
 Hono besitzt keinen eigenen Server — es delegiert an einen Runner pro Runtime
 —, und nur `@hono/node-server` gibt seinen `node:http`-Server heraus.
@@ -1863,7 +1873,8 @@ wird also **nicht früher** als beim hier gesetzten Wert geschlossen und **nicht
 später als einen Sweep danach** — gemessen auf bun 1.4.0: ein `request-timeout`
 von `2s` schloss einen hängenden Body nach 30,0 s.  Was der Peer erfährt, hängt
 vom Backend ab.  Ein blanker `node:http`-Server antwortet vor dem Schließen mit
-`408`; das Default-Backend Fastify schließt unter Bun ganz ohne Statuszeile,
+`408` — der des nativen Default-Backends ist einer; das Fastify-Backend schließt
+unter Bun ganz ohne Statuszeile,
 denn Fastifys `clientError`-Handler schreibt sein `408` und zerstört den Socket
 danach, und auf bun 1.4.2 liefert ein Handler dieser Form nichts aus.
 `header-timeout` wird nicht gesweept, denn nicht die Runtime setzt ihn durch:

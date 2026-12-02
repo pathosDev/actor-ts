@@ -88,8 +88,8 @@ have established — are the operational pieces around the actor.
   maps) with durable storage and gossip replication, for state
   that should converge across the cluster without leader
   coordination.
-- **Integrations** — HTTP server with a route DSL (Fastify default,
-  Express + Hono backends), brokers for Kafka / MQTT / NATS / AMQP /
+- **Integrations** — HTTP server with a route DSL (a built-in backend
+  by default, Fastify + Express + Hono opt-in), brokers for Kafka / MQTT / NATS / AMQP /
   Redis Streams / gRPC / WebSocket, object storage for S3 / MinIO /
   R2 / filesystem with compression + encryption.
 - **Observability** — Prometheus metrics, OpenTelemetry tracing,
