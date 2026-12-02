@@ -11,6 +11,17 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Added
 
+- **A misspelled `actor-ts.*` key is named at start** (#996). A typo loaded
+  clean and left the default in force for the life of the node. Right after the
+  startup record, every `actor-ts.*` key that the application file, the secrets
+  file, their profiles or the code config set and that nothing in actor-ts
+  reads is logged as a warning, with the nearest known key where one is close.
+  It is a warning, not a refusal, because an extension's own key under
+  `actor-ts.` is unknown to the framework too. Blocks whose keys the operator
+  names (dispatchers, caches, circuit-breaker ids, shutdown phases) are not
+  checked key by key. The startup record now also names the actor-ts version,
+  held in one constant, `ACTOR_TS_VERSION`, which `DEVTOOLS_SERVER_VERSION` now
+  reads.
 - **Poison-message policy for the consuming broker actors** (#991).
   `KafkaActor`, `AmqpActor` and `JetStreamActor` take an opt-in `deadLetter`
   block (`withDeadLetter({ maxAttempts, action })`, HOCON

@@ -222,10 +222,26 @@ absichtlich nicht zu dieser Familie — es ist ein `info`-Eintrag, denn wer
 einen Konfigurations-Dump anfordert, hat um Ausgabe gebeten.
 
 Unabhängig vom Dump schreibt jedes System beim Start eine `info`-Zeile:
-Name, Dispatcher, Log-Level, Profil und die `application.conf` und
-`secrets.conf`, nach denen es gesucht hat, mit `(not found)`, wo nichts war
-(#996).  Auf einem Cluster-Node trägt außerdem jede Log-Zeile ein Feld
-`node` mit der Adresse des Nodes (#995).
+die actor-ts-Version, Name, Dispatcher, Log-Level, Profil und die
+`application.conf` und `secrets.conf`, nach denen es gesucht hat, mit
+`(not found)`, wo nichts war (#996).  Auf einem Cluster-Node trägt außerdem
+jede Log-Zeile ein Feld `node` mit der Adresse des Nodes (#995).
+
+**Ein Key, den nichts liest, wird beim Start genannt.**  Ein falsch
+geschriebener Key lädt ohne Beschwerde und lässt den Default in Kraft.
+Deshalb warnt das System direkt nach dieser Zeile vor jedem
+`actor-ts.*`-Key, den deine `application.conf`, deine Secrets-Datei, ihre
+Profile oder die im Code übergebene Config setzen und den nichts in
+actor-ts liest, mit dem nächstliegenden bekannten Key, wo einer nah ist:
+
+```text
+WARN  unknown config key actor-ts.cluster.gossip-intervall — nothing in actor-ts reads it; did you mean actor-ts.cluster.gossip-interval?
+```
+
+Es warnt statt abzulehnen, weil ein Key, den eine eigene Erweiterung unter
+`actor-ts.` liest, dem Framework ebenfalls unbekannt ist.  Blöcke, deren Keys
+du selbst benennst — Dispatcher, Caches, Circuit-Breaker-Ids,
+Shutdown-Phasen und dergleichen —, werden nicht Key für Key geprüft.
 
 **Was der Dump schwärzt und was nicht.**  Ein Wert wird zurückgehalten, wenn
 **irgendein ganzes Wort** seines Keys `password`, `passphrase`, `passwd`,
