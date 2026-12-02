@@ -1017,6 +1017,11 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Security
 
+- **`minimatch` refreshed to 11.0.8 in the root lockfile** (GHSA-cf2h-pxjq-68xw,
+  high: quadratic compile time for long wildcard patterns, 11.0.0–11.0.6). It
+  arrives only through the `@fastify/static` devDependency, so no published
+  install was affected; the in-range refresh turns `bun run lint:audit` green
+  again.
 - **A pub-sub topic name has a length bound, and eager gossip is coalesced**
   (#1261). The mediator capped the topic *count* but not a name's length, so
   its gossip payload was bounded by nothing, and a peer that can address the
