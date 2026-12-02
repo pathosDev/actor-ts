@@ -36,8 +36,24 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   `KafkaRecord.deliveryAttempt` (JetStream's `deliveries` already carried
   it), and AMQP `queueOptions` gains `deadLetterExchange` /
   `deadLetterRoutingKey`. Without the block nothing changes. Redis Streams
-  (which needs pending-entry reclaim first, #462) and MQTT (no per-message
-  settle) are not covered.
+  takes it beside its new `reclaim` pass (next entry); MQTT (no per-message
+  settle) is not covered.
+- **`RedisStreamsActor` reclaims pending entries** (#462, #991). An entry a
+  dead or stalled consumer read and never acknowledged used to sit in the
+  group's pending-entries list forever. An opt-in `reclaim` block
+  (`withReclaim({ minIdleTimeMs, intervalMs, count })`, HOCON
+  `reclaim { min-idle-time, interval, count }` under
+  `actor-ts.io.broker.redis-streams`; defaults 60 s, 30 s, 100) runs
+  `XAUTOCLAIM` per stream on the system scheduler, walking its cursor across
+  passes, and delivers what it takes over to the target like a fresh entry;
+  entries deleted from the stream while pending are acknowledged, in both the
+  Redis 6.2 and the Redis 7 reply shape. Needs Redis 6.2+. With reclaim on,
+  `RedisStreamEntry.deliveryAttempt` carries Redis's own times-delivered
+  count, and the #991 `deadLetter` block applies: an entry Redis has already
+  delivered `maxAttempts` times is `XACK`ed and dead-lettered or dropped
+  instead of delivered again (metric label `broker="redis-streams"`).
+  `deadLetter` without `reclaim` is refused with an `OptionsError`, since
+  nothing else redelivers on Redis. Without the block nothing changes.
 - **Cluster TLS certificates rotate without a restart** (#1172).
   `cluster.reloadTls()` reads the `actor-ts.remote.tls` files again (or takes
   material in code) and swaps it into the transport. Every new handshake,

@@ -1950,6 +1950,28 @@ describe('readRedisStreamsOptionsFromConfig', () => {
     const config = Config.parseString(`${root}.consumer-group { group = "orders" }`);
     expect(() => readRedisStreamsOptionsFromConfig(config)).toThrow(`${root}.consumer-group.consumer`);
   });
+
+  test('a full reclaim block and dead-letter block read into every field (#462, #991)', () => {
+    // `2m` and `45s` are no numbers, so a getter other than getDuration fails.
+    const config = Config.parseString(`${root} {
+      reclaim { min-idle-time = 2m, interval = 45s, count = 50 }
+      dead-letter { max-attempts = 4, action = "drop" }
+    }`);
+    expectExactOptions(readRedisStreamsOptionsFromConfig(config), {
+      reclaim: { minIdleTimeMs: 120_000, intervalMs: 45_000, count: 50 },
+      deadLetter: { maxAttempts: 4, action: 'drop' },
+    });
+  });
+
+  test('an empty reclaim block reads as an object — its presence switches the pass on', () => {
+    const config = Config.parseString(`${root}.reclaim {}`);
+    expectExactOptions(readRedisStreamsOptionsFromConfig(config), { reclaim: {} });
+  });
+
+  test('a reclaim block that names one leaf omits the others, so their defaults apply', () => {
+    const config = Config.parseString(`${root}.reclaim.count = 10`);
+    expectExactOptions(readRedisStreamsOptionsFromConfig(config), { reclaim: { count: 10 } });
+  });
 });
 
 describe('readSseOptionsFromConfig', () => {

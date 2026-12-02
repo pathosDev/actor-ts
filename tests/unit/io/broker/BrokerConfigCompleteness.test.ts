@@ -309,6 +309,7 @@ const INVENTORY: ReadonlyArray<BrokerOptionsInventory> = [
       streams: hocon('streams'),
       consumerGroup: hocon('consumer-group'),
       blockMs: hocon('block'),
+      reclaim: hocon('reclaim'),
       target: ACTOR_REF,
       tls: TLS_MATERIAL,
     },

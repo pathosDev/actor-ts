@@ -607,18 +607,26 @@ How each protocol counts and settles:
 | `AmqpActor` | A quorum queue's `x-delivery-count` header when present; otherwise the actor counts, keyed by `messageId` or a SHA-256 of the content. | `nack` with requeue **off**.  RabbitMQ routes it to the queue's dead-letter exchange when `queueOptions.deadLetterExchange` names one, and discards it otherwise. |
 | `JetStreamActor` | The server's `deliveryCount`. | `term()` instead of `nak()`.  The consumer is also provisioned with `max_deliver` = `maxAttempts`, so the server stops even with no actor attached. |
 | `KafkaActor` | The actor, per `(topic, partition, offset)`. | Auto-commit: resolving kafkajs's handler, so the offset is committed.  Manual commit: committing the offset itself. |
+| `RedisStreamsActor` | Redis's own times-delivered count from the group's pending-entries list, read with `XPENDING` after `XAUTOCLAIM` has counted the redelivery. | `XACK`, which takes the entry out of the pending list.  Needs the actor's [`reclaim`](/io/redis-streams/#pending-entries-and-reclaim) pass. |
 
 The count is on the inbound message: `AmqpDelivery.deliveryAttempt`,
-`KafkaRecord.deliveryAttempt` and `JetStreamMessage.deliveries`, from 1.  An
+`KafkaRecord.deliveryAttempt`, `RedisStreamEntry.deliveryAttempt` and
+`JetStreamMessage.deliveries`, from 1.  An
 actor-side count is in memory and bounded (10 000 messages, the oldest
 evicted): a restart, or a Kafka rebalance that moves the partition, starts it
 again from one — later than it should be given up on, never earlier.  On a
 classic AMQP queue, messages with the same bytes and no `messageId` share one
 count.
 
-**Not covered:** `RedisStreamsActor` cannot reclaim an entry from the
-pending list yet (#462), so there is nothing to count; `MqttActor` has no
-per-message settle to stop a redelivery with.  Neither accepts the block.
+**Redis Streams** has no negative acknowledgment: an entry *fails* when its
+target has not acknowledged it within the reclaim pass's `minIdleTimeMs`,
+and only that pass ever delivers it again — so `RedisStreamsActor` accepts
+`deadLetter` only beside `reclaim` and refuses it on its own (#462).  An
+entry Redis has delivered `maxAttempts` times is given up on at the next
+pass instead of being delivered once more.
+
+**Not covered:** `MqttActor` has no per-message settle to stop a
+redelivery with, and does not accept the block.
 
 ## Settings resolution
 

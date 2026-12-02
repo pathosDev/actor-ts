@@ -100,13 +100,17 @@ describe('acknowledgment fields (#975–#977), on all three consuming brokers', 
   }
 });
 
-describe('the deadLetter block (#991), on the three brokers that honour it', () => {
+describe('the deadLetter block (#991), on the four brokers that honour it', () => {
   const validators = [
     ['Kafka', (s: object): void => new KafkaOptionsValidator().validate(s as Partial<KafkaOptionsType>)],
     ['AMQP', (s: object): void => new AmqpOptionsValidator().validate(s as Partial<AmqpOptionsType>)],
     ['JetStream', (s: object): void => new JetStreamOptionsValidator().validate({
       servers: 'nats://h:4222', ...s,
     } as Partial<JetStreamOptionsType>)],
+    // On Redis the block needs the reclaim pass that redelivers (#462).
+    ['Redis Streams', (s: object): void => new RedisStreamsOptionsValidator().validate({
+      reclaim: {}, ...s,
+    } as Partial<RedisStreamsOptionsType>)],
   ] as const;
 
   for (const [name, check] of validators) {
@@ -189,6 +193,34 @@ describe('RedisStreamsOptionsValidator', () => {
   // value would answer a different question than the one written.
   test('rejects blockMs = 0, which would hold quit() on stop indefinitely (#982)', () => {
     expect(() => check({ blockMs: 0 })).toThrow(OptionsError);
+  });
+
+  test('accepts an empty reclaim block and positive whole numbers in it (#462)', () => {
+    expect(() => check({ reclaim: {} })).not.toThrow();
+    expect(() => check({ reclaim: { minIdleTimeMs: 1, intervalMs: 0.5, count: 1 } })).not.toThrow();
+  });
+
+  test('refuses a reclaim minIdleTimeMs or count that is not a positive integer', () => {
+    expect(() => check({ reclaim: { minIdleTimeMs: 0 } })).toThrow(/reclaim\.minIdleTimeMs/);
+    expect(() => check({ reclaim: { minIdleTimeMs: 1.5 } })).toThrow(/reclaim\.minIdleTimeMs/);
+    expect(() => check({ reclaim: { count: 0 } })).toThrow(/reclaim\.count/);
+    expect(() => check({ reclaim: { count: 2.5 } })).toThrow(/reclaim\.count/);
+  });
+
+  test('refuses a reclaim intervalMs that is not positive, or that no host timer can hold', () => {
+    expect(() => check({ reclaim: { intervalMs: 0 } })).toThrow(/reclaim\.intervalMs/);
+    expect(() => check({ reclaim: { intervalMs: -5 } })).toThrow(/reclaim\.intervalMs/);
+    expect(() => check({ reclaim: { intervalMs: 2 ** 31 } })).toThrow(/MAX_TIMER_DELAY_MS/);
+  });
+
+  test('refuses a reclaim that is not an object', () => {
+    expect(() => check({ reclaim: 5 as never })).toThrow(/reclaim/);
+  });
+
+  test('refuses deadLetter without reclaim — nothing would ever redeliver (#991)', () => {
+    expect(() => check({ deadLetter: {} })).toThrow(OptionsError);
+    expect(() => check({ deadLetter: {} })).toThrow(/needs reclaim/);
+    expect(() => check({ deadLetter: {}, reclaim: {} })).not.toThrow();
   });
 });
 

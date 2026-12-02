@@ -302,8 +302,15 @@ export type {
   IoredisClientEvent,
   IoredisClientOptionsLike,
 } from './RedisStreamsActor.js';
-export { RedisStreamsOptions, RedisStreamsOptionsBuilder, RedisStreamsOptionsValidator } from './RedisStreamsOptions.js';
-export type { RedisStreamsOptionsType } from './RedisStreamsOptions.js';
+export {
+  DEFAULT_REDIS_STREAMS_RECLAIM_COUNT,
+  DEFAULT_REDIS_STREAMS_RECLAIM_INTERVAL_MS,
+  DEFAULT_REDIS_STREAMS_RECLAIM_MIN_IDLE_TIME_MS,
+  RedisStreamsOptions,
+  RedisStreamsOptionsBuilder,
+  RedisStreamsOptionsValidator,
+} from './RedisStreamsOptions.js';
+export type { RedisStreamsOptionsType, RedisStreamsReclaimSettings } from './RedisStreamsOptions.js';
 export { SseActor } from './SseActor.js';
 export type {
   SseCommand,

@@ -39,7 +39,7 @@ redis.tell({
 ## Settings
 
 ```ts
-interface RedisStreamsOptionsType extends BrokerCommonOptionsType {
+interface RedisStreamsOptionsType extends BrokerCommonOptionsType, BrokerDeadLetterOptionsType {
   url:           string;                          // 'redis://host:6379'
   streams?:      ReadonlyArray<string>;           // Streams, die konsumiert werden
   consumerGroup?: {
@@ -48,6 +48,15 @@ interface RedisStreamsOptionsType extends BrokerCommonOptionsType {
     createIfMissing?: boolean;                    // Default true
   };
   blockMs?:      number;                          // XREADGROUP-Block; Default 5_000, muss > 0 sein
+  reclaim?: {                                     // XAUTOCLAIM-Durchlauf; fehlt = aus (#462)
+    minIdleTimeMs?: number;                       // Default 60_000
+    intervalMs?:    number;                       // Default 30_000
+    count?:         number;                       // Default 100
+  };
+  deadLetter?: {                                  // Poison-Message-Limit; braucht reclaim (#991)
+    maxAttempts?: number;                         // Default 5
+    action?:      'dead-letter' | 'drop';         // Default 'dead-letter'
+  };
   target?:       ActorRef<RedisStreamEntry>;      // Consumer-Actor für eingehende Einträge
   tls?:          TlsTransportOptionsType;         // Cert-Material; aktiviert TLS; nur im Code
 }
@@ -67,11 +76,20 @@ actor-ts.io.broker.redis-streams {
     consumer          = "worker-1"
     create-if-missing = true        # the default
   }
+  reclaim {                         # off unless the block is there (#462)
+    min-idle-time = 60s             # the default
+    interval      = 30s             # the default
+    count         = 100             # the default
+  }
+  dead-letter {                     # needs reclaim (#991)
+    max-attempts = 5                # the default
+    action       = "dead-letter"    # the default; or "drop"
+  }
 }
 ```
 
-`block` ist eine Dauer, nimmt `5s` also genauso wie eine bloße
-Millisekundenzahl.  `target` benennt einen Actor und `tls` ist
+`block`, `reclaim.min-idle-time` und `reclaim.interval` sind Dauern, nehmen
+`5s` also genauso wie eine bloße Millisekundenzahl.  `target` benennt einen Actor und `tls` ist
 Zertifikatsmaterial, keines von beiden hat also ein Blatt.  Die Reconnect-,
 Circuit-Breaker- und Outbound-Buffer-Blätter, die sich alle Broker teilen,
 gehören unter denselben Root — siehe
@@ -129,6 +147,7 @@ type RedisStreamEntry = {
   stream:  string;
   id:      string;                          // z. B. "1684923847-0"
   fields:  Record<string, string>;          // dein XADD-Payload
+  deliveryAttempt?: number;                 // nur bei eingeschaltetem reclaim — siehe unten
 };
 ```
 
@@ -137,21 +156,83 @@ Dedup-Key** für idempotente Verarbeitung — selbst wenn Redis
 erneut zustellt, kann dein Handler schon verarbeitete IDs
 überspringen.
 
-## Pending Entries List (PEL)
+## Pending-Einträge und Reclaim
 
-Ungeackte Nachrichten bleiben in der PEL der Consumer Group —
-Redis trackt jeden ausgelieferten-aber-nicht-geackten Eintrag pro
-Consumer.  Nach einem Consumer-Crash können diese Einträge
-**manuell per `XCLAIM`** gegen den Redis-Server re-claimed werden
-(außerhalb des Actor-Surface).  Ein zukünftiges Actor-Command
-würde das einkapseln; aktuell führe `XCLAIM` aus einem separaten
-ioredis-Client oder Sidecar-Prozess aus.
+Ungeackte Nachrichten bleiben in der **Pending Entries List (PEL)** der
+Consumer Group — Redis trackt jeden ausgelieferten, aber nicht geackten
+Eintrag pro Consumer.  Ohne Hilfe bleibt ein Eintrag, den ein Consumer
+gelesen und nie bestätigt hat — weil er abgestürzt ist oder sein Target nie
+geantwortet hat —, für immer dort: `>` liest nur neue Einträge, also stellt
+ihn nichts erneut zu.
 
-Für At-Least-Once-Delivery im Normalfall: `ack` nach der
-Verarbeitung tellen — ein Consumer, der mitten in der
-Verarbeitung crasht, lässt den Eintrag einfach in der PEL stehen.
-Der nächste Consumer, der mit derselben Group startet, kann dort
-weitermachen, wo der vorige aufgehört hat (via XPENDING + XCLAIM).
+Der optionale `reclaim`-Block (#462) ist diese Hilfe.  Alle `intervalMs`
+führt der Actor pro Stream einmal `XAUTOCLAIM` aus, übernimmt die Einträge,
+die seit mindestens `minIdleTimeMs` pending sind — gleich, welcher Consumer
+der Gruppe sie gelesen hat —, und stellt sie `target` genau wie frische zu.
+Das Target bestätigt sie auf demselben Weg, und ein zurückgeholter Eintrag,
+der nicht rechtzeitig bestätigt wird, wird in einem späteren Durchlauf erneut
+zurückgeholt.
+
+```ts
+const redisStreamsOptions = RedisStreamsOptions.create()
+  .withUrl('redis://localhost:6379')
+  .withStreams(['orders'])
+  .withConsumerGroup({ group: 'workers', consumer: 'worker-1' })
+  .withTarget(orderHandler)
+  .withReclaim({ minIdleTimeMs: 60_000, intervalMs: 30_000, count: 100 });
+```
+
+`{}` nimmt alle Defaults: eine Minute Leerlauf, ein Durchlauf alle dreißig
+Sekunden, höchstens 100 Pending-Einträge pro Stream und Durchlauf.
+
+- **`minIdleTimeMs` ist eine Frist.**  Ein Eintrag, an dem noch gearbeitet
+  wird, wenn sie abläuft, wird ein zweites Mal zugestellt, womöglich an einen
+  anderen Worker.  Setze sie über den langsamsten Handler und halte Handler
+  idempotent — die `id` des Eintrags ist der Dedup-Key.
+- **Eine lange Pending-Liste wird abgelaufen, nicht verschluckt.**  `count`
+  begrenzt ein `XAUTOCLAIM`; der Actor merkt sich den Cursor, den Redis
+  zurückgibt, setzt im nächsten Durchlauf dort fort und beginnt von vorn,
+  sobald er das Ende erreicht hat.
+- **Aus dem Stream gelöschte Einträge werden gesettled.**  Ein Eintrag, der
+  während er pending war getrimmt oder per `XDEL` entfernt wurde, lässt sich
+  nicht zustellen; der Actor bestätigt ihn, damit er die Liste verlässt.
+  Redis 7 meldet solche Einträge gesondert, Redis 6.2 claimt sie ohne Felder
+  — beide Formen werden behandelt.
+- **Jeder Eintrag trägt seine Zählung.**  Bei eingeschaltetem Reclaim ist
+  `deliveryAttempt` die eigene Zustellzählung von Redis: `1` für einen
+  frischen Eintrag, von jedem Reclaim erhöht.
+- **Die Durchläufe laufen über die Producer-Verbindung**, weil die
+  Consumer-Verbindung in einem blockierenden `XREADGROUP` steckt, hinter dem
+  ein Claim warten müsste.
+
+Reclaim braucht **Redis 6.2 oder neuer**.  Ohne den Block ändert sich nichts:
+Der Actor claimt nie, und die Pending-Liste verwaltest du selbst.
+
+## Poison-Messages
+
+Ein Eintrag, dessen Handler jedes Mal scheitert, würde für immer
+zurückgeholt.  Der `deadLetter`-Block (#991) begrenzt das wie bei den
+anderen Brokern — siehe
+[Poison-Messages](/de/io/broker-actor-base/#poison-messages):
+
+```ts
+const redisStreamsOptions = RedisStreamsOptions.create()
+  .withUrl('redis://localhost:6379')
+  .withStreams(['orders'])
+  .withConsumerGroup({ group: 'workers', consumer: 'worker-1' })
+  .withTarget(orderHandler)
+  .withReclaim({})
+  .withDeadLetter({ maxAttempts: 5 });
+```
+
+Die Zählung ist die von Redis, nicht die des Actors: Nachdem `XAUTOCLAIM`
+die Neuzustellung gezählt hat, liest der Actor die Zustellzählung jedes
+Eintrags per `XPENDING`.  Einen Eintrag, den Redis schon `maxAttempts`-mal
+zugestellt hat, bestätigt der Actor per `XACK` — endgültig aus der
+Pending-Liste — und veröffentlicht ihn an `system.deadLetters`
+(`action: 'dead-letter'`, der Default) oder loggt ihn nur (`'drop'`), statt
+ihn erneut zuzustellen.  Da auf Redis nur der Reclaim-Durchlauf neu zustellt,
+wird `deadLetter` ohne `reclaim` beim Start des Actors abgelehnt.
 
 ## Verbindungsverlust und Reconnect
 
@@ -206,8 +287,8 @@ aufgibt.
 Was es **nicht** bringt, ist Redelivery: Einträge, die beim
 Verbindungsabriss schon an `target` übergeben, aber noch nicht geackt
 waren, bleiben in der PEL, und der Reconnect spielt sie nicht erneut
-ein.  Die Wiederherstellung läuft über `XPENDING` + `XCLAIM`, genau wie
-bei einem Consumer-Crash.
+ein.  Ein [`reclaim`](#pending-einträge-und-reclaim)-Durchlauf holt sie
+zurück, sobald sie lange genug liegen, genau wie bei einem Consumer-Crash.
 
 ## TLS
 

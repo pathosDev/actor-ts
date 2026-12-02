@@ -605,6 +605,19 @@ export const ConfigKeys = {
           consumer: 'actor-ts.io.broker.redis-streams.consumer-group.consumer',
           createIfMissing: 'actor-ts.io.broker.redis-streams.consumer-group.create-if-missing',
         },
+        /** The opt-in `XAUTOCLAIM` pass over the group's pending entries (#462). */
+        reclaim: {
+          root: 'actor-ts.io.broker.redis-streams.reclaim',
+          minIdleTime: 'actor-ts.io.broker.redis-streams.reclaim.min-idle-time',
+          interval: 'actor-ts.io.broker.redis-streams.reclaim.interval',
+          count: 'actor-ts.io.broker.redis-streams.reclaim.count',
+        },
+        /** The opt-in poison-message policy (#991) — needs `reclaim`, which is what redelivers. */
+        deadLetter: {
+          root: 'actor-ts.io.broker.redis-streams.dead-letter',
+          maxAttempts: 'actor-ts.io.broker.redis-streams.dead-letter.max-attempts',
+          action: 'actor-ts.io.broker.redis-streams.dead-letter.action',
+        },
       },
       /** `SseActor`.  `headers` is a block of header names, read whole. */
       sse: {

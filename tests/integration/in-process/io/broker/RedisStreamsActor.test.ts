@@ -38,6 +38,8 @@ import {
 } from '../../../../../src/io/broker/RedisStreamsActor.js';
 import { RedisStreamsOptions } from '../../../../../src/io/broker/RedisStreamsOptions.js';
 import { REDIS_STREAMS_COMMAND_RETRY_DELAY_MS } from '../../../../../src/io/Constants.js';
+import { DeadLetter } from '../../../../../src/SystemMessages.js';
+import { ManualScheduler } from '../../../../../src/testkit/ManualScheduler.js';
 import { awaitCondition, sleep } from '../../../../util/AwaitCondition.js';
 
 /**
@@ -55,6 +57,102 @@ const SETTLE_MS = 40;
 /** One `XREADGROUP` reply row, in the shape the actor decodes. */
 type FakeReadReply = Array<[string, Array<[string, string[]]>]>;
 
+/** One entry of the fake group's pending-entries list. */
+type FakePendingEntry = {
+  readonly stream: string;
+  readonly id: string;
+  /** `null` once the entry has been deleted from the stream (`XDEL`). */
+  fields: Record<string, string> | null;
+  consumer: string;
+  lastDeliveredAtMs: number;
+  deliveries: number;
+};
+
+/** Order two stream ids (`ms-seq`) the way Redis does. */
+function compareStreamIds(a: string, b: string): number {
+  const [aMs, aSeq] = a.split('-').map(Number) as [number, number];
+  const [bMs, bSeq] = b.split('-').map(Number) as [number, number];
+  return aMs !== bMs ? aMs - bMs : aSeq - bSeq;
+}
+
+/**
+ * The consumer group's pending-entries list (PEL), shared by every client of
+ * one actor — the producer client runs the reclaim passes while the consumer
+ * client reads and acknowledges, and in Redis both see the same list.
+ *
+ * Models what the reclaim pass depends on: an `XREADGROUP` entry is pending
+ * for its reader with a delivery count of one, `XACK` removes it,
+ * `XAUTOCLAIM` takes over entries idle for long enough (raising their count,
+ * honouring `COUNT` and walking a cursor), and the extended `XPENDING` form
+ * reports the counts.  Idle time is read off {@link clock}, which a test
+ * binds to its `ManualScheduler`.
+ */
+class FakePendingEntries {
+  readonly entries: FakePendingEntry[] = [];
+  /** Every `XACK`, as `stream id`. */
+  readonly acknowledged: string[] = [];
+  clock: () => number = () => 0;
+  /** `true`: answer `XAUTOCLAIM` in Redis 7's three-element shape; `false`: Redis 6.2's two. */
+  redisSevenReplies = true;
+
+  add(entry: Omit<FakePendingEntry, 'lastDeliveredAtMs'> & { lastDeliveredAtMs?: number }): void {
+    this.entries.push({ lastDeliveredAtMs: this.clock(), ...entry });
+    this.entries.sort((a, b) => compareStreamIds(a.id, b.id));
+  }
+
+  find(stream: string, id: string): FakePendingEntry | undefined {
+    return this.entries.find((entry) => entry.stream === stream && entry.id === id);
+  }
+
+  acknowledge(stream: string, ids: readonly string[]): number {
+    let removed = 0;
+    for (const id of ids) {
+      this.acknowledged.push(`${stream} ${id}`);
+      const index = this.entries.findIndex((entry) => entry.stream === stream && entry.id === id);
+      if (index >= 0) { this.entries.splice(index, 1); removed++; }
+    }
+    return removed;
+  }
+
+  autoClaim(stream: string, consumer: string, minIdleMs: number, start: string, count: number): unknown {
+    const candidates = this.entries.filter((entry) => entry.stream === stream && compareStreamIds(entry.id, start) >= 0);
+    const scanned = candidates.slice(0, count);
+    const next = candidates[count];
+    const claimed: Array<[string, string[] | null]> = [];
+    const deleted: string[] = [];
+    for (const entry of scanned) {
+      if (this.clock() - entry.lastDeliveredAtMs < minIdleMs) continue;
+      if (entry.fields === null && this.redisSevenReplies) {
+        // Redis 7 drops a deleted entry from the PEL itself and only reports it.
+        this.entries.splice(this.entries.indexOf(entry), 1);
+        deleted.push(entry.id);
+        continue;
+      }
+      entry.consumer = consumer;
+      entry.lastDeliveredAtMs = this.clock();
+      entry.deliveries++;
+      const flat: string[] = [];
+      for (const [name, value] of Object.entries(entry.fields ?? {})) { flat.push(name, value); }
+      claimed.push([entry.id, entry.fields === null ? null : flat]);
+    }
+    const cursor = next?.id ?? '0-0';
+    return this.redisSevenReplies ? [cursor, claimed, deleted] : [cursor, claimed];
+  }
+
+  pending(stream: string, start: string, end: string, count: number, consumer: string): unknown {
+    const exclusive = start.startsWith('(');
+    const from = exclusive ? start.slice(1) : start;
+    return this.entries
+      .filter((entry) => entry.stream === stream && entry.consumer === consumer)
+      .filter((entry) => {
+        const lower = compareStreamIds(entry.id, from);
+        return (exclusive ? lower > 0 : lower >= 0) && compareStreamIds(entry.id, end) <= 0;
+      })
+      .slice(0, count)
+      .map((entry) => [entry.id, entry.consumer, this.clock() - entry.lastDeliveredAtMs, entry.deliveries]);
+  }
+}
+
 class FakeRedisClient implements IoredisClientLike {
   /** Every `xgroup` invocation, argument list included. */
   readonly xgroupCalls: string[][] = [];
@@ -69,8 +167,16 @@ class FakeRedisClient implements IoredisClientLike {
   readFailure: Error | null = null;
   /** How long an empty `XREADGROUP` pretends to BLOCK before returning null. */
   idleDelayMs = 5;
+  /** Every `xautoclaim` invocation. */
+  readonly autoClaimCalls: string[][] = [];
+  /** Every `xpending` invocation. */
+  readonly pendingCalls: string[][] = [];
   private readonly listeners = new Map<IoredisClientEvent, Array<(error?: Error) => void>>();
   private pendingReply: FakeReadReply = [];
+  /** The consumer name of the last `XREADGROUP`, so a delivered entry is pending for it. */
+  private readerName = '';
+
+  constructor(readonly pel: FakePendingEntries = new FakePendingEntries()) {}
 
   connect(): Promise<void> {
     this.connectCalls++;
@@ -98,19 +204,42 @@ class FakeRedisClient implements IoredisClientLike {
     return '1-0';
   }
 
-  async xack(): Promise<number> { return 1; }
+  async xack(stream: string, _group: string, ...ids: string[]): Promise<number> {
+    return this.pel.acknowledge(stream, ids);
+  }
 
   async xgroup(...args: string[]): Promise<unknown> {
     this.xgroupCalls.push(args);
     return 'OK';
   }
 
-  async xreadgroup(..._args: string[]): Promise<unknown> {
+  async xautoclaim(...args: string[]): Promise<unknown> {
+    this.autoClaimCalls.push(args);
+    const [stream, , consumer, minIdle, start, , count] = args as [string, string, string, string, string, string, string];
+    return this.pel.autoClaim(stream, consumer, Number(minIdle), start, Number(count));
+  }
+
+  async xpending(...args: string[]): Promise<unknown> {
+    this.pendingCalls.push(args);
+    const [stream, , start, end, count, consumer] = args as [string, string, string, string, string, string];
+    return this.pel.pending(stream, start, end, Number(count), consumer);
+  }
+
+  async xreadgroup(...args: string[]): Promise<unknown> {
     this.readCalls++;
+    this.readerName = args[2] ?? '';
     if (this.readFailure) throw this.readFailure;
     if (this.pendingReply.length > 0) {
       const reply = this.pendingReply;
       this.pendingReply = [];
+      // A `>` read makes every delivered entry pending for its reader.
+      for (const [stream, rows] of reply) {
+        for (const [id, flat] of rows) {
+          const fields: Record<string, string> = {};
+          for (let i = 0; i + 1 < flat.length; i += 2) fields[flat[i]!] = flat[i + 1]!;
+          this.pel.add({ stream, id, fields, consumer: this.readerName, deliveries: 1 });
+        }
+      }
       return reply;
     }
     // Not a test wait: this is the fake standing in for `BLOCK`, and without
@@ -150,6 +279,8 @@ class FakeRedisClient implements IoredisClientLike {
 /** RedisStreamsActor variant that hands out fakes and counts them. */
 class FakeRedisStreamsActor extends RedisStreamsActor {
   readonly clients: FakeRedisClient[] = [];
+  /** The pending-entries list every client of this actor shares, as Redis's do. */
+  readonly pel = new FakePendingEntries();
   /** Applied to every client this actor is about to open. */
   prepareClient: (client: FakeRedisClient) => void = () => {};
   /** True once `preStart` returned — the first connect attempt settled. */
@@ -161,7 +292,7 @@ class FakeRedisStreamsActor extends RedisStreamsActor {
   }
 
   protected override async createClient(_url: string): Promise<IoredisClientLike> {
-    const client = new FakeRedisClient();
+    const client = new FakeRedisClient(this.pel);
     this.prepareClient(client);
     this.clients.push(client);
     return client;
@@ -515,6 +646,262 @@ describe('RedisStreamsActor — connect can fail (#742)', () => {
       expect(connected()).toBe(1);
     } finally {
       await system.terminate();
+    }
+  });
+});
+
+/* ====================================================================== */
+/* Reclaim (#462) and the poison-message policy (#991)                    */
+/* ====================================================================== */
+
+const RECLAIM_MIN_IDLE_MS = 1_000;
+const RECLAIM_INTERVAL_MS = 500;
+/** Consumer name of a group member that died holding entries. */
+const DEAD_CONSUMER = 'worker-dead';
+
+function reclaimOptions(count = 100): ReturnType<typeof RedisStreamsOptions.create> {
+  return consumerOptions().withReclaim({
+    minIdleTimeMs: RECLAIM_MIN_IDLE_MS,
+    intervalMs: RECLAIM_INTERVAL_MS,
+    count,
+  });
+}
+
+type VirtualBooted = Booted & { readonly system: ActorSystem; readonly scheduler: ManualScheduler };
+
+/**
+ * Boot on virtual time: the reclaim passes run on the system scheduler, so a
+ * `ManualScheduler` decides exactly when each one fires, and the fake PEL
+ * reads its idle times off the same clock.
+ */
+async function bootVirtual(
+  name: string,
+  options: ReturnType<typeof RedisStreamsOptions.create>,
+): Promise<VirtualBooted> {
+  const scheduler = new ManualScheduler();
+  const system = createTestActorSystem({ name, scheduler });
+  const booted = await bootActor(system, options, (actor) => { actor.pel.clock = () => scheduler.now(); });
+  return { ...booted, system, scheduler };
+}
+
+/** The client the reclaim passes run on — generation 0's producer. */
+const reclaimClient = (actor: FakeRedisStreamsActor): FakeRedisClient => actor.clients[0]!;
+
+/**
+ * Advance one interval and wait for the pass it fires to finish.  Finished
+ * means re-armed: a pass arms the next one only once every stream is done, so
+ * the scheduler's pending count returns to what it was before the advance.
+ */
+async function runReclaimPass(booted: VirtualBooted): Promise<void> {
+  const client = reclaimClient(booted.actor);
+  const callsBefore = client.autoClaimCalls.length;
+  const pendingBefore = booted.scheduler.pendingCount;
+  booted.scheduler.advance(RECLAIM_INTERVAL_MS);
+  await awaitCondition(
+    () => client.autoClaimCalls.length > callsBefore && booted.scheduler.pendingCount === pendingBefore,
+    { timeoutMs: 4_000, label: 'a reclaim pass ran and armed the next one' },
+  );
+}
+
+/** Every `DeadLetter` whose message is a Redis stream entry. */
+function collectDeadLetteredEntries(system: ActorSystem): RedisStreamEntry[] {
+  const seen: RedisStreamEntry[] = [];
+  system.eventStream.subscribe(
+    system.spawnAnonymous(() => new (class extends Actor<DeadLetter> {
+      override onReceive(letter: DeadLetter): void {
+        const message = letter.message as Partial<RedisStreamEntry> | null;
+        if (typeof message === 'object' && message !== null && typeof message.stream === 'string') {
+          seen.push(message as RedisStreamEntry);
+        }
+      }
+    })()),
+    DeadLetter,
+  );
+  return seen;
+}
+
+describe('RedisStreamsActor — reclaim of pending entries (#462)', () => {
+  test('without a reclaim block nothing runs XAUTOCLAIM and entries carry no delivery count', async () => {
+    const booted = await bootVirtual('redis-reclaim-off', consumerOptions());
+    try {
+      const { actor, target, scheduler } = booted;
+      actor.consumerClient(0).queueEntry(CONSUMED_STREAM, '1-0', { sku: 'a' });
+      await awaitCondition(() => target.received.length >= 1, {
+        timeoutMs: 4_000, label: 'the fresh entry was delivered',
+      });
+      expect('deliveryAttempt' in target.received[0]!).toBe(false);
+
+      scheduler.advance(10 * 60_000);
+      // The claim is an absence, so there is nothing to poll for; see SETTLE_MS.
+      await sleep(SETTLE_MS);
+      for (const client of actor.clients) expect(client.autoClaimCalls).toEqual([]);
+      expect(target.received).toHaveLength(1);
+      expect(actor.pel.entries).toHaveLength(1);
+    } finally {
+      await booted.system.terminate();
+    }
+  });
+
+  test('an entry left pending past the idle time is delivered again, and acknowledged when the target acks', async () => {
+    const booted = await bootVirtual('redis-reclaim-redeliver', reclaimOptions());
+    try {
+      const { actor, target, ref } = booted;
+      actor.consumerClient(0).queueEntry(CONSUMED_STREAM, '1-0', { sku: 'a' });
+      await awaitCondition(() => target.received.length >= 1, {
+        timeoutMs: 4_000, label: 'the fresh entry was delivered',
+      });
+      expect(target.received[0]).toEqual({ stream: CONSUMED_STREAM, id: '1-0', fields: { sku: 'a' }, deliveryAttempt: 1 });
+
+      // Half the idle time: claimed by nobody.
+      await runReclaimPass(booted);
+      expect(reclaimClient(actor).autoClaimCalls[0]).toEqual(
+        [CONSUMED_STREAM, 'workers', 'worker-1', String(RECLAIM_MIN_IDLE_MS), '0-0', 'COUNT', '100'],
+      );
+      expect(target.received).toHaveLength(1);
+
+      // The full idle time: taken over and delivered again, with Redis's count.
+      await runReclaimPass(booted);
+      await awaitCondition(() => target.received.length >= 2, {
+        timeoutMs: 4_000, label: 'the reclaimed entry was delivered again',
+      });
+      expect(target.received[1]).toEqual({ stream: CONSUMED_STREAM, id: '1-0', fields: { sku: 'a' }, deliveryAttempt: 2 });
+
+      ref.tell({ kind: 'acknowledgment', stream: CONSUMED_STREAM, id: '1-0' });
+      await awaitCondition(() => actor.pel.entries.length === 0, {
+        timeoutMs: 4_000, label: 'the acknowledgment took the entry out of the pending list',
+      });
+      await runReclaimPass(booted);
+      await runReclaimPass(booted);
+      expect(target.received).toHaveLength(2);
+    } finally {
+      await booted.system.terminate();
+    }
+  });
+
+  test("a dead consumer's entries are taken over, the cursor walking across passes", async () => {
+    const booted = await bootVirtual('redis-reclaim-cursor', reclaimOptions(2));
+    try {
+      const { actor, target } = booted;
+      for (const id of ['1-0', '2-0', '3-0']) {
+        actor.pel.add({
+          stream: CONSUMED_STREAM, id, fields: { id }, consumer: DEAD_CONSUMER, deliveries: 1, lastDeliveredAtMs: -60_000,
+        });
+      }
+
+      await runReclaimPass(booted);
+      await awaitCondition(() => target.received.length >= 2, {
+        timeoutMs: 4_000, label: 'the first page was delivered',
+      });
+      await runReclaimPass(booted);
+      await awaitCondition(() => target.received.length >= 3, {
+        timeoutMs: 4_000, label: 'the second page was delivered',
+      });
+      await runReclaimPass(booted);
+
+      const starts = reclaimClient(actor).autoClaimCalls.map((args) => args[4]);
+      // COUNT 2 over three entries: the first step returns cursor 3-0, the
+      // second reaches the end (0-0), and the walk starts over.
+      expect(starts.slice(0, 3)).toEqual(['0-0', '3-0', '0-0']);
+      expect(target.received.slice(0, 3).map((entry) => [entry.id, entry.deliveryAttempt])).toEqual([
+        ['1-0', 2], ['2-0', 2], ['3-0', 2],
+      ]);
+      expect(actor.pel.entries.every((entry) => entry.consumer === 'worker-1')).toBe(true);
+    } finally {
+      await booted.system.terminate();
+    }
+  });
+
+  for (const redisSeven of [true, false]) {
+    test(`an entry deleted from the stream is acknowledged, not delivered (Redis ${redisSeven ? '7' : '6.2'} reply)`, async () => {
+      const booted = await bootVirtual(`redis-reclaim-deleted-${redisSeven ? 7 : 6}`, reclaimOptions());
+      try {
+        const { actor, target } = booted;
+        actor.pel.redisSevenReplies = redisSeven;
+        actor.pel.add({
+          stream: CONSUMED_STREAM, id: '4-0', fields: null, consumer: DEAD_CONSUMER, deliveries: 1, lastDeliveredAtMs: -60_000,
+        });
+
+        await runReclaimPass(booted);
+        await awaitCondition(() => actor.pel.acknowledged.includes(`${CONSUMED_STREAM} 4-0`), {
+          timeoutMs: 4_000, label: 'the deleted entry was acknowledged',
+        });
+        expect(actor.pel.entries).toHaveLength(0);
+        expect(target.received).toHaveLength(0);
+      } finally {
+        await booted.system.terminate();
+      }
+    });
+  }
+
+  test('a stopped actor runs no further reclaim pass', async () => {
+    const booted = await bootVirtual('redis-reclaim-stop', reclaimOptions());
+    try {
+      const { actor, ref, scheduler } = booted;
+      ref.stop();
+      await awaitCondition(() => actor.clients[0]!.quitCalls === 1, {
+        timeoutMs: 4_000, label: 'the producer client was quit on stop',
+      });
+      scheduler.advance(RECLAIM_INTERVAL_MS * 4);
+      // The claim is an absence — no pass after the stop — so there is no
+      // state to poll; see SETTLE_MS.
+      await sleep(SETTLE_MS);
+      expect(reclaimClient(actor).autoClaimCalls).toEqual([]);
+    } finally {
+      await booted.system.terminate();
+    }
+  });
+});
+
+describe('RedisStreamsActor — poison-message policy on reclaimed entries (#991)', () => {
+  test('an entry Redis already delivered maxAttempts times is acknowledged and dead-lettered', async () => {
+    const options = reclaimOptions().withDeadLetter({ maxAttempts: 2 });
+    const booted = await bootVirtual('redis-poison-dead-letter', options);
+    try {
+      const { actor, target, system } = booted;
+      const deadLettered = collectDeadLetteredEntries(system);
+      // `1-0` failed both its deliveries; `2-0` only one, so it gets its second.
+      actor.pel.add({
+        stream: CONSUMED_STREAM, id: '1-0', fields: { n: '1' }, consumer: DEAD_CONSUMER, deliveries: 2, lastDeliveredAtMs: -60_000,
+      });
+      actor.pel.add({
+        stream: CONSUMED_STREAM, id: '2-0', fields: { n: '2' }, consumer: DEAD_CONSUMER, deliveries: 1, lastDeliveredAtMs: -60_000,
+      });
+
+      await runReclaimPass(booted);
+      await awaitCondition(() => deadLettered.length >= 1 && target.received.length >= 1, {
+        timeoutMs: 4_000, label: 'one entry dead-lettered, the other delivered',
+      });
+      expect(deadLettered).toEqual([{ stream: CONSUMED_STREAM, id: '1-0', fields: { n: '1' }, deliveryAttempt: 3 }]);
+      expect(target.received).toEqual([{ stream: CONSUMED_STREAM, id: '2-0', fields: { n: '2' }, deliveryAttempt: 2 }]);
+      expect(actor.pel.acknowledged).toEqual([`${CONSUMED_STREAM} 1-0`]);
+      expect(actor.pel.find(CONSUMED_STREAM, '1-0')).toBeUndefined();
+      // The count came from Redis: the pass asked XPENDING for it.
+      expect(reclaimClient(actor).pendingCalls).toHaveLength(1);
+    } finally {
+      await booted.system.terminate();
+    }
+  });
+
+  test("'drop' acknowledges the entry and publishes no DeadLetter", async () => {
+    const options = reclaimOptions().withDeadLetter({ maxAttempts: 1, action: 'drop' });
+    const booted = await bootVirtual('redis-poison-drop', options);
+    try {
+      const { actor, target, system } = booted;
+      const deadLettered = collectDeadLetteredEntries(system);
+      actor.pel.add({
+        stream: CONSUMED_STREAM, id: '1-0', fields: { n: '1' }, consumer: DEAD_CONSUMER, deliveries: 1, lastDeliveredAtMs: -60_000,
+      });
+
+      await runReclaimPass(booted);
+      await awaitCondition(() => actor.pel.acknowledged.includes(`${CONSUMED_STREAM} 1-0`), {
+        timeoutMs: 4_000, label: 'the poison entry was acknowledged',
+      });
+      // The claim is an absence; see SETTLE_MS.
+      await sleep(SETTLE_MS);
+      expect(deadLettered).toEqual([]);
+      expect(target.received).toEqual([]);
+    } finally {
+      await booted.system.terminate();
     }
   });
 });
