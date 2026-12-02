@@ -14,7 +14,7 @@
  * dispatch, listener fan-out — not the CRDT laws themselves
  * (those are covered exhaustively in `CrdtProperties.test.ts`).
  */
-import { describe, expect, test } from 'bun:test';
+import { describe, test } from 'bun:test';
 import { DistributedDataId, DistributedDataOptions, GCounter, LWWMap, ORMap, ORSet, PNCounter } from '../../src/crdt/index.js';
 import { MultiNodeSpec } from '../../src/testkit/MultiNodeSpec.js';
 import { MultiNodeTransport } from '../../src/testkit/internal/MultiNodeTransport.js';

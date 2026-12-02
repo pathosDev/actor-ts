@@ -2,7 +2,6 @@ import { match } from 'ts-pattern';
 import { DEFAULT_CONTROL_RPC_TIMEOUT_MS, ParallelMultiNodeSpecOptionsValidator } from './ParallelMultiNodeSpecOptions.js';
 import type { ParallelMultiNodeSpecOptions, ParallelMultiNodeSpecOptionsType } from './ParallelMultiNodeSpecOptions.js';
 import type { BrokeredMessage, PortLike } from '../cluster/transports/MessageChannelTransport.js';
-import type { FailureDetectorOptionsType } from '../cluster/FailureDetectorOptions.js';
 import type { Member } from '../cluster/Member.js';
 import { NodeAddress } from '../cluster/NodeAddress.js';
 import { LogLevel } from '../Logger.js';

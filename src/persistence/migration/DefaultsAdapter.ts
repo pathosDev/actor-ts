@@ -148,7 +148,7 @@ function upcastByDefaults<E>(stored: StoredFrame, spec: DefaultsAdapterSpec<E>):
  * payload has exactly the shape an older reader expects.
  */
 function downcastByDefaults<E>(current: E, spec: DefaultsAdapterSpec<E>, targetVersion: number): unknown {
-  let payload = { ...(current as Record<string, unknown>) };
+  const payload = { ...(current as Record<string, unknown>) };
   for (let version = spec.currentVersion - 1; version >= targetVersion; version--) {
     const fields = spec.defaults[version] as Record<string, unknown> | undefined;
     if (!fields) continue;

@@ -1,5 +1,5 @@
 import type { ActorClassOrFactory } from '../../Actor.js';
-import type { ActorOptions, ActorOptionsType } from '../../ActorOptions.js';
+import type { ActorOptions } from '../../ActorOptions.js';
 import { match, P } from 'ts-pattern';
 import { Actor } from '../../Actor.js';
 import { ActorRef, AskResponseRef } from '../../ActorRef.js';
@@ -69,7 +69,6 @@ import {
   type ShardMessage,
 } from './Shard.js';
 import type { ShardInfo } from './ShardInfo.js';
-import { ShardCoordinator } from './ShardCoordinator.js';
 import {
   AuthenticatedShardingMessage,
   isShardingMessage,

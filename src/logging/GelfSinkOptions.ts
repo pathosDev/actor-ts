@@ -5,7 +5,6 @@ import type { TlsTransportOptionsType } from '../runtime/tcp/TcpBackend.js';
 import { OptionsBuilder } from '../util/OptionsBuilder.js';
 import { OptionsValidator } from '../util/OptionsValidator.js';
 import { readDeliveryOptionsFromConfig, validateDeliveryOptions, type DeliveryOptionsType } from './DeliveryOptions.js';
-import { DEFAULT_GELF_MAX_CHUNK_BYTES } from './GelfChunking.js';
 import type { FetchLike } from './HttpDelivery.js';
 import { isLogLevel, LOG_LEVEL_REASON } from './LogLevelName.js';
 import { isSinkEnabled, readSinkMinLevel, sinkLeaf } from './SinkConfig.js';

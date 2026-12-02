@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { match, P } from 'ts-pattern';
+import { match } from 'ts-pattern';
 import { ActorSystem } from '../../../../../src/ActorSystem.js';
 import { createTestActorSystem } from '../../../../util/TestActorSystem.js';
 import type { ConfigObject } from '../../../../../src/config/HoconParser.js';

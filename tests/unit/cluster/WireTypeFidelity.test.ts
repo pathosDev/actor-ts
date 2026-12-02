@@ -29,8 +29,6 @@ import { TcpTransport } from '../../../src/cluster/Transport.js';
 import { TcpTransportOptions } from '../../../src/cluster/TcpTransportOptions.js';
 import { JSON_TREE_TAG_NAMES } from '../../../src/serialization/Constants.js';
 import { WireDecodeOptions } from '../../../src/serialization/WireDecodeOptions.js';
-import { CborSerializer } from '../../../src/serialization/CborSerializer.js';
-import { SerializationExtension } from '../../../src/serialization/SerializationExtension.js';
 import { BidirectionalMap } from '../../../src/util/BidirectionalMap.js';
 import { BidirectionalMultiMap } from '../../../src/util/BidirectionalMultiMap.js';
 import { CLUSTER_WIRE_VERSION, MIN_CLUSTER_WIRE_VERSION } from '../../../src/cluster/WireVersion.js';

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../../src/Actor.js';
-import { ActorSystem } from '../../../src/ActorSystem.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { after, pipeTo, retry, Success, Failure } from '../../../src/pattern/index.js';
 import type { RetryOptions } from '../../../src/pattern/index.js';

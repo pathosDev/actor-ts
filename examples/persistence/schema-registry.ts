@@ -19,7 +19,7 @@
  * e.g. you already use `defaultsAdapter` and just want shape
  * checks layered on top.
  */
-import { Actor, ActorSystem, ActorSystemOptions } from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import {
   PersistentActor,
   InMemorySchemaRegistry,

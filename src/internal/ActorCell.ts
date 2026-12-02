@@ -80,7 +80,6 @@ import type {
   WatchNotifyCommand,
 } from './SystemCommand.js';
 import type { Cancellable } from '../Scheduler.js';
-import { match } from 'ts-pattern';
 import { fromNullable, type Option } from '../util/Option.js';
 import { randomId } from '../util/RandomString.js';
 import { TokenBucket } from '../util/TokenBucket.js';

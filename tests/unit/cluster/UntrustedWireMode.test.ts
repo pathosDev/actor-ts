@@ -26,7 +26,7 @@ import { Actor } from '../../../src/Actor.js';
 import { ActorSystem } from '../../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../../src/ActorSystemOptions.js';
 import { Cluster } from '../../../src/cluster/Cluster.js';
-import { ClusterOptions, ClusterOptionsValidator } from '../../../src/cluster/ClusterOptions.js';
+import { ClusterOptionsValidator } from '../../../src/cluster/ClusterOptions.js';
 import type { ClusterOptionsType } from '../../../src/cluster/ClusterOptions.js';
 import { EnvelopeTrust } from '../../../src/cluster/EnvelopeTrust.js';
 import { NodeAddress } from '../../../src/cluster/NodeAddress.js';

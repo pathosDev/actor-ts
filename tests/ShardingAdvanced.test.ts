@@ -11,7 +11,6 @@ import {
   NodeAddress,
   Passivate,
   SelfUp,
-  SelfRemoved,
   StartShardingOptions,
   LeaderChanged,
 } from '../src/cluster/index.js';

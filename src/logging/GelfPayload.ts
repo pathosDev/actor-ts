@@ -28,7 +28,7 @@ const SYSLOG_LEVEL: Record<LogLevel, number> = {
  * replaced rather than rejected: a record must not be lost because a
  * field name has a space in it.
  */
-const ILLEGAL_FIELD_CHARACTERS = /[^\w.\-]/g;
+const ILLEGAL_FIELD_CHARACTERS = /[^\w.-]/g;
 
 /**
  * Field names GELF reserves or forbids.

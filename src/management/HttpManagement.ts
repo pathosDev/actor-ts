@@ -8,18 +8,7 @@ import {
 import { mergeOptions } from '../util/OptionsMerge.js';
 import type { ActorSystem } from '../ActorSystem.js';
 import type { Cluster } from '../cluster/Cluster.js';
-import {
-  complete,
-  completeJson,
-  concat,
-  get,
-  path,
-  post,
-  Status,
-  withMiddleware,
-  type Middleware,
-  type Route,
-} from '../http/index.js';
+import { complete, completeJson, concat, get, path, post, Status, withMiddleware, type Route } from '../http/index.js';
 import { renderPrometheusSamples } from '../metrics/PrometheusExporter.js';
 import { MetricsExtensionId } from '../metrics/MetricsExtension.js';
 import { isCollectable } from '../metrics/Metrics.js';

@@ -99,7 +99,7 @@ describe('supply-chain documentation', () => {
       expect(
         commands.length,
         `The ${language} supply-chain page no longer shows a \`gh release `
-          + 'download\` command, so this test would pass without asserting '
+          + 'download` command, so this test would pass without asserting '
           + 'anything. Restore the example or delete this assertion deliberately.',
       ).toBeGreaterThan(0);
 

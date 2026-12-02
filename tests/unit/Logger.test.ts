@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { ConsoleLogger, DISPLAY_NAME_FIELD, JsonLogger, LogLevel, NoopLogger, type JsonLogSink } from '../../src/Logger.js';
 import { LogContext } from '../../src/LogContext.js';
 import { inspect } from 'node:util';

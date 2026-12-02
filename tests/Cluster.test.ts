@@ -1,10 +1,8 @@
-import { match } from 'ts-pattern';
 import { describe, expect, test } from 'bun:test';
 import { Actor, ActorSystem, ActorSystemOptions, LogLevel, NoopLogger } from '../src/index.js';
 import {
   Cluster,
   ClusterOptions,
-  ClusterSharding,
   InMemoryTransport,
   Member,
   MemberDown,

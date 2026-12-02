@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../../src/Actor.js';
 import type { ActorRef } from '../../../src/ActorRef.js';
-import { ActorSystem } from '../../../src/ActorSystem.js';
 import { Config } from '../../../src/config/Config.js';
 import type { LogContextData } from '../../../src/LogContext.js';
 import { LogLevel, NoopLogger } from '../../../src/Logger.js';

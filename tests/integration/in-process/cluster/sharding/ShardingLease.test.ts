@@ -12,7 +12,6 @@ import { ActorSystemOptions } from '../../../../../src/ActorSystemOptions.js';
 import { AskTimeoutError } from '../../../../../src/SystemMessages.js';
 import { Cluster } from '../../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../../src/cluster/ClusterOptions.js';
-import { ClusterSharding } from '../../../../../src/cluster/sharding/ClusterSharding.js';
 import { StartShardingOptions } from '../../../../../src/cluster/sharding/StartShardingOptions.js';
 import type { StartShardingOptionsBuilder } from '../../../../../src/cluster/sharding/StartShardingOptions.js';
 import { InMemoryTransport } from '../../../../../src/cluster/Transport.js';

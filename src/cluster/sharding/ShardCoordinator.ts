@@ -36,7 +36,6 @@ import { HashAllocationStrategy } from './AllocationStrategy.js';
 import type { CoordinatorStateData, RegionInfoData } from './CoordinatorState.js';
 import { AuthenticatedShardingMessage, isShardingMessage, isShardToken } from './ShardingProtocol.js';
 import type {
-  BeginHandOffAcknowledgment,
   ClusterShardingStats,
   EntityStarted,
   EntityStopped,

@@ -23,7 +23,7 @@ import {
   PostgresSnapshotStoreOptions,
   registerObjectStoragePlugins,
 } from '../../../../src/persistence/index.js';
-import type { ObjectStorageBackend, ObjectFetched, ObjectInfo, PutOptions } from '../../../../src/persistence/index.js';
+import type { ObjectStorageBackend, ObjectFetched, ObjectInfo } from '../../../../src/persistence/index.js';
 import { none, type Option } from '../../../../src/util/Option.js';
 import { FakePgPool } from './FakePgPool.js';
 import { FakeMariaDbPool } from './FakeMariaDbPool.js';

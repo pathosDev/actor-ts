@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, test } from 'bun:test';
 import { Config } from '../../../src/config/Config.js';
 import { REFERENCE_CONF } from '../../../src/config/Reference.js';
 import { readDistributedPubSubOptionsFromConfig } from '../../../src/cluster/pubsub/DistributedPubSubOptions.js';

@@ -1,6 +1,6 @@
 import type { CassandraJournal } from '../journals/CassandraJournal.js';
 import type { CassandraClientLike } from '../journals/CassandraClient.js';
-import { JournalError, type PersistentEvent } from '../JournalTypes.js';
+import { JournalError } from '../JournalTypes.js';
 import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload } from '../storage/PayloadCodec.js';
 import { InMemoryQuery } from './InMemoryQuery.js';

@@ -21,7 +21,6 @@ import { MAX_GOSSIP_ROUND_PARTS, PUBSUB_EAGER_GOSSIP_COALESCE_MS } from '../Cons
 import { GossipRoundAssembler, gossipWireBytes, splitGossipEntries, WIDEST_GOSSIP_ROUND_FIELDS } from '../GossipRounds.js';
 import { NodeAddress } from '../NodeAddress.js';
 import type { WireMessage } from '../Protocol.js';
-import { RemoteActorRef } from '../RemoteActorRef.js';
 import {
   AuthenticatedPubSubMessage,
   CurrentTopics,

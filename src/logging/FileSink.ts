@@ -1,4 +1,3 @@
-import type { LogLevel } from '../Logger.js';
 import { compressorFor } from '../persistence/object-storage/Compression.js';
 import {
   AppendOnlyFile,

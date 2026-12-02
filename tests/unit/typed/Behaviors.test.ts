@@ -11,7 +11,7 @@ import { TestKit } from '../../../src/testkit/TestKit.js';
 import { TestKitOptions } from '../../../src/testkit/TestKitOptions.js';
 import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
 import { DeathPactError, Directive, OneForOneStrategy } from '../../../src/Supervision.js';
-import { ActorStopped, DeadLetter, Terminated } from '../../../src/SystemMessages.js';
+import { ActorStopped, DeadLetter } from '../../../src/SystemMessages.js';
 import type { ActorRef } from '../../../src/ActorRef.js';
 import { awaitCondition, sleep } from '../../util/AwaitCondition.js';
 

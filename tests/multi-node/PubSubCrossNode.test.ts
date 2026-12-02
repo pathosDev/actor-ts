@@ -11,7 +11,7 @@
  * multi-node-spec spec — and the place where any cluster-wide gossip
  * regression first shows up.
  */
-import { describe, expect, test } from 'bun:test';
+import { describe, test } from 'bun:test';
 import {
   DistributedPubSubId,
   DistributedPubSubOptions,

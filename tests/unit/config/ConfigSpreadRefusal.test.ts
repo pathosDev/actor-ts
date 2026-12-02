@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { Config, ConfigError } from '../../../src/config/Config.js';
+import { Config } from '../../../src/config/Config.js';
 import type { ConfigObject } from '../../../src/config/HoconParser.js';
 
 /**

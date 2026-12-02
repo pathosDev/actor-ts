@@ -562,7 +562,7 @@ function liveStream<T>(pollIntervalMs: number, fetchSince: (lastEmitted: T | nul
     [Symbol.asyncIterator](): AsyncIterator<T> {
       let cancelled = false;
       let pendingTimer: { resolve: () => void; timer: ReturnType<typeof setTimeout> } | null = null;
-      let buffer: T[] = [];
+      const buffer: T[] = [];
       let lastEmitted: T | null = null;
 
       async function pump(): Promise<void> {

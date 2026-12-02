@@ -35,7 +35,6 @@ import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../src/Actor.js';
 import { KeepMajority } from '../../src/cluster/downing/index.js';
 import type { NodeAddress } from '../../src/cluster/NodeAddress.js';
-import { ClusterSharding } from '../../src/cluster/sharding/ClusterSharding.js';
 import { hashShardId } from '../../src/cluster/sharding/ShardAllocator.js';
 import { StartShardingOptions } from '../../src/cluster/sharding/StartShardingOptions.js';
 import { ShardedDaemonProcess } from '../../src/cluster/sharding/ShardedDaemonProcess.js';

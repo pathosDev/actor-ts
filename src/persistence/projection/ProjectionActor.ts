@@ -967,5 +967,5 @@ function validateProjectionOptions<E>(options: ProjectionOptionsType<E>, cursorF
 }
 
 function sanitize(name: string): string {
-  return name.replace(/[^A-Za-z0-9_\-]/g, '_').slice(0, 64);
+  return name.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 64);
 }

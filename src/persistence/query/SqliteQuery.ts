@@ -1,5 +1,4 @@
 import type { SqliteJournal } from '../journals/SqliteJournal.js';
-import type { PersistentEvent } from '../JournalTypes.js';
 import { JournalError } from '../JournalTypes.js';
 import type { SerializerSource } from '../../serialization/Serializer.js';
 import { decodePayload } from '../storage/PayloadCodec.js';

@@ -2,7 +2,6 @@ import type { Scheduler } from '../Scheduler.js';
 import { ActorRef } from '../ActorRef.js';
 import type { ActorPath } from '../ActorPath.js';
 import { LogContext } from '../LogContext.js';
-import { tracerOf } from '../tracing/TracingExtension.js';
 import type { ActorCell } from './ActorCell.js';
 
 /**

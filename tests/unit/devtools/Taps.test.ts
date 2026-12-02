@@ -7,7 +7,6 @@ import { LogLevel, NoopLogger } from '../../../src/Logger.js';
 import { ActorTreeTap } from '../../../src/devtools/taps/ActorTreeTap.js';
 import { MailboxSamplerTap } from '../../../src/devtools/taps/MailboxSamplerTap.js';
 import { StatsTap } from '../../../src/devtools/taps/StatsTap.js';
-import { MetricsExtensionId } from '../../../src/metrics/MetricsExtension.js';
 import { NodeSampler } from '../../../src/devtools/internal/NodeSampler.js';
 import type {
   ActorStartedPayload,

@@ -19,7 +19,7 @@ import {
 } from './Replay.js';
 import { assertValidPersistenceId } from './storage/PersistenceIdValidator.js';
 import type { EventAdapter, SnapshotAdapter } from './migration/Adapter.js';
-import { decodeEvent, decodeState, encodeEvent, encodeState } from './migration/Envelope.js';
+import { encodeEvent, encodeState } from './migration/Envelope.js';
 
 /**
  * How often to take snapshots — called after every event apply.  Returning

@@ -1,4 +1,3 @@
-import type { Cache } from '../../cache/Cache.js';
 import type { HttpRequest, HttpResponse } from '../Types.js';
 import { ResponseCacheOptionsValidator, type ResponseCacheOptions } from './ResponseCacheOptions.js';
 

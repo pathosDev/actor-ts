@@ -15,7 +15,7 @@
  *     "restart" by spawning a fresh actor against the same journal
  *     and confirm the state is recovered.
  */
-import { Actor, ActorSystem, ActorSystemOptions } from '../../src/index.js';
+import { ActorSystem, ActorSystemOptions } from '../../src/index.js';
 import { PersistentFSM, type FsmStateData, type FsmTransitionMap } from '../../src/fsm/index.js';
 import { InMemoryJournal } from '../../src/persistence/index.js';
 import type { ActorRef } from '../../src/index.js';

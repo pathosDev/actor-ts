@@ -499,7 +499,7 @@ class HoconParser {
     const start = this.pos;
     while (!this.isAtEnd()) {
       const ch = this.src[this.pos]!;
-      if (/[A-Za-z0-9_\-]/.test(ch)) {
+      if (/[A-Za-z0-9_-]/.test(ch)) {
         this.pos++;
         continue;
       }
@@ -648,7 +648,7 @@ class HoconParser {
         return true;
       }
       const start = at;
-      while (at < this.src.length && /[A-Za-z0-9_\-]/.test(this.src[at]!)) at++;
+      while (at < this.src.length && /[A-Za-z0-9_-]/.test(this.src[at]!)) at++;
       return at > start;
     };
     const keyStart = at;

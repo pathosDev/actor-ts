@@ -6,7 +6,6 @@ import { Nobody } from '../../../../src/ActorRef.js';
 import type { ActorRef } from '../../../../src/ActorRef.js';
 import { Cluster } from '../../../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../../../src/cluster/ClusterOptions.js';
-import { ClusterSharding } from '../../../../src/cluster/sharding/ClusterSharding.js';
 import { StartShardingOptions } from '../../../../src/cluster/sharding/StartShardingOptions.js';
 import { NodeAddress } from '../../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport } from '../../../../src/cluster/Transport.js';

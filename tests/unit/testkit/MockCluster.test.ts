@@ -12,12 +12,8 @@ import {
   MemberDown,
   MemberJoined,
   MemberLeft,
-  MemberReachable,
   MemberRemoved,
-  MemberUnreachable,
-  MemberUp,
   SelfRemoved,
-  SelfUp,
   type ClusterEvent,
 } from '../../../src/cluster/ClusterEvents.js';
 import { MockCluster } from '../../../src/testkit/MockCluster.js';

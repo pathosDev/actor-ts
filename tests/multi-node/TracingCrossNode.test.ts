@@ -11,7 +11,6 @@ import { describe, expect, test } from 'bun:test';
 import { Actor } from '../../src/Actor.js';
 import { ActorSystem } from '../../src/ActorSystem.js';
 import { ActorSystemOptions } from '../../src/ActorSystemOptions.js';
-import type { ActorRef } from '../../src/ActorRef.js';
 import { Cluster } from '../../src/cluster/Cluster.js';
 import { ClusterOptions } from '../../src/cluster/ClusterOptions.js';
 import { NodeAddress } from '../../src/cluster/NodeAddress.js';

@@ -3,9 +3,8 @@ import type { MultiNodeSpecOptions, MultiNodeSpecOptionsType } from './MultiNode
 import { ActorSystem } from '../ActorSystem.js';
 import { ActorSystemOptions } from '../ActorSystemOptions.js';
 import { Cluster } from '../cluster/Cluster.js';
-import { ClusterOptions, type ClusterOptionsType } from '../cluster/ClusterOptions.js';
+import { ClusterOptions } from '../cluster/ClusterOptions.js';
 import { SETTLE_MAX_TURNS } from '../Constants.js';
-import type { DowningProvider } from '../cluster/downing/index.js';
 import { type Member } from '../cluster/Member.js';
 import { NodeAddress } from '../cluster/NodeAddress.js';
 import { LogLevel, NoopLogger } from '../Logger.js';

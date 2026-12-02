@@ -8,7 +8,6 @@ import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import {
   Find,
   Listing,
-  Receptionist,
   ReceptionistId,
   ReceptionistOptions,
   Register,

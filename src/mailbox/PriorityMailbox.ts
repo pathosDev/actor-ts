@@ -1,6 +1,6 @@
 import { match } from 'ts-pattern';
 import type { Envelope } from '../internal/Mailbox.js';
-import { DroppingMailbox, MailboxFullError, deadLetterDropsFor } from './DroppingMailbox.js';
+import { DroppingMailbox, deadLetterDropsFor } from './DroppingMailbox.js';
 import {
   PriorityMailboxOptionsValidator,
   type PriorityMailboxOptions,

@@ -3,7 +3,7 @@ import { ActorSystem } from '../ActorSystem.js';
 import { ActorSystemOptions } from '../ActorSystemOptions.js';
 import { ReceptionistId, type SeedProvider } from '../discovery/index.js';
 import { autoDiscovery, singleProviderDiscovery } from '../discovery/AutoDiscovery.js';
-import { AutoDiscoveryOptions, readAutoDiscoveryOptionsFromConfig } from '../discovery/AutoDiscoveryOptions.js';
+import { readAutoDiscoveryOptionsFromConfig } from '../discovery/AutoDiscoveryOptions.js';
 import type { AutoDiscoveryOptionsType } from '../discovery/AutoDiscoveryOptions.js';
 import { AggregateSeedProvider } from '../discovery/AggregateSeedProvider.js';
 import { ConfigSeedProvider } from '../discovery/ConfigSeedProvider.js';
