@@ -2533,6 +2533,10 @@ actor-ts {
         auto-create-tables = on
         use-tag-index = off           # dual-write an events_by_tag side table
         lightweight-transactions = on # Paxos claim per append; off risks a lost write
+        # Rewind, on recovery, a head with no event behind it -- what a crash
+        #   between an append's claim and its events leaves.  off: a head that
+        #   raise-compaction-mark lifted on purpose looks the same.
+        repair-on-recovery = off
         # serial-consistency -- deliberately unset: ignored unless the LWT above
         #   is on, and unset the driver picks cluster-wide SERIAL.  Set 9
         #   (localSerial) to keep Paxos inside the local data center.

@@ -151,7 +151,7 @@ import { DEFAULT_DYNAMODB_DURABLE_STATE_TABLE } from '../../../src/persistence/d
 import { DEFAULT_DYNAMODB_BILLING_MODE, DEFAULT_DYNAMODB_TABLE_READY_TIMEOUT_MS } from '../../../src/persistence/Constants.js';
 import { DYNAMODB_BILLING_MODES } from '../../../src/persistence/journals/DynamoDbPluginOptions.js';
 import { DEFAULT_CASSANDRA_LOCAL_DATA_CENTER, DEFAULT_CASSANDRA_PORT, DEFAULT_CASSANDRA_TAG_INDEX_TABLE } from '../../../src/persistence/journals/CassandraClient.js';
-import { DEFAULT_CASSANDRA_ALL_IDS_TABLE, DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS, DEFAULT_CASSANDRA_METADATA_TABLE, DEFAULT_CASSANDRA_PARTITION_SIZE } from '../../../src/persistence/journals/CassandraJournalOptions.js';
+import { DEFAULT_CASSANDRA_ALL_IDS_TABLE, DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS, DEFAULT_CASSANDRA_METADATA_TABLE, DEFAULT_CASSANDRA_PARTITION_SIZE, DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY } from '../../../src/persistence/journals/CassandraJournalOptions.js';
 import { DEFAULT_CASSANDRA_REPLICATION_CLASS, DEFAULT_CASSANDRA_REPLICATION_FACTOR } from '../../../src/persistence/Constants.js';
 import { CASSANDRA_REPLICATION_CLASSES } from '../../../src/persistence/journals/CassandraPluginOptions.js';
 import {
@@ -1034,6 +1034,7 @@ const DOCUMENTED_DEFAULTS: readonly DocumentedDefault[] = [
   // an upsert and without the Paxos claim two concurrent appends silently
   // overwrite one another.  A published `off` would be a correctness change.
   { key: 'actor-ts.persistence.journal.cassandra.lightweight-transactions', kind: 'bool', constant: DEFAULT_CASSANDRA_LIGHTWEIGHT_TRANSACTIONS },
+  { key: 'actor-ts.persistence.journal.cassandra.repair-on-recovery', kind: 'bool', constant: DEFAULT_CASSANDRA_REPAIR_ON_RECOVERY },
   { key: 'actor-ts.persistence.snapshot-store.cassandra.local-data-center', kind: 'string', constant: DEFAULT_CASSANDRA_LOCAL_DATA_CENTER },
   { key: 'actor-ts.persistence.snapshot-store.cassandra.port', kind: 'int', constant: DEFAULT_CASSANDRA_PORT },
   { key: 'actor-ts.persistence.snapshot-store.cassandra.snapshots-table', kind: 'string', constant: DEFAULT_SNAPSHOTS_TABLE },

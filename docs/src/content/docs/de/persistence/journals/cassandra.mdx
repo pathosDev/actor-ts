@@ -55,6 +55,7 @@ type CassandraJournalOptions = {
   consistency?:      number;        // CQL-Consistency; nicht gesetzt = die des Treibers
   lightweightTransactions?: boolean; // LWT-serialisierte Appends, Default true
   serialConsistency?: number;        // Paxos-Consistency für den LWT-Anspruch
+  repairOnRecovery?: boolean;        // gestrandeten Head beim Recovery reparieren, Default false
   /* ... plus Treiber-Level-Verbindungsoptionen ... */
 };
 ```
@@ -73,6 +74,7 @@ type CassandraJournalOptions = {
 | `consistency` | CQL-Consistency-Level (numerisch, aus `types.consistencies` des Treibers) für alle Reads und Writes.  Nicht gesetzt überlässt das Level dem Treiber, statt hier eines zu setzen; `LOCAL_QUORUM` ist 6. |
 | `lightweightTransactions` | Nebenläufige Appends per LWT auf der `metadata`-Zeile serialisieren.  Default `true`.  Siehe [Gleichzeitige Appends](#gleichzeitige-appends). |
 | `serialConsistency` | Consistency für die Paxos-Phase der LWT (numerisch, aus `types.consistencies` des Treibers).  Unbelegt gilt das Cluster-weite `SERIAL` des Treibers; auf einem Multi-DC-Keyspace setze `localSerial` (9). |
+| `repairOnRecovery` | `repairStream` ausführen, wenn ein Actor beim Recovery einen Head ohne Event dahinter findet.  Default `false`.  Siehe [Reparatur beim Recovery](#reparatur-beim-recovery). |
 
 Das Framework erstellt drei Tabellen automatisch, wenn der Store öffnet —
 beim Start, oder bei der ersten Verwendung, wenn das Öffnen beim Start
@@ -411,7 +413,44 @@ diese Persistence-Id.  Ein Stream, dessen Events alle gelöscht
 sind, bleibt unangetastet.  Einen Head, den eine Compaction mit
 Absicht über das letzte Event hinaus angehoben hat, kann es nicht
 von einem Loch unterscheiden; deshalb lässt nichts es automatisch
-laufen.
+laufen, außer du entscheidest dich ausdrücklich dafür.
+
+### Reparatur beim Recovery
+
+`repairOnRecovery` ist dieses Opt-in (#1168).  Ist es eingeschaltet,
+lässt ein `PersistentActor` das Journal seinen Stream unmittelbar vor
+dem Recovery prüfen.  Das Journal prüft ihn mit einem einzigen
+Punkt-Read: Existiert das Event *am* Head?  `append` schreibt seine
+Event-Batches in aufsteigender Partitionsreihenfolge, ein Crash behält
+also ein Präfix davon, und die Zeile des Heads selbst landet zuletzt.
+Fehlt sie, führt das Journal `repairStream` aus, bevor der Actor
+irgendetwas liest, und der Actor loggt eine Warnung mit dem gefundenen
+Head und dem Head, auf den zurückgesetzt wurde.
+
+```ts
+const cassandraJournalOptions = CassandraJournalOptions.create()
+  .withContactPoints(['cassandra-1:9042'])
+  .withKeyspace('my_app_events')
+  .withRepairOnRecovery();
+```
+
+HOCON: `actor-ts.persistence.journal.cassandra.repair-on-recovery = on`.
+
+Ohne die Option wird ein solcher Stream beim Recovery nicht abgelehnt:
+Seine Events werden weiterhin abgespielt.  Er scheitert danach, beim
+ersten `persist` des Actors, am gestrandeten Head, mit einem
+`JournalConcurrencyError` bei jedem Versuch jeder späteren Inkarnation.
+
+Sie ist **standardmäßig aus**, aus demselben Grund, aus dem
+`repairStream` nie von selbst läuft: Ein Head, den
+`raiseCompactionMark` absichtlich über das letzte Event angehoben hat,
+sieht genauso aus wie der Crash und würde ebenfalls zurückgesetzt.
+Lass sie auf einem Keyspace aus, der migrierte, kompaktierte Streams
+aufnimmt.  Ein gesunder Stream kostet einen zusätzlichen Read pro
+Recovery.  Die Reparatur läuft nur beim Recovery, nie in `read`, weil
+auch Projektionen und Queries lesen, und ein Zurücksetzen neben dem
+halbfertigen Append eines laufenden Writers würde den Stream beschädigen,
+den es retten soll.
 
 ### Abwählen
 

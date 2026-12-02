@@ -561,6 +561,10 @@ export abstract class PersistentActor<Command, Event, State> extends Actor<Comma
     request: ReplayRequest<Event, State>,
     snapshot: Snapshot<unknown> | null,
   ): Promise<{ readonly history: ReplayHistory; readonly sequenceNr: number }> {
+    // Before the read, so the history checked and folded below is the
+    // repaired one (#1168).
+    const repaired = await this._journal.prepareRecovery?.(this.persistenceId);
+    if (repaired !== undefined) this.log.warn(`[persistence] '${this.persistenceId}' ${repaired}`);
     const history = await readReplayHistory(request, snapshot);
     if (history.sequenceNr !== 0) return { history, sequenceNr: history.sequenceNr };
     // Replay found nothing — either a brand-new actor, or a journal

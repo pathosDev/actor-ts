@@ -307,6 +307,8 @@ export function readCassandraJournalOptionsFromConfig(
   if (useTagIndex !== undefined) out.useTagIndex = useTagIndex;
   const lightweightTransactions = readStoreBoolean(config, at(keys.lightweightTransactions));
   if (lightweightTransactions !== undefined) out.lightweightTransactions = lightweightTransactions;
+  const repairOnRecovery = readStoreBoolean(config, at(keys.repairOnRecovery));
+  if (repairOnRecovery !== undefined) out.repairOnRecovery = repairOnRecovery;
   const serialConsistency = readStoreInt(config, at(keys.serialConsistency));
   if (serialConsistency !== undefined) out.serialConsistency = serialConsistency;
   return out;

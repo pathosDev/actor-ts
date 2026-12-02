@@ -2595,6 +2595,7 @@ read and 5 write capacity units, so name the pair when you provision on purpose.
 | `persistence.journal.cassandra.auto-create-tables` | `on` | Create the four tables when the store connects — at startup, unless `persistence.auto-start` is off. |
 | `persistence.journal.cassandra.use-tag-index` | `off` | Dual-write an `events_by_tag` side table so tag queries walk one partition. |
 | `persistence.journal.cassandra.lightweight-transactions` | `on` | Claim the sequence range with Paxos before writing.  Off risks a silently lost append, because a Cassandra `INSERT` is an upsert. |
+| `persistence.journal.cassandra.repair-on-recovery` | `off` | On recovery, rewind a head with no event behind it, which is what a crash between an append's claim and its events leaves.  Off because a head `raiseCompactionMark` lifted on purpose looks the same. |
 | `persistence.journal.cassandra.serial-consistency` | *(unset)* | Deliberately a comment.  Ignored unless the LWT above is on; unset the driver picks cluster-wide `SERIAL`.  `9` is `localSerial`. |
 | `persistence.snapshot-store.cassandra.contact-points` | `[]` | As above. |
 | `persistence.snapshot-store.cassandra.keyspace` | `""` | As above. |
