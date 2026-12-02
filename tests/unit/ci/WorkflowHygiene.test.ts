@@ -1389,6 +1389,7 @@ describe('workflow hygiene', () => {
       'build.yml',
       'codeql.yml',
       'docs-checks.yml',
+      'docs-reminder.yml',
       'examples.yml',
       'graphify.yml',
       'integration-brokers.yml',

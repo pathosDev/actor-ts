@@ -1,0 +1,81 @@
+# A soft reminder that docs are part of the feature (#420).
+#
+# Work lands on `develop` by a local `--no-ff` merge rather than a pull
+# request, so the checklist in `.github/pull_request_template.md` is never
+# rendered for most of it.  This looks at what a push to `develop`, or a pull
+# request, changed and leaves a warning annotation plus a step-summary section
+# when hand-written `src/` files moved and no page under
+# `docs/src/content/docs/` did — or when the docs changed in one language only.
+#
+# It never fails: whether a change needed docs is a judgement a diff cannot
+# make (a refactor or an invisible fix needs none), and a red check that is
+# right half the time teaches people to ignore red checks.  The job is
+# `continue-on-error` as well, so even a broken step cannot turn a run red.
+# The logic and its tests are `scripts/docs-reminder.mjs` and
+# `tests/unit/ci/DocsReminder.test.ts`.
+name: docs-reminder
+
+on:
+  push:
+    branches: [develop]
+    paths:
+      - 'src/**'
+      - 'docs/src/content/docs/**'
+      - 'scripts/docs-reminder.mjs'
+      - '.github/workflows/docs-reminder.yml'
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - 'src/**'
+      - 'docs/src/content/docs/**'
+      - 'scripts/docs-reminder.mjs'
+      - '.github/workflows/docs-reminder.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-reminder-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  remind:
+    name: Docs reminder (never fails)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      # Two commits deep: on a pull request HEAD is GitHub's merge commit and
+      # its first parent is the base, so HEAD^1..HEAD is exactly the PR's
+      # change.  A push compares the trees of `before` and the new tip, which
+      # needs those two commits and none of the history between them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+
+      # The script has no dependencies, so there is nothing to install.  The
+      # SHAs come in through env:, never as an expression in the script.
+      - name: Remind when src/ changed without docs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            FROM=$(git rev-parse HEAD^1 2>/dev/null || true)
+            TO=$(git rev-parse HEAD)
+          else
+            FROM="$BEFORE_SHA"
+            TO="$AFTER_SHA"
+            # An all-zero `before` is a new branch; the script reports that.
+            case "$FROM" in
+              *[!0]*) git fetch --no-tags --depth=1 origin "$FROM" || true ;;
+            esac
+          fi
+          bun scripts/docs-reminder.mjs --from="$FROM" --to="$TO" --summary="$GITHUB_STEP_SUMMARY"
