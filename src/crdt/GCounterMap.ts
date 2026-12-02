@@ -105,6 +105,29 @@ export class GCounterMap<K> implements Crdt<GCounterMap<K>> {
     return new GCounterMap<K>(next, this.identity);
   }
 
+  /** @see {@link Crdt.replicaIds} — every slot of every key's counter. */
+  replicaIds(): ReadonlySet<ReplicaId> {
+    const out = new Set<ReplicaId>();
+    for (const { counter } of this.entries.values()) for (const replica of counter.replicaIds()) out.add(replica);
+    return out;
+  }
+
+  /** Per key, so every {@link value} and the {@link total} are unchanged.  @see {@link Crdt.prune} */
+  prune(removed: ReplicaId, into: ReplicaId): GCounterMap<K> {
+    return this.mapCounters((counter) => counter.prune(removed, into));
+  }
+
+  /** @see {@link Crdt.pruningCleanup} */
+  pruningCleanup(removed: ReplicaId): GCounterMap<K> {
+    return this.mapCounters((counter) => counter.pruningCleanup(removed));
+  }
+
+  private mapCounters(transform: (counter: GCounter) => GCounter): GCounterMap<K> {
+    const next = new Map<string, { readonly key: K; readonly counter: GCounter }>();
+    for (const [id, entry] of this.entries) next.set(id, { key: entry.key, counter: transform(entry.counter) });
+    return new GCounterMap<K>(next, this.identity);
+  }
+
   toJSON(): GCounterMapJson {
     // `Object.fromEntries`, not assignment: entry ids are identity-function output,
     // so a custom identity can yield `__proto__`, which an assignment feeds to

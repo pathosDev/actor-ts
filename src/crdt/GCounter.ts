@@ -109,8 +109,11 @@ export class GCounter implements Crdt<GCounter> {
    *
    * The remaining exposure is that a peer flooding fresh ids can consume the
    * room a genuine new replica needed.  Bounding who may occupy a slot in the
-   * first place belongs upstream — pruning departed replicas is #955 — and is
-   * not something a value type can decide.
+   * first place belongs upstream and is not something a value type can decide.
+   * What keeps an honest cluster far from the bound is `DistributedData`
+   * pruning the slots of replicas that have left (#955) — which is also why the
+   * bound still counts *every* slot rather than only live replicas' ones: it
+   * exists for the decoder, and a decoder counts what the frame carries.
    */
   merge(other: GCounter): GCounter {
     const next = new Map(this.state);
@@ -131,6 +134,47 @@ export class GCounter implements Crdt<GCounter> {
       if (next.size >= MAX_CRDT_ENTRIES) break;
       next.set(replica, other.state.get(replica)!);
     }
+    return new GCounter(next);
+  }
+
+  /* ------------------------------- pruning ------------------------------ */
+
+  /** @see {@link Crdt.replicaIds} — one id per slot. */
+  replicaIds(): ReadonlySet<ReplicaId> {
+    return new Set(this.state.keys());
+  }
+
+  /**
+   * Add `removed`'s slot to `into`'s and drop it, so {@link value} stays what
+   * it was.  @see {@link Crdt.prune}
+   *
+   * Throws when the sum would pass {@link MAX_COUNTER_SLOT}, for the reason
+   * {@link increment} does: a slot past the ceiling is refused by every peer's
+   * decoder and by this replica's own durable record.  `DistributedData`
+   * catches it and leaves the key unpruned — two slots that each fit are a
+   * value every replica can still hold, which one slot over the line is not.
+   */
+  prune(removed: ReplicaId, into: ReplicaId): GCounter {
+    const count = this.state.get(removed);
+    if (count === undefined || removed === into) return this;
+    const merged = (this.state.get(into) ?? 0) + count;
+    if (merged > MAX_COUNTER_SLOT) {
+      throw new Error(
+        `GCounter.prune would put replica '${into}' at ${merged}, `
+        + `over the ${MAX_COUNTER_SLOT} ceiling a decoded slot may hold`,
+      );
+    }
+    const next = new Map(this.state);
+    next.delete(removed);
+    next.set(into, merged);
+    return new GCounter(next);
+  }
+
+  /** Drop `removed`'s slot.  @see {@link Crdt.pruningCleanup} */
+  pruningCleanup(removed: ReplicaId): GCounter {
+    if (!this.state.has(removed)) return this;
+    const next = new Map(this.state);
+    next.delete(removed);
     return new GCounter(next);
   }
 

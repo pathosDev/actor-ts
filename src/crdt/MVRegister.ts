@@ -128,6 +128,78 @@ export class MVRegister<V> implements Crdt<MVRegister<V>> {
     return new MVRegister<V>(survivors);
   }
 
+  /** @see {@link Crdt.replicaIds} — every replica any entry's clock names. */
+  replicaIds(): ReadonlySet<ReplicaId> {
+    const out = new Set<ReplicaId>();
+    for (const entry of this.entries) for (const replica of entry.vc.keys()) out.add(replica);
+    return out;
+  }
+
+  /**
+   * Take `removed` out of every clock without changing which values are live.
+   * @see {@link Crdt.prune}
+   *
+   * **Every surviving entry gets one and the same clock**: the componentwise
+   * maximum of all clocks without `removed`, with `into` raised by the
+   * largest count `removed` held.  Both halves of that are load-bearing:
+   *
+   *   - *Equal* clocks are concurrent (see {@link merge}), so every value the
+   *     register held stays live.  Dropping `removed` from each clock on its
+   *     own does not get there: `{removed: 1}` and `{b: 1}` are concurrent,
+   *     `{}` and `{b: 1}` are not, and the removed replica's value would be
+   *     lost to a domination it never had.
+   *   - The raised `into` makes the new clock *strictly* dominate every clock
+   *     this register has merged, so a stale copy still carrying an entry the
+   *     register already subsumed — cleaned of `removed` by
+   *     {@link pruningCleanup} — cannot come back as a concurrent value.
+   *     Without it, `{removed: 2}` pruned to `{}` would sit level with a stale
+   *     `{removed: 1}` cleaned to `{}`, and the overwritten value would return.
+   *
+   * What it gives up: two concurrent entries that hold the *same* value
+   * collapse into one, so {@link values} is preserved as a set rather than a
+   * list.  And a write a replica makes *before* it has seen the pruned
+   * register is concurrent with it, where it would have dominated the entries
+   * it had seen — the register shows a conflict it did not have, until the
+   * next assign.  Both are the cost of a clock that has to forget a replica;
+   * neither loses a value.
+   */
+  prune(removed: ReplicaId, into: ReplicaId): MVRegister<V> {
+    if (removed === into || !this.entries.some((entry) => (entry.vc.get(removed) ?? 0) > 0)) {
+      return this.pruningCleanup(removed);
+    }
+    const clock = new Map<ReplicaId, number>();
+    let removedMaximum = 0;
+    for (const entry of this.entries) {
+      for (const [replica, version] of entry.vc) {
+        if (replica === removed) {
+          if (version > removedMaximum) removedMaximum = version;
+          continue;
+        }
+        if (version > (clock.get(replica) ?? 0)) clock.set(replica, version);
+      }
+    }
+    clock.set(into, (clock.get(into) ?? 0) + removedMaximum);
+    const survivors: MVEntry<V>[] = [];
+    const seen = new Set<string>();
+    for (const entry of this.entries) {
+      const key = JSON.stringify(entry.value);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      survivors.push({ value: entry.value, vc: clock });
+    }
+    return new MVRegister<V>(survivors);
+  }
+
+  /** Drop `removed` from every clock.  @see {@link Crdt.pruningCleanup} */
+  pruningCleanup(removed: ReplicaId): MVRegister<V> {
+    if (!this.entries.some((entry) => entry.vc.has(removed))) return this;
+    return new MVRegister<V>(this.entries.map((entry) => {
+      const clock = new Map(entry.vc);
+      clock.delete(removed);
+      return { value: entry.value, vc: clock };
+    }));
+  }
+
   toJSON(): MVRegisterJson<V> {
     return {
       kind: 'MVRegister',
