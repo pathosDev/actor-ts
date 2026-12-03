@@ -1094,6 +1094,62 @@ Further rules:
   duplicate, a wrong severity, or a fix that was tried and abandoned is
   worth more written down than re-derived.
 
+### Tracker state: status, type, relationships, milestone, assignee
+
+The tracker is the overview of what is being done, so its fields are kept
+current **as the work moves**, not reconstructed afterwards. Whoever touches an
+issue — human or agent — updates them in the same sitting as the work.
+
+- **Status** (the `Status` field of the repository's project board):
+  - `Backlog` — filed, not yet chosen for a round.
+  - `Todo` — chosen for the current round or milestone.
+  - `In Progress` — someone is working on it now; set it **when work starts**,
+    before the first commit, not when it lands.
+  - `In Review` — the change is complete on a branch, or merged locally and
+    waiting for `develop` to be pushed, or waiting for the maintainer's
+    decision on a design comment.
+  - `Done` — the `Closes #NNN` commit has reached `develop` on GitHub and the
+    issue closed. An issue closed *completed* is `Done`.
+  - `Not planned` / `Duplicate` — closed with that **close reason**
+    (`gh issue close N --reason "not planned"` with a comment saying why;
+    `gh issue close N --duplicate-of M`), never closed as completed.
+  Setting the status needs the `project` scope on the `gh` token
+  (`gh auth refresh -s project`); an agent without it says so instead of
+  skipping the step silently.
+- **Type** — one of the repository's issue types: `Bug` (behaviour that is
+  wrong), `Feature` (new capability or a change to one), `Task` (work that
+  changes no behaviour: docs, CI, refactors, tracking, chores). Set it on every
+  issue, including ones you file. The `bug` / `enhancement` / `documentation`
+  labels stay — the type is the one-of classification, labels are facets.
+  `gh issue edit` has no flag for it; set it through GraphQL with the ids from
+  `repository { issueTypes(first: 10) { nodes { id name } } }`:
+
+  ```sh
+  gh api graphql -f query='mutation { updateIssue(input: {
+    id: "<issue node id>", issueTypeId: "<type id>" }) { issue { number } } }'
+  ```
+- **Relationships** —
+  - a meta or epic is the **parent**, its pieces are **sub-issues** (not just a
+    checklist of links in the body);
+  - an issue that cannot start before another is **blocked by** it — record the
+    edge instead of writing "blocked on #NNN" in prose only;
+  - a duplicate is closed with `--duplicate-of`, which records the link.
+  When a piece of work is split off into a new issue, link it to where it came
+  from in the same step.
+- **Milestone** — every issue that is planned for a release carries that
+  release's milestone (`vX.Y.Z`); a wave or round of work that spans no single
+  release may have its own milestone. Closed issues keep the milestone of the
+  release that shipped them, so a milestone reads as that release's contents.
+  Unplanned backlog has none.
+- **Assignee** — whoever is actively working on an issue is assigned while it is
+  `In Progress`. The maintainer account is assigned for agent work done on its
+  behalf; unassign when work stops without finishing, and say so on the issue.
+
+These fields complement the existing rules — *Issue-first*, *Close via the
+commit body*, *Comment on the issue whenever the work changes course* — they do
+not replace a comment. A status change records **where** an issue stands; the
+comment records **why**.
+
 ## Labels & security
 
 - Label taxonomy: `priority: {high,medium,low}`,
