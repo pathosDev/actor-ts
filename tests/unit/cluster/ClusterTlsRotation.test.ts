@@ -26,7 +26,8 @@ import { NodeAddress } from '../../../src/cluster/NodeAddress.js';
 import { InMemoryTransport, TcpTransport } from '../../../src/cluster/Transport.js';
 import { Config } from '../../../src/config/Config.js';
 import { NoopLogger } from '../../../src/Logger.js';
-import type { TlsTransportOptionsType } from '../../../src/runtime/tcp/index.js';
+import { BunTcpBackend } from '../../../src/runtime/tcp/BunTcpBackend.js';
+import type { TcpBackend, TlsTransportOptionsType } from '../../../src/runtime/tcp/index.js';
 import { awaitCondition } from '../../util/AwaitCondition.js';
 
 const HOST = '127.0.0.1';
@@ -121,6 +122,50 @@ describe('TcpTransport.reloadTls (#1172)', () => {
     const { key: _key, ...withoutKey } = material('second');
     await expect(transport.reloadTls(withoutKey)).rejects.toThrow();
     expect((await presentedName(port)).name).toBe('first');
+  });
+});
+
+describe('on Bun, a TLS listener is the node:tls server (#1172)', () => {
+  /**
+   * `Bun.listen` cannot rotate: its `reload({ tls })` keeps the old
+   * certificate, and replacing the listener closed the accepted connections
+   * on Linux under Bun 1.4.2 while leaving them open on Windows under 1.4.4 —
+   * so the end-to-end case above passed locally and failed in CI.  Which
+   * server a TLS listener runs on is checked here directly, on every platform.
+   */
+  type ListenCall = Parameters<TcpBackend['listen']>[0];
+  const recordingSecureListener = (): { calls: ListenCall[]; backend: Pick<TcpBackend, 'listen'> } => {
+    const calls: ListenCall[] = [];
+    return {
+      calls,
+      backend: {
+        listen: async (options) => {
+          calls.push(options);
+          return { port: 1, close: () => {}, reloadTls: () => {} };
+        },
+      },
+    };
+  };
+  const handlers = { onOpen: () => {}, onData: () => {}, onClose: () => {}, onError: () => {} };
+
+  test('a TLS listen goes to the node:tls backend, and its listener can reload', async () => {
+    const secure = recordingSecureListener();
+    const backend = new BunTcpBackend(undefined, secure.backend);
+    const listener = await backend.listen({ host: HOST, port: 0, tls: material('first'), handlers });
+    expect(secure.calls).toHaveLength(1);
+    expect(listener.reloadTls).toBeDefined();
+  });
+
+  test('a plaintext listen stays on Bun.listen', async () => {
+    const secure = recordingSecureListener();
+    const backend = new BunTcpBackend(undefined, secure.backend);
+    const listener = await backend.listen({ host: HOST, port: 0, handlers });
+    try {
+      expect(secure.calls).toHaveLength(0);
+      expect(listener.port).toBeGreaterThan(0);
+    } finally {
+      await listener.close();
+    }
   });
 });
 
