@@ -51,6 +51,9 @@ const REQUEST_CAP_MS = 2_000;
 type Outcome = { readonly answered?: number; readonly refused?: string };
 
 /** One HTTPS request presenting `client`'s certificate, or none; never rejects. */
+// The TLS options carry test fixture certificates read from disk to a loopback
+// server this test started — the point of the test, not a leak
+// (CodeQL js/file-access-to-http, dismissed).
 function requestPresenting(port: number, client: MintedCertificate | undefined): Promise<Outcome> {
   return new Promise((resolve) => {
     const request = httpsRequest(

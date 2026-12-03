@@ -58,6 +58,9 @@ async function plainAnswer(handle: HonoServerHandle): Promise<string> {
 }
 
 /** An HTTP/1.1 request over TLS, verified against the test CA: the status, or the error it failed with. */
+// The TLS options carry test fixture certificates read from disk to a loopback
+// server this test started — the point of the test, not a leak
+// (CodeQL js/file-access-to-http, dismissed).
 function http1OverTlsAnswer(handle: HonoServerHandle): Promise<string> {
   return new Promise((resolve) => {
     const client = request(

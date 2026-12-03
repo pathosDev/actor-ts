@@ -52,7 +52,7 @@
  * workflow to branch on, and exits 0 on every path: a breach files an issue,
  * it never fails a run.
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Marker in every issue title, so the workflow can find the open one. */
@@ -276,10 +276,12 @@ export function buildReport(result, context = {}) {
 export function readBaselines(directory) {
   if (!existsSync(directory)) return [];
   const out = [];
-  for (const entry of readdirSync(directory)) {
-    const path = join(directory, entry);
-    if (statSync(path).isDirectory()) out.push(...readBaselines(path));
-    else if (entry.endsWith('.json')) out.push(assertDocument(JSON.parse(readFileSync(path, 'utf8')), path));
+  // The directory entries carry their own type, so no separate stat call can
+  // race the read (CodeQL js/file-system-race).
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) out.push(...readBaselines(path));
+    else if (entry.name.endsWith('.json')) out.push(assertDocument(JSON.parse(readFileSync(path, 'utf8')), path));
   }
   return out;
 }

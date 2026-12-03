@@ -708,10 +708,14 @@ function proseOf(page: string, text: string): string {
     }
     kept.push(/^import\s.*\sfrom\s['"]/.test(line) ? '' : line);
   }
-  return kept
-    .join('\n')
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
-    .replace(/<!--[\s\S]*?-->/g, '');
+  // Repeated until nothing changes: one pass over `<!-<!---->-->` would leave a
+  // comment behind (CodeQL js/incomplete-multi-character-sanitization).
+  let prose = kept.join('\n');
+  for (;;) {
+    const next = prose.replace(/\{\/\*[\s\S]*?\*\/\}/g, '').replace(/<!--[\s\S]*?-->/g, '');
+    if (next === prose) return prose;
+    prose = next;
+  }
 }
 
 /** The prose as sentences, each paragraph's line breaks folded into spaces. */
