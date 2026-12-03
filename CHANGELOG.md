@@ -354,6 +354,12 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Changed
 
+- **The toolchain pin moves from Bun 1.4.2 to 1.4.4** (`.bun-version`). 1.4.3
+  makes `tls.Server#setSecureContext()` take effect on a listening server, which
+  cluster TLS rotation on Bun relies on (#1172), and 1.4.4 carries TLS, WebSocket
+  and database-client security fixes. The `engines` floor stays at 1.4.0; the
+  `bun-floor` CI leg keeps proving it, and on a Bun below 1.4.3 a TLS rotation
+  is refused rather than silently ignored.
 - **The repository is formatted and linted by Biome** (#417). `@biomejs/biome`
   is a pinned devDependency (no runtime or peer dependency changes), and
   `biome.json` matches the style the code already had — two-space indent,
@@ -524,7 +530,9 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
   1.4.2 stopping it closed every connection it had accepted, so
   `cluster.reloadTls()` cut the live links to the peers. Bun's TLS listener now
   runs on Bun's own `node:tls` server, which swaps its material in place, as
-  Node's does.
+  Node's does — from Bun 1.4.3 on; before it, `setSecureContext` on a listening
+  server is silently ignored, so `reloadTls()` now refuses there with the
+  version in the message instead of reporting a rotation that never happened.
 - **A log sink whose asynchronous `openTransport` rejects reports it
   instead of raising an unhandled rejection** (#262). `BatchingSink.attach`
   caught a synchronous throw from `openTransport` and reported it as

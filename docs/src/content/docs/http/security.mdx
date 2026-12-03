@@ -409,9 +409,10 @@ off.  An empty target is refused by `redirect('')` with a `400`.
   Lowering the cap — per route or via `actor-ts.http.websocket.max-frame-bytes` —
   narrows that buffering window with it. **Three places have no transport cap**
   and buffer the frame before rejecting it: Hono on **Deno**, whose
-  `upgradeWebSocket` exposes no payload limit at all; **Bun** with the
-  Express or Fastify backend, where `ws` resolves to Bun's built-in shim, which
-  accepts `maxPayload` and reports it back but does not enforce it; and the
+  `upgradeWebSocket` exposes no payload limit at all; **Bun before 1.4.4** with
+  the Express or Fastify backend, where `ws` resolves to Bun's built-in shim,
+  which up to 1.4.3 accepts `maxPayload` and reports it back but does not
+  enforce it (1.4.4, the pinned version, enforces it); and the
   **outbound** [`WebsocketClientActor`](/io/websocket/) on *every* runtime — no
   native client `WebSocket` honours a payload limit passed to its constructor,
   measured on Bun, Node and Deno, where the option is accepted, reads back

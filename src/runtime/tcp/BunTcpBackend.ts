@@ -30,10 +30,16 @@ export class BunTcpBackend implements TcpBackend {
    *   default {@link NodeTcpBackend}, which on Bun runs on Bun's own
    *   `node:net` and `node:tls`.  Replaceable so a test can see which path a
    *   dial took.
+   * @param secureListener What a TLS listen goes through — Bun's own
+   *   `node:tls`, see {@link listen}.
+   * @param bunVersion The running Bun's version, which decides whether a TLS
+   *   listener can rotate its material; replaceable so a test can name an old
+   *   one.
    */
   constructor(
     private readonly cancellable: Pick<TcpBackend, 'connect'> = new NodeTcpBackend(),
     private readonly secureListener: Pick<TcpBackend, 'listen'> = new NodeTcpBackend(),
+    private readonly bunVersion: string = (globalThis as { Bun?: { version?: string } }).Bun?.version ?? '0.0.0',
   ) {}
 
   async listen(options: {
@@ -67,13 +73,39 @@ export class BunTcpBackend implements TcpBackend {
     // Windows under 1.4.4, which is how the first version of this passed
     // locally and failed in CI.  `tls.Server.setSecureContext` swaps the
     // material in place on every platform and leaves open sessions alone.
-    if (listenerUsesTls(options.tls, 'Bun')) return this.secureListener.listen(options);
+    if (listenerUsesTls(options.tls, 'Bun')) return this.listenSecurely(options);
     const server = bun.listen(listenOptions);
     return {
       get port(): number {
         return server.port ?? options.port;
       },
       close: (): void => server.stop(),
+    };
+  }
+
+  /**
+   * A TLS listen through Bun's `node:tls` server, with its rotation refused
+   * where this Bun cannot rotate (#1172): before 1.4.3 `setSecureContext` on a
+   * listening server changes nothing, and a rotation that reports success while
+   * the old certificate stays in force is worse than one that says it cannot
+   * happen.
+   */
+  private async listenSecurely(options: Parameters<TcpBackend['listen']>[0]): Promise<TcpListener> {
+    const listener = await this.secureListener.listen(options);
+    if (listener.reloadTls === undefined || versionAtLeast(this.bunVersion, FIRST_BUN_THAT_ROTATES_TLS)) return listener;
+    const version = this.bunVersion;
+    return {
+      get port(): number {
+        return listener.port;
+      },
+      close: () => listener.close(),
+      reloadTls(): void {
+        throw new Error(
+          `BunTcpBackend: Bun ${version} cannot replace a listening TLS server's material — `
+            + `tls.Server#setSecureContext() takes effect from Bun ${FIRST_BUN_THAT_ROTATES_TLS.join('.')} on. `
+            + 'Upgrade Bun, or restart the node to load the new certificate',
+        );
+      },
     };
   }
 
@@ -376,6 +408,26 @@ export class BunSocket implements TcpSocketLike {
   peerCertificate(): PeerCertificate | undefined {
     return toPeerCertificate(this.native.getPeerCertificate?.());
   }
+}
+
+/**
+ * The first Bun whose `tls.Server#setSecureContext()` takes effect on a server
+ * that is already listening — "Fixed: tls.Server#setSecureContext() had no
+ * effect on a server that was already listening" (Bun v1.4.3 release notes).
+ * On an older Bun the call is accepted and ignored, so a rotation would report
+ * success and keep serving the old certificate.
+ */
+const FIRST_BUN_THAT_ROTATES_TLS: readonly [number, number, number] = [1, 4, 3];
+
+/** Whether `version` (`major.minor.patch`, any suffix ignored) is at least `floor`. */
+function versionAtLeast(version: string, floor: readonly [number, number, number]): boolean {
+  const parts = /^(\d+)\.(\d+)\.(\d+)/.exec(version);
+  if (parts === null) return false;
+  for (let index = 0; index < 3; index++) {
+    const have = Number(parts[index + 1]);
+    if (have !== floor[index]) return have > floor[index]!;
+  }
+  return true;
 }
 
 interface BunGlobal {

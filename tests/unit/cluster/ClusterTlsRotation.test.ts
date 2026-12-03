@@ -167,6 +167,38 @@ describe('on Bun, a TLS listener is the node:tls server (#1172)', () => {
       await listener.close();
     }
   });
+
+  // Before Bun 1.4.3, `setSecureContext` on a listening server is accepted and
+  // ignored; a rotation must say it cannot happen rather than report success.
+  test('on a Bun older than 1.4.3 a rotation is refused, naming the version', async () => {
+    const secure = recordingSecureListener();
+    const backend = new BunTcpBackend(undefined, secure.backend, '1.4.2');
+    const listener = await backend.listen({ host: HOST, port: 0, tls: material('first'), handlers });
+    expect(() => listener.reloadTls?.(material('second'))).toThrow(/Bun 1\.4\.2 cannot replace .* from Bun 1\.4\.3 on/);
+  });
+
+  test('from Bun 1.4.3 on, the rotation reaches the node:tls listener', async () => {
+    for (const version of ['1.4.3', '1.4.4', '1.5.0', '2.0.0-canary.1']) {
+      let reloaded = 0;
+      const secure: Pick<TcpBackend, 'listen'> = {
+        listen: async () => ({
+          port: 1,
+          close: () => {},
+          reloadTls: () => {
+            reloaded++;
+          },
+        }),
+      };
+      const listener = await new BunTcpBackend(undefined, secure, version).listen({
+        host: HOST,
+        port: 0,
+        tls: material('first'),
+        handlers,
+      });
+      listener.reloadTls?.(material('second'));
+      expect(reloaded).toBe(1);
+    }
+  });
 });
 
 describe('Cluster.reloadTls (#1172)', () => {
