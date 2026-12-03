@@ -1,5 +1,5 @@
 import { NodeTcpBackend } from './NodeTcpBackend.js';
-import { assertDialCredentialIsWhole, listenerTlsOptions, listenerUsesTls, toPeerCertificate } from './TcpBackend.js';
+import { assertDialCredentialIsWhole, listenerUsesTls, toPeerCertificate } from './TcpBackend.js';
 import type {
   PeerCertificate,
   TcpBackend,
@@ -31,7 +31,10 @@ export class BunTcpBackend implements TcpBackend {
    *   `node:net` and `node:tls`.  Replaceable so a test can see which path a
    *   dial took.
    */
-  constructor(private readonly cancellable: Pick<TcpBackend, 'connect'> = new NodeTcpBackend()) {}
+  constructor(
+    private readonly cancellable: Pick<TcpBackend, 'connect'> = new NodeTcpBackend(),
+    private readonly secureListener: Pick<TcpBackend, 'listen'> = new NodeTcpBackend(),
+  ) {}
 
   async listen(options: {
     host: string;
@@ -55,36 +58,23 @@ export class BunTcpBackend implements TcpBackend {
     };
     // `listenerUsesTls` both decides and validates — a half-configured `tls`
     // throws here instead of falling through to a plaintext bind (#144).
-    const usesTls = listenerUsesTls(options.tls, 'Bun');
-    if (usesTls) {
-      listenOptions.tls = listenerTlsOptions(options.tls!, 'Bun');
-    }
-    let server = bun.listen(listenOptions);
-    const listener: TcpListener = {
+    //
+    // A TLS listener runs on Bun's own `node:tls` rather than `Bun.listen`,
+    // because only that server can rotate its material (#1172):
+    // `Bun.listen`'s `reload({ tls })` is accepted and ignored, and replacing
+    // the listener instead — `stop()` and listen again — closes the
+    // connections it accepted on Linux under Bun 1.4.2, though not on
+    // Windows under 1.4.4, which is how the first version of this passed
+    // locally and failed in CI.  `tls.Server.setSecureContext` swaps the
+    // material in place on every platform and leaves open sessions alone.
+    if (listenerUsesTls(options.tls, 'Bun')) return this.secureListener.listen(options);
+    const server = bun.listen(listenOptions);
+    return {
       get port(): number {
         return server.port ?? options.port;
       },
       close: (): void => server.stop(),
     };
-    if (usesTls) {
-      listener.reloadTls = (next: TlsTransportOptionsType): void => {
-        // `server.reload({ tls })` is accepted and ignored — the next handshake
-        // still presents the old certificate — so the listener is replaced.
-        // `stop()` without `true` leaves the accepted sockets open (#1172).
-        const nextOptions = { ...listenOptions, port: listener.port, tls: listenerTlsOptions(next, 'Bun') };
-        const previousOptions = { ...listenOptions, port: listener.port };
-        server.stop();
-        try {
-          server = bun.listen(nextOptions);
-        } catch (error) {
-          // Put the old listener back rather than leave the node deaf.
-          server = bun.listen(previousOptions);
-          throw error;
-        }
-        listenOptions.tls = nextOptions.tls;
-      };
-    }
-    return listener;
   }
 
   /**

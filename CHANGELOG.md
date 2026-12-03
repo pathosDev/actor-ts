@@ -519,6 +519,12 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **A cluster TLS rotation on Bun no longer drops the open connections**
+  (#1172). On Bun the rotation replaced the listener, and on Linux under Bun
+  1.4.2 stopping it closed every connection it had accepted, so
+  `cluster.reloadTls()` cut the live links to the peers. Bun's TLS listener now
+  runs on Bun's own `node:tls` server, which swaps its material in place, as
+  Node's does.
 - **A log sink whose asynchronous `openTransport` rejects reports it
   instead of raising an unhandled rejection** (#262). `BatchingSink.attach`
   caught a synchronous throw from `openTransport` and reported it as
