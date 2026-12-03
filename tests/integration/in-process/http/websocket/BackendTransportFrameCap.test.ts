@@ -454,7 +454,7 @@ describe('native backend — the transport frame cap it installs (#413, #373)', 
 
 describe('Express backend — which layer refuses the oversize frame (#373)', () => {
   test(
-    'the frame never reaches the application, and on Bun the actor is what refused it',
+    'the frame never reaches the application, and on Bun 1.4.4 the transport refuses it',
     async () => {
       const accepted: number[] = [];
       const closes: WebsocketCloseInfo[] = [];
@@ -491,35 +491,19 @@ describe('Express backend — which layer refuses the oversize frame (#373)', ()
         label: 'the server actor was told about the disconnect',
       });
 
-      // And the part the caveat is about.  `initiatedBy: 'server'` means the
-      // connection actor's own post-materialisation check closed the socket —
-      // the frame was buffered in full first, which is exactly the allocation
-      // the transport cap exists to avoid.  Bun's built-in `ws` shim reads
-      // `maxPayload` back unchanged and enforces nothing, so that is the layer
-      // that gets to refuse here, with the clean 1009 it always sends.
-      //
-      // The runtime is a *premise* of that, and it is asserted as one rather
-      // than branched on.  This file runs under `bun test` and nowhere else
-      // (`package.json`: `test = bun test`), so the Node arm of the earlier
-      // `detectRuntime() !== 'bun' ? 'client' : 'server'` was never executed by
-      // any gate — and a branch no gate runs is not a canary, it is a claim
-      // wearing an assertion's clothes.  What it claimed — that the real `ws`
-      // refuses at the transport, so Node lands on `'client'` — rests on a
-      // single measurement recorded on #373 (Node 26.7.0, `ws` 8.20.0), not on
-      // anything this repository runs.  Re-measuring it belongs to the
-      // cross-runtime probe matrix in #1329, not to a line here that never
-      // executes.  Stating the premise instead keeps this file honest about
-      // what it actually checks.
-      //
-      // The canary survives the change and gets sharper: the day Bun's shim
-      // enforces `maxPayload`, `initiatedBy` becomes `'client'`, this goes red,
-      // and that red is the signal to lift the caveat in
-      // `docs/…/http/websocket.mdx` and its DE twin.  And should this file ever
-      // be taught to run off Bun, the premise fails first and by name, instead
-      // of a stale branch quietly deciding what to expect.
+      // And which layer said no.  Up to Bun 1.4.3 the built-in `ws` shim read
+      // `maxPayload` back unchanged and enforced nothing, so the connection
+      // actor's own post-materialisation check refused the frame
+      // (`initiatedBy: 'server'`, 1009) after it had been buffered in full — the
+      // caveat `docs/…/http/websocket.mdx` carried.  Bun 1.4.4 rewrote the shim
+      // as a port of `ws` 8.22.0 and enforces `maxPayload` on servers (release
+      // notes, "New in WebSocket and ws"), so the transport cuts the connection
+      // while the frame arrives and the hub hears of a close the client side
+      // reported — the same shape as the native backend's `runtime` listener
+      // above.  The repository pins Bun 1.4.4 (`.bun-version`); this file runs
+      // under `bun test` only, so the runtime is a premise, not a branch.
       expect(detectRuntime()).toBe('bun');
-      expect(closes[0]!.initiatedBy).toBe('server');
-      expect(closes[0]!.code).toBe(1009);
+      expect(closes[0]!.initiatedBy).toBe('client');
     },
     BIND_BUDGET_MS,
   );

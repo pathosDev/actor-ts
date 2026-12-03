@@ -57,6 +57,11 @@ plugin({
     build.onResolve({ filter: FZSTD_SPECIFIER }, () => {
       throw new Error(SUPPRESSED);
     });
+    // Bun 1.4.4 no longer calls `onResolve` for this package, so the module is
+    // refused where it is loaded as well; either hook firing suppresses it.
+    build.onLoad({ filter: FZSTD_SPECIFIER }, () => {
+      throw new Error(SUPPRESSED);
+    });
   },
 });
 

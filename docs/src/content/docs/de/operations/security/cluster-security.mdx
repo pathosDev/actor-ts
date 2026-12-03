@@ -296,12 +296,18 @@ Wie getauscht wird, hängt von der Runtime ab:
 
 - **Node** ersetzt den Secure Context des TLS-Servers an Ort und
   Stelle.
-- **Bun und Deno** können das Zertifikat eines lauschenden Sockets
-  nicht tauschen.  Sie nehmen keine Verbindungen mehr an und lauschen
-  neu auf demselben Port.  Bereits angenommene Sockets bleiben offen,
-  und eine Verbindung, die in der Lücke zwischen den beiden Listenern
-  ankommt, wird abgewiesen und wie jede andere fehlgeschlagene
-  Verbindung erneut versucht.
+- **Bun** macht es genauso: Sein TLS-Listener läuft auf Buns eigenem
+  `node:tls`-Server.  Das braucht **Bun 1.4.3 oder neuer** — auf einem
+  älteren Bun wird `setSecureContext` auf einem lauschenden Server
+  angenommen und ignoriert, deshalb lehnt `reloadTls()` dort mit der
+  Versionsnummer ab, und das alte Zertifikat bleibt bis zum Neustart
+  des Nodes in Kraft.
+- **Deno** kann das Zertifikat eines lauschenden Sockets nicht
+  tauschen.  Es nimmt keine Verbindungen mehr an und lauscht neu auf
+  demselben Port.  Bereits angenommene Sockets bleiben offen, und eine
+  Verbindung, die in der Lücke zwischen den beiden Listenern ankommt,
+  wird abgewiesen und wie jede andere fehlgeschlagene Verbindung
+  erneut versucht.
 
 Für TLS, das im Code konfiguriert ist, übergib das neue Material:
 `cluster.reloadTls({ cert, key, ca })`.

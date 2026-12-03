@@ -280,8 +280,13 @@ to re-handshake.
 How the swap happens depends on the runtime:
 
 - **Node** replaces the TLS server's secure context in place.
-- **Bun and Deno** cannot swap a listening socket's certificate.  They
-  stop accepting and listen again on the same port.  Sockets already
+- **Bun** does the same: its TLS listener runs on Bun's own `node:tls`
+  server.  That needs **Bun 1.4.3 or newer** — on an older Bun
+  `setSecureContext` on a listening server is accepted and ignored, so
+  `reloadTls()` refuses there, naming the version, and the old
+  certificate stays in force until the node restarts.
+- **Deno** cannot swap a listening socket's certificate.  It stops
+  accepting and listens again on the same port.  Sockets already
   accepted stay open, and a dial that lands in the gap between the two
   listeners is refused and retried like any other failed dial.
 

@@ -443,9 +443,10 @@ Prüfung abzuschalten.  Ein leeres Ziel lehnt `redirect('')` mit `400` ab.
   `actor-ts.http.websocket.max-frame-bytes` — verkleinert dieses Puffer-Fenster
   mit. **Drei Stellen haben kein Transport-Limit** und puffern den Frame,
   bevor sie ihn abweisen: Hono auf **Deno**, dessen `upgradeWebSocket`
-  überhaupt kein Payload-Limit anbietet; **Bun** mit dem Express- oder
-  Fastify-Backend, wo `ws` auf Buns eingebauten Shim auflöst, der `maxPayload`
-  zwar annimmt und zurückliefert, aber nicht durchsetzt; und der **ausgehende**
+  überhaupt kein Payload-Limit anbietet; **Bun vor 1.4.4** mit dem Express-
+  oder Fastify-Backend, wo `ws` auf Buns eingebauten Shim auflöst, der
+  `maxPayload` bis 1.4.3 zwar annimmt und zurückliefert, aber nicht durchsetzt
+  (1.4.4, die gepinnte Version, setzt es durch); und der **ausgehende**
   [`WebsocketClientActor`](/de/io/websocket/) auf *jeder* Laufzeit — kein
   natives Client-`WebSocket` beachtet ein Payload-Limit, das man seinem
   Konstruktor übergibt, gemessen auf Bun, Node und Deno, wo die Option

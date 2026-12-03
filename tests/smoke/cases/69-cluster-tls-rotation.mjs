@@ -1,13 +1,17 @@
 /**
  * Smoke case: cluster TLS material rotates without a restart (#1172).
  *
- * `TcpTransport.reloadTls` is implemented three ways, one per runtime: Node
- * swaps the TLS server's secure context in place, Bun and Deno listen again on
- * the same port because neither can swap a listening socket's certificate.
- * Only a run on each runtime proves its own path, so this case starts a TLS
- * transport on the `first` rotation fixture, opens a connection, rotates to
- * `second`, and checks that a new handshake presents `second` while the
- * connection opened before it is still open.
+ * `TcpTransport.reloadTls` swaps the TLS server's secure context in place on
+ * Node and on Bun (whose TLS listener runs on its own `node:tls`), and listens
+ * again on the same port on Deno, which has no swap.  Only a run on each
+ * runtime proves its own path, so this case starts a TLS transport on the
+ * `first` rotation fixture, opens a connection, rotates to `second`, and checks
+ * that a new handshake presents `second` while the connection opened before it
+ * is still open.
+ *
+ * A Bun older than 1.4.3 ignores `setSecureContext` on a listening server, so
+ * there the rotation must be refused instead — the `bun-floor` CI leg runs this
+ * case on Bun 1.4.0.
  */
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -64,6 +68,24 @@ export async function run({ actorTs, loadEntry }) {
     before.socket.once('close', () => {
       closedEarly = true;
     });
+
+    const bunVersion = globalThis.Bun?.version;
+    const [major, minor, patch] = (bunVersion ?? '').split('.').map((part) => Number.parseInt(part, 10));
+    const bunCannotRotate = bunVersion !== undefined && (major < 1 || (major === 1 && (minor < 4 || (minor === 4 && patch < 3))));
+    if (bunCannotRotate) {
+      let refusal = null;
+      try {
+        await transport.reloadTls(await material('second'));
+      } catch (error) {
+        refusal = error;
+      }
+      if (refusal === null || !/cannot replace/.test(String(refusal))) {
+        throw new Error(`Bun ${bunVersion} cannot rotate TLS, yet reloadTls did not refuse: ${String(refusal)}`);
+      }
+      const still = await presented();
+      if (still.name !== 'first') throw new Error(`a refused rotation changed the certificate to ${still.name}`);
+      return;
+    }
 
     await transport.reloadTls(await material('second'));
 

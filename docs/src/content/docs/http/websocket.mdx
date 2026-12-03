@@ -163,17 +163,20 @@ window on one backend of three.
 On **Deno**, `Deno.upgradeWebSocket` accepts a subprotocol and an idle
 timeout and no payload limit, so there is nothing for the framework to set.
 
-On **Bun** with the **Express** or **Fastify** backend, the cap is set but
-not honoured.  Both hand `maxPayload` to a `ws` `WebSocketServer`, and on
-Bun the `ws` specifier resolves to Bun's own built-in shim rather than the
-npm package.  The shim accepts the option and reads it back unchanged — so
-nothing looks wrong from the outside — while enforcing nothing: measured
-here, a 2 MiB frame against a 1 MiB cap reached the handler intact, where
-the same code on Node refused it at the socket and closed with 1009.
-(Bun with the **Hono** backend is unaffected: it goes through
-`Bun.serve`'s own `maxPayloadLength` instead of `ws`.)
+On **Bun before 1.4.4** with the **Express** or **Fastify** backend, the cap
+is set but not honoured.  Both hand `maxPayload` to a `ws`
+`WebSocketServer`, and on Bun the `ws` specifier resolves to Bun's own
+built-in shim rather than the npm package.  Up to Bun 1.4.3 the shim accepts
+the option and reads it back unchanged — so nothing looks wrong from the
+outside — while enforcing nothing: measured here, a 2 MiB frame against a
+1 MiB cap reached the handler intact, where the same code on Node refused it
+at the socket and closed with 1009.  Bun 1.4.4 rewrote the shim and enforces
+`maxPayload`, so on 1.4.4 and later these pairs have their transport cap —
+the version this repository pins.  (Bun with the **Hono** backend was never
+affected: it goes through `Bun.serve`'s own `maxPayloadLength` instead of
+`ws`.)
 
-In all three cases the frame is fully buffered by the runtime and only then
+In those cases the frame is fully buffered by the runtime and only then
 rejected by the connection actor.  The guarantee holds — the frame never
 reaches your actor, and the client still gets its 1009 — but the memory is
 spent before it is refused.  For an internet-facing WebSocket endpoint on
