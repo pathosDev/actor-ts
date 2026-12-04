@@ -525,6 +525,19 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **DevTools works under a mount prefix** (#1915). With
+  `path('devtools', DevTools.mount(…))` the UI was unusable on 0.19.1:
+  `/devtools/` answered `404 no such DevTools asset: ` — the prefix left the
+  asset wildcard an empty remainder, which Fastify, Hono and the native
+  backend hand over as `''`, and `''` was looked up as a file name — and the
+  page, reached as `/devtools/index.html`, opened its tap at the host's root,
+  `/api/ws`, and said "No node reachable". An empty remainder now serves the
+  shell on every backend, and the UI resolves its socket against the
+  document's base, so it lands on `/devtools/api/ws` under the prefix and
+  stays `/api/ws` at the root. The embedded bundle is rebuilt, and the UI
+  build now fails on a string in the bundle that addresses `/api/` from the
+  host's root. A workaround that rewrote `params['*']` from `''` to
+  `index.html` can go.
 - **On the Hono backend a WebSocket route beside an HTTP wildcard upgrades**
   (#1916). The backend registered its HTTP routes before its WebSocket routes,
   and Hono lets the first matching handler answer, so a wildcard GET answered

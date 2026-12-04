@@ -252,10 +252,4 @@ export function connectTap(
   };
 }
 
-/** WebSocket URL of the tap, derived from where the UI was served. */
-export function tapUrl(): string {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/api/ws`;
-}
-
 export { DEVTOOLS_PROTOCOL_VERSION };

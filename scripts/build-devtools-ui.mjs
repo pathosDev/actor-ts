@@ -258,6 +258,14 @@ function runAngularBuild() {
  *     directory turns out to be.
  *   - any root-relative `src`/`href`, which resolves past the prefix
  *     regardless of the base.
+ *   - a server address the script builds from the host alone.  The base
+ *     covers what the document references, not what the code computes:
+ *     0.19.1 shipped `${location.host}/api/ws`, so under `/devtools/` the
+ *     socket went to the host's root and the page said "No node reachable"
+ *     while every asset loaded.  The tap and everything else under `api/` sit
+ *     beside the shell, so a string or template segment that starts with
+ *     `/api/` is that mistake; `core/tapUrl.ts` resolves `api/ws` against
+ *     `document.baseURI` instead.
  *
  * `data:` URIs are exempt: the inline favicon is one, and it references
  * nothing on the server.
@@ -283,6 +291,23 @@ function assertServableUnderAnyPrefix(files) {
     throw new Error(
       `index.html references ${rooted.join(', ')} from the server root, which breaks `
         + "DevTools.mount('/devtools'). Asset references must be relative.",
+    );
+  }
+
+  // A quote, a backtick or the `}` closing a template substitution, then
+  // `/api/`: the start of a literal (or of the text after `${…}`) that pins a
+  // server path to the host's root.  Minified output keeps literals verbatim,
+  // so this reads the shipped bundle rather than trusting the sources.
+  const decoder = new TextDecoder();
+  const rootedApi = files
+    .filter((file) => /\.(?:js|html)$/.test(file.path))
+    .flatMap((file) =>
+      [...decoder.decode(file.bytes).matchAll(/[`'"}]\/api\/[\w./-]*/g)].map((match) => `${file.path}: ${match[0]}`),
+    );
+  if (rootedApi.length > 0) {
+    throw new Error(
+      `the bundle addresses the server from the host's root (${rootedApi.join(', ')}), which breaks `
+        + "DevTools.mount('/devtools'). Resolve `api/…` against document.baseURI — see devtools-ui/src/core/tapUrl.ts.",
     );
   }
 }

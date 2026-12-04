@@ -182,6 +182,13 @@ await system.http(8558, { host: '127.0.0.1' }).bind(routes);
 Welche Middleware auch immer diesen Teilbaum umschließt, gilt damit auch
 für DevTools.
 
+Alles, was DevTools ausliefert, liegt unter dem Präfix: `/devtools` leitet
+auf `/devtools/` um, dort liegt die Oberfläche, und sie öffnet ihren Tap
+direkt daneben unter `/devtools/api/ws` — die Socket-Adresse wird relativ zur
+Adresse der Seite aufgelöst, nie zur Wurzel des Hosts. Ein vorgeschalteter
+Reverse Proxy muss deshalb nur das Präfix weiterreichen, einschließlich des
+WebSocket-Upgrades auf `/devtools/api/ws`.
+
 `mount` verlangt die Absicherung vorab, und zwar aus diesem Grund:
 Anders als `attach` erfährt es nie, wo seine Routen landen.  `host` wird
 auf diesem Weg gar nicht gelesen — es bindet ja der Aufrufer —, also kann

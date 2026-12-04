@@ -80,9 +80,24 @@ export function uiAssetRoutes(assets: ReadonlyArray<UiAsset>): Route {
     get((request) => serveIndex(request, serve)),
     path(
       '*',
-      get((request) => serve(request.params['*'] ?? INDEX_PATH, request)),
+      get((request) => serve(assetPathOf(request), request)),
     ),
   );
+}
+
+/**
+ * The asset a wildcard request names, the shell for an empty one.
+ *
+ * Under a mount prefix the shell's own URL, `/devtools/`, does not reach
+ * {@link serveIndex}: the prefix consumed `devtools`, and what is left is a
+ * bare slash, which the wildcard matches with an empty remainder.  Fastify,
+ * Hono and both native listeners hand that over as `''`, Express leaves the
+ * parameter out; both mean "the directory itself", so both serve the shell.
+ * `??` alone let the empty string through to a 404 on four backends of five.
+ */
+function assetPathOf(request: HttpRequest): string {
+  const rest = request.params['*'];
+  return rest === undefined || rest === '' ? INDEX_PATH : rest;
 }
 
 /**

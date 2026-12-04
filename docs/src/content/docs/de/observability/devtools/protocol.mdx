@@ -24,6 +24,10 @@ exportiert.
 | `GET /api/info` | Handshake-Daten als reines JSON — curl-bar, ohne Socket |
 | `WS /api/ws` | Der Tap |
 
+Die Pfade gelten relativ zu dem Ort, an dem DevTools ausgeliefert wird: an der
+Wurzel mit `attach`, unter dem Präfix mit `mount` — `path('devtools', …)` legt
+den Tap auf `/devtools/api/ws`, und die Oberfläche findet ihn dort.
+
 ## Versionierung
 
 Das Protokoll trägt eine einzelne Ganzzahl als Version, exportiert als
