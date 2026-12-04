@@ -10,12 +10,12 @@ import {
 
 import {
   connectTap,
-  tapUrl,
   type ConnectionStatus,
   type SocketFactory,
   type StreamListener,
   type TapClient,
 } from '../core/tapClient.js';
+import { tapUrl } from '../core/tapUrl.js';
 import { PAUSE_POLICIES, PauseBuffer } from '../core/timeControl.js';
 import { TimeControlService } from './TimeControlService.js';
 import type {
@@ -26,11 +26,12 @@ import type {
 } from '../../../src/devtools/protocol/index.js';
 
 /**
- * Where the tap lives.  Overridable so a test does not have to serve one.
+ * Where the tap lives — beside the shell, wherever the shell was mounted.
+ * Overridable so a test does not have to serve one.
  */
 export const TAP_URL = new InjectionToken<string>('devtools tap url', {
   providedIn: 'root',
-  factory: () => tapUrl(),
+  factory: () => tapUrl(document.baseURI),
 });
 
 /**

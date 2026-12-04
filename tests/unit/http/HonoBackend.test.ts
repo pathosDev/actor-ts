@@ -546,12 +546,77 @@ describe('HonoBackend — a query parameter named __proto__ arrives as an own pa
     const binding = await backend.listen('127.0.0.1', 0);
     try {
       const url = `http://${binding.host}:${binding.port}/socket`;
-      expect((await fetch(`${url}?__proto__=a&__proto__=b&q=1`)).status).toBe(Status.Forbidden);
-      expect((await fetch(`${url}?__proto__=a`)).status).toBe(Status.Forbidden);
+      // An upgrade request proper: a plain GET is not the socket's, and goes
+      // on to the HTTP routes without meeting the guard at all.
+      const upgrade = { headers: UPGRADE_HEADERS };
+      expect((await fetch(`${url}?__proto__=a&__proto__=b&q=1`, upgrade)).status).toBe(Status.Forbidden);
+      expect((await fetch(`${url}?__proto__=a`, upgrade)).status).toBe(Status.Forbidden);
     } finally {
       await binding.unbind();
     }
 
     expect(seen).toEqual([repeated, single]);
+  });
+});
+
+/** What makes a `fetch` an upgrade request as far as routing is concerned. */
+const UPGRADE_HEADERS = {
+  upgrade: 'websocket',
+  connection: 'Upgrade',
+  'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==',
+  'sec-websocket-version': '13',
+};
+
+/**
+ * Hono runs every handler whose pattern matches, in registration order, so a
+ * WebSocket route registered after an HTTP wildcard never saw its upgrade: the
+ * wildcard answered it.  DevTools serves its UI from exactly such a wildcard
+ * beside `api/ws`, and on this backend the tap answered `404 no such DevTools
+ * asset: api/ws`.  The socket's routes go first now, and pass on whatever is
+ * not an upgrade.
+ */
+describe('HonoBackend — a WebSocket route beside an HTTP wildcard', () => {
+  async function listenWithWildcard(seen: string[]): Promise<ServerBinding> {
+    const backend = new HonoBackend();
+    backend.registerRoute({ method: 'GET', pattern: '/*', handler: () => complete(Status.OK, 'wildcard') });
+    backend.registerWebSocket({
+      pattern: '/socket',
+      maxFrameBytes: 1024,
+      preAttachBuffer: DEFAULT_PRE_ATTACH_BUFFER_LIMITS,
+      authorize: async (request) => {
+        seen.push(request.path);
+        return complete(Status.Forbidden, 'the socket guard answered');
+      },
+      onConnection: () => {
+        /* never reached: authorize answers first */
+      },
+    });
+    return backend.listen('127.0.0.1', 0);
+  }
+
+  test('an upgrade reaches the socket route, not the wildcard', async () => {
+    const seen: string[] = [];
+    const binding = await listenWithWildcard(seen);
+    try {
+      const response = await fetch(`http://${binding.host}:${binding.port}/socket`, { headers: UPGRADE_HEADERS });
+      expect(response.status).toBe(Status.Forbidden);
+      expect(await response.text()).toBe('the socket guard answered');
+    } finally {
+      await binding.unbind();
+    }
+    expect(seen).toEqual(['/socket']);
+  });
+
+  test('a plain GET on the socket path reaches the HTTP route, past the guard', async () => {
+    const seen: string[] = [];
+    const binding = await listenWithWildcard(seen);
+    try {
+      const response = await fetch(`http://${binding.host}:${binding.port}/socket`);
+      expect(response.status).toBe(Status.OK);
+      expect(await response.text()).toBe('wildcard');
+    } finally {
+      await binding.unbind();
+    }
+    expect(seen).toEqual([]);
   });
 });

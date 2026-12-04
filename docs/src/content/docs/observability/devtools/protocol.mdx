@@ -23,6 +23,10 @@ against — the types are exported from `actor-ts/devtools`.
 | `GET /api/info` | Handshake data as plain JSON — curl-able, no socket needed |
 | `WS /api/ws` | The tap |
 
+The paths are relative to where DevTools is served: at the root with
+`attach`, under the prefix with `mount` — `path('devtools', …)` puts the tap
+at `/devtools/api/ws`, and the UI finds it there.
+
 ## Versioning
 
 The protocol carries a single integer version, exported as

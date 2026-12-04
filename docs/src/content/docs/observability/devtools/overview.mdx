@@ -170,6 +170,12 @@ await system.http(8558, { host: '127.0.0.1' }).bind(routes);
 
 Whatever middleware wraps that subtree applies to DevTools too.
 
+Everything DevTools serves sits under the prefix: `/devtools` redirects to
+`/devtools/`, which is the UI, and the UI opens its tap beside itself at
+`/devtools/api/ws` — it resolves the socket against the page's own address,
+never against the host's root. A reverse proxy in front therefore only has to
+forward the prefix, the WebSocket upgrade on `/devtools/api/ws` included.
+
 `mount` asks for the gate up front, and this is why: unlike `attach` it
 never learns where its routes end up.  `host` is not read on this path —
 the caller binds — so DevTools cannot tell a private port from a public
