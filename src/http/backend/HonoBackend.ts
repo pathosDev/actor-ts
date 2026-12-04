@@ -397,6 +397,35 @@ export class HonoBackend implements HttpServerBackend {
     if (!this.app) this.app = await this.createHonoApp();
     const app = this.app;
 
+    // WebSocket routes: obtain the per-runtime bridge, register each route
+    // as a GET carrying the authorize guard + Hono's upgrade middleware,
+    // and fold the bridge's serve options in (Bun needs `{ websocket }`).
+    //
+    // The runner also gets the frame cap so the *runtime* refuses an oversize
+    // frame while it arrives, matching what Express and Fastify hand `ws`.
+    // It is the widest frame any registered route admits — the policy is
+    // resolved at bind time now, so a route or a HOCON setting that moves
+    // `maxFrameBytes` moves the transport window with it (#373).  One bridge
+    // serves every route, so the routes have to agree on one number.
+    //
+    // Registered BEFORE the HTTP routes.  Hono runs every handler whose
+    // pattern matches, in registration order, and the first to answer wins —
+    // so an HTTP wildcard registered first answered the upgrade itself.  That
+    // is exactly DevTools' shape: `path('*', get(…))` serves the UI beside
+    // `api/ws`, and on Hono the socket answered `404 no such DevTools asset:
+    // api/ws` at the root and under a prefix alike.  Every other backend
+    // dispatches an upgrade apart from its HTTP routes; this order is what
+    // makes Hono do the same.  A request that is not an upgrade falls through
+    // (see `attachWebsocketRoute`), so it still reaches the HTTP routes.
+    let bridge: HonoWebsocketBridge | null = null;
+    if (this.wsRegistered.length > 0) {
+      if (!runner.webSocket) {
+        throw new Error("HonoBackend: this runtime's Hono runner does not support websocket() routes.");
+      }
+      bridge = await runner.webSocket(app, transportFrameCapOf(this.wsRegistered));
+      for (const reg of this.wsRegistered) this.attachWebsocketRoute(app, bridge, reg);
+    }
+
     const explicitHead = new Set(this.registered.filter((r) => r.method === 'HEAD').map((r) => r.pattern));
     for (const r of this.registered) {
       this.attachRoute(r, r.method === 'GET' && !explicitHead.has(r.pattern));
@@ -418,25 +447,6 @@ export class HonoBackend implements HttpServerBackend {
 
     // A streamed request that errored closes like one that answered (#1868).
     app.onError(async (err, context) => this.closingIfNeeded(context, await this.answerError(err, context)));
-
-    // WebSocket routes: obtain the per-runtime bridge, register each route
-    // as a GET carrying the authorize guard + Hono's upgrade middleware,
-    // and fold the bridge's serve options in (Bun needs `{ websocket }`).
-    //
-    // The runner also gets the frame cap so the *runtime* refuses an oversize
-    // frame while it arrives, matching what Express and Fastify hand `ws`.
-    // It is the widest frame any registered route admits — the policy is
-    // resolved at bind time now, so a route or a HOCON setting that moves
-    // `maxFrameBytes` moves the transport window with it (#373).  One bridge
-    // serves every route, so the routes have to agree on one number.
-    let bridge: HonoWebsocketBridge | null = null;
-    if (this.wsRegistered.length > 0) {
-      if (!runner.webSocket) {
-        throw new Error("HonoBackend: this runtime's Hono runner does not support websocket() routes.");
-      }
-      bridge = await runner.webSocket(app, transportFrameCapOf(this.wsRegistered));
-      for (const reg of this.wsRegistered) this.attachWebsocketRoute(app, bridge, reg);
-    }
 
     // TLS and HTTP/2 ride to the runner as-is: it owns the socket, and every
     // runtime spells the pair differently (#1522).  So does the header cap,
@@ -762,10 +772,10 @@ export class HonoBackend implements HttpServerBackend {
   private attachWebsocketRoute(app: HonoAppLike, bridge: HonoWebsocketBridge, reg: WebsocketRouteRegistration): void {
     // Guard middleware runs the authorize check against the upgrade
     // request; returning a Response short-circuits (no upgrade).
-    const guard = async (context: HonoContextLike, next: () => Promise<void>): Promise<Response | void> => {
+    const guard = async (context: HonoContextLike, next: () => Promise<unknown>): Promise<unknown> => {
       const response = await reg.authorize(this.adaptUpgradeContext(context));
       if (response) return this.writeResponse(response);
-      await next();
+      return next();
     };
 
     const createEvents = (raw: unknown): WSEventsLike => {
@@ -834,7 +844,14 @@ export class HonoBackend implements HttpServerBackend {
       };
     };
 
-    app.get(reg.pattern, guard, bridge.upgradeWebSocket(createEvents));
+    const upgrade = bridge.upgradeWebSocket(createEvents) as (context: HonoContextLike, next: () => Promise<void>) => unknown;
+    app.get(reg.pattern, async (context: HonoContextLike, next: () => Promise<void>): Promise<unknown> => {
+      // Not an upgrade: not this route's request.  It goes on to the HTTP
+      // routes registered after it, unauthorized and untouched — the guard
+      // speaks for the socket, not for a GET that happens to share its path.
+      if (!isUpgradeRequest(context)) return next();
+      return guard(context, () => upgrade(context, next) as Promise<void>);
+    });
   }
 
   /** Synchronous upgrade-request snapshot (no body read — always GET). */
@@ -1113,4 +1130,10 @@ function extractHonoRemoteAddress(context: HonoContextLike): string | undefined 
   if (env?.incoming?.socket?.remoteAddress) return env.incoming.socket.remoteAddress;
 
   return undefined;
+}
+
+/** Whether a request asks to become a WebSocket — the token is case-insensitive (RFC 6455 §4.2.1). */
+function isUpgradeRequest(context: HonoContextLike): boolean {
+  const upgrade = context.req.header('upgrade');
+  return typeof upgrade === 'string' && upgrade.toLowerCase() === 'websocket';
 }

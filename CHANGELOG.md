@@ -525,6 +525,13 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Fixed
 
+- **On the Hono backend a WebSocket route beside an HTTP wildcard upgrades**
+  (#1916). The backend registered its HTTP routes before its WebSocket routes,
+  and Hono lets the first matching handler answer, so a wildcard GET answered
+  the upgrade — DevTools' tap answered `404 no such DevTools asset: api/ws`
+  with `actor-ts.http.backend = hono`, at the root and under a prefix alike.
+  WebSocket routes are registered first now; a request that is not an upgrade
+  passes on to the HTTP routes without meeting the socket's `authorize` guard.
 - **A cluster TLS rotation on Bun no longer drops the open connections**
   (#1172). On Bun the rotation replaced the listener, and on Linux under Bun
   1.4.2 stopping it closed every connection it had accepted, so
