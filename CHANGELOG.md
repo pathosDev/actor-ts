@@ -1076,6 +1076,12 @@ breaking.  See `ROADMAP.md` for what's coming, and `README.md` →
 
 ### Security
 
+- **`dompurify` refreshed to 3.5.0 in `docs/bun.lock`** (#1917,
+  GHSA-hrxw-jjj6-2g2j, high: a nested `<form>` lets a template expression
+  reassemble when `SAFE_FOR_TEMPLATES` output is reparsed, below 3.5.0). It
+  reaches the documentation build through `rehype-mermaid > mermaid-isomorphic
+  > mermaid` and ships in nothing actor-ts publishes; `mermaid` takes
+  `^3.3.3`, so the refresh stays in range and nothing is suppressed.
 - **`minimatch` refreshed to 11.0.8 in the root lockfile** (GHSA-cf2h-pxjq-68xw,
   high: quadratic compile time for long wildcard patterns, 11.0.0–11.0.6). It
   arrives only through the `@fastify/static` devDependency, so no published
