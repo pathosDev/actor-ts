@@ -187,7 +187,7 @@
   "license": "Apache-2.0",
   "devDependencies": {
     "@arethetypeswrong/cli": "^0.18.5",
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@fastify/static": "^11.0.0",
     "@fastify/websocket": "^11.3.7",
     "@hono/node-server": "^2.1.6",
