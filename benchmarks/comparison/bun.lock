@@ -6,7 +6,7 @@
       "name": "actor-ts-comparison-benchmarks",
       "devDependencies": {
         "nact": "7.6.2",
-        "xstate": "5.33.4",
+        "xstate": "5.33.5",
       },
     },
   },
@@ -15,6 +15,6 @@
 
     "nact": ["nact@7.6.2", "", { "dependencies": { "denque": "^1.2.3" } }, "sha512-rEAwMbuv/rIaa+DLoPfZE/5CjnlVabS9bwSY/UpFSp0OfcOS5hRpe9F3KmS1U26G0TgrkFb+66BbVhsnEF0rwA=="],
 
-    "xstate": ["xstate@5.33.4", "", {}, "sha512-eGNMu3BNqU0Z85P+ouYG5OCZqIABU+QsW6vUieFt9p9gOGs3C+BL10Exg7XdRPSXPQKlP6XoYpYf93r9VmW8mQ=="],
+    "xstate": ["xstate@5.33.5", "", {}, "sha512-i6lL5nZqAUo98TfvOsRETUJS9tlXfcmDuNuyZyNCIR8jIdVorqoMcce5pGyWwA6g2aagtWobCrMsNbd93xgjhg=="],
   }
 }
