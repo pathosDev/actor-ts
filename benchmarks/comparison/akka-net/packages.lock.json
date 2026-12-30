@@ -4,11 +4,11 @@
     "net10.0": {
       "Akka": {
         "type": "Direct",
-        "requested": "[1.5.76, )",
-        "resolved": "1.5.76",
-        "contentHash": "X4f35xuaAG6nwJVxlu/wQJk/MaxfFUdugATdPRMtniijlCyzzjGrq5VDXoWskC5RIbpB5viQbHwO2mVDhiMTQA==",
+        "requested": "[1.5.77, )",
+        "resolved": "1.5.77",
+        "contentHash": "wuMoCPra/6KFOwBY0OfvaDay0h5YlM0Tn/iQj+tNg9mWioSi7c8oGLFgJt0q4r1FccHCaQJn2Apm9rDdTNZ3qg==",
         "dependencies": {
-          "Akka.Analyzers": "0.3.3",
+          "Akka.Analyzers": "0.4.0",
           "Microsoft.Extensions.ObjectPool": "6.0.36",
           "Newtonsoft.Json": "13.0.1",
           "System.Configuration.ConfigurationManager": "6.0.1"
@@ -16,8 +16,8 @@
       },
       "Akka.Analyzers": {
         "type": "Transitive",
-        "resolved": "0.3.3",
-        "contentHash": "SaS6yojDwqmy8PFCML8hiXlnSOQpO7adzrosTLbDD9paVAJk4WufteGbPhbiXiu2m4JscNhSM5joFeR9IZpF8g=="
+        "resolved": "0.4.0",
+        "contentHash": "ZfkT0Le32LO2x4Zn5a54fhuaOSR2OUhl3pNd96MEkh8EjiJWShKi4W0gClMSgdC0L0+hA3Qqff4P4hBBZIknlw=="
       },
       "Microsoft.Extensions.ObjectPool": {
         "type": "Transitive",
